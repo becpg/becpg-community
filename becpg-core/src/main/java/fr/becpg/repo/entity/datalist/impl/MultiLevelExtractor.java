@@ -109,11 +109,12 @@ public class MultiLevelExtractor extends SimpleExtractor {
 
 		boolean resetTree = false;
 
-		if (!dataListFilter.isDepthDefined()) {
+		if (dataListFilter.isDepthDefined()) {
+			updateDepthUserPref(dataListFilter);
+			resetTree = true;
+		} else {
 			int depth = getDepthUserPref(dataListFilter);
 			dataListFilter.updateMaxDepth(depth);
-		} else {
-			resetTree = updateDepthUserPref(dataListFilter);
 		}
 
 		int pageSize = dataListFilter.getPagination().getPageSize();
@@ -292,14 +293,13 @@ public class MultiLevelExtractor extends SimpleExtractor {
 	 * extracted in read-only transactions and must not persist UI preferences.
 	 *
 	 * @param dataListFilter a {@link fr.becpg.repo.entity.datalist.data.DataListFilter} object
-	 * @return true if the saved depth changed and the tree must be reset
 	 */
-	private boolean updateDepthUserPref(DataListFilter dataListFilter) {
+	private void updateDepthUserPref(DataListFilter dataListFilter) {
 		if (AlfrescoTransactionSupport.getTransactionReadState() != TxnReadState.TXN_READ_WRITE) {
 			if (logger.isDebugEnabled()) {
 				logger.debug("Depth preference not saved outside a read-write transaction");
 			}
-			return false;
+			return;
 		}
 
 		String username = AuthenticationUtil.getFullyAuthenticatedUser();
@@ -314,11 +314,7 @@ public class MultiLevelExtractor extends SimpleExtractor {
 			}
 			prefs.put(PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName(), dataListFilter.getMaxDepth());
 			preferenceService.setPreferences(username, prefs);
-
-			return true;
 		}
-		return false;
-
 	}
 
 	private int getDepthUserPref(DataListFilter dataListFilter) {
