@@ -62,6 +62,7 @@ import org.springframework.stereotype.Service;
 
 import com.google.common.collect.Sets;
 
+import fr.becpg.common.BeCPGException;
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.ECMGroup;
 import fr.becpg.model.ECMModel;
@@ -130,6 +131,8 @@ public class ECOServiceImpl implements ECOService {
 	private static final Log logger = LogFactory.getLog(ECOServiceImpl.class);
 	
 	private static final String ACTION_URL_PREFIX = "page/entity-data-lists?list=changeUnitList&nodeRef=%s";
+
+	private static final String MESSAGE_MISSING_WUSED_LINK = "plm.ecm.apply.missing.wused.link";
 
 	@Autowired
 	private WUsedListService wUsedListService;
@@ -1199,6 +1202,7 @@ public class ECOServiceImpl implements ECOService {
 			if (isMergedItem && !isSimulation) {
 				merge(ecoData);
 			} else {
+				checkWUsedLinksFound(ecoData, product);
 				for (AbstractProductDataView view : product.getViews()) {
 					applyToList(ecoData, product, view.getMainDataList());
 				}
@@ -1252,7 +1256,42 @@ public class ECOServiceImpl implements ECOService {
 
 		}
 	}
-	
+
+	/**
+	 * Fails when an impacted where used line of the product no longer matches one
+	 * of its list items: the replacement would silently be skipped otherwise.
+	 *
+	 * @param ecoData the change order being applied
+	 * @param productData the product the change order is applied to
+	 * @throws BeCPGException if a where used line was not found in the product
+	 */
+	private void checkWUsedLinksFound(ChangeOrderData ecoData, ProductData productData) {
+		Set<NodeRef> listItemNodeRefs = new HashSet<>();
+		for (AbstractProductDataView view : productData.getViews()) {
+			for (CompositionDataItem item : view.getMainDataList()) {
+				listItemNodeRefs.add(item.getNodeRef());
+			}
+		}
+
+		List<WUsedListDataItem> missingLinks = MissingWUsedLinkFinder.findMissingLinks(productData.getNodeRef(), ecoData.getWUsedList(),
+				listItemNodeRefs);
+
+		if (!missingLinks.isEmpty()) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("Where used lines not found in " + productData.getNodeRef() + ": " + missingLinks);
+			}
+			throw new BeCPGException(I18NUtil.getMessage(MESSAGE_MISSING_WUSED_LINK, productData.getName()));
+		}
+	}
+
+	/**
+	 * <p>applyToList.</p>
+	 *
+	 * @param ecoData a {@link fr.becpg.repo.ecm.data.ChangeOrderData} object
+	 * @param productData a {@link fr.becpg.repo.product.data.ProductData} object
+	 * @param items a {@link java.util.List} object
+	 * @param <T> a T class
+	 */
 	private <T extends CompositionDataItem> void applyToList(ChangeOrderData ecoData, ProductData productData, List<T> items) {
 
 		Map<T, WUsedListDataItem> itemToWUsedData = new HashMap<>();
