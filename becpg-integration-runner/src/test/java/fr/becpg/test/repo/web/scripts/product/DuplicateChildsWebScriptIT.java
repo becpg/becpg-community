@@ -5,13 +5,16 @@ package fr.becpg.test.repo.web.scripts.product;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.security.PermissionService;
+import org.alfresco.service.namespace.QName;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
@@ -58,13 +61,10 @@ public class DuplicateChildsWebScriptIT extends PLMBaseTestCase {
 
 		duplicateChilds(destNodeRef, BeCPGPLMTestHelper.USER_ONE, TEST_USER_PASSWORD);
 
-		inReadTx(() -> {
-			assertEquals(sourceSortsBefore, getSorts(sourceNodeRef));
-			assertEquals(sourceModifiedBefore, nodeService.getProperty(sourceNodeRef, ContentModel.PROP_MODIFIED));
-			assertEquals(List.of("RM A", "RM 1", "RM 2", "RM 3", "RM B"), getProductNames(destNodeRef));
-			assertUniqueSorts(destNodeRef);
-			return null;
-		});
+		assertEquals(sourceSortsBefore, inReadTx(() -> getSorts(sourceNodeRef)));
+		assertEquals(sourceModifiedBefore, inReadTx(() -> nodeService.getProperty(sourceNodeRef, ContentModel.PROP_MODIFIED)));
+		assertEquals(List.of("RM A", "RM 1", "RM 2", "RM 3", "RM B"), inReadTx(() -> getProductNames(destNodeRef)));
+		assertUniqueSorts(inReadTx(() -> getSorts(destNodeRef)));
 	}
 
 	/**
@@ -81,18 +81,57 @@ public class DuplicateChildsWebScriptIT extends PLMBaseTestCase {
 
 		duplicateChilds(destNodeRef, ADMIN, null);
 
-		inReadTx(() -> {
-			assertEquals(sourceSortsBefore, getSorts(sourceNodeRef));
+		List<String> expectedNames = new ArrayList<>();
+		expectedNames.add("RM A");
+		expectedNames.addAll(sourceNames);
+		expectedNames.add("RM B");
 
-			List<String> expectedNames = new ArrayList<>();
-			expectedNames.add("RM A");
-			expectedNames.addAll(sourceNames);
-			expectedNames.add("RM B");
-			assertEquals(expectedNames, getProductNames(destNodeRef));
-			assertUniqueSorts(destNodeRef);
-			assertParentLevelsInList(destNodeRef);
-			return null;
-		});
+		assertEquals(sourceSortsBefore, inReadTx(() -> getSorts(sourceNodeRef)));
+		assertEquals(expectedNames, inReadTx(() -> getProductNames(destNodeRef)));
+		assertUniqueSorts(inReadTx(() -> getSorts(destNodeRef)));
+		assertEquals(List.of(), inReadTx(() -> findLinesOutsideTheTree(destNodeRef)));
+	}
+
+	/**
+	 * Tests that a line whose source parent is out of the default variant, and is therefore not copied, takes the
+	 * place of the replaced line: it gets its parent level and its depth, not the depth it had below its parent.
+	 */
+	@Test
+	public void testCopyChildOfParentOutOfDefaultVariant() throws Exception {
+		NodeRef sourceNodeRef = inWriteTx(this::createSourceWithParentOutOfDefaultVariant);
+		NodeRef destNodeRef = inWriteTx(() -> createDestination(sourceNodeRef));
+
+		duplicateChilds(destNodeRef, ADMIN, null);
+
+		assertEquals(List.of("RM A", "RM variant child", "RM B"), inReadTx(() -> getProductNames(destNodeRef)));
+		NodeRef copyNodeRef = inReadTx(() -> getCompoList(destNodeRef).get(1).getNodeRef());
+		assertEquals(Integer.valueOf(1), inReadTx(() -> (Integer) nodeService.getProperty(copyNodeRef, BeCPGModel.PROP_DEPTH_LEVEL)));
+		assertEquals(List.of(), inReadTx(() -> findLinesOutsideTheTree(destNodeRef)));
+	}
+
+	private NodeRef createSourceWithParentOutOfDefaultVariant() {
+		SemiFinishedProductData source = SemiFinishedProductData.build().withName("SF copy childs variant");
+		NodeRef sourceNodeRef = alfrescoRepository.create(getTestFolderNodeRef(), source).getNodeRef();
+		createVariant(sourceNodeRef, "default variant", true);
+		NodeRef otherVariantNodeRef = createVariant(sourceNodeRef, "other variant", false);
+
+		CompoListDataItem parentLine = createCompoLine(createRawMaterial("RM variant parent"));
+		parentLine.setVariants(List.of(otherVariantNodeRef));
+		CompoListDataItem childLine = createCompoLine(createRawMaterial("RM variant child"));
+		childLine.setParent(parentLine);
+
+		SemiFinishedProductData saved = (SemiFinishedProductData) alfrescoRepository.findOne(sourceNodeRef);
+		saved.getCompoListView().setCompoList(new ArrayList<>(List.of(parentLine, childLine)));
+		alfrescoRepository.save(saved);
+		return sourceNodeRef;
+	}
+
+	private NodeRef createVariant(NodeRef productNodeRef, String name, boolean isDefault) {
+		Map<QName, Serializable> props = new HashMap<>();
+		props.put(ContentModel.PROP_NAME, name);
+		props.put(BeCPGModel.PROP_IS_DEFAULT_VARIANT, isDefault);
+		return nodeService.createNode(productNodeRef, BeCPGModel.ASSOC_VARIANTS, BeCPGModel.ASSOC_VARIANTS, BeCPGModel.TYPE_VARIANT, props)
+				.getChildRef();
 	}
 
 	private NodeRef createSourceWithConsecutiveSorts() {
@@ -176,21 +215,31 @@ public class DuplicateChildsWebScriptIT extends PLMBaseTestCase {
 		return names;
 	}
 
-	private void assertUniqueSorts(NodeRef productNodeRef) {
-		List<Integer> sorts = getSorts(productNodeRef);
-		assertFalse(sorts.contains(null));
-		assertEquals(sorts.size(), new HashSet<>(sorts).size());
+	private void assertUniqueSorts(List<Integer> sorts) {
+		assertFalse("sorts " + sorts, sorts.contains(null));
+		assertEquals("sorts " + sorts, sorts.size(), new HashSet<>(sorts).size());
 	}
 
-	private void assertParentLevelsInList(NodeRef productNodeRef) {
+	/**
+	 * Assertions are made outside the transaction: an assertion failing inside it is reported
+	 * as "Exception in Transaction", without its message.
+	 *
+	 * @param productNodeRef the product whose compoList is checked
+	 * @return the lines that are not compoList lines or whose parent level is not a line of the list
+	 */
+	private List<NodeRef> findLinesOutsideTheTree(NodeRef productNodeRef) {
 		Set<NodeRef> lineNodeRefs = new HashSet<>();
 		for (CompoListDataItem line : getCompoList(productNodeRef)) {
 			lineNodeRefs.add(line.getNodeRef());
 		}
+		List<NodeRef> linesOutsideTheTree = new ArrayList<>();
 		for (NodeRef lineNodeRef : lineNodeRefs) {
-			assertEquals(PLMModel.TYPE_COMPOLIST, nodeService.getType(lineNodeRef));
 			NodeRef parentLevel = (NodeRef) nodeService.getProperty(lineNodeRef, BeCPGModel.PROP_PARENT_LEVEL);
-			assertTrue(parentLevel == null || lineNodeRefs.contains(parentLevel));
+			boolean isCompoLine = PLMModel.TYPE_COMPOLIST.equals(nodeService.getType(lineNodeRef));
+			if (!isCompoLine || ((parentLevel != null) && !lineNodeRefs.contains(parentLevel))) {
+				linesOutsideTheTree.add(lineNodeRef);
+			}
 		}
+		return linesOutsideTheTree;
 	}
 }

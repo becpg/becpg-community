@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.*;
 
 import fr.becpg.repo.product.data.ProductSpecificationData;
+import org.alfresco.service.cmr.repository.ChildAssociationRef;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
 
@@ -16,6 +17,7 @@ import fr.becpg.repo.product.data.productList.AllergenListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.data.productList.RegulatoryListDataItem;
 import fr.becpg.repo.regulatory.decernis.RegulatoryMode;
+import fr.becpg.repo.search.BeCPGQueryBuilder;
 
 /**
  * <p>StandardBodyMilkTestProduct class.</p>
@@ -27,6 +29,7 @@ import fr.becpg.repo.regulatory.decernis.RegulatoryMode;
  */
 public class StandardBodyMilkTestProduct extends StandardSoapTestProduct {
 	private static final Map<String, String> ISO_COUNTRY_NAMES = new HashMap<>();
+	private static final String ING_TYPE_ITEM_PATH = "/app:company_home/cm:System/cm:Lists/bcpg:entityLists/cm:ingTypeItem";
 	public static final String SKIN_CONDITIONING_EMOLLIENT = "SKIN CONDITIONING - EMOLLIENT";
 	public static final String FRAGRANCE = "FRAGRANCE"; //  Ex-MASKING - The closest fit - "Imparting an odour or taste. Creating a perceivable pleasant smell and/or masking a bad smell."
 	public static final String SKIN_CONDITIONING = "SKIN CONDITIONING";
@@ -56,7 +59,7 @@ public class StandardBodyMilkTestProduct extends StandardSoapTestProduct {
 	public static final String FLAM_LIQ_3_H_226_SKIN_SENS_1_H_317 = "Flam. Liq. 3:H226, Skin Sens. 1:H317";
 	public static final String ACUTE_TOX_4_H_302 = "Acute Tox. 4:H302";
 
-	private static final String USE_MODE_RINSE_OFF = "RINSE_OFF";
+	private static final String USE_MODE_LEAVE_ON = "LEAVE_ON";
 	private static final String TARGET_POPULATION_ADULT = "ADULT";
 	private static final String APPLICATION_ZONE_BODY = "BODY";
 	private static final String LEGAL_STATUS_COSMETIC = "COSMETIC";
@@ -222,7 +225,7 @@ public class StandardBodyMilkTestProduct extends StandardSoapTestProduct {
 	}
 
 	/**
-	 * Sets the regulatory attributes selecting the limits that apply to the body milk: a rinse-off product for the
+	 * Sets the regulatory attributes selecting the limits that apply to the body milk: a leave-on product for the
 	 * body of adults, with no mucous contact and no professional use. They are written through the node service, as
 	 * the repository mapping does not hold them.
 	 *
@@ -234,7 +237,7 @@ public class StandardBodyMilkTestProduct extends StandardSoapTestProduct {
 		properties.put(PLMModel.PROP_REGULATORY_MUCOUS_CONTACT, false);
 		properties.put(PLMModel.PROP_REGULATORY_TARGET_POPULATION, TARGET_POPULATION_ADULT);
 		properties.put(PLMModel.PROP_REGULATORY_APPLICATION_ZONES, new ArrayList<>(List.of(APPLICATION_ZONE_BODY)));
-		properties.put(PLMModel.PROP_REGULATORY_USE_MODE, USE_MODE_RINSE_OFF);
+		properties.put(PLMModel.PROP_REGULATORY_USE_MODE, USE_MODE_LEAVE_ON);
 		nodeService.addAspect(bodyMilkProduct.getNodeRef(), PLMModel.ASPECT_REGULATORY_PRODUCT, properties);
 	}
 
@@ -248,6 +251,28 @@ public class StandardBodyMilkTestProduct extends StandardSoapTestProduct {
 		for (RegulatoryListDataItem market : bodyMilkProduct.getRegulatoryList()) {
 			nodeService.setProperty(market.getNodeRef(), PLMModel.PROP_REGULATORY_LEGAL_STATUS, LEGAL_STATUS_COSMETIC);
 		}
+	}
+
+	/**
+	 * Gets the ingredient type holding this code, or creates it. The lookup is made on the code, which must be unique
+	 * in the list, so that a value created with another name is reused instead of being duplicated.
+	 *
+	 * @param ingTypeStr serves both as identifier and a regulatory code
+	 * @return the ingredient type
+	 */
+	private NodeRef getOrCreateIngredientType(String ingTypeStr) {
+		NodeRef ingTypeList = BeCPGQueryBuilder.createQuery().selectNodeByPath(ING_TYPE_ITEM_PATH);
+		List<ChildAssociationRef> sameCodeValues = nodeService.getChildAssocsByPropertyValue(ingTypeList, BeCPGModel.PROP_LV_CODE, ingTypeStr);
+		if (!sameCodeValues.isEmpty()) {
+			return sameCodeValues.get(0).getChildRef();
+		}
+
+		HashMap<QName, Serializable> properties = new HashMap<>();
+		properties.put(BeCPGModel.PROP_LV_CODE, ingTypeStr);
+		properties.put(BeCPGModel.PROP_LV_VALUE, ingTypeStr);
+		properties.put(BeCPGModel.PROP_LEGAL_NAME, ingTypeStr.toLowerCase(Locale.ROOT));
+		properties.put(PLMModel.PROP_REGULATORY_CODE, ingTypeStr);
+		return CharactTestHelper.getOrCreateNode(nodeService, ING_TYPE_ITEM_PATH, ingTypeStr, PLMModel.TYPE_ING_TYPE_ITEM, properties);
 	}
 
 	/**

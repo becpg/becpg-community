@@ -81,6 +81,12 @@
 	</bean>
 
 	<bean id="ingListExtractor" parent="multiLevelExtractor" class="fr.becpg.repo.product.extractor.IngListExtractor"></bean>
+
+	<bean id="packMaterialListExtractor" parent="simpleExtractor" class="fr.becpg.repo.product.extractor.PackMaterialListExtractor">
+		<property name="defaultExtractor" value="false"/>
+		<property name="productService" ref="productService"/>
+		<property name="multiLevelDataListService" ref="multiLevelDataListService"/>
+	</bean>
 	
 	<bean id="ingRegulatoryListExtractor" parent="simpleExtractor" class="fr.becpg.repo.product.extractor.IngRegulatoryListExtractor">
 		<property name="defaultExtractor" value="false"/>

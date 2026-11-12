@@ -105,7 +105,7 @@ public class BecpgRegulatoryClientTest {
 	}
 
 	@Test
-	public void projectionCarriesTheRegulatoryCodeOfEachIngredient() {
+	public void projectionSendsTheRegulatoryCodesStoredOnIngredientsAndSubstances() {
 		RemoteParams params = BecpgRegulatoryClient.recipeParams();
 
 		assertTrue(params.getFilteredAssocProperties().get(PLMModel.ASSOC_INGLIST_ING).contains(PLMModel.PROP_REGULATORY_CODE));

@@ -103,6 +103,7 @@
       'renderNutritionFacts("vertical")',
       'renderNutritionFacts("sideBySide")',
       'renderNutritionFacts("tabular")',
+      'renderNutritionFacts("tabularSmall")',
       'renderNutritionFacts("linear")',
       'renderNutritionFacts("linearSmall")',
       'renderNutritionFacts("simplified")',

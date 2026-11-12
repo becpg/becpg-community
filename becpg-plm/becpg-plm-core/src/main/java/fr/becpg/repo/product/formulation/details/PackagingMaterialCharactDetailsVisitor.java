@@ -39,9 +39,12 @@ import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingListDataItem;
+import fr.becpg.repo.product.formulation.CompositePackMaterials;
 import fr.becpg.repo.product.formulation.FormulatedQties;
 import fr.becpg.repo.product.formulation.FormulationFilters;
 import fr.becpg.repo.product.formulation.FormulationHelper;
+import fr.becpg.repo.product.formulation.PackagingComponentMaterials;
+import fr.becpg.repo.product.formulation.PackagingComponentMaterials.ComponentShare;
 import fr.becpg.repo.repository.model.SimpleCharactDataItem;
 
 /**
@@ -210,7 +213,7 @@ public class PackagingMaterialCharactDetailsVisitor extends SimpleCharactDetails
 			if (alfrescoRepository.hasDataList(packagingMaterial, PackModel.PACK_MATERIAL_LIST_TYPE)
 					&& (packagingMaterial.getPackMaterialList() != null)) {
 
-				for (PackMaterialListDataItem packMateriDataItem : packagingMaterial.getPackMaterialList()) {
+				for (PackMaterialListDataItem packMateriDataItem : CompositePackMaterials.materialsOf(packagingMaterial.getPackMaterialList())) {
 					if (packMateriDataItem.getPmlWeight() != null) {
 
 							if (charactDetails.hasElement(packMateriDataItem.getCharactNodeRef())) {
@@ -235,6 +238,7 @@ public class PackagingMaterialCharactDetailsVisitor extends SimpleCharactDetails
 											packagingListDataItem.getNodeRef(), value, currLevel, null);
 
 									charactDetails.addKeyValue(packMateriDataItem.getCharactNodeRef(), currentCharactDetailsValue);
+									addComponentDetails(context, packagingMaterial, packMateriDataItem.getCharactNodeRef(), plmWeight, currLevel);
 
 								}
 
@@ -268,6 +272,23 @@ public class PackagingMaterialCharactDetailsVisitor extends SimpleCharactDetails
 					}
 				}
 			}
+		}
+	}
+
+	/**
+	 * Details, one level under a packaging, the declared components its weight of a material
+	 * comes from. Nothing is added when the packaging declares no component made of that material.
+	 */
+	private void addComponentDetails(CharactDetailsVisitorContext context, PackagingMaterialData packaging, NodeRef material, BigDecimal weight,
+			Integer currLevel) {
+		Integer maxLevel = context.getMaxLevel();
+		if ((maxLevel >= 0) && (currLevel >= maxLevel)) {
+			return;
+		}
+		for (ComponentShare share : PackagingComponentMaterials.split(packaging.getPackagingComponentList(), material, weight)) {
+			NodeRef component = share.component().getNodeRef();
+			context.getCharactDetails().addKeyValue(material,
+					new CharactDetailsValue(packaging.getNodeRef(), component, component, share.weight().doubleValue(), currLevel + 1, null));
 		}
 	}
 

@@ -165,7 +165,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                     + displayName + (url != null ? '</a>' : '') + '</span>';
             }
 
-            return (toogleGroupButton != null ? toogleGroupButton : '') + content;
+            return '<div class="mtl-label">' + (toogleGroupButton != null ? toogleGroupButton : '') + content + '</div>';
         }
 
     });
@@ -362,6 +362,12 @@ if (beCPG.module.EntityDataGridRenderers) {
             return "";
         }
         var upper = scoreClass.toString().toUpperCase();
+        // the badges predate the A+ and F classes of 2024: each shows the badge next to it
+        if (upper === "A+") {
+            upper = "A";
+        } else if (upper === "F") {
+            upper = "E";
+        }
         if (upper === "A" || upper === "B" || upper === "C" || upper === "D" || upper === "E") {
             return "ecoscore-class-" + upper.toLowerCase();
         }
@@ -624,6 +630,22 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
     });
 
+    // Category of a score: the value of the product property its definition names, a list key
+    // such as "Beverages", shown in the language of the user when the bundle names it.
+    YAHOO.Bubbling.fire("registerDataGridRenderer", {
+        propertyName: ["bcpg:rslCategory"],
+        renderer: function(oRecord, data) {
+            var value = data && data.value ? data.value.toString() : "";
+            if (!value) {
+                return "";
+            }
+
+            var key = "score.category." + value;
+            var label = Alfresco.util.message(key);
+            return Alfresco.util.encodeHTML(label !== key ? label : (data.displayValue || value));
+        }
+    });
+
     // Logos of a score: the row carries the image, the class alone would say little.
     YAHOO.Bubbling.fire("registerDataGridRenderer", {
         propertyName: ["bcpg:sblClass"],
@@ -880,6 +902,74 @@ if (beCPG.module.EntityDataGridRenderers) {
                     + Alfresco.util.encodeHTML(data.displayValue) + '</span>';
             }
             return Alfresco.util.encodeHTML(data.displayValue);
+        }
+
+    });
+
+    // The components of a composite packaging material are indented under it (#38305). A material
+    // line can also be unfolded into the packagings and components bringing it, rows the
+    // repository computes on demand and that are no item of the list (#38156).
+    YAHOO.Bubbling.fire("registerDataGridRenderer", {
+        propertyName: ["pack:packMaterial_pack:pmlMaterial"],
+        renderer: function(oRecord, data, label, scope, z, zz, elCell) {
+
+            var padding = 0;
+            var toogleGroupButton = null;
+            var itemData = oRecord.getData("itemData");
+            var tr = scope.widgets.dataTable.getTrEl(elCell);
+            var depthLevel = itemData["prop_bcpg_depthLevel"];
+
+            if (depthLevel && depthLevel.value) {
+                padding = (depthLevel.value - 1) * 25;
+
+                Dom.addClass(tr, "mtl-level-" + depthLevel.value);
+            }
+
+            if (false === itemData["isLeaf"]) {
+                var state = itemData["open"] ? "expanded" : "collapsed";
+                toogleGroupButton = '<div id="group_' + state + '_' + oRecord.getData("nodeRef") + '" style="margin-left:' + padding
+                    + 'px;" class="onCollapsedAndExpanded" ><a href="#" class="' + scope.id + '-action-link"><span class="gicon ggroup-'
+                    + state + '"></span></a></div>';
+                Dom.addClass(tr, "mtl-" + state);
+
+            } else if (true === itemData["isLeaf"]) {
+                padding += 25;
+
+                Dom.addClass(tr, "mtl-leaf");
+            }
+
+            if ("materialSource" === oRecord.getData("itemType")) {
+                Dom.addClass(tr, "material-source");
+            }
+
+            return '<div class="mtl-label">' + (toogleGroupButton != null ? toogleGroupButton : '') + '<span class="' + (data.metadata || "") + '" '
+                + (toogleGroupButton == null && padding != 0 ? 'style="margin-left:' + padding + 'px;"' : '') + '>'
+                + Alfresco.util.encodeHTML(data.displayValue) + '</span></div>';
+        }
+
+    });
+
+    // The packaging level of a material line reads as a badge, each level under its own pictogram:
+    // the item itself, the inner pack, the case and the pallet (#38156).
+    var PACKAGING_LEVEL_ICONS = {
+        Primary: '<rect x="2.5" y="2.5" width="7" height="7" rx="1"/>',
+        Inner: '<rect x="1.5" y="1.5" width="9" height="9" rx="1"/><rect x="4.5" y="4.5" width="3" height="3"/>',
+        Secondary: '<rect x="1.5" y="3.5" width="9" height="7"/><path d="M1.5 6.5h9M6 3.5v3"/>',
+        Tertiary: '<rect x="2.5" y="1.5" width="7" height="5.5"/><path d="M1 9h10M2.5 9v1.5M6 9v1.5M9.5 9v1.5"/>'
+    };
+
+    YAHOO.Bubbling.fire("registerDataGridRenderer", {
+        propertyName: ["pack:pmlLevel"],
+        renderer: function(oRecord, data) {
+            if (!data || !data.value) {
+                return "";
+            }
+            var icon = PACKAGING_LEVEL_ICONS[data.value];
+
+            return '<span class="packaging-level packaging-level-' + Alfresco.util.encodeHTML(data.value) + '">'
+                + (icon ? '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">'
+                    + icon + '</svg>' : '')
+                + Alfresco.util.encodeHTML(data.displayValue) + '</span>';
         }
 
     });
@@ -1980,8 +2070,10 @@ if (beCPG.module.EntityDataGridRenderers) {
                 }
             }
 
+            // The label falls back to another language when it has no value in the content language,
+            // so the browser takes the direction from the text itself rather than from the user locale.
             if (data.displayValue != null && data.displayValue != "" && beCPG.util.getContentTextDirection() == "rtl") {
-                dirAttribute = ' dir="rtl"';
+                dirAttribute = ' dir="auto"';
             }
 
             html += '<div class="note rounded"><div id="' + htmlId + suffix + '"' + dirAttribute + ' > ' + displayValue + '</div>';
