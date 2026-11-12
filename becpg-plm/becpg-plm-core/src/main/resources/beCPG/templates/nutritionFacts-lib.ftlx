@@ -1265,12 +1265,13 @@
   One nutrient of the tabular format, 21 CFR 101.9(d)(11)(iii), the wording and the percentage
   sitting at the two ends of a column. A format setting its columns in a smaller type, the
   Canadian horizontal one, gives the size and the height of the row, a percentage covering two
-  lines being dropped by half the height of the second one.
+  lines being dropped by half the height of the second one. A format short of room, the tabular
+  display for small packages, gives the abbreviated wording it names the nutrient by.
 -->
-<#macro tabularRow line y labelX percentX boldPercent=true size=NUTRIENT_SIZE rowHeight=NUTRIENT_ROW_H>
+<#macro tabularRow line y labelX percentX boldPercent=true size=NUTRIENT_SIZE rowHeight=NUTRIENT_ROW_H label=line.label()>
 	<#local base = baseline(y + 2, size)>
 	<#local x = labelX + (line.indentLevel() - 1) * INDENT>
-	<text x="${x}" y="${base}" font-size="${size}"<#if line.bold()> font-weight="${HEAVY_WEIGHT}"</#if>><@wording text=line.label()/><#if line.printsValue()> <tspan font-weight="normal">${line.value()}</tspan></#if></text>
+	<text x="${x}" y="${base}" font-size="${size}"<#if line.bold()> font-weight="${HEAVY_WEIGHT}"</#if>><@wording text=label/><#if line.printsValue()> <tspan font-weight="normal">${line.value()}</tspan></#if></text>
 	<#if line.hasDailyValue()>
 	<text x="${percentX}" y="${base + line.hasSharedDailyValue()?then(rowHeight / 2, 0)}" font-size="${size}"<#if boldPercent> font-weight="${HEAVY_WEIGHT}"</#if> text-anchor="end">${line.dailyValuePercent()}</text>
 	</#if>
