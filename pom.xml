@@ -5,7 +5,7 @@
 	<groupId>fr.becpg</groupId>
 	<artifactId>becpg-parent</artifactId>
 	<packaging>pom</packaging>
-	<version>26.1.0</version>
+	<version>26.2.0</version>
 	<name>becpg</name>
 	
 	<description>beCPG PLM core: Alfresco repository and Share modules for food, beverage and cosmetics product lifecycle management</description>
@@ -166,7 +166,7 @@
 		<test.acs.endpoint.path />
 
 		<becpg.dockerbuild.name>test</becpg.dockerbuild.name>
-		<becpg.version>26.1.0</becpg.version>
+		<becpg.version>26.2.0</becpg.version>
 		<docker.becpg.tag>${project.version}</docker.becpg.tag>
 		<docker.becpg.url>becpg</docker.becpg.url>
 		<docker.becpg.version>${becpg.version}</docker.becpg.version>
