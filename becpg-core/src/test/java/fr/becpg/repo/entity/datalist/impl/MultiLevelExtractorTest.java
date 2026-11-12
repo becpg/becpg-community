@@ -27,6 +27,7 @@ import org.mockito.MockedStatic;
 
 import fr.becpg.repo.entity.datalist.data.DataListFilter;
 import fr.becpg.repo.entity.datalist.data.MultiLevelListData;
+import fr.becpg.repo.helper.UserPreferenceWriter;
 import fr.becpg.repo.search.PaginatedSearchCache;
 
 /**
@@ -40,18 +41,21 @@ public class MultiLevelExtractorTest {
     private static final NodeRef ENTITY_NODE_REF = new NodeRef("workspace://SpacesStore/entity");
 
     private PreferenceService preferenceService;
+    private UserPreferenceWriter userPreferenceWriter;
     private MultiLevelExtractor extractor;
 
     @Before
     public void setUp() {
         preferenceService = mock(PreferenceService.class);
         when(preferenceService.getPreferences(anyString())).thenReturn(new HashMap<String, Serializable>());
+        userPreferenceWriter = mock(UserPreferenceWriter.class);
 
         PaginatedSearchCache paginatedSearchCache = mock(PaginatedSearchCache.class);
         when(paginatedSearchCache.getSearchMultiLevelResults(any())).thenReturn(new MultiLevelListData(ENTITY_NODE_REF, 0));
 
         extractor = new MultiLevelExtractor();
         extractor.setPreferenceService(preferenceService);
+        extractor.setUserPreferenceWriter(userPreferenceWriter);
         extractor.setPaginatedSearchCache(paginatedSearchCache);
     }
 
@@ -59,14 +63,14 @@ public class MultiLevelExtractorTest {
     public void readOnlyExportPageDoesNotSaveDepthPreference() {
         extractInTransaction(TxnReadState.TXN_READ_ONLY);
 
-        verify(preferenceService, never()).setPreferences(anyString(), anyMap());
+        verify(userPreferenceWriter, never()).savePreferencesUnlessLocked(anyString(), anyMap());
     }
 
     @Test
     public void readWriteExtractionSavesDepthPreference() {
         extractInTransaction(TxnReadState.TXN_READ_WRITE);
 
-        verify(preferenceService).setPreferences(eq(USER_NAME), anyMap());
+        verify(userPreferenceWriter).savePreferencesUnlessLocked(eq(USER_NAME), anyMap());
     }
 
     private void extractInTransaction(TxnReadState readState) {
