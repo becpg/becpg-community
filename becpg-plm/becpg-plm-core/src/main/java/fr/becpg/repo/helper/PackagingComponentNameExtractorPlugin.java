@@ -19,7 +19,8 @@ import fr.becpg.repo.helper.impl.AbstractExprNameExtractor;
 
 /**
  * Names a packaging component line by the label of its component ("Cap", "Pump"), which is what
- * a breakdown listing the line among entities has to show instead of its technical node name.
+ * a breakdown listing the line among entities has to show instead of its technical node name. A
+ * line stating no component is named after its type.
  *
  * @author matthieu
  */
@@ -42,8 +43,8 @@ public class PackagingComponentNameExtractorPlugin extends AbstractExprNameExtra
 	@Nonnull
 	public String extractPropName(@Nonnull QName type, @Nonnull NodeRef nodeRef) {
 		String component = (String) nodeService.getProperty(nodeRef, PackModel.PROP_PCL_COMPONENT);
-		if (component == null) {
-			return "";
+		if ((component == null) || component.isBlank()) {
+			return entityDictionaryService.getType(type).getTitle(entityDictionaryService);
 		}
 		PropertyDefinition property = entityDictionaryService.getProperty(PackModel.PROP_PCL_COMPONENT);
 		if (property != null) {

@@ -259,8 +259,8 @@
 
 			<form id="datagrid">
 				<field-visibility>
-					<show id="pack:pmlLevel" />
 					<show id="pack:pmlMaterial" />
+					<show id="pack:pmlLevel" />
 					<show id="pack:pmlGeoOrigin" />
 					<show id="pack:pmlPerc" />
 					<show id="pack:pmlWeight" />
@@ -282,8 +282,8 @@
 			
 			<form id="datagrid-finishedProduct">
                 <field-visibility>
-                    <show id="pack:pmlLevel" />
                     <show id="pack:pmlMaterial" />
+                    <show id="pack:pmlLevel" />
                     <show id="pack:pmlGeoOrigin" />
                     <show id="pack:pmlPerc" />
                     <show id="pack:pmlWeight" />
@@ -305,8 +305,8 @@
 			
 			<form id="customListDatagrid">
                 <field-visibility>
-                    <show id="pack:pmlLevel" />
                     <show id="pack:pmlMaterial" />
+                    <show id="pack:pmlLevel" />
                     <show id="pack:pmlGeoOrigin" />
                     <show id="pack:pmlPerc" />
                     <show id="pack:pmlWeight" />
