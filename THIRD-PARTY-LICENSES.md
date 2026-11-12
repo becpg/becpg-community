@@ -143,7 +143,7 @@ Lists of 400 third-party dependencies.
      (Apache v2) Activiti - Process Validation (org.activiti:activiti-process-validation:5.23.0 - http://activiti.org/modules/activiti-parent/activiti-process-validation)
      (Apache v2) Activiti - Spring (org.activiti:activiti-spring:5.23.0 - http://activiti.org/modules/activiti-parent/activiti-spring)
      (GNU Lesser General Public License v3.0 or later) acs-event-model (org.alfresco:acs-event-model:1.0.11 - http://www.alfresco.org/acs-event-model/)
-     (GNU Lesser General Public License v3.0 or later) Aikau (org.alfresco:aikau:1.1.4 - http://www.alfresco.org/aikau-parent/aikau/)
+     (GNU Lesser General Public License v3.0 or later) Aikau (org.alfresco:aikau:1.1.5 - http://www.alfresco.org/aikau-parent/aikau/)
      (GNU Lesser General Public License v3.0 or later) Alfresco Core (org.alfresco:alfresco-core:26.1.0.61 - http://www.alfresco.org/alfresco-community-repo/alfresco-core/)
      (GNU Lesser General Public License v3.0 or later) Alfresco Data Model (org.alfresco:alfresco-data-model:26.1.0.61 - http://www.alfresco.org/alfresco-community-repo/alfresco-data-model/)
      (GNU Lesser General Public License v3.0 or later) Alfresco greenmail implementation (org.alfresco:alfresco-greenmail:7.1 - http://www.alfresco.org/alfresco-greenmail/)
