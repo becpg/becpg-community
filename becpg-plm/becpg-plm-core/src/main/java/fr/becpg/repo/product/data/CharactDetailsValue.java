@@ -101,6 +101,15 @@ public class CharactDetailsValue {
 	}
 
 	/**
+	 * <p>Getter for the field <code>parentNodeRef</code>.</p>
+	 *
+	 * @return the entity the value is detailed under, null for a value of the product itself
+	 */
+	public NodeRef getParentNodeRef() {
+		return parentNodeRef;
+	}
+
+	/**
 	 * <p>Getter for the field <code>keyNodeRef</code>.</p>
 	 *
 	 * @return a {@link org.alfresco.service.cmr.repository.NodeRef} object.

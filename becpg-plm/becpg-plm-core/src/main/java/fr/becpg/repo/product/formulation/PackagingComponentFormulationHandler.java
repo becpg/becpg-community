@@ -67,7 +67,7 @@ public class PackagingComponentFormulationHandler extends FormulationBaseHandler
 			return true;
 		}
 
-		List<PackagingComponentListDataItem> components = declaredComponents(formulatedProduct);
+		List<PackagingComponentListDataItem> components = PackagingComponentMaterials.declaredComponents(formulatedProduct.getPackagingComponentList());
 
 		BigDecimal totalWeight = totalWeight(components);
 
@@ -101,16 +101,6 @@ public class PackagingComponentFormulationHandler extends FormulationBaseHandler
 	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
 	 * @return a {@link java.util.List} object
 	 */
-	private List<PackagingComponentListDataItem> declaredComponents(ProductData formulatedProduct) {
-		List<PackagingComponentListDataItem> declared = new ArrayList<>();
-		for (PackagingComponentListDataItem component : formulatedProduct.getPackagingComponentList()) {
-			if (!DeclarationType.Omit.equals(component.getDeclType())) {
-				declared.add(component);
-			}
-		}
-		return declared;
-	}
-
 	/**
 	 * <p>totalWeight.</p>
 	 *
@@ -120,7 +110,7 @@ public class PackagingComponentFormulationHandler extends FormulationBaseHandler
 	private BigDecimal totalWeight(List<PackagingComponentListDataItem> components) {
 		BigDecimal total = BigDecimal.ZERO;
 		for (PackagingComponentListDataItem component : components) {
-			total = total.add(componentWeight(component));
+			total = total.add(PackagingComponentMaterials.weightInKg(component));
 		}
 		return total;
 	}
@@ -131,15 +121,6 @@ public class PackagingComponentFormulationHandler extends FormulationBaseHandler
 	 * @param component a {@link fr.becpg.repo.product.data.productList.PackagingComponentListDataItem} object
 	 * @return the weight of one component line, in kg
 	 */
-	private BigDecimal componentWeight(PackagingComponentListDataItem component) {
-		BigDecimal unitWeight = FormulationHelper.getTareInKg(component.getTare(), component.getTareUnit());
-		if (unitWeight == null) {
-			return BigDecimal.ZERO;
-		}
-		Double qty = component.getQty();
-		return unitWeight.multiply(BigDecimal.valueOf((qty == null) || (qty == 0d) ? 1d : qty));
-	}
-
 	/**
 	 * <p>aggregateMaterials.</p>
 	 *
@@ -165,7 +146,7 @@ public class PackagingComponentFormulationHandler extends FormulationBaseHandler
 	 * @return a {@link fr.becpg.repo.product.formulation.PackagingComponentFormulationHandler.MaterialAmount} object
 	 */
 	private MaterialAmount materialAmount(PackagingComponentListDataItem component) {
-		BigDecimal weight = componentWeight(component);
+		BigDecimal weight = PackagingComponentMaterials.weightInKg(component);
 		Double recycledPerc = component.getRecycledPerc();
 		BigDecimal recycledWeight = recycledPerc == null ? BigDecimal.ZERO
 				: weight.multiply(BigDecimal.valueOf(recycledPerc)).divide(ONE_HUNDRED, MathContext.DECIMAL64);

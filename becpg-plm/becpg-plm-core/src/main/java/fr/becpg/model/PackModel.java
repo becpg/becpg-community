@@ -70,6 +70,9 @@ public class PackModel {
 	/** Constant <code>PROP_PACK_MATERIAL_LIST_PERC</code> */
 	public static final QName PROP_PACK_MATERIAL_LIST_PERC = QName.createQName(PACK_URI, "pmlPerc");
 
+	/** Constant <code>PROP_PACK_MATERIAL_LIST_LEVEL</code> */
+	public static final QName PROP_PACK_MATERIAL_LIST_LEVEL = QName.createQName(PACK_URI, "pmlLevel");
+
 	/** Constant <code>ASSOC_PACK_MATERIAL_LIST_MATERIAL</code> */
 	public static final QName ASSOC_PACK_MATERIAL_LIST_MATERIAL = QName.createQName(PACK_URI, "pmlMaterial");
 
