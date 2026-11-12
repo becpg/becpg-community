@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.cache.TransactionalCache;
@@ -1088,25 +1087,43 @@ public class AlfrescoRepositoryImpl<T extends RepositoryEntity> implements Alfre
 	}
 
 	/**
-	 * <p>loadDataList.</p>
+	 * Loads the items of a data list.
 	 *
-	 * @param dataListNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param datalistQname a {@link org.alfresco.service.namespace.QName} object
-	 * @param localCache a {@link java.util.Map} object
-	 * @return a {@link java.util.List} object
+	 * <p>The item list comes from the child association cache, which a concurrent transaction can
+	 * refill with items deleted in the meantime. A missing item is skipped and the cache entry of the
+	 * list is evicted, instead of failing the whole load (and the formulation using it).</p>
+	 *
+	 * @param dataListNodeRef the data list node
+	 * @param datalistQname the type of the list items
+	 * @param localCache the entities already loaded by the current thread
+	 * @return the loaded items, without the ones that no longer exist
 	 */
 	private List<T> loadDataList(NodeRef dataListNodeRef, QName datalistQname, Map<NodeRef, RepositoryEntity> localCache) {
 
-		if (dataListNodeRef != null) {
-
-			return entityListDAO.getListItems(dataListNodeRef, datalistQname).stream().map(el -> {
-				T ret = findOne(el, CacheType.NO_SHARED_CACHE, localCache);
-				ret.setParentNodeRef(dataListNodeRef);
-				return ret;
-			}).collect(Collectors.toCollection(ArrayList::new));
-
+		if (dataListNodeRef == null) {
+			return new ArrayList<>();
 		}
-		return new ArrayList<>();
+
+		List<NodeRef> itemNodeRefs = entityListDAO.getListItems(dataListNodeRef, datalistQname);
+		List<T> items = new ArrayList<>(itemNodeRefs.size());
+		boolean hasMissingItem = false;
+
+		for (NodeRef itemNodeRef : itemNodeRefs) {
+			if (nodeService.exists(itemNodeRef)) {
+				T item = findOne(itemNodeRef, CacheType.NO_SHARED_CACHE, localCache);
+				item.setParentNodeRef(dataListNodeRef);
+				items.add(item);
+			} else {
+				logger.warn("Skipping deleted item " + itemNodeRef + " of data list " + dataListNodeRef + ", evicting its cached child associations");
+				hasMissingItem = true;
+			}
+		}
+
+		if (hasMissingItem) {
+			associationService.removeChildCachedAssoc(dataListNodeRef, ContentModel.ASSOC_CONTAINS);
+		}
+
+		return items;
 	}
 
 	/** {@inheritDoc} */
