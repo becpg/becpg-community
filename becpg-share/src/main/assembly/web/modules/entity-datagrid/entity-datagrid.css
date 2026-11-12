@@ -991,3 +991,29 @@ div.dt-tooltip span.dt-tooltip-content::after {
     padding-bottom: 5px;
 }
 
+/* Packaging level of a material line, shown as a badge under the pictogram of the level */
+.datagrid .packaging-level {
+   display: inline-block;
+   padding: 0 6px;
+   border-radius: 3px;
+   font-weight: bold;
+   white-space: nowrap;
+   color: #546e7a;
+   background-color: #eceff1;
+}
+
+.datagrid .packaging-level svg {
+   margin-right: 4px;
+   vertical-align: -1px;
+}
+
+.datagrid .packaging-level-Primary { color: #1565c0; background-color: #e3f2fd; }
+.datagrid .packaging-level-Inner { color: #00695c; background-color: #e0f2f1; }
+.datagrid .packaging-level-Secondary { color: #e65100; background-color: #fff3e0; }
+.datagrid .packaging-level-Tertiary { color: #5d4037; background-color: #efebe9; }
+
+/* Rows detailing what brings a packaging material: computed, read only, set back from the material line */
+.datagrid tr.material-source td {
+   color: #607d8b;
+   font-style: italic;
+}

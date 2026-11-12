@@ -126,6 +126,13 @@ public class NutritionFactsTemplateTest {
 
 	private static final double TABULAR_COLUMN_WIDTH = (528d - 148d - 72d) / 2;
 
+	private static final String TABULAR_SMALL_TEMPLATE = "nutritionFacts-tabularSmall.ftlx";
+
+	/** Smallest type 21 CFR 101.9(j)(13)(ii)(A)(1) allows the value of the calories to be set in. */
+	private static final double SMALL_TABULAR_CALORIES_MIN_SIZE = 14d;
+
+	private static final double NUTRIENT_SIZE = 8d;
+
 	private static final double DUAL_COLUMN_LABEL_WIDTH = 84d;
 
 	private static final String ITALIC_TRANS = "<tspan font-style=\"italic\">Trans</tspan>";
@@ -233,7 +240,7 @@ public class NutritionFactsTemplateTest {
 
 	@Test
 	public void testEveryShippedFormatRendersAWellFormedPanel() throws Exception {
-		for (String format : List.of("vertical", "sideBySide", "tabular", "linear", "linearSmall", "simplified", "dualColumn")) {
+		for (String format : List.of("vertical", "sideBySide", "tabular", "tabularSmall", "linear", "linearSmall", "simplified", "dualColumn")) {
 			String svg = renderToString("nutritionFacts-" + format + ".ftlx", standardPanel());
 
 			Assert.assertEquals(format + " must be a svg", "svg", parse(svg).getDocumentElement().getTagName());
@@ -541,6 +548,67 @@ public class NutritionFactsTemplateTest {
 		double footnoteMiddle = (baselines.get(0) + baselines.get(baselines.size() - 1)) / 2;
 		double panelMiddle = Double.parseDouble(panel.getDocumentElement().getAttribute("height").replace("pt", "")) / 2;
 		Assert.assertEquals("The footnote stands in the middle of its column", panelMiddle, footnoteMiddle, CAPTION_SIZE);
+	}
+
+	@Test
+	public void testSmallTabularFormatCarriesNoFootnote() throws Exception {
+		String svg = renderToString(TABULAR_SMALL_TEMPLATE, usSmallTabularPanel());
+
+		Assert.assertFalse("A small package drops the daily value footnote", svg.contains("general nutrition advice"));
+		Assert.assertFalse("and no asterisk is left calling it", svg.contains("*"));
+		Assert.assertEquals("Each column heads its percentages with % DV", "% DV",
+				findText(parse(svg), "% DV").getTextContent());
+	}
+
+	@Test
+	public void testSmallTabularFormatAbbreviatesTheNutrientsTheRegulationFigures() throws Exception {
+		Document panel = parse(renderToString(TABULAR_SMALL_TEMPLATE, usSmallTabularPanel()));
+
+		Assert.assertEquals("Sat. Fat 1g", findText(panel, "Sat. Fat").getTextContent());
+		Assert.assertEquals("Total Carb. 37g", findText(panel, "Total Carb.").getTextContent());
+		Assert.assertEquals("The amount stays inside the sentence that embeds it", "Incl. 10g Added Sugars",
+				findText(panel, "Incl.").getTextContent());
+		Assert.assertEquals("A nutrient the figure spells out keeps its full name", "Cholesterol 0mg", findText(panel, "Cholest").getTextContent());
+	}
+
+	@Test
+	public void testSmallTabularVitaminsStateTheirPercentageOnOneLine() throws Exception {
+		Document panel = parse(renderToString(TABULAR_SMALL_TEMPLATE, usSmallTabularPanel()));
+
+		String vitamins = findText(panel, "Vitamin").getTextContent().replace(NBSP, " ");
+		Assert.assertEquals("Vitamin D 10% \u2022 Calcium 20% \u2022 Iron 45% \u2022 Potassium 6%", vitamins);
+	}
+
+	@Test
+	public void testSmallTabularColumnsEndOnTheLineTheCaloriesEnd() throws Exception {
+		Document panel = parse(renderToString(TABULAR_SMALL_TEMPLATE, usSmallTabularPanel()));
+
+		Assert.assertEquals("The vitamins close the columns on the line per serving closes the left band", y(findText(panel, "per serving")),
+				y(findText(panel, "Vitamin")), 1d);
+		Assert.assertEquals("The value of the calories stands on the baseline of per serving", y(findText(panel, "per serving")),
+				y(findText(panel, "230")), TOLERANCE);
+	}
+
+	@Test
+	public void testSmallTabularFormatKeepsTheMinimumTypeSizes() throws Exception {
+		Document panel = parse(renderToString(TABULAR_SMALL_TEMPLATE, withCalories(usSmallTabularPanel(), "1000")));
+
+		Assert.assertTrue("The value of the calories never goes under 14 point, however long",
+				fontSize(findText(panel, "1000")) >= SMALL_TABULAR_CALORIES_MIN_SIZE);
+		Assert.assertEquals(CAPTION_SIZE, fontSize(findText(panel, "Amount/serving")), TOLERANCE);
+		Assert.assertEquals(NUTRIENT_SIZE, fontSize(findText(panel, "Sat. Fat")), TOLERANCE);
+		Assert.assertEquals(NUTRIENT_SIZE, fontSize(findText(panel, "Vitamin")), TOLERANCE);
+	}
+
+	@Test
+	public void testSmallTabularRulesAreBrokenBetweenTheTwoColumns() throws Exception {
+		Element svg = parse(renderToString(TABULAR_SMALL_TEMPLATE, usSmallTabularPanel())).getDocumentElement();
+		double columnWidth = (Double.parseDouble(svg.getAttribute("width").replace("pt", "")) - 84d) / 2;
+
+		for (Element rect : elements(svg.getOwnerDocument(), "rect")) {
+			boolean isFrame = Double.parseDouble(rect.getAttribute("x")) == 0d;
+			Assert.assertTrue("No rule runs from one column into the other", isFrame || (width(rect) <= columnWidth));
+		}
 	}
 
 	@Test
@@ -1298,6 +1366,25 @@ public class NutritionFactsTemplateTest {
 		NutritionFactsData standard = panelData();
 		return new NutritionFactsData("linear", "US", standard.serving(), standard.calories(), nutrients, standard.micronutrients(), List.of(),
 				FOOTNOTE, "", labels, NutritionFactsTranslation.none());
+	}
+
+	/** A US panel worded as the tabular display for small packages needs it, abbreviations included. */
+	private NutritionFactsData usSmallTabularPanel() {
+		List<NutritionFactsLine> nutrients = List.of(line("FAT", "Total Fat", "8g", "10%", 1, true),
+				line("FASAT", "Saturated Fat", "Sat. Fat", "1g", "5%", 2, false), line("FATRN", "Trans Fat", "0g", null, 2, false),
+				line("CHOL-", "Cholesterol", "Cholest.", "0mg", "0%", 1, true), line("NA", "Sodium", "160mg", "7%", 1, true),
+				line("CHO-", "Total Carbohydrate", "Total Carb.", "37g", "13%", 1, true),
+				line("FIBTG", "Dietary Fiber", "Fiber", "4g", "14%", 2, false), line("SUGAR", "Total Sugars", "12g", null, 2, false),
+				new NutritionFactsLine("SUGAD", "Includes 10g Added Sugars", "Incl. 10g Added Sugars", "Includes Added Sugars", "Incl. Added Sugars",
+						"10g", null, "20%", null, 3, false, true, true, false, false),
+				line("PRO-", "Protein", "3g", null, 1, true));
+		NutritionFactsData standard = panelData();
+		return new NutritionFactsData("tabularSmall", "US", standard.serving(), standard.calories(), nutrients, standard.micronutrients(),
+				List.of(), FOOTNOTE, "", panelLabels(), NutritionFactsTranslation.none());
+	}
+
+	private double fontSize(Element text) {
+		return Double.parseDouble(text.getAttribute("font-size"));
 	}
 
 	private Map<String, String> panelLabels() {
