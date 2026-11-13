@@ -214,7 +214,7 @@
         * @param project {object} project record
         * @return {Number} days late, 0 when the project is on time or when the delay is unknown
         */
-       getOverdueDays : function PL_getOverdueDays(project) {
+       getOverdueDays : function ProjectCommons_getOverdueDays(project) {
           var overdue = (project && project.itemData) ? project.itemData["prop_pjt_projectOverdue"] : null;
           return (overdue && overdue.value != null && !isNaN(overdue.value)) ? Number(overdue.value) : 0;
        },
@@ -223,7 +223,7 @@
         * @param days {Number} days late
         * @return {String} ok, warn or alert
         */
-       getOverdueLevel : function PL_getOverdueLevel(days) {
+       getOverdueLevel : function ProjectCommons_getOverdueLevel(days) {
           if (days <= 0) {
              return OVERDUE_LEVEL_OK;
           }
@@ -236,7 +236,7 @@
         * @param project {object} project record
         * @return {String} html, empty when the project has no delay information
         */
-       getOverduePill : function PL_getOverduePill(project) {
+       getOverduePill : function ProjectCommons_getOverduePill(project) {
           var overdue = (project && project.itemData) ? project.itemData["prop_pjt_projectOverdue"] : null;
           if (!overdue || overdue.value == null) {
              return "";
@@ -251,7 +251,7 @@
         * @param task {object} task record
         * @return {Number} days spent beyond the planned duration, 0 when the task is on time
         */
-       getTaskOverdueDays : function PL_getTaskOverdueDays(task) {
+       getTaskOverdueDays : function ProjectCommons_getTaskOverdueDays(task) {
           var real = task.itemData["prop_pjt_tlRealDuration"], planned = task.itemData["prop_pjt_tlDuration"];
           if (real && real.value != null && planned && planned.value != null && real.value > planned.value) {
              return real.value - planned.value;
@@ -265,7 +265,7 @@
         * @param percent {Number} completion percentage
         * @return {String} html
         */
-       getProgressBar : function PL_getProgressBar(percent) {
+       getProgressBar : function ProjectCommons_getProgressBar(percent) {
           var value = Math.round(Number(percent));
           if (isNaN(value)) {
              value = 0;
@@ -282,7 +282,7 @@
         * @param record {object} project record
         * @return {String} html, empty when the project has no priority
         */
-       getPriorityLabel : function PL_getPriorityLabel(record) {
+       getPriorityLabel : function ProjectCommons_getPriorityLabel(record) {
           var priority = record.itemData["prop_pjt_projectPriority"];
           var priorityKey = priority ? PRIORITY_KEYS[priority.value + ""] : null;
           if (!priorityKey) {
@@ -583,11 +583,7 @@
 
        getPriorityImg: function PL_getPriorityImg(record, large) {
            if (record.itemData["prop_pjt_projectPriority"]) {
-               var priority = record.itemData["prop_pjt_projectPriority"].value, priorityMap = {
-                   "1": "high",
-                   "2": "medium",
-                   "3": "low"
-               }, priorityKey = priorityMap[priority + ""];
+               var priority = record.itemData["prop_pjt_projectPriority"].value, priorityKey = PRIORITY_KEYS[priority + ""];
                if (priorityKey) {
                    return '<img class="priority" src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/priority-' + priorityKey + '-16.png" title="' + this
                        .msg("label.priority", this.msg("priority." + priorityKey)) + '"/>';

@@ -18,26 +18,8 @@
  ******************************************************************************/
 (function() {
 
-   var EXCEL_MODE_ACTION = "excel-mode", EXCEL_MODE_STORAGE_KEY = "fr.becpg.entityDataGrid.excelMode";
-
-   /**
-    * The Excel mode is plain interface state: it stays in the browser, where the grids read it.
-    */
-   var readExcelMode = function() {
-      try {
-         return window.localStorage.getItem(EXCEL_MODE_STORAGE_KEY) === "true";
-      } catch (e) {
-         return false;
-      }
-   };
-
-   var writeExcelMode = function(enabled) {
-      try {
-         window.localStorage.setItem(EXCEL_MODE_STORAGE_KEY, enabled ? "true" : "false");
-      } catch (e) {
-         Alfresco.logger.warn("Excel mode cannot be stored in this browser");
-      }
-   };
+   var EXCEL_MODE_ACTION = "excel-mode", EXCEL_MODE_MSG = "button.excel-mode.description", EXCEL_MODE_EVENT = "excelModeChanged",
+      VIEW_LIST_PREFIX = "View-";
 
    var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event;
 
@@ -54,6 +36,8 @@
    var FullScreenLayout = {
 
       contentMarginLeft : null,
+
+      contentIsColumn : false,
 
       listensToBrowser : false,
 
@@ -75,6 +59,7 @@
       enter : function() {
          var content = Dom.get(CONTENT_ELEMENT);
          FullScreenLayout.contentMarginLeft = content ? content.style.marginLeft : null;
+         FullScreenLayout.contentIsColumn = Dom.hasClass(CONTENT_ELEMENT, CONTENT_COLUMN_CLASS);
          Dom.addClass(PAGE_CHROME_ELEMENTS, HIDDEN_CLASS);
          Dom.addClass(PAGE_ELEMENT, FULL_SCREEN_CLASS);
          Dom.removeClass(CONTENT_ELEMENT, CONTENT_COLUMN_CLASS);
@@ -85,7 +70,9 @@
       exit : function() {
          Dom.removeClass(PAGE_CHROME_ELEMENTS, HIDDEN_CLASS);
          Dom.removeClass(PAGE_ELEMENT, FULL_SCREEN_CLASS);
-         Dom.addClass(CONTENT_ELEMENT, CONTENT_COLUMN_CLASS);
+         if (FullScreenLayout.contentIsColumn) {
+            Dom.addClass(CONTENT_ELEMENT, CONTENT_COLUMN_CLASS);
+         }
          Dom.setStyle(CONTENT_ELEMENT, "margin-left", FullScreenLayout.contentMarginLeft || "");
          YAHOO.Bubbling.fire("refreshFloatingHeader");
       },
@@ -160,22 +147,22 @@
                      actionName : EXCEL_MODE_ACTION,
                      right : true,
                      evaluate : function(asset, entity) {
-                        return asset.name !== null && asset.name.indexOf("View-") !== 0;
+                        return asset.name != null && asset.name.indexOf(VIEW_LIST_PREFIX) !== 0;
                      },
                      createWidget : function(containerDiv, instance) {
                         var divEl = document.createElement("div");
                         containerDiv.appendChild(divEl);
-                        YAHOO.util.Dom.addClass(divEl, EXCEL_MODE_ACTION);
+                        Dom.addClass(divEl, EXCEL_MODE_ACTION);
 
                         var widget = new YAHOO.widget.Button({
                            type : "checkbox",
-                           title : instance.msg("button.excel-mode.description"),
+                           title : instance.msg(EXCEL_MODE_MSG),
                            container : divEl,
-                           checked : readExcelMode()
+                           checked : beCPG.util.isExcelModeStored()
                         });
                         widget.on("checkedChange", function(event) {
-                           writeExcelMode(event.newValue);
-                           YAHOO.Bubbling.fire("excelModeChanged");
+                           beCPG.util.storeExcelMode(event.newValue);
+                           YAHOO.Bubbling.fire(EXCEL_MODE_EVENT);
                         });
                         return widget;
                      }

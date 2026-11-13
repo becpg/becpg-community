@@ -1127,3 +1127,84 @@ div.dt-tooltip span.dt-tooltip-content::after {
    padding: 0 3px;
    text-decoration: none;
 }
+
+.yui-dt-editor-autocomplete .ac-cell-field.ac-cell-loading::after
+{
+   content: "";
+   position: absolute;
+   top: 50%;
+   right: 6px;
+   width: 12px;
+   height: 12px;
+   margin-top: -8px;
+   border: 2px solid #c5d6e2;
+   border-top-color: #1f7a4d;
+   border-radius: 50%;
+   animation: ac-cell-spin 0.7s linear infinite;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field.ac-cell-loading input.yui-ac-input
+{
+   padding-right: 26px;
+}
+
+@keyframes ac-cell-spin
+{
+   to { transform: rotate(360deg); }
+}
+
+/* Excel mode, list of values: the editor is the cell itself, its values drop right under it */
+.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-field input.yui-ac-input
+{
+   cursor: pointer;
+}
+
+.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-field::before
+{
+   content: "";
+   position: absolute;
+   top: 50%;
+   right: 8px;
+   margin-top: -2px;
+   border: 4px solid transparent;
+   border-top-color: #6b6b6b;
+   pointer-events: none;
+}
+
+.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-field.ac-cell-loading::before
+{
+   display: none;
+}
+
+.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-results .yui-ac-content
+{
+   min-width: 0;
+}
+
+/* Excel mode: the grid scrolls between its header and the total row, which stays at the bottom */
+.datagrid .excel-mode .yui-dt-data tr.datagrid-total-row td
+{
+   position: -webkit-sticky; /* for Safari */
+   position: sticky;
+   bottom: 0;
+   z-index: 1;
+   background-color: #f7f7f7;
+   box-shadow: inset 0 1px 0 #d0d0d0;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-total-row td.sticky
+{
+   z-index: 2;
+}
+
+/* Excel mode: blank rows under the list, the first value typed in one of them creates the item */
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td .yui-dt-liner
+{
+   min-height: 1.5em;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row.datagrid-blank-row-saving td
+{
+   background-color: #f3f8f5;
+   cursor: progress;
+}

@@ -710,13 +710,26 @@
          if (html.length === 0) {
             this.showMessage(this.msg("empty.product.title"), this.msg("empty.product.description"));
          } else {
-            Dom.get(this.id + "-cards").innerHTML = html;
+            this.replaceCards(html);
             this.watchVisuals();
          }
       },
 
       showMessage : function ProductVisualCatalog_showMessage(title, description) {
-         Dom.get(this.id + "-cards").innerHTML = '<div class="pvc-empty"><h3>' + $html(title) + '</h3><span>' + $html(description) + '</span></div>';
+         this.replaceCards('<div class="pvc-empty"><h3>' + $html(title) + '</h3><span>' + $html(description) + '</span></div>');
+      },
+
+      /**
+       * The listeners watching the visuals of the cards being replaced are released first:
+       * YUI would otherwise keep them, and the images they hold, for as long as the page lives.
+       *
+       * @method replaceCards
+       */
+      replaceCards : function ProductVisualCatalog_replaceCards(html) {
+         var cards = Dom.get(this.id + "-cards");
+
+         Event.purgeElement(cards, true);
+         cards.innerHTML = html;
       },
 
       /**

@@ -2802,7 +2802,7 @@ if (beCPG.module.EntityDataGridRenderers) {
     });
 
     YAHOO.Bubbling.on("dirtyDataTable", function(event, args) {
-        if (args && args.length > 1) {
+        if (args && args.length > 1 && args[1].column) {
             var field = args[1].column.field;
             if (field == "prop_bcpg_contactListEmail") {
                 YAHOO.Bubbling.fire("refreshDataGrids", { updateOnly: true });

@@ -1344,7 +1344,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 		this.drawDependency = function(x1, y1, x2, y2) {
 
 			var isThemeBecpg = Dom.hasClass("Share", "yui-skin-becpg") || Dom.hasClass("Share", "yui-skin-magoani")
-				|| Dom.hasClass("Share", "yui-skin-braise-claire") || Dom.hasClass("Share", "yui-skin-braise-claire-cosmetic");
+				|| Dom.hasClass("Share", "yui-skin-ember-light");
 			var spacerSize = isThemeBecpg ? 16 : 12;
 
 			if (x1 + spacerSize < x2) {

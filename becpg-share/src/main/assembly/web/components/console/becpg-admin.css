@@ -186,49 +186,108 @@ a.no-license-user {
     background-color: #ffebee;
 }
 
-.gauge-wrapper {
-	position: relative;
-	margin: auto;
+.becpg-admin-console .kpi-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-bottom: 16px;
 }
 
-.gauge-meter {
-	width: 100%;
+.becpg-admin-console .kpi {
+	flex: 1 1 0;
+	min-width: 96px;
+	padding: 12px 8px;
+	border: 1px solid #e0e0e0;
+	border-radius: 5px;
+	text-align: center;
+}
+
+.becpg-admin-console .kpi-ring-figure {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 84px;
+	height: 84px;
+	margin: 0 auto 8px;
+	border-radius: 50%;
+	background: radial-gradient(closest-side, #fff 78%, transparent 80%), conic-gradient(var(--kpi-color, #2e9e6b) calc(var(--kpi-value, 0) * 1%), #e6ecec 0);
+	font-size: 17px;
+	font-weight: bold;
+}
+
+.becpg-admin-console .kpi-warning {
+	--kpi-color: #e08a00;
+}
+
+.becpg-admin-console .kpi-critical {
+	--kpi-color: #d92d20;
+}
+
+.becpg-admin-console .kpi-figure {
+	height: 84px;
+	margin-bottom: 8px;
+	font-size: 40px;
+	font-weight: bold;
+	line-height: 84px;
+}
+
+.becpg-admin-console .kpi-label {
+	font-weight: bold;
+}
+
+.becpg-admin-console .kpi-detail {
+	padding-top: 2px;
+	color: #6b7b7e;
+	font-size: 11px;
+}
+
+.becpg-admin-console .licences {
+	margin-bottom: 14px;
+}
+
+.becpg-admin-console .licences-title {
+	padding-bottom: 6px;
+	font-weight: bold;
+}
+
+.becpg-admin-console .licence {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 4px 0;
+}
+
+.becpg-admin-console .licence-label {
+	flex: 1 1 auto;
+}
+
+.becpg-admin-console .licence-bar {
+	flex: 0 0 120px;
+	height: 6px;
+	border-radius: 3px;
+	background: #e6ecec;
+	overflow: hidden;
+}
+
+.becpg-admin-console .licence-bar > span {
+	display: block;
 	height: 100%;
-	transform: rotateX(180deg);
+	border-radius: 3px;
+	background: #2e9e6b;
 }
 
-.circle {
-	fill: none;
+.becpg-admin-console .licence-count {
+	flex: 0 0 56px;
+	font-weight: bold;
+	text-align: right;
 }
 
-.outline {
-	stroke: #F1F1F1;
-	stroke-width: 10;
+.becpg-admin-console .licence-exceeded .licence-bar > span {
+	background: #d92d20;
 }
 
-.range {
-	stroke-width: 10;
-}
-
-.gauge-meter_needle {
-	height: 28%;
-	left: 0;
-	margin: auto;
-	position: absolute;
-	right: 0;
-	top: 22%;
-	transform-origin: bottom center;
-	transform: rotate(270deg);
-}
-
-#gauge-percentage {
-	border-radius: 2px;
-	position: absolute;
-	font-family: 'courier new';
-	font-size: 20pt;
-	padding: 1px 2px 0px 2px;
-	right: 25%;
-	top: 55%;
+.becpg-admin-console .licence-exceeded .licence-count {
+	color: #c62828;
 }
 
 /* Batch Management Panel */

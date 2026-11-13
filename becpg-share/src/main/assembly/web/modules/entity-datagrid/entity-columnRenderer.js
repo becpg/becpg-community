@@ -37,9 +37,108 @@
 	var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event;
 
 	var AUTOCOMPLETE_TEMPLATE_PATTERN = /autocomplete(-association)?\.ftl$/, DEFAULT_ASSOCIATION_DS = "becpg/autocomplete/targetassoc/associations/",
-		FORM_PROCESSOR_SUFFIX = "/formprocessor", VALUE_SEPARATOR = ",", MIN_EDITOR_WIDTH = 240;
+		VALUE_SEPARATOR = ",", MIN_EDITOR_WIDTH = 240, MIN_LIST_EDITOR_WIDTH = 120;
 
-	var KEY_TAB = 9, KEY_ENTER = 13, LINE_BREAK = "\n", SINGLE_CELL_SELECTION = "singlecell", TEXTAREA_HINT_MSG = "inline-edit.textarea.hint";
+	var AUTOCOMPLETE_EDITOR_TYPE = "autocomplete", AUTOCOMPLETE_EDITOR_ID_PREFIX = "yui-autocompleteceditor",
+		AUTOCOMPLETE_EDITOR_CLASS = "yui-dt-editor-autocomplete", BASKET_CLASS = "ac-cell-basket", FIELD_CLASS = "yui-ac ac-cell-field",
+		INPUT_CLASS = "yui-ac-input", RESULTS_CLASS = "ac-cell-results", CHIP_CLASS = "ac-cell-chip", CHIP_REMOVE_CLASS = "ac-cell-chip-remove",
+		CHIP_INDEX_ATTRIBUTE = "data-index";
+
+	/**
+	 * Names shared with the grid, which saves the cells of its blank rows through the same form service
+	 */
+	var GridConstants = {
+		NODE_REF_FIELD: "nodeRef",
+		ASSOCIATION_TYPE: "association",
+		ADDED_SUFFIX: "_added",
+		NODE_FORM_URL: "api/node/{uri}/formprocessor",
+		SAVE_FAILURE_MSG: "message.details.failure"
+	};
+
+	var KEY_TAB = 9, KEY_ENTER = 13, KEY_UP = 38, KEY_DOWN = 40, LINE_BREAK = "\n", SINGLE_CELL_SELECTION = "singlecell",
+		TEXTAREA_HINT_MSG = "inline-edit.textarea.hint";
+
+	/**
+	 * Query asking an autocomplete for every value, as the toggle of the form autocomplete does
+	 */
+	var ALL_VALUES_QUERY = "*";
+
+	var SUGGESTION_FIELDS = ["value", "name", "cssClass", "metadatas"], LOADING_CLASS = "ac-cell-loading", LIST_EDITOR_CLASS = "ac-cell-list";
+
+	/**
+	 * A list of values opens once the cell editor holds the focus: opened any sooner, the
+	 * focus the DataTable moves around while showing the editor closes it again.
+	 */
+	var LIST_OPEN_DELAY = 50;
+
+	var ASSOCIATION_TYPE = GridConstants.ASSOCIATION_TYPE, ADDED_SUFFIX = GridConstants.ADDED_SUFFIX, REMOVED_SUFFIX = "_removed",
+		NODE_REF_FIELD = GridConstants.NODE_REF_FIELD, DATE_PATTERN = "yyyy-mm-dd";
+
+	/**
+	 * Hides a cell editor at the end of an edit and gives the keyboard focus back to the grid.
+	 */
+	var hideCellEditor = function() {
+		this.getContainerEl().style.display = "none";
+		if (this._elIFrame) {
+			this._elIFrame.style.display = "none";
+		}
+		this.isActive = false;
+		this.getDataTable()._oCellEditor = null;
+		this.getDataTable().focus();
+	};
+
+	var labelCellEditorButtons = function(editor, scope) {
+		editor.LABEL_CANCEL = scope.msg("button.cancel");
+		editor.LABEL_SAVE = scope.msg("button.save");
+	};
+
+	/**
+	 * Tells whether a grid runs in Excel mode. The renderers also serve components that have no such mode.
+	 */
+	var isExcelMode = function(scope) {
+		return typeof scope.isExcelMode === "function" && scope.isExcelMode();
+	};
+
+	/**
+	 * Tells whether a record is one of the blank rows of the Excel mode, which has no node yet.
+	 */
+	var isBlankRow = function(scope, record) {
+		return typeof scope.isBlankRow === "function" && scope.isBlankRow(record);
+	};
+
+	/**
+	 * Keeps the values of a list whose label holds the typed text, all of them when nothing is typed.
+	 */
+	var filterListOptions = function(listOptions, query) {
+		var text = YAHOO.lang.trim(query).toLowerCase(), matches = [];
+		for (var i = 0; i < listOptions.length; i++) {
+			if (text === "" || text === ALL_VALUES_QUERY || String(listOptions[i].name).toLowerCase().indexOf(text) > -1) {
+				matches.push(listOptions[i]);
+			}
+		}
+		return matches;
+	};
+
+	var findListLabel = function(listOptions, value) {
+		for (var i = 0; i < listOptions.length; i++) {
+			if (String(listOptions[i].value) === String(value)) {
+				return listOptions[i].name;
+			}
+		}
+		return value;
+	};
+
+	/**
+	 * Turns the options of a drop-down editor into the suggestions of the in-cell list editor.
+	 */
+	var toListOptions = function(dropdownOptions) {
+		var listOptions = [];
+		for (var i = 0; i < dropdownOptions.length; i++) {
+			var option = dropdownOptions[i];
+			listOptions.push(YAHOO.lang.isObject(option) ? { value: option.value, name: option.label } : { value: option, name: option });
+		}
+		return listOptions;
+	};
 
 	/**
 	 * Keyboard and concurrency rules shared by every cell editor of the grid: Enter saves,
@@ -95,7 +194,8 @@
 		 * Ends the edit before moving to another cell: a typed value is saved, the other
 		 * editors already save on change and are only closed.
 		 *
-		 * @return {boolean} false when the value is invalid and the editor stays open
+		 * @return {boolean} false when the edit does not go on in the grid: the value is invalid and
+		 *         the editor stays open, or the create dialog takes over
 		 */
 		leave: function CellEditorSupport_leave(editor) {
 			if (editor.textbox || editor.textarea) {
@@ -130,8 +230,12 @@
 			return null;
 		},
 
+		/**
+		 * The cell is looked up from the record: the row of the editor may have been redrawn since it opened.
+		 */
 		editSibling: function CellEditorSupport_editSibling(editor, backwards) {
-			var dataTable = editor.getDataTable(), elCell = CellEditorSupport.findEditableSibling(dataTable, editor.getTdEl(), backwards);
+			var dataTable = editor.getDataTable(), elTd = dataTable.getTdEl({ record: editor.getRecord(), column: editor.getColumn() }) || editor.getTdEl(),
+				elCell = CellEditorSupport.findEditableSibling(dataTable, elTd, backwards);
 			if (elCell) {
 				if (dataTable.get("selectionMode") === SINGLE_CELL_SELECTION) {
 					dataTable.unselectAllCells();
@@ -147,19 +251,25 @@
 	 * association or a list of values. A single value is saved as soon as it is picked; several
 	 * values are gathered as removable chips and saved with Enter, Tab or a click outside the editor.
 	 *
-	 * @param oConfigs {Object} dsUrl (autocomplete URL), multiple (several values allowed)
+	 * The suggestions come from an autocomplete URL or, for a list constraint, from the allowed
+	 * values: the editor then opens its list straight away, as a drop-down would.
+	 *
+	 * @param oConfigs {Object} dsUrl (autocomplete URL) or listOptions (allowed values, as value and name),
+	 *           multiple (several values allowed)
 	 * @constructor
 	 */
 	beCPG.widget = beCPG.widget || {};
 	beCPG.widget.AutoCompleteCellEditor = function(oConfigs) {
 		oConfigs = oConfigs || {};
-		this._sId = this._sId || Dom.generateId(null, "yui-autocompleteceditor");
-		beCPG.widget.AutoCompleteCellEditor.superclass.constructor.call(this, "autocomplete", oConfigs);
+		this._sId = this._sId || Dom.generateId(null, AUTOCOMPLETE_EDITOR_ID_PREFIX);
+		beCPG.widget.AutoCompleteCellEditor.superclass.constructor.call(this, AUTOCOMPLETE_EDITOR_TYPE, oConfigs);
 	};
 
 	YAHOO.lang.extend(beCPG.widget.AutoCompleteCellEditor, YAHOO.widget.BaseCellEditor, {
 
 		dsUrl: null,
+
+		listOptions: null,
 
 		multiple: false,
 
@@ -167,40 +277,64 @@
 
 		renderForm: function AutoCompleteCellEditor_renderForm() {
 			var container = this.getContainerEl();
-			Dom.addClass(container, "yui-dt-editor-autocomplete");
+			Dom.addClass(container, AUTOCOMPLETE_EDITOR_CLASS);
 
 			this.basket = container.appendChild(document.createElement("div"));
-			this.basket.className = "ac-cell-basket";
+			this.basket.className = BASKET_CLASS;
 
-			var wrapper = container.appendChild(document.createElement("div"));
-			wrapper.className = "yui-ac ac-cell-field";
-			this.textbox = wrapper.appendChild(document.createElement("input"));
+			if (this.listOptions != null) {
+				Dom.addClass(container, LIST_EDITOR_CLASS);
+			}
+
+			this.fieldEl = container.appendChild(document.createElement("div"));
+			this.fieldEl.className = FIELD_CLASS;
+			this.textbox = this.fieldEl.appendChild(document.createElement("input"));
 			this.textbox.type = "text";
-			this.textbox.className = "yui-ac-input";
-			this.results = wrapper.appendChild(document.createElement("div"));
-			this.results.className = "ac-cell-results";
+			this.textbox.className = INPUT_CLASS;
+			this.results = this.fieldEl.appendChild(document.createElement("div"));
+			this.results.className = RESULTS_CLASS;
 
 			this.autoComplete = this._createAutoComplete();
 			Event.on(this.basket, "click", this._onBasketClick, this, true);
 			Event.on(this.textbox, "keypress", this._onKeyPress, this, true);
+			Event.on(this.textbox, "keydown", this._onKeyDown, this, true);
+			Event.on(this.textbox, "keyup", this._onKeyUp, this, true);
 
 			if (this.disableBtns) {
 				this.handleDisabledBtns();
 			}
 		},
 
-		_createAutoComplete: function AutoCompleteCellEditor__createAutoComplete() {
-			var me = this, dataSource = new YAHOO.util.XHRDataSource(this.dsUrl), separator = this.dsUrl.indexOf("?") > 0 ? "&" : "?";
+		_createRemoteDataSource: function AutoCompleteCellEditor__createRemoteDataSource() {
+			var dataSource = new YAHOO.util.XHRDataSource(this.dsUrl);
 			dataSource.responseType = YAHOO.util.XHRDataSource.TYPE_JSON;
-			dataSource.responseSchema = { resultsList: "result", fields: ["value", "name", "cssClass", "metadatas"] };
+			dataSource.responseSchema = { resultsList: "result", fields: SUGGESTION_FIELDS };
+			return dataSource;
+		},
+
+		_createListDataSource: function AutoCompleteCellEditor__createListDataSource() {
+			var listOptions = this.listOptions, dataSource = new YAHOO.util.FunctionDataSource(function(sQuery) {
+				return filterListOptions(listOptions, decodeURIComponent(sQuery));
+			});
+			dataSource.responseType = YAHOO.util.DataSource.TYPE_JSARRAY;
+			dataSource.responseSchema = { fields: SUGGESTION_FIELDS };
+			return dataSource;
+		},
+
+		_createAutoComplete: function AutoCompleteCellEditor__createAutoComplete() {
+			var me = this, isList = this.listOptions != null, separator = (isList || this.dsUrl.indexOf("?") > 0) ? "&" : "?",
+				dataSource = isList ? this._createListDataSource() : this._createRemoteDataSource();
 
 			var autoComplete = new YAHOO.widget.AutoComplete(this.textbox, this.results, dataSource);
-			autoComplete.queryDelay = 0.3;
+			autoComplete.queryDelay = isList ? 0 : 0.3;
 			autoComplete.minQueryLength = 0;
-			autoComplete.maxResultsDisplayed = 15;
+			autoComplete.maxResultsDisplayed = isList ? Math.max(this.listOptions.length, 1) : 15;
 			autoComplete.forceSelection = false;
+			autoComplete.applyLocalFilter = false;
+			// A list opens by itself: Enter must not pick its first value before the user moved in it
+			autoComplete.autoHighlight = !isList;
 			autoComplete.generateRequest = function(sQuery) {
-				return separator + "q=" + sQuery + "&page=1";
+				return isList ? sQuery : separator + "q=" + sQuery + "&page=1";
 			};
 			autoComplete.formatResult = function(oResultData) {
 				return "<span class=\"" + $html(oResultData[2] || "") + "\">" + $html(oResultData[1]) + "</span>";
@@ -208,7 +342,58 @@
 			autoComplete.itemSelectEvent.subscribe(function(sType, aArgs) {
 				me.pick({ value: aArgs[2][0], displayValue: aArgs[2][1] });
 			});
+			this._showLoadingOf(autoComplete);
 			return autoComplete;
+		},
+
+		/**
+		 * Shows a loading indicator in the field for as long as suggestions are being fetched.
+		 */
+		_showLoadingOf: function AutoCompleteCellEditor__showLoadingOf(autoComplete) {
+			var fieldEl = this.fieldEl, stopLoading = function() {
+				Dom.removeClass(fieldEl, LOADING_CLASS);
+			};
+			autoComplete.dataRequestEvent.subscribe(function() {
+				Dom.addClass(fieldEl, LOADING_CLASS);
+			});
+			autoComplete.dataReturnEvent.subscribe(stopLoading);
+			autoComplete.dataErrorEvent.subscribe(stopLoading);
+		},
+
+		/**
+		 * Tells whether the text was typed by the user, as opposed to the label of the current value.
+		 */
+		_isTextTyped: function AutoCompleteCellEditor__isTextTyped() {
+			var text = YAHOO.lang.trim(this.textbox.value);
+			if (text === "") {
+				return false;
+			}
+			return this.multiple || this.selection.length === 0 || text !== this.selection[0].displayValue;
+		},
+
+		/**
+		 * Opens the suggestions without typing: the ones matching the typed text, every value otherwise.
+		 */
+		openSuggestions: function AutoCompleteCellEditor_openSuggestions() {
+			this.textBeforeSuggestions = this.textbox.value;
+			this.autoComplete.sendQuery(this._isTextTyped() ? this.textbox.value : ALL_VALUES_QUERY);
+		},
+
+		_onKeyDown: function AutoCompleteCellEditor__onKeyDown(event) {
+			if (event.keyCode === KEY_DOWN && !this.autoComplete.isContainerOpen()) {
+				Event.preventDefault(event);
+				this.openSuggestions();
+			}
+		},
+
+		/**
+		 * Moving up out of the suggestions makes the autocomplete write its query back in the
+		 * field: the query for every value is not a text the user typed.
+		 */
+		_onKeyUp: function AutoCompleteCellEditor__onKeyUp(event) {
+			if (event.keyCode === KEY_UP && this.textbox.value === ALL_VALUES_QUERY) {
+				this.textbox.value = this.textBeforeSuggestions || "";
+			}
 		},
 
 		/**
@@ -241,17 +426,17 @@
 		_renderBasket: function AutoCompleteCellEditor__renderBasket() {
 			var html = "";
 			for (var i = 0; this.multiple && i < this.selection.length; i++) {
-				html += "<span class=\"ac-cell-chip\">" + $html(this.selection[i].displayValue)
-					+ "<a href=\"#\" class=\"ac-cell-chip-remove\" data-index=\"" + i + "\">&#215;</a></span>";
+				html += "<span class=\"" + CHIP_CLASS + "\">" + $html(this.selection[i].displayValue)
+					+ "<a href=\"#\" class=\"" + CHIP_REMOVE_CLASS + "\" " + CHIP_INDEX_ATTRIBUTE + "=\"" + i + "\">&#215;</a></span>";
 			}
 			this.basket.innerHTML = html;
 		},
 
 		_onBasketClick: function AutoCompleteCellEditor__onBasketClick(event) {
 			var target = Event.getTarget(event);
-			if (Dom.hasClass(target, "ac-cell-chip-remove")) {
+			if (Dom.hasClass(target, CHIP_REMOVE_CLASS)) {
 				Event.stopEvent(event);
-				this.selection.splice(parseInt(target.getAttribute("data-index"), 10), 1);
+				this.selection.splice(parseInt(target.getAttribute(CHIP_INDEX_ATTRIBUTE), 10), 1);
 				this._renderBasket();
 			}
 		},
@@ -272,13 +457,15 @@
 		},
 
 		move: function AutoCompleteCellEditor_move() {
-			this.textbox.style.width = Math.max(this.getTdEl().offsetWidth, MIN_EDITOR_WIDTH) + "px";
+			this.textbox.style.width = Math.max(this.getTdEl().offsetWidth, this.listOptions != null ? MIN_LIST_EDITOR_WIDTH : MIN_EDITOR_WIDTH) + "px";
 			beCPG.widget.AutoCompleteCellEditor.superclass.move.call(this);
 		},
 
 		resetForm: function AutoCompleteCellEditor_resetForm() {
 			this.selection = (this.value || []).slice(0);
 			this.textbox.value = (!this.multiple && this.selection.length > 0) ? this.selection[0].displayValue : "";
+			this.textBeforeSuggestions = this.textbox.value;
+			Dom.removeClass(this.fieldEl, LOADING_CLASS);
 			this._renderBasket();
 		},
 
@@ -286,6 +473,15 @@
 			// Deferred like the DataTable own focus calls, which would otherwise take the focus back
 			this.getDataTable()._focusEl(this.textbox);
 			this.textbox.select();
+			if (this.listOptions != null) {
+				YAHOO.lang.later(LIST_OPEN_DELAY, this, this._openList, this.editSession);
+			}
+		},
+
+		_openList: function AutoCompleteCellEditor__openList(session) {
+			if (this.isActive && this.editSession === session && !this.autoComplete.isContainerOpen()) {
+				this.openSuggestions();
+			}
 		},
 
 		/**
@@ -301,6 +497,8 @@
 	});
 
 	YAHOO.lang.augmentObject(beCPG.widget.AutoCompleteCellEditor, YAHOO.widget.BaseCellEditor);
+
+	beCPG.module.EntityDataGridConstants = GridConstants;
 
 	/**
 	 * Entity DataGrid Renderers constructor.
@@ -652,14 +850,14 @@
 		 * @return {boolean} true when the cell editor is an autocomplete
 		 */
 		isAutoCompleteColumn: function EntityDataGridRenderers_isAutoCompleteColumn(scope, column) {
-			if (!YAHOO.widget.AutoComplete || typeof scope.isExcelMode !== "function" || !scope.isExcelMode()) {
+			if (!YAHOO.widget.AutoComplete || !isExcelMode(scope)) {
 				return false;
 			}
 			var control = column.control;
 			if (!control || !control.template || !AUTOCOMPLETE_TEMPLATE_PATTERN.test(control.template)) {
 				return false;
 			}
-			return column.type == "association" || (control.params != null && control.params.ds != null);
+			return column.type == ASSOCIATION_TYPE || (control.params != null && control.params.ds != null);
 		},
 
 		/**
@@ -682,23 +880,47 @@
 		},
 
 		/**
-		 * Creates the Excel mode editor of an association or of a list of values.
+		 * Creates the Excel mode editor of an association, of a list of values served by an
+		 * autocomplete, or of a list constraint whose allowed values are known.
 		 *
 		 * @method createAutoCompleteCellEditor
 		 * @param scope {beCPG.module.EntityDataGrid} the grid
 		 * @param column {Object} the column description
-		 * @param saveFieldUrl {string} URL saving one property
+		 * @param settings {Object} saveFieldUrl (URL saving one property), listOptions (allowed values of a
+		 *           list constraint, absent for an autocomplete)
 		 * @return {beCPG.widget.AutoCompleteCellEditor} the editor
 		 */
-		createAutoCompleteCellEditor: function EntityDataGridRenderers_createAutoCompleteCellEditor(scope, column, saveFieldUrl) {
-			var isAssociation = column.type == "association", params = column.control.params || {},
+		createAutoCompleteCellEditor: function EntityDataGridRenderers_createAutoCompleteCellEditor(scope, column, settings) {
+			var isAssociation = column.type == ASSOCIATION_TYPE, params = (column.control != null && column.control.params) || {},
+				listOptions = settings.listOptions || null, saveFieldUrl = settings.saveFieldUrl,
 				multiple = isAssociation ? (params.multipleSelectMode === "true" || column.endpointMany === true) : (column.repeating === true || params.multiple === "true");
 
 			var editor = new beCPG.widget.AutoCompleteCellEditor({
-				dsUrl: this.getAutoCompleteUrl(scope, column),
+				dsUrl: listOptions != null ? null : this.getAutoCompleteUrl(scope, column),
+				listOptions: listOptions,
 				multiple: multiple,
 				disableBtns: true
 			});
+
+			// The repository hands the values of a multiple list constraint as one comma separated text
+			var readListValue = function(value) {
+				var codes = YAHOO.lang.isArray(value) ? value : (multiple ? String(value).split(VALUE_SEPARATOR) : [value]), items = [];
+				for (var i = 0; i < codes.length; i++) {
+					items.push({ value: codes[i], displayValue: findListLabel(listOptions, codes[i]) });
+				}
+				return items;
+			};
+
+			var readSelection = function(oData) {
+				var entries = YAHOO.lang.isArray(oData) ? oData : [oData], values = [];
+				for (var i = 0; i < entries.length; i++) {
+					if (entries[i] && entries[i].value != null && entries[i].value !== "") {
+						values = values.concat(listOptions != null ? readListValue(entries[i].value)
+							: [{ value: entries[i].value, displayValue: entries[i].displayValue != null ? entries[i].displayValue : entries[i].value }]);
+					}
+				}
+				return values;
+			};
 
 			editor.attach = function(oDataTable, elCell) {
 				var elTd = oDataTable.getTdEl(elCell), oColumn = elTd ? oDataTable.getColumn(elTd) : null, oRecord = elTd ? oDataTable.getRecord(elTd) : null;
@@ -710,14 +932,7 @@
 				editor._oColumn = oColumn;
 				editor._oRecord = oRecord;
 
-				var oData = oRecord.getData("itemData")[oColumn.getField()], values = [];
-				oData = YAHOO.lang.isArray(oData) ? oData : [oData];
-				for (var i = 0; i < oData.length; i++) {
-					if (oData[i] && oData[i].value != null && oData[i].value !== "") {
-						values.push({ value: oData[i].value, displayValue: oData[i].displayValue != null ? oData[i].displayValue : oData[i].value });
-					}
-				}
-				editor.value = values;
+				editor.value = readSelection(oRecord.getData("itemData")[oColumn.getField()]);
 				CellEditorSupport.startSession(editor);
 				return true;
 			};
@@ -745,7 +960,7 @@
 					return this.isActive;
 				}
 
-				var oSelf = this, session = this.editSession, record = this.getRecord(), newValues = valuesOf(this.getInputValue()),
+				var oSelf = this, session = this.editSession, record = this.getRecord(), curCol = this.getColumn(), newValues = valuesOf(this.getInputValue()),
 					oldValues = valuesOf(this.value || []), added = without(newValues, oldValues), removed = without(oldValues, newValues);
 
 				if ((added.length === 0 && removed.length === 0) || (column.mandatory && newValues.length === 0)) {
@@ -753,15 +968,26 @@
 					return true;
 				}
 
+				if (isBlankRow(scope, record)) {
+					var formData = {};
+					formData[isAssociation ? column.formsName + ADDED_SUFFIX : column.formsName] = newValues.join(VALUE_SEPARATOR);
+					this._hide();
+					return scope.saveBlankRowCell(record, formData);
+				}
+
 				var request = { successCallback: { fn: onSaved, scope: scope }, failureCallback: { fn: onFailed, scope: scope } };
 				if (isAssociation) {
-					request.url = Alfresco.constants.PROXY_URI + "api/node/" + new Alfresco.util.NodeRef(record.getData("nodeRef")).uri + FORM_PROCESSOR_SUFFIX;
+					request.url = Alfresco.constants.PROXY_URI
+						+ YAHOO.lang.substitute(GridConstants.NODE_FORM_URL, { uri: new Alfresco.util.NodeRef(record.getData(NODE_REF_FIELD)).uri });
 					request.dataObj = {};
-					request.dataObj[column.formsName + "_added"] = added.join(VALUE_SEPARATOR);
-					request.dataObj[column.formsName + "_removed"] = removed.join(VALUE_SEPARATOR);
+					request.dataObj[column.formsName + ADDED_SUFFIX] = added.join(VALUE_SEPARATOR);
+					request.dataObj[column.formsName + REMOVED_SUFFIX] = removed.join(VALUE_SEPARATOR);
 				} else {
+					// A column showing a property of another node is saved on that node, as the other editors do
+					var nested = record.getData(curCol.getField()), isNested = nested != null && nested.itemNodeRef != null;
 					request.url = saveFieldUrl;
-					request.dataObj = { value: newValues.length > 0 ? newValues.join(VALUE_SEPARATOR) : null, field: column.formsName, isMultiple: multiple, nodeRef: record.getData("nodeRef") };
+					request.dataObj = { value: newValues.length > 0 ? newValues.join(VALUE_SEPARATOR) : null, field: isNested ? column.fieldRef : column.formsName,
+						isMultiple: multiple, nodeRef: isNested ? nested.itemNodeRef : record.getData(NODE_REF_FIELD) };
 				}
 
 				function onSaved() {
@@ -769,7 +995,7 @@
 					if (CellEditorSupport.isOnSession(oSelf, session)) {
 						oSelf._hide();
 					}
-					scope.reloadRecord(record);
+					scope.reloadRecord(record, curCol);
 				}
 
 				function onFailed() {
@@ -778,7 +1004,7 @@
 						oSelf.resetForm();
 						oSelf.savingSession = null;
 					}
-					Alfresco.util.PopupManager.displayMessage({ text: scope.msg("message.details.failure") });
+					Alfresco.util.PopupManager.displayMessage({ text: scope.msg(GridConstants.SAVE_FAILURE_MSG) });
 				}
 
 				this.savingSession = session;
@@ -788,18 +1014,8 @@
 				return true;
 			};
 
-			editor._hide = function() {
-				this.getContainerEl().style.display = "none";
-				if (this._elIFrame) {
-					this._elIFrame.style.display = "none";
-				}
-				this.isActive = false;
-				this.getDataTable()._oCellEditor = null;
-				this.getDataTable().focus();
-			};
-
-			editor.LABEL_CANCEL = scope.msg("button.cancel");
-			editor.LABEL_SAVE = scope.msg("button.save");
+			editor._hide = hideCellEditor;
+			labelCellEditorButtons(editor, scope);
 
 			return editor;
 		},
@@ -842,6 +1058,9 @@
 									dropdownOptions.push(val);
 								}
 							}
+							if (YAHOO.widget.AutoComplete && isExcelMode(scope)) {
+								return this.createAutoCompleteCellEditor(scope, column, { saveFieldUrl: saveFieldUrl, listOptions: toListOptions(dropdownOptions) });
+							}
 							if (column.repeating) {
 								editor = new YAHOO.widget.CheckboxCellEditor({
 									checkboxOptions: dropdownOptions,
@@ -860,7 +1079,7 @@
 			}
 
 			if (editor == null && this.isAutoCompleteColumn(scope, column)) {
-				return this.createAutoCompleteCellEditor(scope, column, saveFieldUrl);
+				return this.createAutoCompleteCellEditor(scope, column, { saveFieldUrl: saveFieldUrl });
 			}
 
 			var dataType = column.dataType;
@@ -1117,6 +1336,21 @@
 			};
 
 			/**
+			 * Hands the first value typed in a blank row of the Excel mode to the grid, which
+			 * creates the item with it. An empty value creates nothing.
+			 */
+			var saveInBlankRow = function(cellEditor, value) {
+				var formData = {}, record = cellEditor.getRecord();
+				if (value == null || value === "") {
+					cellEditor.cancel();
+					return true;
+				}
+				formData[column.formsName || cellEditor.getColumn().getField()] = value;
+				cellEditor._hide();
+				return scope.saveBlankRowCell(record, formData);
+			};
+
+			/**
 			 * Saves value of CellEditor and hides UI.
 			 * 
 			 * @method save
@@ -1244,6 +1478,14 @@
 					oSelf.unblock();
 				};
 
+				if (oSelf instanceof YAHOO.widget.DateCellEditor) {
+					validValue = Alfresco.util.formatDate(validValue, DATE_PATTERN);
+				}
+
+				if (isBlankRow(scope, record)) {
+					return saveInBlankRow(this, validValue);
+				}
+
 				this.savingSession = session;
 				this.block();
 
@@ -1254,15 +1496,6 @@
 				if (record.getData(field) != null && record.getData(field).itemNodeRef != null) {
 					nodeRef = record.getData(field).itemNodeRef;
 					field = column.fieldRef;
-				}
-
-				switch (dataType.toLowerCase()) {
-					case "datetime":
-					case "date":
-						validValue = Alfresco.util.formatDate(validValue, "yyyy-mm-dd");
-						break;
-					default:
-						break;
 				}
 
 				Alfresco.util.Ajax.jsonPost({
@@ -1304,20 +1537,8 @@
 			 * 
 			 * @method _hide
 			 */
-			editor._hide = function() {
-
-				this.getContainerEl().style.display = "none";
-				if (this._elIFrame) {
-					this._elIFrame.style.display = "none";
-				}
-				this.isActive = false;
-				this.getDataTable()._oCellEditor = null;
-
-				this.getDataTable().focus();
-			};
-
-			editor.LABEL_CANCEL = scope.msg("button.cancel");
-			editor.LABEL_SAVE = scope.msg("button.save");
+			editor._hide = hideCellEditor;
+			labelCellEditorButtons(editor, scope);
 
 			return editor;
 		},

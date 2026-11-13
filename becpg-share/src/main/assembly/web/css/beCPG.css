@@ -1582,3 +1582,14 @@ div.yui-dialog {
 .bcpg-edit-dialog .bdft .bcpg-required-caption {
 	display: none;
 }
+
+/* Application console: note of the icon set, on its own row under the select */
+.bcpg-icon-set-note-row {
+	margin-top: -8px;
+}
+
+.bcpg-icon-set-note {
+	float: left;
+	color: #6b7b7e;
+	font-size: 11px;
+}

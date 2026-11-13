@@ -5,6 +5,14 @@
 
 		var $html = Alfresco.util.encodeHTML;
 
+		/**
+		 * Renders a cell with a helper of the project components. These renderers are also loaded
+		 * by grids that do not carry those helpers (the product list), which show the plain value.
+		 */
+		var renderWithProjectHelper = function(scope, helperName, argument, data) {
+			return typeof scope[helperName] === "function" ? scope[helperName](argument) : $html(data.displayValue);
+		};
+
 		YAHOO.Bubbling.fire("registerDataGridRenderer", {
 		   propertyName : [ "pjt:projectEntity", "pjt:parentProjectRef" ],
 		   renderer : function(oRecord, data, label, scope, i, ii, elCell, oColumn) {
@@ -201,7 +209,7 @@
 		YAHOO.Bubbling.fire("registerDataGridRenderer", {
 		   propertyName : "pjt:projectPriority",
 		   renderer : function(oRecord, data, label, scope) {
-			   return scope.getPriorityLabel(oRecord.getData());
+			   return renderWithProjectHelper(scope, "getPriorityLabel", oRecord.getData(), data);
 		   }
 
 		});
@@ -246,7 +254,7 @@
 		YAHOO.Bubbling.fire("registerDataGridRenderer", {
 			   propertyName : "pjt:projectOverdue",
 			   renderer : function(oRecord, data, label, scope) {
-				   return scope.getOverduePill(oRecord.getData());
+				   return renderWithProjectHelper(scope, "getOverduePill", oRecord.getData(), data);
 			   }
 			});
 		
@@ -291,7 +299,7 @@
 		   YAHOO.Bubbling.fire("registerDataGridRenderer", {
 				propertyName : [ "pjt:completionPercent" ],
 				renderer : function(oRecord, data, label, scope) {
-					return scope.getProgressBar(data.value);
+					return renderWithProjectHelper(scope, "getProgressBar", data.value, data);
 				}
 			});
 		   

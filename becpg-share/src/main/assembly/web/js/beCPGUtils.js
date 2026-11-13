@@ -38,6 +38,42 @@
         return lockCount;
     };
 
+    /**
+     * Browser storage key prefix of the Excel mode of the data grids, followed by the user name
+     */
+    var EXCEL_MODE_STORAGE_PREFIX = "fr.becpg.entityDataGrid.excelMode.", EXCEL_MODE_ON = "true", EXCEL_MODE_OFF = "false";
+
+    var getExcelModeStorageKey = function() {
+        return EXCEL_MODE_STORAGE_PREFIX + Alfresco.constants.USERNAME;
+    };
+
+    /**
+     * Tells whether the user switched the data grids to Excel mode. The choice is plain
+     * interface state: it stays in the browser, per user.
+     *
+     * @return {boolean} true when the Excel mode is on, false when it is off or cannot be read
+     */
+    beCPG.util.isExcelModeStored = function() {
+        try {
+            return window.localStorage.getItem(getExcelModeStorageKey()) === EXCEL_MODE_ON;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    /**
+     * Remembers the Excel mode of the data grids for the user, in the browser.
+     *
+     * @param enabled {boolean} true to switch the Excel mode on
+     */
+    beCPG.util.storeExcelMode = function(enabled) {
+        try {
+            window.localStorage.setItem(getExcelModeStorageKey(), enabled ? EXCEL_MODE_ON : EXCEL_MODE_OFF);
+        } catch (e) {
+            Alfresco.logger.warn("Excel mode cannot be stored in this browser");
+        }
+    };
+
 
     beCPG.util.entityURL = function(siteId, pNodeRef, type, context, list) {
 

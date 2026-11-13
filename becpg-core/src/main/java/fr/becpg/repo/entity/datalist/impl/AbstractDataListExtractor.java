@@ -250,6 +250,9 @@ public abstract class AbstractDataListExtractor implements DataListExtractor {
 	/** Constant <code>PROP_USERACCESS="userAccess"</code> */
 	public static final String PROP_USERACCESS = "userAccess";
 
+	/** Key of the {@link DataListUserContext} kept in the extraction properties for the whole extraction. */
+	private static final String PROP_USER_CONTEXT = "__dataListUserContext";
+
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(AbstractDataListExtractor.class);
 
@@ -313,12 +316,12 @@ public abstract class AbstractDataListExtractor implements DataListExtractor {
 
 			boolean accessRight = Boolean.TRUE.equals(props.get(PROP_ACCESSRIGHT));
 			boolean isLocked = isLocked(nodeRef);
-			boolean hasWrite = hasWriteAccess(nodeRef);
+			DataListUserContext userContext = getUserContext(props);
+			boolean hasWrite = hasWriteAccess(nodeRef, userContext);
 			boolean hasRead = hasReadAccess(nodeRef);
-			boolean isLockAvailable = isLockAvailable(itemType);
+			boolean isLockAvailable = isLockAvailable(itemType, userContext);
 			
-			boolean isAdminOrSystemManager = authorityService.hasAdminAuthority()
-					|| authorityService.getAuthorities().contains(PermissionService.GROUP_PREFIX + SystemGroup.SystemMgr);
+			boolean isAdminOrSystemManager = userContext.isAdminOrSystemManager();
 
 			boolean isCharact = entityDictionaryService.isSubClass(itemType, BeCPGModel.TYPE_CHARACT);
 			boolean hasDefaultPivotAssoc = !entityDictionaryService.getDefaultPivotAssocsFromTargetType(itemType).isEmpty();
@@ -404,8 +407,43 @@ public abstract class AbstractDataListExtractor implements DataListExtractor {
 	 * @param itemType a {@link org.alfresco.service.namespace.QName} object
 	 * @return a boolean
 	 */
-	private boolean isLockAvailable(QName itemType) {
-		return !BeCPGModel.TYPE_ACTIVITY_LIST.equals(itemType) && !AuthorityHelper.isCurrentUserExternal();
+	private boolean isLockAvailable(QName itemType, DataListUserContext userContext) {
+		return !BeCPGModel.TYPE_ACTIVITY_LIST.equals(itemType) && !userContext.isExternalUser();
+	}
+
+	/**
+	 * Returns the user context of the running extraction, creating it on the first extracted row. It is kept
+	 * in the extraction properties, which live as long as the extraction, so that the facts about the current
+	 * user are resolved once per request instead of once per row.
+	 *
+	 * @param props the properties shared by all the rows of the extraction, may be null
+	 * @return the user context of the extraction
+	 */
+	private DataListUserContext getUserContext(Map<String, Object> props) {
+		if (props == null) {
+			return createUserContext();
+		}
+		return (DataListUserContext) props.computeIfAbsent(PROP_USER_CONTEXT, key -> createUserContext());
+	}
+
+	/**
+	 * <p>createUserContext.</p>
+	 *
+	 * @return a context resolving lazily the facts about the current user
+	 */
+	private DataListUserContext createUserContext() {
+		return new DataListUserContext(this::isCurrentUserAdminOrSystemManager, beCPGLicenseManager::hasWriteLicense,
+				AuthorityHelper::isCurrentUserExternal);
+	}
+
+	/**
+	 * <p>isCurrentUserAdminOrSystemManager.</p>
+	 *
+	 * @return true when the current user is an administrator or belongs to the system managers group
+	 */
+	private boolean isCurrentUserAdminOrSystemManager() {
+		return authorityService.hasAdminAuthority()
+				|| authorityService.getAuthorities().contains(PermissionService.GROUP_PREFIX + SystemGroup.SystemMgr);
 	}
 
 	/**
@@ -425,8 +463,8 @@ public abstract class AbstractDataListExtractor implements DataListExtractor {
 	 * @param nodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
 	 * @return a boolean
 	 */
-	private boolean hasWriteAccess(NodeRef nodeRef) {
-		return (permissionService.hasPermission(nodeRef, "Write") == AccessStatus.ALLOWED) && beCPGLicenseManager.hasWriteLicense();
+	private boolean hasWriteAccess(NodeRef nodeRef, DataListUserContext userContext) {
+		return (permissionService.hasPermission(nodeRef, "Write") == AccessStatus.ALLOWED) && userContext.hasWriteLicense();
 	}
 	
 	/**

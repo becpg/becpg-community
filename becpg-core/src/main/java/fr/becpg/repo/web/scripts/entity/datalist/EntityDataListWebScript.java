@@ -123,6 +123,12 @@ public class EntityDataListWebScript extends AbstractEntityDataListWebScript {
 	/** Constant <code>PARAM_PAGE_SIZE="pageSize"</code> */
 	protected static final String PARAM_PAGE_SIZE = "pageSize";
 
+	/** Constant <code>PARAM_START_INDEX="startIndex"</code> */
+	protected static final String PARAM_START_INDEX = "startIndex";
+
+	/** Constant <code>PARAM_MAX_ITEMS="maxItems"</code> */
+	protected static final String PARAM_MAX_ITEMS = "maxItems";
+
 	/** Constant <code>PARAM_MAX_RESULTS="maxResults"</code> */
 	protected static final String PARAM_MAX_RESULTS = "maxResults";
 
@@ -306,6 +312,8 @@ public class EntityDataListWebScript extends AbstractEntityDataListWebScript {
 					page = (Integer) json.get(PARAM_PAGE);
 				}
 				dataListFilter.getPagination().setPage(page);
+				dataListFilter.getPagination().setStartIndex(getNumValue(req, json, PARAM_START_INDEX));
+				dataListFilter.getPagination().setMaxItems(getNumValue(req, json, PARAM_MAX_ITEMS));
 			}
 
 			if ((json != null) && json.has(PARAM_SORT)) {
@@ -420,6 +428,23 @@ public class EntityDataListWebScript extends AbstractEntityDataListWebScript {
 			}
 		}
 
+	}
+
+	/**
+	 * Reads an optional integer, first from the request parameters, then from the JSON body.
+	 *
+	 * @param req a {@link org.springframework.extensions.webscripts.WebScriptRequest} object.
+	 * @param json the JSON body of the request, may be null
+	 * @param paramName the name of the request parameter and of the JSON key
+	 * @return the value, or null when it is neither a request parameter nor a JSON key
+	 * @throws org.json.JSONException when the JSON value is not a number
+	 */
+	protected Integer getNumValue(WebScriptRequest req, JSONObject json, String paramName) throws JSONException {
+		Integer value = getNumParameter(req, paramName);
+		if ((value == null) && (json != null) && json.has(paramName) && !json.isNull(paramName)) {
+			value = json.getInt(paramName);
+		}
+		return value;
 	}
 
 	/**

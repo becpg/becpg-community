@@ -19,7 +19,8 @@ var g; // gantt var
 
     var VIEW_DATATABLE = "dataTable";
     var FILTER_FORM_ID = "filterform";
-    var LEGEND_DEFAULT_COLOR = "FFBC00";
+    // Colour of a legend without colour, and of the Gantt bars that follow no legend
+    var DEFAULT_COLOR = "FFBC00";
     var LEGEND_COLOR_PATTERN = /^[0-9a-fA-F]{3,8}$/;
     var LEGEND_ACTIVE_CLASS = "legend-pill-active";
     var TOOLBAR_LEFT_SELECTOR = "div.project-list-toolbar div.header-bar div.left";
@@ -30,7 +31,6 @@ var g; // gantt var
     var QUICK_COMMENT_WIDTH = "30em";
     // above the sticky header cells of the datagrid
     var QUICK_COMMENT_Z_INDEX = 20;
-    var GANTT_DEFAULT_COLOR = "FFBC00";
 
 
     /**
@@ -321,11 +321,11 @@ var g; // gantt var
 
                         _toTaskLegend : function PL__toTaskLegend(legend)
                         {
-                            var color = legend.color != null ? legend.color.toString().replace('#', '') : LEGEND_DEFAULT_COLOR;
+                            var color = legend.color != null ? legend.color.toString().replace('#', '') : DEFAULT_COLOR;
                             return {
                                 id : legend.nodeRef,
                                 label : legend.label,
-                                color : LEGEND_COLOR_PATTERN.test(color) ? color : LEGEND_DEFAULT_COLOR,
+                                color : LEGEND_COLOR_PATTERN.test(color) ? color : DEFAULT_COLOR,
                                 nbProjects : legend.nbProjects
                             };
                         },
@@ -415,7 +415,7 @@ var g; // gantt var
 							if(this.queryExecutionId != null) {
 								request.queryExecutionId = this.queryExecutionId;
 							}
-							if(this.options.filter.filterId && p_obj.filter.filterId != "filterform"){
+							if(this.options.filter.filterId && p_obj.filter.filterId != FILTER_FORM_ID){
 								p_obj.filter = this.options.filter;
 							}
 
@@ -465,14 +465,14 @@ var g; // gantt var
 
                                          if (initiator && initiator != null && initiator.length > 0)
                                          {
-                                             initiator = '<span class="resource-title">' + initiator + '</span>';
+                                             initiator = '<span class="resource-title">' + $html(initiator) + '</span>';
                                          }
                                          var percent = itemData["prop_pjt_completionPercent"] != null ? itemData["prop_pjt_completionPercent"].value : 0;
 
                                          var dates = this.extractDates(oData);
 
                                          var projectItem = new JSGantt.TaskItem(projectId, title, dates.start, dates.due,
-                                                 GANTT_DEFAULT_COLOR, '', 0, initiator, percent, 1, 0, 0);
+                                                 DEFAULT_COLOR, '', 0, initiator, percent, 1, 0, 0);
                                          projectItem.setLate(this.getOverdueDays(oData) > 0);
                                          g.AddTaskItem(projectItem);
 
@@ -640,7 +640,7 @@ var g; // gantt var
                             var title = '<span class="resource-title">' + $html(resourceGroup.resource.displayValue) + '</span>'
                                     + '<span class="resource-task-count">' + this.msg(taskCount > 1 ? "resources.tasks.count" : "resources.tasks.one", taskCount) + '</span>';
 
-                            g.AddTaskItem(new JSGantt.TaskItem(resourceId, title, null, null, GANTT_DEFAULT_COLOR, '', 0, '', 0, 1, 0, 1));
+                            g.AddTaskItem(new JSGantt.TaskItem(resourceId, title, null, null, DEFAULT_COLOR, '', 0, '', 0, 1, 0, 1));
 
                             for (var i = 0; i < taskCount; i++)
                             {
@@ -683,11 +683,11 @@ var g; // gantt var
                         {
                         	this.queryExecutionId = null;
                             var filter = Alfresco.util.cleanBubblingObject(args[1]);
-                            filter = (this.options.filter.filterId && filter.filterId != "filterform") ? this.options.filter : filter; 
+                            filter = (this.options.filter.filterId && filter.filterId != FILTER_FORM_ID) ? this.options.filter : filter; 
                             this.options.filter = filter;
                             this._updateLegendSelection(filter);
                           
-                            if (filter.filterId == "filterform" || filter.filterId == "all" || filter.filterId == "my-projects")
+                            if (filter.filterId == FILTER_FORM_ID || filter.filterId == "all" || filter.filterId == "my-projects")
                             {
                             	this.widgets.filter.set("label", $html(this
                                         .msg("filter." + filter.filterId))+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
@@ -931,13 +931,20 @@ var g; // gantt var
                         {
                             if (this.widgets.quickCommentPanel)
                             {
+                                this.widgets.quickCommentCancel.destroy();
+                                this.widgets.quickCommentSend.destroy();
                                 this.widgets.quickCommentPanel.destroy();
-                                this.widgets.quickCommentPanel = null;
+                                this.widgets.quickCommentCancel = this.widgets.quickCommentSend = this.widgets.quickCommentPanel = null;
                             }
                         },
 
+                        /**
+                         * Loads the last comment of the project. The popup may have been opened on another
+                         * project before the answer comes back: only the answer of the project shown is drawn.
+                         */
                         _loadLastComment : function PL__loadLastComment(nodeRef)
                         {
+                            this.quickCommentNodeRef = nodeRef;
                             Alfresco.util.Ajax.jsonGet(
                             {
                                 url : Alfresco.constants.URL_SERVICECONTEXT + "components/node/" + nodeRef.replace(":/", "") + COMMENTS_PAGE_URL,
@@ -946,7 +953,7 @@ var g; // gantt var
                                     fn : function(response)
                                     {
                                         var items = response.json ? response.json.items : null;
-                                        if (items && items.length > 0)
+                                        if (this.quickCommentNodeRef === nodeRef && items && items.length > 0)
                                         {
                                             this._renderLastComment(items[0]);
                                         }

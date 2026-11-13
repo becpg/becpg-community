@@ -51,9 +51,7 @@
 				 * @property options
 				 * @type object
 				 */
-				options: {
-					memory: 0
-				},
+				options: {},
 
 				/**
 				 * Fired by YUI when parent element is available for scripting. Component initialisation, including
@@ -74,41 +72,8 @@
 
 					this.widgets.showBatchesButton = Alfresco.util.createYUIButton(this, "show-batches-button",
 						this.onShowBatchesClick);
-
-					this.createGauge();
 				},
 
-
-				createGauge: function() {
-					var r = 50;
-					var circles = Dom.getElementsByClassName('circle');
-					var total_circles = circles.length;
-					for (var i = 0; i < total_circles; i++) {
-						circles[i].setAttribute('r', r);
-					}
-					var meter_dimension = (r * 2) + 50;
-					var wrapper = Dom.get(this.id + '-gauge-wrapper');
-					wrapper.style.width = meter_dimension + 'px';
-					var cf = 2 * Math.PI * r;
-					var semi_cf = cf / 2;
-					var semi_cf_1by3 = semi_cf / 5;
-					var semi_cf_2by3 = semi_cf_1by3 * 2;
-
-					Dom.get(this.id + '-outline_curves')
-						.setAttribute('stroke-dasharray', semi_cf + ',' + cf);
-					Dom.get(this.id + '-low')
-						.setAttribute('stroke-dasharray', semi_cf + ',' + cf);
-					Dom.get(this.id + '-avg')
-						.setAttribute('stroke-dasharray', semi_cf_2by3 + ',' + cf);
-					Dom.get(this.id + '-high')
-						.setAttribute('stroke-dasharray', semi_cf_1by3 + ',' + cf);
-
-					var precLbl = Dom.get('gauge-percentage');
-					var meter_needle = Dom.get(this.id + '-gauge-meter_needle');
-					var meter_value = semi_cf - ((this.options.memory * semi_cf) / 100);
-					meter_needle.style.transform = 'rotate(' + (270 + ((this.options.memory * 180) / 100)) + 'deg)';
-					precLbl.textContent = this.options.memory + "%";
-				},
 
 				/**
 				 * Initialize repository click event handler
