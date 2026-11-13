@@ -23,6 +23,21 @@
 	 */
 	var SCROLL_THRESHOLD = 300;
 
+	/**
+	 * Facets: the properties counted over the results (those a type does not have give no facet),
+	 * and how a picked value becomes a criterion of the search
+	 */
+	var FACET_FIELDS = "bcpg:productState,bcpg:productHierarchy1,bcpg:productHierarchy2,pjt:projectState,pjt:projectHierarchy1,cm:creator",
+			FACETS_SUFFIX = "-facets", FACET_LINK_CLASS = "search-facet-value", FACET_SELECTED_CLASS = "selected", PROPERTY_CRITERION_PREFIX = "prop_",
+			NODEREF_CRITERION_SUFFIX = "_added", HIERARCHY_FIELD = "Hierarchy",
+			NODEREF_PATTERN = /^\w+:\/\/\w+\/.+/;
+
+	/**
+	 * List or grid of cards, kept per user in the browser
+	 */
+	var VIEW_TOGGLE_SUFFIX = "-view-toggle", VIEW_ATTRIBUTE = "data-view", GRID_VIEW = "grid", LIST_VIEW = "list",
+			GRID_VIEW_CLASS = "search-grid-view", VIEW_STORAGE_PREFIX = "fr.becpg.search.view.";
+
 	// Define constructor...
 	beCPG.custom.Search = function CustomSearch_constructor(htmlId) {
 		beCPG.custom.Search.superclass.constructor.call(this, htmlId);
@@ -187,10 +202,14 @@
 										page : "page",
 										pageSize : "pageSize",
 										fullListSize : "fullListSize",
-										queryExecutionId : "queryExecutionId"
+										queryExecutionId : "queryExecutionId",
+										facets : "facets"
 									}
 								}
 							});
+
+							this.setupFacets();
+							this.setupViewToggle();
 
 							// The results are loaded chunk by chunk when the end of the list comes on screen,
 							// the button being the fallback when no scroll event can occur
@@ -705,6 +724,9 @@
 									me.resultsCount = oResponse.meta.fullListSize;
 									me.currentPage = oResponse.meta.page;
 									me.queryExecutionId = oResponse.meta.queryExecutionId;
+									if (oResponse.meta.facets) {
+										me.renderFacets(oResponse.meta.facets);
+									}
 
 									// clear the empty error message
 									me.widgets.dataTable.set("MSG_EMPTY", "");
@@ -741,6 +763,146 @@
 							}, this, true);
 
 						},
+						/**
+						 * Listens to the clicks on the facet values.
+						 * 
+						 * @method setupFacets
+						 */
+						setupFacets : function Search_setupFacets() {
+							Event.on(this.id + FACETS_SUFFIX, "click", this.onFacetClick, this, true);
+						},
+
+						/**
+						 * Draws the facets of the search, the values already picked being marked.
+						 * 
+						 * @method renderFacets
+						 * @param facets {Array} field, label and values (value, label, count) of each facet
+						 */
+						renderFacets : function Search_renderFacets(facets) {
+							var criteria = this._getSearchCriteria(), html = "";
+							for (var i = 0; i < facets.length; i++) {
+								html += this._renderFacet(facets[i], criteria);
+							}
+							var container = Dom.get(this.id + FACETS_SUFFIX);
+							container.innerHTML = html;
+							if (html.length === 0) {
+								Dom.addClass(container, HIDDEN_CLASS);
+							} else {
+								Dom.removeClass(container, HIDDEN_CLASS);
+							}
+						},
+
+						_renderFacet : function Search__renderFacet(facet, criteria) {
+							var html = '<div class="search-facet"><div class="search-facet-title">' + $html(facet.label) + '</div><ul>';
+							for (var i = 0; i < facet.values.length; i++) {
+								var value = facet.values[i], key = this._getFacetCriterionKey(facet.field, value.value);
+								html += '<li><a href="#" class="' + FACET_LINK_CLASS + (criteria[key] === value.value ? " " + FACET_SELECTED_CLASS : "")
+										+ '" data-field="' + $html(facet.field) + '" data-value="' + $html(value.value) + '"><span class="search-facet-label">'
+										+ $html(value.label) + '</span><span class="search-facet-count">' + value.count + '</span></a></li>';
+							}
+							return html + '</ul></div>';
+						},
+
+						/**
+						 * A facet value is a criterion of the search: picking it narrows the results,
+						 * picking it again lifts it.
+						 * 
+						 * @method onFacetClick
+						 */
+						onFacetClick : function Search_onFacetClick(e) {
+							var link = Event.getTarget(e);
+							while (link && !Dom.hasClass(link, FACET_LINK_CLASS)) {
+								link = link.parentNode;
+							}
+							if (!link || !Dom.hasClass(link, FACET_LINK_CLASS)) {
+								return;
+							}
+							Event.preventDefault(e);
+							var criteria = this._getSearchCriteria(), value = link.getAttribute("data-value"),
+									key = this._getFacetCriterionKey(link.getAttribute("data-field"), value);
+							if (criteria[key] === value) {
+								delete criteria[key];
+							} else {
+								criteria[key] = value;
+							}
+							this.refreshSearch({
+								searchQuery : YAHOO.lang.JSON.stringify(criteria)
+							});
+						},
+
+						/**
+						 * The criteria of the search, as the advanced search form writes them.
+						 */
+						_getSearchCriteria : function Search__getSearchCriteria() {
+							try {
+								return this.options.searchQuery.length !== 0 ? YAHOO.lang.JSON.parse(this.options.searchQuery) : {};
+							} catch (e) {
+								return {};
+							}
+						},
+
+						/**
+						 * The criterion a facet value becomes: a node of a hierarchy is matched by the
+						 * hierarchy criterion, any other node by the "added" criterion of its property.
+						 */
+						_getFacetCriterionKey : function Search__getFacetCriterionKey(field, value) {
+							var key = PROPERTY_CRITERION_PREFIX + field.replace(":", "_");
+							if (NODEREF_PATTERN.test(value) && field.indexOf(HIERARCHY_FIELD) < 0) {
+								key += NODEREF_CRITERION_SUFFIX;
+							}
+							return key;
+						},
+
+						/**
+						 * Switches the results between a list and a grid of cards, the choice being kept per user.
+						 * 
+						 * @method setupViewToggle
+						 */
+						setupViewToggle : function Search_setupViewToggle() {
+							this.applyView(this._getStoredView());
+							Event.on(this.id + VIEW_TOGGLE_SUFFIX, "click", function(e) {
+								var target = Event.getTarget(e), view = target.getAttribute(VIEW_ATTRIBUTE);
+								if (view) {
+									Event.preventDefault(e);
+									this.applyView(view);
+									this._storeView(view);
+								}
+							}, this, true);
+						},
+
+						applyView : function Search_applyView(view) {
+							var isGrid = view === GRID_VIEW, links = Dom.get(this.id + VIEW_TOGGLE_SUFFIX).getElementsByTagName("a");
+							if (isGrid) {
+								Dom.addClass(this.id + RESULTS_SUFFIX, GRID_VIEW_CLASS);
+							} else {
+								Dom.removeClass(this.id + RESULTS_SUFFIX, GRID_VIEW_CLASS);
+							}
+							for (var i = 0; i < links.length; i++) {
+								if (links[i].getAttribute(VIEW_ATTRIBUTE) === (isGrid ? GRID_VIEW : LIST_VIEW)) {
+									Dom.addClass(links[i], FACET_SELECTED_CLASS);
+								} else {
+									Dom.removeClass(links[i], FACET_SELECTED_CLASS);
+								}
+							}
+							this.onResultsScroll();
+						},
+
+						_getStoredView : function Search__getStoredView() {
+							try {
+								return window.localStorage.getItem(VIEW_STORAGE_PREFIX + Alfresco.constants.USERNAME) || LIST_VIEW;
+							} catch (e) {
+								return LIST_VIEW;
+							}
+						},
+
+						_storeView : function Search__storeView(view) {
+							try {
+								window.localStorage.setItem(VIEW_STORAGE_PREFIX + Alfresco.constants.USERNAME, view);
+							} catch (e) {
+								Alfresco.logger.warn("The search view cannot be stored in this browser");
+							}
+						},
+
 						/**
 						 * Shows the "show more" button while results remain to be loaded, then
 						 * loads them straight away when the end of the list is already on screen.
@@ -997,6 +1159,10 @@
 
 							if (this.queryExecutionId) {
 								params += "&queryExecutionId=" + encodeURIComponent(this.queryExecutionId);
+							}
+							// The facets count the whole result list: the first page is enough to get them
+							if (this.currentPage === 1) {
+								params += "&facetFields=" + encodeURIComponent(FACET_FIELDS);
 							}
 
 							return params;

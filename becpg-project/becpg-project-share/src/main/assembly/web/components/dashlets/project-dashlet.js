@@ -15,6 +15,11 @@
    var $html = Alfresco.util.encodeHTML;
 
    /**
+    * The next projects load when the end of the list is that close, in pixels; the list scrolls in the dashlet body
+    */
+   var SCROLL_END_MARGIN = 200, SCROLL_EVENT = "scroll", SCROLLABLE_BODY_CLASS = "scrollableList";
+
+   /**
     * Preferences
     */
    var PREFERENCES_PROJECT__DASHLET = "org.alfresco.share.project.catalog.dashlet",
@@ -170,25 +175,7 @@
                         return this.getRecord(recordId).getData();
                      };
 
-                     // YUI Paginator definition
-                     this.widgets.paginator = new YAHOO.widget.Paginator({
-                        containers : [ this.id + "-paginator" ],
-                        rowsPerPage : this.options.maxItems,
-                        initialPage : 1,
-                        template : this.msg("pagination.template"),
-                        pageReportTemplate : this.msg("pagination.template.page-report"),
-                        previousPageLinkLabel : this.msg("pagination.previousPageLinkLabel"),
-                        nextPageLinkLabel : this.msg("pagination.nextPageLinkLabel")
-                     });
-
-                     var handlePagination = function EntityDataGrid_handlePagination(state, scope) {
-                        scope.currentPage = state.page;
-                        scope.reloadDataTable();
-                     };
-
-                     this.widgets.paginator.subscribe("changeRequest", handlePagination, this);
-
-                     this.widgets.paginator.render();
+                     this.listenToScroll();
 
                      this.widgets.alfrescoDataTable.loadDataTable = function DataTable_loadDataTable(parameters) {
 
@@ -200,19 +187,32 @@
                            jsonParameters = scopeParameters;
                         }
 
+                        var isNextPage = me.currentPage > 1;
+                        me.loadingRows = true;
                         me.widgets.dataSource.sendRequest("&metadata="+encodeURIComponent(YAHOO.lang.JSON.stringify(jsonParameters)), {
                            success : function DataTable_loadDataTable_success(oRequest, oResponse, oPayload) {
-                              me.widgets.alfrescoDataTable.onDataReturnReplaceRows(oRequest, oResponse, oPayload);
-
-                              if (me.widgets.paginator) {
-                                 me.widgets.paginator.set('totalRecords', oResponse.meta.totalRecords);
-                                 me.widgets.paginator.setPage(oResponse.meta.startIndex, true);
-                              }
+                              me.loadingRows = false;
+                              me.totalRecords = oResponse.meta.totalRecords;
                               me.queryExecutionId = oResponse.meta.queryExecutionId;
-
+                              if (isNextPage) {
+                                 me.widgets.alfrescoDataTable.onDataReturnAppendRows(oRequest, oResponse, oPayload);
+                              } else {
+                                 // A new list starts at its top, or it would ask for its next page straight away
+                                 if (me.scrollBody) {
+                                    me.scrollBody.scrollTop = 0;
+                                 }
+                                 me.widgets.alfrescoDataTable.onDataReturnReplaceRows(oRequest, oResponse, oPayload);
+                              }
                            },
-                           // success : me.widgets.alfrescoDataTable.onDataReturnSetRows,
-                           failure : me.widgets.alfrescoDataTable.onDataReturnReplaceRows,
+                           failure : function DataTable_loadDataTable_failure(oRequest, oResponse, oPayload) {
+                              me.loadingRows = false;
+                              if (isNextPage) {
+                                 // The rows already shown stay: the next scroll asks for the page again
+                                 me.currentPage--;
+                              } else {
+                                 me.widgets.alfrescoDataTable.onDataReturnReplaceRows(oRequest, oResponse, oPayload);
+                              }
+                           },
                            scope : me.widgets.alfrescoDataTable,
                            argument : {}
                         });
@@ -221,7 +221,7 @@
                      var dataTable = this.widgets.alfrescoDataTable, original_doBeforeLoadData = dataTable.doBeforeLoadData;
 
                      dataTable.doBeforeLoadData = function SimpleDocList_doBeforeLoadData(sRequest, oResponse, oPayload) {
-                        if (oResponse.results && oResponse.results.length === 0) {
+                        if (oResponse.results && oResponse.results.length === 0 && me.currentPage === 1) {
                            oResponse.results.unshift({
                               isInfo : true,
                               title : me.msg("empty.project.title"),
@@ -236,7 +236,8 @@
                      dataTable.subscribe("renderEvent", function() {
                         // Register tooltip contexts
                         this.widgets.previewTooltip.cfg.setProperty("context", this.previewTooltips);
-                        // this.widgets.metadataTooltip.cfg.setProperty("context", this.metadataTooltips);
+                        // A list shorter than the body has no end to scroll to
+                        this.loadMoreWhenAtEnd();
                      }, this, true);
 
                      // Hook favourite document events
@@ -253,6 +254,36 @@
 
                      this.initTaskHandlers();
                      this.reloadDataTable();
+                  },
+
+                  /**
+                   * Loads the next projects when the end of the list comes into view, the body of
+                   * the dashlet being the element that scrolls.
+                   * 
+                   * @method listenToScroll
+                   */
+                  listenToScroll : function ProjectDashlet_listenToScroll() {
+                     var me = this;
+
+                     this.scrollBody = Dom.getAncestorByClassName(Dom.get(this.id + "-documents"), SCROLLABLE_BODY_CLASS);
+                     if (this.scrollBody) {
+                        this.scrollBody.addEventListener(SCROLL_EVENT, function() {
+                           me.loadMoreWhenAtEnd();
+                        });
+                     }
+                  },
+
+                  /**
+                   * @method loadMoreWhenAtEnd
+                   */
+                  loadMoreWhenAtEnd : function ProjectDashlet_loadMoreWhenAtEnd() {
+                     var body = this.scrollBody, loadedRows = this.currentPage * this.options.maxItems;
+
+                     if (body && !this.loadingRows && this.totalRecords != null && loadedRows < this.totalRecords
+                           && body.scrollHeight - body.scrollTop - body.clientHeight < SCROLL_END_MARGIN) {
+                        this.currentPage++;
+                        this.reloadDataTable();
+                     }
                   },
 
                   /**
@@ -403,6 +434,7 @@
                         Event.preventDefault(e);
                      }
 
+                     this.currentPage = 1;
                      this.reloadDataTable();
                   },
                   /**
@@ -885,6 +917,7 @@
                               });
 
                               this.widgets.panel.subscribe("hide", function (){
+                                 me.currentPage = 1;
                                  me.reloadDataTable();
                               });
                               

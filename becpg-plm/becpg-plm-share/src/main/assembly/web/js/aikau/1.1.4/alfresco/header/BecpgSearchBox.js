@@ -934,16 +934,7 @@ define(["dojo/_base/declare",
                                  label: "header.becpg.search.label",
                                  targetUrl: (this.site ? "site/" + this.site + "/" : "") + "search"
                               }
-                           },
-                           {
-                               name: "alfresco/menus/AlfMenuItem",
-                               config: {
-                                  id: this.id + "_FACETED_SEARCH",
-                                  i18nScope: "org.alfresco.SearchBox",
-                                  label: "header.becpg.faceted.search.label",
-                                  targetUrl: (this.site  ? "site/" + this.site  + "/" : "") + "dp/ws/faceted-search"
-                               }
-                            }
+                           }
                         ]
                      }
                   }

@@ -468,25 +468,3 @@
    color: var(--pvc-muted);
 }
 
-.product-visual-catalog .pvc-pages
-{
-   display: inline-flex;
-   align-items: center;
-   gap: 4px;
-}
-
-.product-visual-catalog .pvc-page
-{
-   min-width: 14px;
-   padding: 1px 5px;
-   border: 1px solid transparent;
-   text-align: center;
-   text-decoration: none;
-}
-
-.product-visual-catalog .pvc-page-current
-{
-   border-color: var(--pvc-line);
-   color: inherit;
-   font-weight: bold;
-}

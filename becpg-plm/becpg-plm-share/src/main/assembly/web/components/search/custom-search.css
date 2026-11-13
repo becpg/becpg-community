@@ -215,3 +215,169 @@ div.selected-items, div.item-select {
 .search .product-state.entity-Applied { color: #2e7d32; background-color: #e8f5e9; }
 .search .product-state.entity-InError { color: #c62828; background-color: #ffebee; }
 
+
+/* Facets on the left of the results, the results taking the rest of the width */
+.search .search-body {
+	display: flex;
+	align-items: flex-start;
+	gap: 16px;
+}
+
+.search .search-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.search .search-facets {
+	position: sticky;
+	top: 8px;
+	flex: 0 0 220px;
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
+}
+
+.search .search-facets.hidden {
+	display: none;
+}
+
+.search .search-facet {
+	margin-bottom: 14px;
+}
+
+.search .search-facet-title {
+	margin-bottom: 4px;
+	font-weight: bold;
+}
+
+.search .search-facet ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.search a.search-facet-value {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 3px 6px;
+	border-radius: 4px;
+	color: inherit;
+	text-decoration: none;
+}
+
+.search a.search-facet-value:hover {
+	background-color: rgba(0, 0, 0, 0.05);
+}
+
+.search a.search-facet-value.selected {
+	background-color: rgba(0, 0, 0, 0.08);
+	font-weight: bold;
+}
+
+.search .search-facet-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.search .search-facet-count {
+	flex: 0 0 auto;
+	opacity: 0.6;
+}
+
+/* List or grid switch */
+.search .search-view-toggle {
+	display: inline-flex;
+	margin-right: 12px;
+	vertical-align: middle;
+}
+
+.search a.search-view {
+	display: inline-block;
+	width: 28px;
+	height: 26px;
+	border: 1px solid #d0d0d0;
+	background-position: center;
+	background-repeat: no-repeat;
+	background-size: 16px 16px;
+}
+
+.search a.search-view-list {
+	border-radius: 4px 0 0 4px;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E");
+}
+
+.search a.search-view-grid {
+	margin-left: -1px;
+	border-radius: 0 4px 4px 0;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
+}
+
+.search a.search-view.selected {
+	background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Grid of cards: each result row becomes a card, its picture on top and its main details under it */
+.search .results.search-grid-view table {
+	width: 100%;
+}
+
+.search .results.search-grid-view thead {
+	display: none;
+}
+
+.search .results.search-grid-view tbody.yui-dt-data {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	gap: 12px;
+	padding: 8px 0;
+}
+
+.search .results.search-grid-view tbody.yui-dt-data > tr {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: 1px solid #e0e0e0;
+	border-radius: 6px;
+	background: #fff;
+}
+
+.search .results.search-grid-view tbody.yui-dt-data > tr > td {
+	display: block;
+	width: auto !important;
+	border: 0;
+}
+
+.search .results.search-grid-view tbody.yui-dt-data > tr > td .yui-dt-liner {
+	width: auto !important;
+}
+
+.search .results.search-grid-view td.search-select-cell-adv {
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	z-index: 1;
+}
+
+.search .results.search-grid-view td.yui-dt-col-image .yui-dt-liner {
+	display: flex;
+	justify-content: center;
+	padding: 12px 0 4px;
+}
+
+.search .results.search-grid-view td.yui-dt-col-summary .details {
+	overflow-wrap: anywhere;
+}
+
+/* A card keeps the name and the codes: the site, path and author lines belong to the list view */
+.search .results.search-grid-view td.yui-dt-col-summary .details:nth-of-type(-n+2),
+.search .results.search-grid-view td.yui-dt-col-summary .details:nth-of-type(n+5) {
+	display: none;
+}
+
+.search .results.search-grid-view td.yui-dt-col-image img {
+	max-width: 100%;
+	height: 110px;
+	object-fit: contain;
+}

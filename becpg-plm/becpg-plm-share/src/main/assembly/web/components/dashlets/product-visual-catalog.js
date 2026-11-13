@@ -58,9 +58,14 @@
 
    var TYPE_PLACEHOLDER = /\{type\}/g, CRITERION_VALUES_PAGE_SIZE = 500, ALL_VALUES_QUERY = "*";
 
-   var MIN_SEARCH_LENGTH = 2, ENTER_KEY = 13, PAGER_WINDOW = 3;
+   var MIN_SEARCH_LENGTH = 2, ENTER_KEY = 13;
 
-   var ACTION_ATTRIBUTE = "data-action", ACTION_FAVOURITE = "favourite", ACTION_FAMILY = "family", ACTION_PAGE = "page", ACTION_VIEW = "view", ACTION_REMOVE_CRITERION = "remove-criterion", ACTION_CANCEL_CRITERION = "cancel-criterion";
+   /**
+    * The next cards load when the end of the list is that close, in pixels; the list scrolls in the dashlet body
+    */
+   var SCROLL_END_MARGIN = 200, SCROLL_EVENT = "scroll", SCROLLABLE_BODY_CLASS = "scrollableList";
+
+   var ACTION_ATTRIBUTE = "data-action", ACTION_FAVOURITE = "favourite", ACTION_FAMILY = "family", ACTION_VIEW = "view", ACTION_REMOVE_CRITERION = "remove-criterion", ACTION_CANCEL_CRITERION = "cancel-criterion";
 
    var CLASS_HIDDEN = "hidden", CLASS_SELECTED = "selected", CLASS_ENABLED = "enabled", CLASS_LIST_VIEW = "pvc-list-view", CLASS_MISSING_VISUAL = "pvc-visual-missing";
 
@@ -132,6 +137,7 @@
          Event.addListener(this.id, "click", this.onClick, this, true);
          Event.addListener(this.id + "-searchText", "keydown", this.onSearchKeyDown, this, true);
          Event.addListener(this.id + "-criterionValues", "change", this.onCriterionValueChange, this, true);
+         this.listenToScroll();
 
          this.reload();
       },
@@ -433,8 +439,6 @@
             this.toggleFavourite(el);
          } else if (action === ACTION_FAMILY) {
             this.selectFamily(el.getAttribute("data-family"));
-         } else if (action === ACTION_PAGE) {
-            this.loadPage(parseInt(el.getAttribute("data-page"), 10));
          } else if (action === ACTION_VIEW) {
             this.setView(el.getAttribute("data-view"));
          } else if (action === ACTION_REMOVE_CRITERION) {
@@ -498,11 +502,54 @@
          this.loadPage(1);
       },
 
+      /**
+       * Loads the next cards when the end of the list comes into view, the body of the dashlet
+       * being the element that scrolls.
+       *
+       * @method listenToScroll
+       */
+      listenToScroll : function ProductVisualCatalog_listenToScroll() {
+         var me = this;
+
+         this.scrollBody = Dom.getAncestorByClassName(Dom.get(this.id + "-cards"), SCROLLABLE_BODY_CLASS);
+         if (this.scrollBody) {
+            this.scrollBody.addEventListener(SCROLL_EVENT, function() {
+               me.loadMoreWhenAtEnd();
+            });
+         }
+      },
+
+      hasMoreCards : function ProductVisualCatalog_hasMoreCards() {
+         return this.items.length < this.totalRecords;
+      },
+
+      /**
+       * Also called once the cards are drawn: a list shorter than the body has no end to scroll to.
+       *
+       * @method loadMoreWhenAtEnd
+       */
+      loadMoreWhenAtEnd : function ProductVisualCatalog_loadMoreWhenAtEnd() {
+         var body = this.scrollBody;
+
+         if (body && !this.loadingCards && this.hasMoreCards() && body.scrollHeight - body.scrollTop - body.clientHeight < SCROLL_END_MARGIN) {
+            this.loadPage(this.currentPage + 1);
+         }
+      },
+
+      /**
+       * Loads a page of cards: the first one replaces the list, the next ones are added under it.
+       *
+       * @method loadPage
+       * @param page {number} the page, from 1
+       */
       loadPage : function ProductVisualCatalog_loadPage(page) {
          var requestId = ++this.lastRequestId;
 
          this.currentPage = page;
-         Dom.addClass(this.id + "-cards", "pvc-loading");
+         this.loadingCards = true;
+         if (page === 1) {
+            Dom.addClass(this.id + "-cards", "pvc-loading");
+         }
 
          Alfresco.util.Ajax.jsonPost({
             url : this.getDataUrl(),
@@ -510,7 +557,8 @@
             successCallback : {
                fn : function ProductVisualCatalog_onPageLoaded(response) {
                   if (requestId === this.lastRequestId) {
-                     this.onPageLoaded(response.json || {});
+                     this.loadingCards = false;
+                     this.onPageLoaded(response.json || {}, page > 1);
                   }
                },
                scope : this
@@ -518,8 +566,15 @@
             failureCallback : {
                fn : function ProductVisualCatalog_onPageFailed() {
                   if (requestId === this.lastRequestId) {
-                     this.onPageLoaded({});
-                     this.showMessage(this.msg("message.load.failure"), "");
+                     this.loadingCards = false;
+                     if (page > 1) {
+                        // The cards already shown stay: the next scroll asks for the page again
+                        this.currentPage = page - 1;
+                        Alfresco.util.PopupManager.displayMessage({ text : this.msg("message.load.failure") });
+                     } else {
+                        this.onPageLoaded({}, false);
+                        this.showMessage(this.msg("message.load.failure"), "");
+                     }
                   }
                },
                scope : this
@@ -620,17 +675,34 @@
          return parts.length > 0 ? "(" + parts.join(" OR ") + ")" : NO_FAVOURITE_QUERY;
       },
 
-      onPageLoaded : function ProductVisualCatalog_onPageLoaded(json) {
-         this.items = json.items || [];
+      /**
+       * @method onPageLoaded
+       * @param json {Object} the page of items
+       * @param isNextPage {boolean} true when the items come under the cards already shown
+       */
+      onPageLoaded : function ProductVisualCatalog_onPageLoaded(json, isNextPage) {
+         var items = json.items || [];
+
+         this.items = isNextPage ? this.items.concat(items) : items;
          this.totalRecords = json.totalRecords || 0;
          this.queryExecutionId = json.queryExecutionId || null;
-         this.selectedFamily = null;
+         if (!isNextPage) {
+            this.selectedFamily = null;
+            if (this.scrollBody) {
+               this.scrollBody.scrollTop = 0;
+            }
+         }
+         if (items.length === 0) {
+            // A page shorter than announced: nothing more to ask for
+            this.totalRecords = this.items.length;
+         }
 
          Dom.removeClass(this.id + "-cards", "pvc-loading");
          this.renderFamilies();
          this.renderCards();
          this.renderSummary();
          this.renderFooter();
+         this.loadMoreWhenAtEnd();
       },
 
       /**
@@ -903,68 +975,13 @@
          Dom.get(this.id + "-summary").innerHTML = $html(criteriaText.length > 0 ? this.msg("summary.filtered", criteriaText, countText) : countText);
       },
 
-      getPageCount : function ProductVisualCatalog_getPageCount() {
-         return Math.max(1, Math.ceil(this.totalRecords / this.options.pageSize));
-      },
-
       renderFooter : function ProductVisualCatalog_renderFooter() {
-         var first = (this.currentPage - 1) * this.options.pageSize + 1, last = first + this.items.length - 1, range = "";
+         var range = "";
 
          if (this.items.length > 0) {
-            range = this.msg("footer.range", first, last, this.totalRecords);
+            range = this.msg("footer.range", 1, this.items.length, this.totalRecords);
          }
          Dom.get(this.id + "-range").innerHTML = $html(range);
-         Dom.get(this.id + "-pages").innerHTML = this.getPageCount() > 1 ? this.renderPager() : "";
-      },
-
-      /**
-       * Lists the pages the pager shows: the first ones, the last one and the neighbours of the
-       * current page; a null entry stands for a gap.
-       *
-       * @method getPagerEntries
-       */
-      getPagerEntries : function ProductVisualCatalog_getPagerEntries() {
-         var pageCount = this.getPageCount(), entries = [], previous = 0;
-
-         for (var page = 1; page <= pageCount; page++) {
-            if (page <= PAGER_WINDOW || page === pageCount || Math.abs(page - this.currentPage) <= 1) {
-               if (page - previous > 1) {
-                  entries.push(null);
-               }
-               entries.push(page);
-               previous = page;
-            }
-         }
-         return entries;
-      },
-
-      renderPager : function ProductVisualCatalog_renderPager() {
-         var entries = this.getPagerEntries(), html = "";
-
-         if (this.currentPage > 1) {
-            html += this.renderPageLink(this.currentPage - 1, "&lt;&lt;", "pvc-page-previous");
-         }
-         for (var i = 0; i < entries.length; i++) {
-            html += this.renderPagerEntry(entries[i]);
-         }
-         if (this.currentPage < this.getPageCount()) {
-            html += this.renderPageLink(this.currentPage + 1, "&gt;&gt;", "pvc-page-next");
-         }
-         return html;
-      },
-
-      renderPagerEntry : function ProductVisualCatalog_renderPagerEntry(page) {
-         if (page === null) {
-            return '<span class="pvc-page-gap">...</span>';
-         }
-         if (page === this.currentPage) {
-            return '<span class="pvc-page pvc-page-current">' + page + '</span>';
-         }
-         return this.renderPageLink(page, String(page), "");
-      },
-
-      renderPageLink : function ProductVisualCatalog_renderPageLink(page, label, cssClass) {
-         return '<a href="#" class="pvc-page ' + cssClass + '" ' + ACTION_ATTRIBUTE + '="' + ACTION_PAGE + '" data-page="' + page + '">' + label + '</a>';
       }
 
    });

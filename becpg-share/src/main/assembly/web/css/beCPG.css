@@ -1593,3 +1593,8 @@ div.yui-dialog {
 	color: #6b7b7e;
 	font-size: 11px;
 }
+
+/* Page links of the title bar ("Recherche par cas d'emploi"...) keep their whole label: Aikau caps menu items at 150px */
+.alfresco-share #HEADER_TITLE_BAR .navigation-menu .dijitReset.dijitInline.dijitMenuItemLabel.dijitMenuItem {
+	max-width: none;
+}

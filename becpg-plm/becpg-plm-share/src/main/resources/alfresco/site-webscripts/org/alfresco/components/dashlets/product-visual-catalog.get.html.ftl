@@ -116,7 +116,6 @@
          </div>
          <div class="pvc-footer">
             <span id="${el}-range" class="pvc-range"></span>
-            <span id="${el}-pages" class="pvc-pages"></span>
          </div>
       </div>
    </@>

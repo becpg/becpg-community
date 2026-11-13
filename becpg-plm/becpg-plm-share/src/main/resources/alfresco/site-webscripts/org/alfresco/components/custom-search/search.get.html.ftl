@@ -186,6 +186,9 @@
                 </div>
             </div>
             <div class="yui-u align-right">
+               <span id="${el}-view-toggle" class="search-view-toggle">
+                  <a href="#" class="search-view search-view-list" data-view="list" title="${msg("button.view.list")?html}"></a><a href="#" class="search-view search-view-grid" data-view="grid" title="${msg("button.view.grid")?html}"></a>
+               </span>
                <span class="yui-button yui-push-button" id="${el}-sort-menubutton">
                   <span class="first-child"><button></button></span>
                </span>
@@ -236,15 +239,20 @@
             </div>
          </div>
          
-         <div id="${el}-results" class="results"></div>
-         
-         <div id="${el}-search-bar-bottom" class="yui-gc search-bar search-bar-bottom theme-bg-color-3 hidden">
-            <div class="show-more">
-               <span id="${el}-show-more" class="yui-button yui-push-button">
-                  <span class="first-child">
-                     <button type="button">${msg("button.show-more")}</button>
-                  </span>
-               </span>
+         <div class="search-body">
+            <div id="${el}-facets" class="search-facets hidden"></div>
+            <div class="search-main">
+               <div id="${el}-results" class="results"></div>
+
+               <div id="${el}-search-bar-bottom" class="yui-gc search-bar search-bar-bottom theme-bg-color-3 hidden">
+                  <div class="show-more">
+                     <span id="${el}-show-more" class="yui-button yui-push-button">
+                        <span class="first-child">
+                           <button type="button">${msg("button.show-more")}</button>
+                        </span>
+                     </span>
+                  </div>
+               </div>
             </div>
          </div>
       </div>
