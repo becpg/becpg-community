@@ -30,6 +30,11 @@
 	var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Bubbling = YAHOO.Bubbling;
 
 	/**
+	 * Hash asking for the criteria panel to be open on arrival, and how that panel aligns on its button
+	 */
+	var FORM_PANEL_HASH = "panel=form", FORM_PANEL_ALIGNMENT = [ "tr", "bl" ];
+
+	/**
 	 * Advanced Search constructor.
 	 * 
 	 * @param {String}
@@ -130,7 +135,7 @@
 					title : this.msg("search.form.filter"),
 					type : "menu",
 					menu : "adv-search-panel",
-					menualignment : [ "tr", "bl" ],
+					menualignment : FORM_PANEL_ALIGNMENT,
 					disabled : true
 				});
 
@@ -203,6 +208,26 @@
 		 *            {boolean} If true, repopulate form instance based on
 		 *            supplied data
 		 */
+		/**
+		 * Opens the criteria panel once, when the page was reached with "#panel=form": the old
+		 * advanced search address lands there.
+		 *
+		 * @method _openFormPanelWhenAsked
+		 * @private
+		 */
+		_openFormPanelWhenAsked : function ADVSearch__openFormPanelWhenAsked() {
+			if (this.widgets.formPanel == null || this.formPanelOpened || window.location.hash.indexOf(FORM_PANEL_HASH) === -1) {
+				return;
+			}
+			this.formPanelOpened = true;
+			// The request is served: a reload or a back navigation keeps the results without the panel
+			window.history.replaceState(null, "", window.location.pathname + window.location.search);
+			var menu = this.widgets.formPanel.getMenu();
+			menu.cfg.setProperty("context", [ this.widgets.formPanel.get("element"), FORM_PANEL_ALIGNMENT[0], FORM_PANEL_ALIGNMENT[1] ]);
+			menu.show();
+			menu.align();
+		},
+
 		renderFormTemplate : function ADVSearch_renderFormTemplate(form, repopulate) {
 			// update current form state
 			this.currentForm = form;
@@ -227,6 +252,7 @@
 
 				// display cached form element
 				Dom.removeClass(form.htmlid, "hidden");
+				me._openFormPanelWhenAsked();
 
 				// reset focus to search input textbox
 				Dom.get(this.id + "-search-text").focus();

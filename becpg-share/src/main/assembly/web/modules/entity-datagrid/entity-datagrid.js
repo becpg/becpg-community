@@ -1681,7 +1681,11 @@
                     }
                     this.listeningToScroll = true;
                     Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
-                    Event.on(window, SCROLL_EVENT, this._loadMoreRowsAtListEnd, this, true);
+                    // Native listener: YUI does not relay the scroll of the window on every page
+                    var me = this;
+                    window.addEventListener(SCROLL_EVENT, function() {
+                        me._loadMoreRowsAtListEnd();
+                    });
                 },
 
                 /**

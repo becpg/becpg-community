@@ -78,6 +78,26 @@ function main()
       }
    };
    model.widgets = [advancedSearch];
+   model.searchPageUrl = buildSearchPageUrl(siteId);
+}
+
+/**
+ * The advanced search form now lives on the search page: builds the address of that page
+ * with the form panel open, carrying over the terms and the saved query of the old address.
+ */
+function buildSearchPageUrl(siteId)
+{
+   var searchPageUrl = url.context + "/page/" + (siteId.length !== 0 ? "site/" + encodeURIComponent(siteId) + "/" : "") + "search";
+   var terms = page.url.args.st, savedQuery = page.url.args.sq;
+   if (terms != null || savedQuery != null)
+   {
+      searchPageUrl += "?t=" + encodeURIComponent(terms != null ? terms : "");
+      if (savedQuery != null)
+      {
+         searchPageUrl += "&q=" + encodeURIComponent(savedQuery);
+      }
+   }
+   return searchPageUrl + "#panel=form";
 }
 
 main();

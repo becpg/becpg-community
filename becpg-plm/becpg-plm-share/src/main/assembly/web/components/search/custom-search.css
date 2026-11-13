@@ -73,6 +73,10 @@ div.selected-items, div.item-select {
 	vertical-align: top;
 }
 
+.search .search-bar-bottom .show-more {
+	text-align: center;
+}
+
 
 /* Messages */
 

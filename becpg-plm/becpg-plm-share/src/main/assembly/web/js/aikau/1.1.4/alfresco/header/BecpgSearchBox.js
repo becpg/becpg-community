@@ -931,8 +931,8 @@ define(["dojo/_base/declare",
                               config: {
                                  id: this.id + "_ADVANCED_SEARCH",
                                  i18nScope: "org.alfresco.SearchBox",
-                                 label: "header.becpg.adv.search.label",
-                                 targetUrl: (this.site ? "site/" + this.site + "/" : "") + "advsearch"
+                                 label: "header.becpg.search.label",
+                                 targetUrl: (this.site ? "site/" + this.site + "/" : "") + "search"
                               }
                            },
                            {

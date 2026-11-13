@@ -11,6 +11,18 @@
 	 */
 	var $html = Alfresco.util.encodeHTML;
 
+	/**
+	 * Infinite scroll of the results
+	 */
+	var SHOW_MORE_BUTTON = "show-more", RESULTS_SUFFIX = "-results", BOTTOM_BAR_SUFFIX = "-search-bar-bottom", HIDDEN_CLASS = "hidden",
+			SCROLL_EVENT = "scroll", RESIZE_EVENT = "resize", RENDER_EVENT = "renderEvent", ROWS_ADD_EVENT = "rowsAddEvent",
+			QUERY_ARGUMENT = "q", SORT_ARGUMENT = "s";
+
+	/**
+	 * Distance in pixels between the end of the list and the bottom of the window under which the next results are loaded
+	 */
+	var SCROLL_THRESHOLD = 300;
+
 	// Define constructor...
 	beCPG.custom.Search = function CustomSearch_constructor(htmlId) {
 		beCPG.custom.Search.superclass.constructor.call(this, htmlId);
@@ -127,6 +139,15 @@
 							searchQuery : "",
 
 							/**
+							 * States that no criteria were given: the page lists the default
+							 * type, a query the address does not carry.
+							 * 
+							 * @property defaultSearch
+							 * @type boolean
+							 */
+							defaultSearch : false,
+
+							/**
 							 * Search root node.
 							 * 
 							 * @property searchRootNode
@@ -171,22 +192,15 @@
 								}
 							});
 
-							// YUI Paginator definition
-							var handlePagination = function Search_handlePagination(state, me) {
-								me.currentPage = state.page;
-								me.widgets.paginator.setState(state);
-								YAHOO.Bubbling.fire("onSearch");
+							// The results are loaded chunk by chunk when the end of the list comes on screen,
+							// the button being the fallback when no scroll event can occur
+							this.widgets.showMoreButton = Alfresco.util.createYUIButton(this, SHOW_MORE_BUTTON, this.loadMoreResults);
+							// Native listeners: YUI does not relay the scroll of the window on this page
+							var me = this, onWindowChange = function() {
+								me.onResultsScroll();
 							};
-							this.widgets.paginator = new YAHOO.widget.Paginator({
-								containers : [ this.id + "-paginator-top", this.id + "-paginator-bottom" ],
-								rowsPerPage : this.options.pageSize,
-								initialPage : 1,
-								template : this.msg("pagination.template"),
-								pageReportTemplate : this.msg("pagination.template.page-report"),
-								previousPageLinkLabel : this.msg("pagination.previousPageLinkLabel"),
-								nextPageLinkLabel : this.msg("pagination.nextPageLinkLabel")
-							});
-							this.widgets.paginator.subscribe("changeRequest", handlePagination, this);
+							window.addEventListener(SCROLL_EVENT, onWindowChange);
+							window.addEventListener(RESIZE_EVENT, onWindowChange);
 
 							// setup of the datatable.
 							this._setupDataTable();
@@ -703,11 +717,6 @@
 										me.resultsCount = me.options.maxSearchResults;
 									}
 
-									if (me.resultsCount > me.options.pageSize) {
-										Dom.removeClass(me.id + "-paginator-top", "hidden");
-										Dom.removeClass(me.id + "-search-bar-bottom", "hidden");
-									}
-
 									// display help text if no results were
 									// found
 									if (me.resultsCount === 0) {
@@ -720,15 +729,9 @@
 								return true;
 							};
 
-							// Rendering complete event handler
-							me.widgets.dataTable.subscribe("renderEvent", function() {
-								// Update the paginator
-								me.widgets.paginator.setState({
-									page : me.currentPage,
-									totalRecords : me.resultsCount
-								});
-								me.widgets.paginator.render();
-							});
+							// Once rows are on screen the list may still not fill the window: check again
+							me.widgets.dataTable.subscribe(RENDER_EVENT, me.onResultsRendered, me, true);
+							me.widgets.dataTable.subscribe(ROWS_ADD_EVENT, me.onResultsRendered, me, true);
 
 							// File checked handler
 							me.widgets.dataTable.subscribe("checkboxClickEvent", function(e) {
@@ -738,6 +741,107 @@
 							}, this, true);
 
 						},
+						/**
+						 * Shows the "show more" button while results remain to be loaded, then
+						 * loads them straight away when the end of the list is already on screen.
+						 * 
+						 * @method onResultsRendered
+						 */
+						onResultsRendered : function Search_onResultsRendered() {
+							if (this._hasMoreResults()) {
+								Dom.removeClass(this.id + BOTTOM_BAR_SUFFIX, HIDDEN_CLASS);
+							} else {
+								Dom.addClass(this.id + BOTTOM_BAR_SUFFIX, HIDDEN_CLASS);
+							}
+							this.onResultsScroll();
+						},
+
+						/**
+						 * Loads the next results when the end of the list comes on screen.
+						 * 
+						 * @method onResultsScroll
+						 */
+						onResultsScroll : function Search_onResultsScroll() {
+							var results = Dom.get(this.id + RESULTS_SUFFIX);
+							if (results && results.getBoundingClientRect().bottom - Dom.getViewportHeight() < SCROLL_THRESHOLD) {
+								this.loadMoreResults();
+							}
+						},
+
+						/**
+						 * States whether results of the current search remain to be loaded,
+						 * within the limit of the maximum number of results displayed.
+						 * 
+						 * @method _hasMoreResults
+						 * @return {boolean}
+						 */
+						_hasMoreResults : function Search__hasMoreResults() {
+							return !this.resultsExhausted && this.currentPage * this.options.pageSize < this.resultsCount;
+						},
+
+						/**
+						 * Appends the next page of results to the list, one request at a time.
+						 * 
+						 * @method loadMoreResults
+						 */
+						loadMoreResults : function Search_loadMoreResults() {
+							if (this.loadingMoreResults || !this._hasMoreResults()) {
+								return;
+							}
+							this.loadingMoreResults = true;
+							this.widgets.showMoreButton.set("disabled", true);
+							this.currentPage++;
+
+							this.widgets.dataSource.sendRequest(this._buildSearchParams(this.searchRepository, this.searchAllSites, this.searchTerm,
+									this.searchTag, this.searchSort), {
+								success : this.onMoreResultsLoaded,
+								failure : this.onMoreResultsFailure,
+								scope : this
+							});
+						},
+
+						/**
+						 * @method onMoreResultsLoaded
+						 */
+						onMoreResultsLoaded : function Search_onMoreResultsLoaded(sRequest, oResponse, oPayload) {
+							this._endLoadingMoreResults();
+							// An empty page means the cached result list is shorter than announced: stop asking for more
+							this.resultsExhausted = !oResponse.results || oResponse.results.length === 0;
+							this.widgets.dataTable.onDataReturnAppendRows.call(this.widgets.dataTable, sRequest, oResponse, oPayload);
+						},
+
+						/**
+						 * @method onMoreResultsFailure
+						 */
+						onMoreResultsFailure : function Search_onMoreResultsFailure(sRequest, oResponse) {
+							this._endLoadingMoreResults();
+							// The page was not loaded: the "show more" button asks for it again
+							this.currentPage--;
+							Alfresco.util.PopupManager.displayMessage({
+								text : this.msg("message.failure")
+							});
+						},
+
+						_endLoadingMoreResults : function Search__endLoadingMoreResults() {
+							this.loadingMoreResults = false;
+							this.widgets.showMoreButton.set("disabled", false);
+						},
+
+						/**
+						 * The default search is not in the address of the page: the pages opened from
+						 * the results need it to work on the same list.
+						 * 
+						 * @method _getSearchUrlArguments
+						 * @return {string} query string of the current search
+						 */
+						_getSearchUrlArguments : function Search__getSearchUrlArguments() {
+							if (!this.options.defaultSearch) {
+								return location.search;
+							}
+							return (location.search.length !== 0 ? location.search + "&" : "?") + QUERY_ARGUMENT + "="
+									+ encodeURIComponent(this.options.searchQuery) + "&" + SORT_ARGUMENT + "=" + encodeURIComponent(this.searchSort);
+						},
+
 						/**
 						 * Perform a search for a given prop value The tag is
 						 * simply handled as search term
@@ -836,7 +940,7 @@
 							var url = Alfresco.constants.URL_PAGECONTEXT;
 
 							// add search data webscript arguments
-							url += "bulk-edit" + location.search;
+							url += "bulk-edit" + this._getSearchUrlArguments();
 
 							window.location = url;
 						},
@@ -849,7 +953,7 @@
 							var url = Alfresco.constants.URL_PAGECONTEXT;
 
 							// add search data webscript arguments
-							url += "wused" + location.search;
+							url += "wused" + this._getSearchUrlArguments();
 
 							window.location = url;
 						},

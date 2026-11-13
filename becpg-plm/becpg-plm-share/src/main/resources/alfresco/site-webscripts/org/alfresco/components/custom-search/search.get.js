@@ -158,5 +158,56 @@ function advSearch()
     model.widgets.push(advancedSearch);
 }
 
+var DEFAULT_SEARCH_SORT = "cm:modified|false";
+
+/**
+ * Returns the type of the first advanced search form of the configuration, or null when none is configured.
+ */
+function getDefaultSearchType()
+{
+    var formsElements = config.scoped["AdvancedSearch"]["advanced-search"].getChildren("forms");
+    for (var x = 0, forms; x < formsElements.size(); x++)
+    {
+        forms = formsElements.get(x).childrenMap["form"];
+        if (forms != null && forms.size() > 0)
+        {
+            return forms.get(0).value;
+        }
+    }
+    return null;
+}
+
+/**
+ * Results come first: reached without term, tag or query, the page lists the default type,
+ * most recently modified first, instead of waiting for criteria.
+ */
+function applyDefaultSearch()
+{
+    var defaultType = getDefaultSearchType();
+    // Request arguments are Java strings: concatenating turns them into script strings before measuring them
+    var criteria = "" + model.searchTerm + model.searchTag + model.searchQuery;
+    if (defaultType == null || criteria.length !== 0)
+    {
+        return;
+    }
+
+    model.searchQuery = jsonUtils.toJSONString({ datatype : "" + defaultType });
+    if (page.url.args["s"] == null)
+    {
+        model.searchSort = DEFAULT_SEARCH_SORT;
+    }
+
+    for (var i = 0; i < model.widgets.length; i++)
+    {
+        if (model.widgets[i].id == "Search")
+        {
+            model.widgets[i].options.searchQuery = model.searchQuery;
+            model.widgets[i].options.initialSort = model.searchSort;
+            model.widgets[i].options.defaultSearch = true;
+        }
+    }
+}
+
+applyDefaultSearch();
 advSearch();
 customSearchMain();
