@@ -24,6 +24,41 @@ function getExportSearchTpls(datatype)
 
     return reportTpls;
 }
+var DEFAULT_FACETS_KEY = "default", FACET_TYPES_SEPARATOR = ",", DEFAULT_MAX_RESULTS = 1000;
+
+/**
+ * The most results the search page lists, from the "max-results" element of the Search
+ * configuration. It replaces the stock "max-search-results" of Share, kept for the other searches.
+ */
+function getMaxSearchResults()
+{
+    var maxResultsConfig = config.scoped["Search"]["max-results"];
+    var maxResults = maxResultsConfig != null ? parseInt(maxResultsConfig.value, 10) : NaN;
+    return isNaN(maxResults) ? DEFAULT_MAX_RESULTS : maxResults;
+}
+
+/**
+ * Reads the "facets" element of the Search configuration into a map of facet properties per
+ * searched type; the entry declaring no type is stored under the default key.
+ */
+function getFacetFieldsByType()
+{
+    var fieldsByType = {};
+    var facetsConfig = config.scoped["Search"]["facets"];
+    var facets = facetsConfig != null ? facetsConfig.childrenMap["facet"] : null;
+    for (var i = 0; facets != null && i < facets.size(); i++)
+    {
+        var facet = facets.get(i);
+        var types = facet.attributes["types"];
+        var typeNames = types != null ? ("" + types).split(FACET_TYPES_SEPARATOR) : [DEFAULT_FACETS_KEY];
+        for (var j = 0; j < typeNames.length; j++)
+        {
+            fieldsByType[typeNames[j].replace(/^\s+|\s+$/g, "")] = ("" + facet.value).replace(/\s+/g, "");
+        }
+    }
+    return fieldsByType;
+}
+
 function customSearchMain()
 {
     // datatype
@@ -64,6 +99,8 @@ function customSearchMain()
         {
             model.widgets[i].name = "beCPG.custom.Search";
             model.widgets[i].options.metadataFields = metadataFields;
+            model.widgets[i].options.facetFields = getFacetFieldsByType();
+            model.widgets[i].options.maxSearchResults = getMaxSearchResults();
 			model.widgets[i].options.initialSearchRepository = model.searchRepo;
         }
     }

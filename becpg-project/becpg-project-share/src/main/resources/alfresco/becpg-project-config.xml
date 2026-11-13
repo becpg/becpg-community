@@ -50,6 +50,12 @@
 			</forms>
 		</advanced-search>
 	</config>
+
+	<config evaluator="string-compare" condition="Search">
+		<facets>
+			<facet types="pjt:project">pjt:projectState,pjt:projectHierarchy1,cm:creator</facet>
+		</facets>
+	</config>
 	
    
    

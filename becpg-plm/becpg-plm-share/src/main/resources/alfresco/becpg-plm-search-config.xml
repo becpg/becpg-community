@@ -38,6 +38,17 @@
 			<show id="cm:from" />
 			<show id="cm:to" />
 		</metadata>
+		<!-- Most results the search page lists; above 1000 the repository stops bounding the query -->
+		<max-results>1000</max-results>
+		<!-- Properties counted in the facets of the search page, in display order. "types" lists the
+			searched types an entry serves (comma separated); the entry without it serves every other
+			type. A property absent from the results shows no facet. -->
+		<facets>
+			<facet>bcpg:productState,bcpg:productHierarchy1,bcpg:productHierarchy2,cm:creator</facet>
+			<facet types="bcpg:client">bcpg:clientState,cm:creator</facet>
+			<facet types="bcpg:supplier">bcpg:supplierState,cm:creator</facet>
+			<facet types="qa:nc">qa:ncState,cm:creator</facet>
+		</facets>
 	</config>
 	
 	<config evaluator="string-compare" condition="AdvancedSearch">

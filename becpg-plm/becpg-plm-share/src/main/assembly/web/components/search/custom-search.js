@@ -33,8 +33,7 @@
 	var SAVED_SEARCH_TYPE = "product-list", FORM_FILTER_ID = "filterform", PREFIX_SEPARATOR = ":", BECPG_PREFIX = "bcpg",
 			MULTILINGUAL_SEPARATOR = /\$ML\$/g, SAVED_SEARCH_STORAGE_KEY = "fr.becpg.search.savedSearch", SAVED_SEARCH_DIALOG_WIDTH = "34em";
 
-	var FACET_FIELDS = "bcpg:productState,bcpg:productHierarchy1,bcpg:productHierarchy2,pjt:projectState,pjt:projectHierarchy1,cm:creator",
-			FACETS_SUFFIX = "-facets", FACET_LINK_CLASS = "search-facet-value", FACET_SELECTED_CLASS = "selected", PROPERTY_CRITERION_PREFIX = "prop_",
+	var DEFAULT_FACETS_KEY = "default", FACETS_SUFFIX = "-facets", FACET_LINK_CLASS = "search-facet-value", FACET_SELECTED_CLASS = "selected", PROPERTY_CRITERION_PREFIX = "prop_",
 			NODEREF_CRITERION_SUFFIX = "_added", HIERARCHY_FIELD = "Hierarchy",
 			NODEREF_PATTERN = /^\w+:\/\/\w+\/.+/;
 
@@ -100,9 +99,18 @@
 							 * 
 							 * @property maxSearchResults
 							 * @type int
-							 * @default 250
+							 * @default 1000
 							 */
-							maxSearchResults : 250,
+							maxSearchResults : 1000,
+
+							/**
+							 * Properties counted in the facets, per searched type, from the "facets" element of
+							 * the Search configuration. The "default" key serves the types not listed.
+							 *
+							 * @property facetFields
+							 * @type object
+							 */
+							facetFields : {},
 
 							/**
 							 * Results page size.
@@ -756,7 +764,8 @@
 
 									// update the results count, update
 									// hasMoreResults.
-									me.hasMoreResults = (me.resultsCount > me.options.maxSearchResults);
+									// The repository stops at the cap, except for filtered searches that it runs unbounded
+									me.hasMoreResults = (me.resultsCount >= me.options.maxSearchResults);
 									if (me.hasMoreResults) {
 										oResponse.results = oResponse.results.slice(0, me.options.maxSearchResults);
 										me.resultsCount = me.options.maxSearchResults;
@@ -1485,10 +1494,8 @@
 												metadataFields : encodeURIComponent(this.options.metadataFields),
 												page : this.currentPage,
 												pageSize : this.options.pageSize,
-												maxResults : this.options.maxSearchResults + 1
-											// to calculate whether more results
-											// were
-											// available
+												// Above 1000 the repository drops the cap entirely
+												maxResults : this.options.maxSearchResults
 											});
 
 							// A cached result list belongs to one set of criteria: without this, a new search
@@ -1504,11 +1511,20 @@
 								params += "&queryExecutionId=" + encodeURIComponent(this.queryExecutionId);
 							}
 							// The facets count the whole result list: the first page is enough to get them
-							if (this.currentPage === 1) {
-								params += "&facetFields=" + encodeURIComponent(FACET_FIELDS);
+							var facetFields = this._getFacetFields();
+							if (this.currentPage === 1 && facetFields) {
+								params += "&facetFields=" + encodeURIComponent(facetFields);
 							}
 
 							return params;
+						},
+
+						/**
+						 * The facet properties configured for the searched type, or those of the default entry.
+						 */
+						_getFacetFields : function Search__getFacetFields() {
+							var datatype = this._getSearchCriteria().datatype || "";
+							return this.options.facetFields[datatype] || this.options.facetFields[DEFAULT_FACETS_KEY] || "";
 						},
 
 						_disableItems : function Search__disableItems() {
