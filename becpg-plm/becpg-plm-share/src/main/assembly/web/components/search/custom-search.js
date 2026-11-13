@@ -27,6 +27,12 @@
 	 * Facets: the properties counted over the results (those a type does not have give no facet),
 	 * and how a picked value becomes a criterion of the search
 	 */
+	/**
+	 * Saved searches are shared with the product repository: same type key, same form filter
+	 */
+	var SAVED_SEARCH_TYPE = "product-list", FORM_FILTER_ID = "filterform", PREFIX_SEPARATOR = ":", BECPG_PREFIX = "bcpg",
+			MULTILINGUAL_SEPARATOR = /\$ML\$/g, SAVED_SEARCH_STORAGE_KEY = "fr.becpg.search.savedSearch", SAVED_SEARCH_DIALOG_WIDTH = "34em";
+
 	var FACET_FIELDS = "bcpg:productState,bcpg:productHierarchy1,bcpg:productHierarchy2,pjt:projectState,pjt:projectHierarchy1,cm:creator",
 			FACETS_SUFFIX = "-facets", FACET_LINK_CLASS = "search-facet-value", FACET_SELECTED_CLASS = "selected", PROPERTY_CRITERION_PREFIX = "prop_",
 			NODEREF_CRITERION_SUFFIX = "_added", HIERARCHY_FIELD = "Hierarchy",
@@ -35,8 +41,14 @@
 	/**
 	 * List or grid of cards, kept per user in the browser
 	 */
-	var VIEW_TOGGLE_SUFFIX = "-view-toggle", VIEW_ATTRIBUTE = "data-view", GRID_VIEW = "grid", LIST_VIEW = "list",
-			GRID_VIEW_CLASS = "search-grid-view", VIEW_STORAGE_PREFIX = "fr.becpg.search.view.";
+	var VIEW_TOGGLE_SUFFIX = "-view-toggle", VIEW_ATTRIBUTE = "data-view", GRID_VIEW = "grid", LIST_VIEW = "list", SHEET_VIEW = "sheet",
+			GRID_VIEW_CLASS = "search-grid-view", SHEET_VIEW_CLASS = "search-sheet-view", VIEW_STORAGE_PREFIX = "fr.becpg.search.view.";
+
+	/**
+	 * Sheet view: the description and picture columns give way to one column per metadata field
+	 */
+	var LIST_COLUMNS = [ "image", "summary" ], SHEET_NAME_COLUMN = "sheet|name", SHEET_COLUMN_PREFIX = "sheet|",
+			FIELD_PREFIXES = [ "prop_", "assoc_" ], FIELD_SEPARATOR = ",", VALUE_SEPARATOR = ", ";
 
 	// Define constructor...
 	beCPG.custom.Search = function CustomSearch_constructor(htmlId) {
@@ -47,6 +59,7 @@
 
 		YAHOO.Bubbling.on("selectedItemsChanged", this.onSelectedItemsChanged, this);
 		YAHOO.Bubbling.on("registerAction", this.onRegisterAction, this);
+		YAHOO.Bubbling.on("changeFilter", this.onSavedSearchPicked, this);
 
 		return this;
 	};
@@ -210,6 +223,7 @@
 
 							this.setupFacets();
 							this.setupViewToggle();
+							this.setupSavedSearches();
 
 							// The results are loaded chunk by chunk when the end of the list comes on screen,
 							// the button being the fallback when no scroll event can occur
@@ -764,6 +778,87 @@
 
 						},
 						/**
+						 * Offers the saved searches of the type being searched, and saves the current one.
+						 * 
+						 * @method setupSavedSearches
+						 */
+						setupSavedSearches : function Search_setupSavedSearches() {
+							if (!this.createSavedSearchMenu || !Dom.get(this.id + "-savedSearchPicker")) {
+								return;
+							}
+							this.options.searchType = SAVED_SEARCH_TYPE;
+							this.options.selectedType = this._getSavedSearchSelectedType();
+							this.options.formWidth = SAVED_SEARCH_DIALOG_WIDTH;
+							this.currentSavedSearchNodeRef = this._takeStoredSavedSearch();
+							this.widgets.savedSearchPicker = new YAHOO.widget.Button({
+								type : "menu",
+								label : this.msg("picker.saved-search.choose") + " " + Alfresco.constants.MENU_ARROW_SYMBOL,
+								menu : [],
+								container : Dom.get(this.id + "-savedSearchPicker"),
+								lazyloadmenu : false
+							});
+							this.widgets.savedSearchMenu = this.widgets.savedSearchPicker.getMenu();
+							this.createSavedSearchMenu();
+							this.loadSavedSearchMenu();
+						},
+
+						/**
+						 * The type of the search the way the product repository names it: "finishedProduct" for
+						 * a beCPG type, "cm_content" for any other.
+						 */
+						_getSavedSearchSelectedType : function Search__getSavedSearchSelectedType() {
+							var datatype = this._getSearchCriteria().datatype || "";
+							var parts = datatype.split(PREFIX_SEPARATOR);
+							return parts.length < 2 ? null : (parts[0] === BECPG_PREFIX ? parts[1] : parts.join("_"));
+						},
+
+						/**
+						 * The filter the saved search picker stores: the criteria of this search.
+						 */
+						findCurrentFilter : function Search_findCurrentFilter() {
+							return {
+								filterOwner : this.id,
+								filterId : FORM_FILTER_ID,
+								filterData : this.options.searchQuery
+							};
+						},
+
+						/**
+						 * A saved search was picked: its criteria become the search, the page keeping in
+						 * mind which one it was so that it can still be edited or deleted after the reload.
+						 * 
+						 * @method onSavedSearchPicked
+						 */
+						onSavedSearchPicked : function Search_onSavedSearchPicked(layer, args) {
+							var filter = args[1];
+							if (!filter || filter.filterId !== FORM_FILTER_ID || !filter.filterData) {
+								return;
+							}
+							this._storeSavedSearch(this.currentSavedSearchNodeRef);
+							this.refreshSearch({
+								searchQuery : filter.filterData.replace(MULTILINGUAL_SEPARATOR, "|")
+							});
+						},
+
+						_storeSavedSearch : function Search__storeSavedSearch(nodeRef) {
+							try {
+								window.sessionStorage.setItem(SAVED_SEARCH_STORAGE_KEY, nodeRef || "");
+							} catch (e) {
+								Alfresco.logger.warn("The picked saved search cannot be kept in this browser");
+							}
+						},
+
+						_takeStoredSavedSearch : function Search__takeStoredSavedSearch() {
+							try {
+								var nodeRef = window.sessionStorage.getItem(SAVED_SEARCH_STORAGE_KEY);
+								window.sessionStorage.removeItem(SAVED_SEARCH_STORAGE_KEY);
+								return nodeRef ? nodeRef : null;
+							} catch (e) {
+								return null;
+							}
+						},
+
+						/**
 						 * Listens to the clicks on the facet values.
 						 * 
 						 * @method setupFacets
@@ -871,20 +966,128 @@
 						},
 
 						applyView : function Search_applyView(view) {
-							var isGrid = view === GRID_VIEW, links = Dom.get(this.id + VIEW_TOGGLE_SUFFIX).getElementsByTagName("a");
-							if (isGrid) {
-								Dom.addClass(this.id + RESULTS_SUFFIX, GRID_VIEW_CLASS);
-							} else {
-								Dom.removeClass(this.id + RESULTS_SUFFIX, GRID_VIEW_CLASS);
-							}
+							var links = Dom.get(this.id + VIEW_TOGGLE_SUFFIX).getElementsByTagName("a");
+							this.currentView = view;
+							this._toggleClass(this.id + RESULTS_SUFFIX, GRID_VIEW_CLASS, view === GRID_VIEW);
+							this._toggleClass(this.id + RESULTS_SUFFIX, SHEET_VIEW_CLASS, view === SHEET_VIEW);
 							for (var i = 0; i < links.length; i++) {
-								if (links[i].getAttribute(VIEW_ATTRIBUTE) === (isGrid ? GRID_VIEW : LIST_VIEW)) {
-									Dom.addClass(links[i], FACET_SELECTED_CLASS);
-								} else {
-									Dom.removeClass(links[i], FACET_SELECTED_CLASS);
-								}
+								this._toggleClass(links[i], FACET_SELECTED_CLASS, links[i].getAttribute(VIEW_ATTRIBUTE) === view);
+							}
+							if (view === SHEET_VIEW) {
+								this._showSheetColumns();
+							} else {
+								this._hideSheetColumns();
 							}
 							this.onResultsScroll();
+						},
+
+						_toggleClass : function Search__toggleClass(el, className, isOn) {
+							if (isOn) {
+								Dom.addClass(el, className);
+							} else {
+								Dom.removeClass(el, className);
+							}
+						},
+
+						/**
+						 * Replaces the description by one column per metadata field the results carry.
+						 * The labels come from the results: nothing is drawn before the first ones arrive.
+						 * 
+						 * @method _showSheetColumns
+						 */
+						_showSheetColumns : function Search__showSheetColumns() {
+							var dataTable = this.widgets.dataTable, records = dataTable ? dataTable.getRecordSet().getRecords() : [];
+							if (this.sheetColumnKeys || records.length === 0) {
+								return;
+							}
+							for (var i = 0; i < LIST_COLUMNS.length; i++) {
+								dataTable.hideColumn(LIST_COLUMNS[i]);
+							}
+							this.sheetColumnKeys = [ SHEET_NAME_COLUMN ];
+							dataTable.insertColumn({
+								key : SHEET_NAME_COLUMN,
+								label : this.msg("label.name"),
+								formatter : this.bind(this._renderSheetName)
+							});
+							var fields = this._getSheetFields(records);
+							for (var j = 0; j < fields.length; j++) {
+								this.sheetColumnKeys.push(SHEET_COLUMN_PREFIX + fields[j].key);
+								dataTable.insertColumn({
+									key : SHEET_COLUMN_PREFIX + fields[j].key,
+									label : $html(fields[j].label),
+									formatter : this.bind(this._renderSheetValue)
+								});
+							}
+							// The new columns are filled by a new rendering of the rows already loaded
+							dataTable.render();
+						},
+
+						_hideSheetColumns : function Search__hideSheetColumns() {
+							var dataTable = this.widgets.dataTable;
+							if (!this.sheetColumnKeys) {
+								return;
+							}
+							for (var i = 0; i < this.sheetColumnKeys.length; i++) {
+								dataTable.removeColumn(dataTable.getColumn(this.sheetColumnKeys[i]));
+							}
+							for (var j = 0; j < LIST_COLUMNS.length; j++) {
+								dataTable.showColumn(LIST_COLUMNS[j]);
+							}
+							this.sheetColumnKeys = null;
+							dataTable.render();
+						},
+
+						/**
+						 * The metadata fields of the search configuration that hold a value in at least
+						 * one loaded result, in the configured order: a field the type never fills would
+						 * only add an empty column.
+						 */
+						_getSheetFields : function Search__getSheetFields(records) {
+							var names = this.options.metadataFields.split(FIELD_SEPARATOR), fields = [];
+							for (var i = 0; i < names.length; i++) {
+								for (var j = 0; j < FIELD_PREFIXES.length; j++) {
+									var key = FIELD_PREFIXES[j] + names[i], label = this._getFilledFieldLabel(records, key);
+									if (label) {
+										fields.push({
+											key : key,
+											label : label
+										});
+										break;
+									}
+								}
+							}
+							return fields;
+						},
+
+						_getFilledFieldLabel : function Search__getFilledFieldLabel(records, key) {
+							for (var i = 0; i < records.length; i++) {
+								var data = (records[i].getData("itemData") || {})[key];
+								if (data && data.label && this._getSheetValues(data).length > 0) {
+									return data.label;
+								}
+							}
+							return null;
+						},
+
+						_getSheetValues : function Search__getSheetValues(data) {
+							var entries = YAHOO.lang.isArray(data) ? data : (data ? [ data ] : []), values = [];
+							for (var i = 0; i < entries.length; i++) {
+								var text = entries[i].displayValue !== undefined ? entries[i].displayValue : entries[i].value;
+								if (text !== null && text !== undefined && String(text).length > 0) {
+									values.push($html(String(text)));
+								}
+							}
+							return values;
+						},
+
+						_renderSheetName : function Search__renderSheetName(elCell, oRecord) {
+							elCell.innerHTML = '<a href="' + this._getBrowseUrlForRecord(oRecord) + '" class="theme-color-1 ' + $html(oRecord.getData("metadata") || "")
+									+ '">' + $html(oRecord.getData("displayName")) + '</a>';
+						},
+
+						_renderSheetValue : function Search__renderSheetValue(elCell, oRecord, oColumn) {
+							var data = (oRecord.getData("itemData") || {})[oColumn.getKey().substring(SHEET_COLUMN_PREFIX.length)];
+							elCell.innerHTML = this._getSheetValues(data).join(VALUE_SEPARATOR);
 						},
 
 						_getStoredView : function Search__getStoredView() {
@@ -910,6 +1113,9 @@
 						 * @method onResultsRendered
 						 */
 						onResultsRendered : function Search_onResultsRendered() {
+							if (this.currentView === SHEET_VIEW) {
+								this._showSheetColumns();
+							}
 							if (this._hasMoreResults()) {
 								Dom.removeClass(this.id + BOTTOM_BAR_SUFFIX, HIDDEN_CLASS);
 							} else {
@@ -1593,6 +1799,11 @@
 	if (Alfresco.doclib && Alfresco.doclib.Actions) {
 		YAHOO.lang.augmentProto(beCPG.custom.Search, Alfresco.doclib.Actions);
 		
+	}
+
+	// Saved searches: the same store and dialogs as the product repository
+	if (beCPG.component.SavedSearchPicker) {
+		YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SavedSearchPicker);
 	}
 
 })();

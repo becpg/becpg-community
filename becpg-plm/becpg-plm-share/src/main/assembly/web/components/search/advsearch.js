@@ -27,12 +27,18 @@
 	/**
 	 * YUI Library aliases
 	 */
-	var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Bubbling = YAHOO.Bubbling;
+	var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Bubbling = YAHOO.Bubbling, Selector = YAHOO.util.Selector;
 
 	/**
 	 * Hash asking for the criteria panel to be open on arrival, and how that panel aligns on its button
 	 */
 	var FORM_PANEL_HASH = "panel=form", FORM_PANEL_ALIGNMENT = [ "tr", "bl" ];
+
+	/**
+	 * Criteria grouped in sets are shown one set at a time, behind a tab bar
+	 */
+	var SET_SELECTOR = "div.set", SET_CLASS = "set", SET_TITLE_SELECTOR = ".set-bordered-panel-heading, .set-panel-heading", TABS_CLASS = "adv-search-tabs",
+			TAB_SELECTED_CLASS = "selected", TABBED_FORM_CLASS = "adv-search-tabbed", HIDDEN_CLASS = "hidden", MIN_TABBED_SETS = 2;
 
 	/**
 	 * Advanced Search constructor.
@@ -209,6 +215,63 @@
 		 *            supplied data
 		 */
 		/**
+		 * Turns the sets of a criteria form into tabs, once per form: a long form then fits
+		 * the panel instead of running down the page.
+		 *
+		 * @method _showSetsAsTabs
+		 * @private
+		 */
+		_showSetsAsTabs : function ADVSearch__showSetsAsTabs(formEl) {
+			var sets = this._getTopLevelSets(formEl);
+			if (sets.length < MIN_TABBED_SETS || Dom.hasClass(formEl, TABBED_FORM_CLASS)) {
+				return;
+			}
+			Dom.addClass(formEl, TABBED_FORM_CLASS);
+			var tabs = document.createElement("ul");
+			tabs.className = TABS_CLASS;
+			for (var i = 0; i < sets.length; i++) {
+				var title = Selector.query(SET_TITLE_SELECTOR, sets[i], true), tab = document.createElement("li");
+				tab.appendChild(document.createTextNode(title ? title.textContent.replace(/\s+/g, " ").trim() : String(i + 1)));
+				tabs.appendChild(tab);
+			}
+			sets[0].parentNode.insertBefore(tabs, sets[0]);
+			Event.on(tabs, "click", function(e) {
+				var tab = Event.getTarget(e);
+				if (tab.tagName === "LI") {
+					this._selectSetTab(tabs, sets, Array.prototype.indexOf.call(tabs.children, tab));
+				}
+			}, this, true);
+			this._selectSetTab(tabs, sets, 0);
+		},
+
+		/**
+		 * The sets of a form that no other set holds: a nested set stays inside its tab.
+		 */
+		_getTopLevelSets : function ADVSearch__getTopLevelSets(formEl) {
+			var sets = formEl ? Selector.query(SET_SELECTOR, formEl) : [], topLevelSets = [];
+			for (var i = 0; i < sets.length; i++) {
+				if (!Dom.getAncestorBy(sets[i], function(el) {
+					return Dom.hasClass(el, SET_CLASS);
+				})) {
+					topLevelSets.push(sets[i]);
+				}
+			}
+			return topLevelSets;
+		},
+
+		_selectSetTab : function ADVSearch__selectSetTab(tabs, sets, index) {
+			for (var i = 0; i < sets.length; i++) {
+				if (i === index) {
+					Dom.removeClass(sets[i], HIDDEN_CLASS);
+					Dom.addClass(tabs.children[i], TAB_SELECTED_CLASS);
+				} else {
+					Dom.addClass(sets[i], HIDDEN_CLASS);
+					Dom.removeClass(tabs.children[i], TAB_SELECTED_CLASS);
+				}
+			}
+		},
+
+		/**
 		 * Opens the criteria panel once, when the page was reached with "#panel=form": the old
 		 * advanced search address lands there.
 		 *
@@ -252,6 +315,7 @@
 
 				// display cached form element
 				Dom.removeClass(form.htmlid, "hidden");
+				me._showSetsAsTabs(Dom.get(form.htmlid));
 				me._openFormPanelWhenAsked();
 
 				// reset focus to search input textbox
@@ -501,6 +565,9 @@
 		 * received
 		 */
 		onBeforeFormRuntimeInit : function ADVSearch_onBeforeFormRuntimeInit(layer, args) {
+			if (!this._isCriteriaForm(args[1].runtime)) {
+				return;
+			}
 			// extract the current form runtime - so we can
 			// reference it later
 			this.currentForm.runtime = args[1].runtime;
@@ -532,6 +599,9 @@
 		 * received
 		 */
 		onAfterFormRuntimeInit : function ADVSearch_onAfterFormRuntimeInit(layer, args) {
+			if (!this._isCriteriaForm(args[1].runtime)) {
+				return;
+			}
 			// extract the current form runtime - so we can
 			// reference it later
 			var me = this;
@@ -547,6 +617,17 @@
 					me._searchEnterHandler();
 				}
 			};
+		},
+
+		/**
+		 * Tells a criteria form of this component from another form of the page, such as the
+		 * dialog saving a search: only the criteria forms are turned into a search.
+		 *
+		 * @method _isCriteriaForm
+		 * @private
+		 */
+		_isCriteriaForm : function ADVSearch__isCriteriaForm(runtime) {
+			return runtime != null && runtime.formId != null && runtime.formId.indexOf(this.id + "_") === 0;
 		},
 
 		/**

@@ -9,6 +9,7 @@
 	
 	
   <@link href="${url.context}/res/css/beCPG.css" group="search"/>
+  <@link href="${url.context}/res/components/search/savedsearch-picker.css" group="search"/>
   <@link href="${url.context}/res/components/search/custom-search.css" group="search"/>
 </@>
 
@@ -32,6 +33,7 @@
 	<@script src="${url.context}/res/components/search/search-lib.js" group="search"/>
 	<@script src="${url.context}/res/components/search/search.js" group="search"/>
 
+    <@script src="${url.context}/res/components/search/savedsearch-picker.js"  group="search" />
     <@script src="${url.context}/res/components/search/custom-search.js"  group="search" />
   
    <@script src="${url.context}/res/components/search/advsearch.js" group="search"/>
@@ -117,6 +119,7 @@
                   </span>
                </span>
             </div>
+            <div id="${el}-savedSearchPicker" class="savedSearchPicker"></div>
 
          </div>
         
@@ -187,7 +190,7 @@
             </div>
             <div class="yui-u align-right">
                <span id="${el}-view-toggle" class="search-view-toggle">
-                  <a href="#" class="search-view search-view-list" data-view="list" title="${msg("button.view.list")?html}"></a><a href="#" class="search-view search-view-grid" data-view="grid" title="${msg("button.view.grid")?html}"></a>
+                  <a href="#" class="search-view search-view-list" data-view="list" title="${msg("button.view.list")?html}"></a><a href="#" class="search-view search-view-sheet" data-view="sheet" title="${msg("button.view.sheet")?html}"></a><a href="#" class="search-view search-view-grid" data-view="grid" title="${msg("button.view.grid")?html}"></a>
                </span>
                <span class="yui-button yui-push-button" id="${el}-sort-menubutton">
                   <span class="first-child"><button></button></span>
@@ -255,6 +258,14 @@
                </div>
             </div>
          </div>
+      </div>
+      <#-- button the saved search picker clones -->
+      <div id="custom-toolBar-template-button" class="hidden">
+         <span class="yui-button yui-push-button">
+            <span class="first-child">
+               <button type="button"></button>
+            </span>
+         </span>
       </div>
    </@>
 </@>
