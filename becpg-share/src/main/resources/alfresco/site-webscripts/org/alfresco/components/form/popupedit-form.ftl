@@ -11,7 +11,8 @@
 <#assign isTabbed = !(fields??) && ((form.editTemplate?? && (form.editTemplate == "tab-edit" || form.editTemplate?ends_with("tab-edit-form.ftl"))) || (form.createTemplate?? && (form.createTemplate == "tab-edit" || form.createTemplate?ends_with("tab-edit-form.ftl")))) />
 
 
-<div id="${el}-dialog">
+<#-- Same layout hooks as the data list item dialog; an edit of a few chosen fields keeps the compact dialog. -->
+<div id="${el}-dialog"<#if !(fields??)> class="${formLib.editDialogClasses(isTabbed)}"</#if>>
    <div id="${el}-dialogTitle" class="hd">${msg("title")}</div>
    <div class="bd">
 

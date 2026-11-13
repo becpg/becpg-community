@@ -48,6 +48,15 @@
 			<![endif]-->
 			<input id="yui-history-field" type="hidden" />
 			<div id="${el}-legend" class="legend hidden">&nbsp;</div>
+			<div id="${el}-gantt-legend" class="gantt-legend hidden">
+				<span class="gantt-legend-item gantt-legend-done">${msg("gantt.legend.done")}</span>
+				<span class="gantt-legend-item gantt-legend-remaining">${msg("gantt.legend.remaining")}</span>
+				<span class="gantt-legend-item gantt-legend-late">${msg("gantt.legend.late")}</span>
+				<span class="gantt-legend-item gantt-legend-completed-task">${msg("gantt.legend.completed-task")}</span>
+				<span class="gantt-legend-item gantt-legend-dependency">${msg("gantt.legend.dependency")}</span>
+				<span class="gantt-legend-item gantt-legend-today">${msg("gantt.legend.today")}</span>
+				<span id="${el}-gantt-formats" class="gantt-formats"></span>
+			</div>
 			<div id="toolbar-contribs-${el}" style="display:none;">
 				<@dataGridToolbar  toolbarId=el filter=filter />
 			</div>

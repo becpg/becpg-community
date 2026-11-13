@@ -290,7 +290,7 @@
 }
 
 
-/* Excel mode switch of the data grids, first action on the left */
+/* Excel mode switch of the data grids, last action of the left group */
 .datalist-toolbar .left div.excel-mode
 {
    float: left;
@@ -307,4 +307,14 @@
    border-radius: 4px;
    background-color: #d9efe2;
    box-shadow: inset 0 0 0 1px #1f7a4d;
+}
+
+.datalist-toolbar .onActionIndent
+{
+   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 5H11'/%3E%3Cpath d='M21 12H11'/%3E%3Cpath d='M21 19H11'/%3E%3Cpath d='m3 8 4 4-4 4'/%3E%3C/svg%3E");
+}
+
+.datalist-toolbar .onActionOutdent
+{
+   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 5H11'/%3E%3Cpath d='M21 12H11'/%3E%3Cpath d='M21 19H11'/%3E%3Cpath d='m7 8-4 4 4 4'/%3E%3C/svg%3E");
 }

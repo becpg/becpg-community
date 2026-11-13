@@ -448,6 +448,7 @@ var g; // gantt var
                                     g.setDateInputFormat("mediumDate");
                                     g.setDateDisplayFormat("mediumDate");
                                     g.setCaptionType('Resource');
+                                    g.setFormatSelectorHost(Dom.get(this.id + "-gantt-formats"));
 
                                      for (var i = 0; i < recordSet.getLength(); i++)
                                      {
@@ -578,6 +579,8 @@ var g; // gantt var
                                     g.setDateInputFormat("mediumDate");
                                     g.setDateDisplayFormat("mediumDate");
                                     g.setCaptionType('Resource');
+                                    g.setFormatSelectorHost(Dom.get(this.id + "-gantt-formats"));
+                                    g.setNameLabel(this.msg("jsgantt.resource-task"));
                                     var resourceGroups = this._groupTasksByResource(recordSet);
 
                                     for (var i = 0; i < resourceGroups.length; i++)

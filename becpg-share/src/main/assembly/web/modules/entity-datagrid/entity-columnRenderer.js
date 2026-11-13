@@ -80,14 +80,16 @@
 	var CELL_TEXT_STYLES = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "textAlign"];
 
 	var ITEM_DATA_FIELD = "itemData", PERMISSIONS_FIELD = "permissions", DATE_DISPLAY_MSG = "date-format.defaultDateOnly",
-		BOOLEAN_TRUE = "true", BOOLEAN_FALSE = "false", BOOLEAN_TRUE_MSG = "data.boolean.true", BOOLEAN_FALSE_MSG = "data.boolean.false";
+		BOOLEAN_TRUE = "true", BOOLEAN_FALSE = "false", BOOLEAN_TRUE_MSG = "data.boolean.true", BOOLEAN_FALSE_MSG = "data.boolean.false",
+		BOOLEAN_EMPTY_MSG = "data.boolean.empty", NO_VALUE = "";
 
 	/**
 	 * Query asking an autocomplete for every value, as the toggle of the form autocomplete does
 	 */
 	var ALL_VALUES_QUERY = "*";
 
-	var SUGGESTION_FIELDS = ["value", "name", "cssClass", "metadatas"], LOADING_CLASS = "ac-cell-loading", LIST_EDITOR_CLASS = "ac-cell-list";
+	var SUGGESTION_FIELDS = ["value", "name", "cssClass", "metadatas"], LOADING_CLASS = "ac-cell-loading", LIST_EDITOR_CLASS = "ac-cell-list",
+		TOGGLE_CLASS = "ac-cell-toggle", TOGGLE_HREF = "#";
 
 	/**
 	 * A list of values opens once the cell editor holds the focus: opened any sooner, the
@@ -160,13 +162,28 @@
 		return matches;
 	};
 
-	var findListLabel = function(listOptions, value) {
+	/**
+	 * Gives the stored value as a selection of the list editor: the repository may hand a boolean
+	 * or a number where the list holds its text, so the value kept is the one of the matching option.
+	 */
+	var toListSelection = function(listOptions, value) {
 		for (var i = 0; i < listOptions.length; i++) {
 			if (String(listOptions[i].value) === String(value)) {
-				return listOptions[i].name;
+				return { value: listOptions[i].value, displayValue: listOptions[i].name };
 			}
 		}
-		return value;
+		return { value: value, displayValue: value };
+	};
+
+	/**
+	 * Values of a yes/no column for the in-cell list editor; a column that may stay empty gets a third one.
+	 */
+	var toBooleanListOptions = function(scope, column) {
+		var listOptions = [{ value: BOOLEAN_TRUE, name: scope.msg(BOOLEAN_TRUE_MSG) }, { value: BOOLEAN_FALSE, name: scope.msg(BOOLEAN_FALSE_MSG) }];
+		if (!column.mandatory) {
+			listOptions.push({ value: NO_VALUE, name: scope.msg(BOOLEAN_EMPTY_MSG) });
+		}
+		return listOptions;
 	};
 
 	/**
@@ -540,6 +557,10 @@
 			this.textbox = this.fieldEl.appendChild(document.createElement("input"));
 			this.textbox.type = "text";
 			this.textbox.className = INPUT_CLASS;
+			this.toggle = this.fieldEl.appendChild(document.createElement("a"));
+			this.toggle.className = TOGGLE_CLASS;
+			this.toggle.href = TOGGLE_HREF;
+			this.toggle.tabIndex = -1;
 			this.results = this.fieldEl.appendChild(document.createElement("div"));
 			this.results.className = RESULTS_CLASS;
 
@@ -547,6 +568,8 @@
 			Event.on(this.textbox, "keydown", this._beforeAutoCompleteKey, this, true);
 			this.autoComplete = this._createAutoComplete();
 			Event.on(this.basket, "click", this._onBasketClick, this, true);
+			Event.on(this.toggle, "mousedown", this._onToggleMouseDown, this, true);
+			Event.on(this.toggle, "click", Event.preventDefault);
 			Event.on(this.textbox, "keypress", this._onKeyPress, this, true);
 			Event.on(this.textbox, "keydown", this._onKeyDown, this, true);
 			Event.on(this.textbox, "keyup", this._onKeyUp, this, true);
@@ -631,6 +654,19 @@
 		},
 
 		/**
+		 * Opens or closes the suggestions from the arrow of the field. The mouse press is
+		 * swallowed so that the field keeps the focus: losing it would save and close the editor.
+		 */
+		_onToggleMouseDown: function AutoCompleteCellEditor__onToggleMouseDown(event) {
+			Event.stopEvent(event);
+			if (this.autoComplete.isContainerOpen()) {
+				this.autoComplete.collapseContainer();
+			} else {
+				this.openSuggestions();
+			}
+		},
+
+		/**
 		 * Remembers what the suggestions looked like when a key went down: the grid keys of
 		 * the Excel mode leave the arrows and Enter to an open list, and to a pick made by the key.
 		 */
@@ -662,8 +698,9 @@
 		pick: function AutoCompleteCellEditor_pick(item) {
 			this.pickedOnKey = true;
 			if (!this.multiple) {
-				this.selection = [item];
-				this.textbox.value = item.displayValue;
+				var isEmptyChoice = item.value === NO_VALUE;
+				this.selection = isEmptyChoice ? [] : [item];
+				this.textbox.value = isEmptyChoice ? NO_VALUE : item.displayValue;
 				this.save();
 				return;
 			}
@@ -1177,7 +1214,7 @@
 			var readListValue = function(value) {
 				var codes = YAHOO.lang.isArray(value) ? value : (multiple ? String(value).split(VALUE_SEPARATOR) : [value]), items = [];
 				for (var i = 0; i < codes.length; i++) {
-					items.push({ value: codes[i], displayValue: findListLabel(listOptions, codes[i]) });
+					items.push(toListSelection(listOptions, codes[i]));
 				}
 				return items;
 			};
@@ -1404,6 +1441,9 @@
 
 						break;
 					case "boolean":
+						if (YAHOO.widget.AutoComplete && isExcelMode(scope)) {
+							return this.createAutoCompleteCellEditor(scope, column, { saveFieldUrl: saveFieldUrl, listOptions: toBooleanListOptions(scope, column) });
+						}
 						var booleanOptions = [{
 							label: scope.msg("data.boolean.true"),
 							value: true

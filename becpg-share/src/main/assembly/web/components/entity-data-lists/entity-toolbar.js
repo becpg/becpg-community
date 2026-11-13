@@ -313,6 +313,12 @@
 
             }
          }
+
+         // Actions asking for the end of the left group go there whatever the order they were registered in
+         var trailingActions = Dom.getElementsByClassName("toolbar-trailing-action", "div", containerLeft);
+         for (var i = 0; i < trailingActions.length; i++) {
+            containerLeft.appendChild(trailingActions[i]);
+         }
       },
 
       /**

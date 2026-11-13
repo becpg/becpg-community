@@ -340,6 +340,12 @@ div.multi-level-warning {
   background-color : inherit;
 }
 
+/* The sticky data column stays right after the selection column, whose width the grid measures */
+.datagrid .yui-dt thead th.sticky:not(.yui-dt-first),
+.datagrid .yui-dt td.sticky:not(.yui-dt-first) {
+  left: var(--datagrid-sticky-offset, 0px);
+}
+
 .datagrid *:focus {
     scroll-margin-top: 34px;
 }
@@ -1109,7 +1115,7 @@ div.yui-dt-editor.excel-cell-editor .ac-cell-results
 {
    position: static;
    box-sizing: border-box;
-   padding: 4px 6px;
+   padding: 4px 22px 4px 6px;
    border: 0;
    outline: 0;
 }
@@ -1216,19 +1222,34 @@ div.yui-dt-editor.excel-cell-editor .ac-cell-results
    cursor: pointer;
 }
 
-.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-field::before
+/* Arrow of the field: tells that values can be listed, and lists them on a click */
+.yui-dt-editor-autocomplete .ac-cell-field a.ac-cell-toggle
+{
+   position: absolute;
+   top: 0;
+   right: 0;
+   bottom: 0;
+   width: 22px;
+   cursor: pointer;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field a.ac-cell-toggle::before
 {
    content: "";
    position: absolute;
    top: 50%;
-   right: 8px;
-   margin-top: -2px;
+   left: 50%;
+   margin: -2px 0 0 -4px;
    border: 4px solid transparent;
    border-top-color: #6b6b6b;
-   pointer-events: none;
 }
 
-.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-field.ac-cell-loading::before
+.yui-dt-editor-autocomplete .ac-cell-field a.ac-cell-toggle:hover::before
+{
+   border-top-color: #1f7a4d;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field.ac-cell-loading a.ac-cell-toggle
 {
    display: none;
 }
@@ -1266,19 +1287,55 @@ div.yui-dt-editor.excel-cell-editor .ac-cell-results
    cursor: progress;
 }
 
-/* Excel mode: a blank row holding values but not yet every mandatory one, and the cells it still waits for */
+/* Excel mode: a blank row holding values but not yet every mandatory one stays red until it is saved, and the cells
+   it still waits for are framed */
 .datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row.datagrid-blank-row-pending td
 {
-   background-color: #fafaf5;
+   background-color: #fdecee;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row.datagrid-blank-row-pending td:first-child
+{
+   box-shadow: inset 3px 0 0 #d92d20;
 }
 
 .datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td.excel-missing-mandatory
 {
-   background-color: #fff4e5;
-   box-shadow: inset 0 0 0 1px #e0a458;
+   background-color: #fbd5d9;
+   box-shadow: inset 0 0 0 1px #d92d20;
 }
 
 .datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td.excel-missing-mandatory.excel-active-cell
 {
    box-shadow: inset 0 0 0 2px var(--becpg-green, #2e9e6b);
+}
+
+/* A flat list has no expander to line up with: its rows drop the room kept for one */
+.datagrid .yui-dt-data:not(:has(> tr.mtl-expanded, > tr.mtl-collapsed)) > tr.mtl-leaf > td span[style*="margin-left:25px"]
+{
+   margin-left: 0 !important;
+}
+
+/* The characteristic column (ingredient, allergen, cost...) stays on screen at the width the grid gives it:
+   a long name is cut instead of wrapping, and the other columns scroll sideways under it */
+.datagrid .yui-dt th.sticky[class*="yui-dt-col-assoc_"] .yui-dt-liner,
+.datagrid .yui-dt td.sticky[class*="yui-dt-col-assoc_"] .yui-dt-liner
+{
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.datagrid .yui-dt td.sticky[class*="yui-dt-col-assoc_"] .yui-dt-liner .mtl-label
+{
+   overflow: hidden;
+   text-overflow: ellipsis;
+}
+
+.datagrid-bar .onActionIndent {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 5H11'/%3E%3Cpath d='M21 12H11'/%3E%3Cpath d='M21 19H11'/%3E%3Cpath d='m3 8 4 4-4 4'/%3E%3C/svg%3E");
+}
+
+.datagrid-bar .onActionOutdent {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 5H11'/%3E%3Cpath d='M21 12H11'/%3E%3Cpath d='M21 19H11'/%3E%3Cpath d='m7 8-4 4 4 4'/%3E%3C/svg%3E");
 }

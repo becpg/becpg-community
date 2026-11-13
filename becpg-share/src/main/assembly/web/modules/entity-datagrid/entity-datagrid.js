@@ -63,7 +63,7 @@
      * Excel mode: class of the one cell the keyboard acts on, and the keys opening its editor
      * when it is closed
      */
-    var ACTIVE_CELL_CLASS = "excel-active-cell", STICKY_CELL_CLASS = "sticky", KEY_TAB = 9, KEY_ENTER = 13, KEY_F2 = 113,
+    var ACTIVE_CELL_CLASS = "excel-active-cell", STICKY_CELL_CLASS = "sticky", STICKY_OFFSET_PROPERTY = "--datagrid-sticky-offset", KEY_TAB = 9, KEY_ENTER = 13, KEY_F2 = 113,
         KEY_DOWN_EVENT = "keydown", EDITOR_BLUR_EVENT = "editorBlurEvent", TABLE_BLUR_EVENT = "tableBlurEvent";
 
     var CellNavigation = beCPG.module.EntityDataGridCellNavigation;
@@ -72,7 +72,7 @@
      * Names shared with the cell editors, which save through the same form service
      */
     var GridConstants = beCPG.module.EntityDataGridConstants, NODE_REF_FIELD = GridConstants.NODE_REF_FIELD,
-        ITEM_TYPE_FIELD = "itemType", CHECKBOX_ID_PREFIX = "checkbox-", ROW_ADD_EVENT = "rowAddEvent", RESIZE_EVENT = "resize";
+        ITEM_TYPE_FIELD = "itemType", CHECKBOX_ID_PREFIX = "checkbox-", ROW_ADD_EVENT = "rowAddEvent", RESIZE_EVENT = "resize", SCROLL_EVENT = "scroll";
 
     /**
      * Excel mode: number of blank rows kept ready under the rows of the list, and the most
@@ -135,14 +135,23 @@
     };
 
     /**
-     * Page size of a grid when nothing else is configured, and the sizes offered by the paginator
+     * Rows a grid loads first when nothing else is configured, the largest first load that can be
+     * configured, and the most rows a grid keeps loading while it is scrolled
      */
-    var DEFAULT_PAGE_SIZE = 50, PAGE_SIZE_OPTIONS = [50, 100, 200, 500], MAX_PAGE_SIZE = 500;
+    var DEFAULT_PAGE_SIZE = 50, MAX_PAGE_SIZE = 500, MAX_LOADED_ROWS = 1000;
 
     /**
-     * Browser storage key prefix of the page size a user last chose for a list
+     * Column widths dragged by the user: browser storage key prefix, DataTable event, smallest
+     * width taken back from the storage, and starting width of the characteristic column
      */
-    var PAGE_SIZE_STORAGE_PREFIX = "fr.becpg.entityDataGrid.pageSize.";
+    var COLUMN_WIDTHS_STORAGE_PREFIX = "fr.becpg.entityDataGrid.columnWidths.", COLUMN_RESIZE_EVENT = "columnResizeEvent",
+        MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 280, ASSOCIATION_KEY_PREFIX = "assoc_";
+
+    /**
+     * Each scroll to the end of the list loads that many times the rows already shown: the list is
+     * asked again from its first row, so a few large requests are cheaper than many small ones
+     */
+    var LOADED_ROWS_GROWTH = 2;
 
     /**
      * Key of the instance wide page size among the configured page sizes, the other keys being list names
@@ -524,9 +533,9 @@
                     configurableColumns: true,
 
                     /**
-                     * Allow to store pageSize in prefs
+                     * Set by a view whose extra drawing after an update skips the blank rows of the Excel mode
                      */
-                    storePageSizeInPrefs: false,
+                    blankRowsWithExtraUpdates: false,
 
                     readOnly: false
                 },
@@ -940,7 +949,6 @@
                           this.widgets.newRowButton.set("disabled", true);
                      }
 
-                    Event.on(this.id + "-grid", "scroll", this.onGridScroll, this, true);
                     Event.on(window, RESIZE_EVENT, this._fitGridToViewport, this, true);
 
                     // Selected Items menu button
@@ -977,10 +985,6 @@
                     };
                     Bubbling.addDefaultAction(me.id + "-action-link", fnActionHandler);
                     Bubbling.addDefaultAction(me.id + "-show-more", fnActionHandler);
-
-                    if (this.options.storePageSizeInPrefs) {
-                        this.pageSize = Alfresco.util.findValueByDotNotation(this.services.preferences.get(), "fr.becpg.entityDataGrid." + this._getDataListName() + ".pageSize");
-                    }
 
                     // DataList Actions module
                     this.modules.actions = new Alfresco.module.DataListActions();
@@ -1596,13 +1600,151 @@
                 _acceptsBlankRows: function EntityDataGrid__acceptsBlankRows() {
                     var readOnly = this.options.readOnly == "true" || this.options.readOnly === true;
                     return this.widgets.dataTable != null && this.canCreateRows === true && !readOnly && this.options.groupBy == null
-                        && !this.options.showThumbnails && this.extraAfterDataGridUpdate.length === 0 && this._getBlankRowDestination() !== null
+                        && !this.options.showThumbnails && this._extraUpdatesAcceptBlankRows() && this._getBlankRowDestination() !== null
                         && this._isLastPage() && this.isExcelMode();
                 },
 
+                /**
+                 * Makes a column resizable and gives it the width the user last dragged it to,
+                 * the characteristic column starting at a fixed width.
+                 *
+                 * @param colDef {Object} the column definition handed to the DataTable
+                 * @param columnKey {string} the key of the column
+                 * @param storedWidths {Object} the widths kept in this browser, by column key
+                 */
+                _applyColumnWidth: function EntityDataGrid__applyColumnWidth(colDef, columnKey, storedWidths) {
+                    var storedWidth = parseInt(storedWidths[columnKey], 10);
+                    if (colDef.resizeable === undefined) {
+                        colDef.resizeable = true;
+                    }
+                    if (!isNaN(storedWidth) && storedWidth >= MIN_COLUMN_WIDTH) {
+                        colDef.width = storedWidth;
+                    } else if (colDef.width === undefined && colDef.className === STICKY_CELL_CLASS && columnKey.indexOf(ASSOCIATION_KEY_PREFIX) === 0) {
+                        colDef.width = CHARACT_COLUMN_WIDTH;
+                    }
+                },
+
+                /**
+                 * Browser storage key of the column widths, per user and per list: the widths
+                 * belong to the screen they were set on, so they stay out of the user preferences.
+                 */
+                _getColumnWidthsStorageKey: function EntityDataGrid__getColumnWidthsStorageKey() {
+                    var listName = this._getDataListName();
+                    return listName != null ? COLUMN_WIDTHS_STORAGE_PREFIX + Alfresco.constants.USERNAME + "." + listName : null;
+                },
+
+                /**
+                 * @return {Object} the widths kept in this browser for the list, by column key
+                 */
+                _readColumnWidths: function EntityDataGrid__readColumnWidths() {
+                    var storageKey = this._getColumnWidthsStorageKey();
+                    try {
+                        return (storageKey != null && YAHOO.lang.JSON.parse(window.localStorage.getItem(storageKey))) || {};
+                    } catch (e) {
+                        return {};
+                    }
+                },
+
+                /**
+                 * Keeps the width a column was dragged to.
+                 *
+                 * @param event {Object} the DataTable resize event: column (YAHOO.widget.Column) and width (pixels)
+                 */
+                _onColumnResize: function EntityDataGrid__onColumnResize(event) {
+                    var storageKey = this._getColumnWidthsStorageKey(), widths = this._readColumnWidths();
+                    widths[event.column.getKey()] = event.width;
+                    try {
+                        if (storageKey != null) {
+                            window.localStorage.setItem(storageKey, YAHOO.lang.JSON.stringify(widths));
+                        }
+                    } catch (e) {
+                        Alfresco.logger.warn("Column widths cannot be stored in this browser");
+                    }
+                },
+
+                /**
+                 * Tells the style sheet how wide the selection column is, so that the sticky
+                 * column that follows stays right after it while the grid scrolls sideways.
+                 */
+                _offsetStickyColumn: function EntityDataGrid__offsetStickyColumn() {
+                    var grid = Dom.get(this.id + "-grid"), firstCell = this.widgets.dataTable.getFirstTdEl();
+                    var offset = firstCell != null && Dom.hasClass(firstCell, STICKY_CELL_CLASS) ? firstCell.offsetWidth : 0;
+                    grid.style.setProperty(STICKY_OFFSET_PROPERTY, offset + "px");
+                },
+
+                /**
+                 * Listens once to the scroll of the grid and of the page, whichever page hosts the grid.
+                 */
+                _listenToScroll: function EntityDataGrid__listenToScroll() {
+                    if (this.listeningToScroll) {
+                        return;
+                    }
+                    this.listeningToScroll = true;
+                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
+                    Event.on(window, SCROLL_EVENT, this._loadMoreRowsAtListEnd, this, true);
+                },
+
+                /**
+                 * A view drawing something else from the rows (a Gantt chart) has to say that it
+                 * copes with blank rows, which are records without an item behind them.
+                 *
+                 * @return {boolean} true when nothing drawn after an update is disturbed by blank rows
+                 */
+                _extraUpdatesAcceptBlankRows: function EntityDataGrid__extraUpdatesAcceptBlankRows() {
+                    return this.extraAfterDataGridUpdate.length === 0 || this.options.blankRowsWithExtraUpdates === true;
+                },
+
+                /**
+                 * @return {boolean} true when every row of the list is loaded
+                 */
                 _isLastPage: function EntityDataGrid__isLastPage() {
-                    return !this.options.usePagination || this.totalRecords == null
-                        || this.currentPage * this._getPageSize() >= this.totalRecords;
+                    return !this.options.usePagination || this.totalRecords == null || this._getPageSize() >= this.totalRecords;
+                },
+
+                /**
+                 * Tells whether the end of the loaded rows is on screen, in a grid scrolling on
+                 * its own as in a grid growing with the page. A grid that is not displayed never is.
+                 *
+                 * @return {boolean} true when the last loaded rows are visible or about to be
+                 */
+                _isListEndInView: function EntityDataGrid__isListEndInView() {
+                    var grid = Dom.get(this.id + "-grid");
+                    if (!grid || grid.offsetHeight === 0) {
+                        return false;
+                    }
+                    if (grid.scrollHeight > grid.clientHeight + 1) {
+                        return grid.scrollHeight - grid.scrollTop - grid.clientHeight < SCROLL_END_MARGIN;
+                    }
+                    return grid.getBoundingClientRect().bottom - Dom.getViewportHeight() < SCROLL_END_MARGIN;
+                },
+
+                /**
+                 * Loads more rows once the end of the loaded ones comes on screen. The list is
+                 * asked again from its first row with a larger size, on the same query, so that
+                 * groups, levels and total rows are drawn exactly as by a first load.
+                 *
+                 * @method _loadMoreRowsAtListEnd
+                 * @private
+                 */
+                _loadMoreRowsAtListEnd: function EntityDataGrid__loadMoreRowsAtListEnd() {
+                    var loadedRows = this._getPageSize();
+                    if (this.loadingMoreRows || this.widgets.dataTable == null || this._isLastPage() || loadedRows >= MAX_LOADED_ROWS
+                        || !this._isListEndInView()) {
+                        return;
+                    }
+                    var grid = Dom.get(this.id + "-grid"), gridScrollTop = grid.scrollTop, pageScrollTop = Dom.getDocumentScrollTop();
+                    this.loadingMoreRows = true;
+                    this.pageSize = Math.min(loadedRows * LOADED_ROWS_GROWTH, MAX_LOADED_ROWS);
+                    this.afterDataGridUpdate.push(function() {
+                        grid.scrollTop = gridScrollTop;
+                        window.scrollTo(Dom.getDocumentScrollLeft(), pageScrollTop);
+                    });
+                    this._updateDataGrid.call(this, {
+                        page: 1,
+                        onResponse: function() {
+                            this.loadingMoreRows = false;
+                        }
+                    });
                 },
 
                 /**
@@ -1677,7 +1819,8 @@
                 },
 
                 /**
-                 * Adds more blank rows when the grid is scrolled down to its last rows. A sideways
+                 * Loads more rows when the grid is scrolled down to its last rows and, once the
+                 * whole list is loaded, adds more blank rows in Excel mode. A sideways
                  * scroll adds none: it fires the same event without moving down the list.
                  *
                  * @method onGridScroll
@@ -1686,7 +1829,12 @@
                     var grid = Dom.get(this.id + "-grid"), scrolledDown = grid.scrollTop !== this.lastGridScrollTop;
                     this.lastGridScrollTop = grid.scrollTop;
                     this._repositionCellEditor();
-                    if (scrolledDown && grid.scrollHeight - grid.scrollTop - grid.clientHeight < SCROLL_END_MARGIN) {
+                    if (!scrolledDown) {
+                        return;
+                    }
+                    if (!this._isLastPage()) {
+                        this._loadMoreRowsAtListEnd();
+                    } else if (grid.scrollHeight - grid.scrollTop - grid.clientHeight < SCROLL_END_MARGIN) {
                         this._ensureBlankRows(this._countBlankRows() + BLANK_ROW_COUNT);
                     }
                 },
@@ -2214,7 +2362,7 @@
                     for (var j = 0; j < itemRecords.length; j++) {
                         this._replaceRecord(itemRecords[j], oResponse.results[j]);
                     }
-                    // As the DataTable does after updating its rows: total count, paginator and query id follow the response
+                    // As the DataTable does after updating its rows: total count and query id follow the response
                     dataTable._handleDataReturnPayload(sRequest, oResponse, oPayload);
                 },
 
@@ -2642,15 +2790,10 @@
                 },
 
                 /**
-                 * Page size in use: the one chosen in this page, else the one the user last
-                 * chose for this list, else the default one.
+                 * Number of rows asked to the repository: the first load, then more as the list is scrolled.
                  */
                 _getPageSize: function() {
-                    if (this.pageSize != null) {
-                        return this.pageSize;
-                    }
-                    var remembered = this._getRememberedPageSize();
-                    return remembered != null ? remembered : this._getDefaultPageSize();
+                    return this.pageSize != null ? this.pageSize : this._getDefaultPageSize();
                 },
 
                 /**
@@ -2679,55 +2822,6 @@
                     }
                     var globalPageSize = this._getConfiguredPageSize(GLOBAL_PAGE_SIZE_KEY);
                     return globalPageSize != null ? globalPageSize : DEFAULT_PAGE_SIZE;
-                },
-
-                /**
-                 * Sizes offered by the paginator: the standard ones and the configured ones.
-                 */
-                _getPageSizeOptions: function() {
-                    var pageSizes = PAGE_SIZE_OPTIONS.slice(0), configured = [this._getConfiguredPageSize(this._getDataListName()),
-                        this._getConfiguredPageSize(GLOBAL_PAGE_SIZE_KEY)];
-                    for (var i = 0; i < configured.length; i++) {
-                        if (configured[i] != null && !beCPG.util.contains(pageSizes, configured[i])) {
-                            pageSizes.push(configured[i]);
-                        }
-                    }
-                    return pageSizes.sort(function(a, b) {
-                        return a - b;
-                    });
-                },
-
-                /**
-                 * Browser storage key of the remembered page size, per user and per list. A view
-                 * asking for its own page size (the project Gantt) keeps its own memory.
-                 */
-                _getPageSizeStorageKey: function() {
-                    var listName = this._getDataListName();
-                    if (listName == null) {
-                        return null;
-                    }
-                    return PAGE_SIZE_STORAGE_PREFIX + Alfresco.constants.USERNAME + "." + listName
-                        + (this.options.pageSize !== DEFAULT_PAGE_SIZE ? "." + this.options.pageSize : "");
-                },
-
-                _getRememberedPageSize: function() {
-                    var storageKey = this._getPageSizeStorageKey();
-                    try {
-                        return storageKey != null ? toPageSize(window.localStorage.getItem(storageKey)) : null;
-                    } catch (e) {
-                        return null;
-                    }
-                },
-
-                _rememberPageSize: function(pageSize) {
-                    var storageKey = this._getPageSizeStorageKey();
-                    try {
-                        if (storageKey != null) {
-                            window.localStorage.setItem(storageKey, pageSize);
-                        }
-                    } catch (e) {
-                        Alfresco.logger.warn("Page size cannot be stored in this browser");
-                    }
                 },
 
                 /**
@@ -2788,8 +2882,7 @@
 
 
                         if (sticky && !hidden) {
-                            colDef.className = "sticky";
-                            sticky = false;
+                            colDef.className = STICKY_CELL_CLASS;
                         }
 
 
@@ -2811,12 +2904,19 @@
                         } else if (hidden) {
                             colDef.width = 0;
                         }
+                        if (!hidden) {
+                            me._applyColumnWidth(colDef, columnKey, storedWidths);
+                        }
                         return colDef;
 
                     }
 
-                    //only first column is sticky
-                    var sticky = true;
+                    var storedWidths = this._readColumnWidths();
+
+                    // Only the first displayed column is sticky: a hidden one leaves its turn to the next
+                    var sticky = true, isStickyTaken = function() {
+                        return columnDefinitions[columnDefinitions.length - 1].className === STICKY_CELL_CLASS;
+                    };
 
                     for (var i = 0, ii = this.datalistColumns.length; i < ii; i++) {
                         var column = this.datalistColumns[i];
@@ -2829,12 +2929,12 @@
                                     if (nestedColumn.label != "datasource") {
                                         columnDefinitions.push(createColumnDef("nested_" + key + "|" + (nestedColumn.type == "property" ? "prop"
                                             : "assoc") + "_" + nestedColumn.name.replace(":", "_"), nestedColumn, sticky));
-                                        if (sticky) sticky = false;
+                                        sticky = sticky && !isStickyTaken();
                                     }
                                 }
                             } else {
                                 columnDefinitions.push(createColumnDef(key, column, sticky));
-                                if (sticky) sticky = false;
+                                sticky = sticky && !isStickyTaken();
                             }
                         }
                     }
@@ -2883,94 +2983,14 @@
                         columnDefinitions, this.widgets.dataSource, dataTableOptions);
 
                     toggleClass(this.id + "-grid", EXCEL_MODE_CLASS, this.isExcelMode());
-
-                    if (this.options.usePagination) {
-
-                        var paginationContainers = [];
-
-                        if (this.options.displayTopPagination) {
-                            paginationContainers.push(this.id + "-paginator");
-                        }
-
-                        if (this.options.displayBottomPagination) {
-                            paginationContainers.push(this.id + "-paginatorBottom");
-                        }
-
-                        // YUI Paginator definition
-                        this.widgets.paginator = new YAHOO.widget.Paginator(
-                            {
-                                containers: paginationContainers,
-                                rowsPerPage: this._getPageSize(),
-                                initialPage: this.options.initialPage,
-                                template: this.msg("pagination.template") + " {RowsPerPageDropdown}",
-                                pageReportTemplate: this.msg("pagination.template.page-report"),
-                                previousPageLinkLabel: this.msg("pagination.previousPageLinkLabel"),
-                                nextPageLinkLabel: this.msg("pagination.nextPageLinkLabel"),
-                                rowsPerPageOptions: this._getPageSizeOptions()
-                            });
-
-                        var handlePagination = function EntityDataGrid_handlePagination(state, me) {
-
-                            me.currentPage = state.page;
-
-                            if (state.rowsPerPage != me._getPageSize()) {
-                                me.pageSize = state.rowsPerPage;
-                                me._rememberPageSize(me.pageSize);
-                                if (me.options.storePageSizeInPrefs) {
-                                    me.services.preferences.set("fr.becpg.entityDataGrid." + me._getDataListName(), { "pageSize": me.pageSize });
-                                }
-                            }
-
-                            me._updateDataGrid.call(me,
-                                {
-                                    page: state.page
-                                });
-                        };
-
-                        this.widgets.paginator.subscribe("changeRequest", handlePagination, this);
-
-                        // Display the bottom paginator bar
-                        if (this.options.displayBottomPagination) {
-                            Dom.setStyle(this.id + "-datagridBarBottom", "display", "block");
-                        }
-
-                        // Add the containers if the Paginator is not
-                        // configured
-                        // with containers
-                        if (!this.widgets.paginator.getContainerNodes().length) {
-                            this.widgets.paginator.set('containers', this.widgets.dataTable
-                                ._defaultPaginatorContainers(true));
-                        }
-
-                        this.widgets.paginator.render();
-
-                    }
+                    this._listenToScroll();
+                    this.widgets.dataTable.subscribe(COLUMN_RESIZE_EVENT, this._onColumnResize, this, true);
 
                     // Update totalRecords with value from server
                     this.widgets.dataTable.handleDataReturnPayload = function EntityDataGrid_handleDataReturnPayload(
                         oRequest, oResponse, oPayload) {
-                        if (me.widgets.paginator) {
-                            me.widgets.paginator.set('totalRecords', oResponse.meta.totalRecords);
-                            me.widgets.paginator.setPage(oResponse.meta.startIndex, true);
-                            me.widgets.paginator.set('rowsPerPage', me._getPageSize());
-
-                            if (me.currentSort != null) {
-                                me.widgets.dataTable.set("sortedBy", { key: me.currentSort, dir: me.currentSortDir });
-                            }
-
-                            // Shown as soon as a smaller page size would split the list, so that a remembered size can be changed back
-                            if (oResponse.meta.totalRecords > Math.min(me._getPageSize(), PAGE_SIZE_OPTIONS[0])) {
-                                Dom.removeClass(me.id + "-paginator", "hidden");
-                                if (me.options.displayBottomPagination) {
-                                    Dom.removeClass(me.id + "-paginatorBottom", "hidden");
-                                }
-                            } else {
-                                Dom.addClass(me.id + "-paginator", "hidden");
-                                if (me.options.displayBottomPagination) {
-                                    Dom.addClass(me.id + "-paginatorBottom", "hidden");
-                                }
-                            }
-
+                        if (me.options.usePagination && me.currentSort != null) {
+                            me.widgets.dataTable.set("sortedBy", { key: me.currentSort, dir: me.currentSortDir });
                         }
                         me.totalRecords = oResponse.meta.totalRecords;
                         me.queryExecutionId = oResponse.meta.queryExecutionId;
@@ -3021,6 +3041,7 @@
                                 me.currentSort = oColumn.key;
                                 me.currentSortDir = sSortDir;
                                 me.currentPage = 1;
+                                me.pageSize = null;
                                 me.queryExecutionId = null;
                                 me._updateDataGrid.call(me);
                                 return false;
@@ -3153,6 +3174,9 @@
                         this.afterDataGridUpdate = [];
 
                         this._fitGridToViewport();
+                        this._offsetStickyColumn();
+                        // A list shorter than the screen has no end to scroll to
+                        this._loadMoreRowsAtListEnd();
                         // The rows were drawn again, their cells may show other items
                         if (!this.widgets.dataTable.getCellEditor()) {
                             this._clearActiveCell();
@@ -4036,11 +4060,7 @@
                             this.entity = obj.entity;
                         }
                         this.currentPage = 1;
-                        if (this.options.storePageSizeInPrefs) {
-                            this.pageSize = Alfresco.util.findValueByDotNotation(this.services.preferences.get(), "fr.becpg.entityDataGrid." + this._getDataListName() + ".pageSize");
-                        } else {
-                            this.pageSize = null;
-                        }
+                        this.pageSize = null;
 
                         this.currentSort = null;
                         this.currentSortDir = null;
@@ -4178,6 +4198,7 @@
 
                         if (this.options.usePagination) {
                             this.currentPage = 1;
+                            this.pageSize = null;
                         }
                         this.queryExecutionId = null;
 

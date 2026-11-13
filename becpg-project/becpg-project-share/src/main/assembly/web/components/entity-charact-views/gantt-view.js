@@ -148,6 +148,7 @@ var g = null; // uggly gantt var
 
 					Dom.addClass(this.id + "-gantt", "hidden");
 					Dom.addClass(this.id + "-legend", "hidden");
+					Dom.addClass(this.id + "-gantt-legend", "hidden");
 					Dom.removeClass(this.id + "-grid", "hidden");
 					Dom.removeClass(this.id + "-datagridBarBottom", "hidden");
 					Dom.removeClass(this.id + "-itemSelect-div", "hidden");
@@ -159,6 +160,7 @@ var g = null; // uggly gantt var
 					Dom.addClass(this.id + "-grid", "hidden");
 					Dom.removeClass(this.id + "-gantt", "hidden");
 					Dom.removeClass(this.id + "-legend", "hidden");
+					Dom.removeClass(this.id + "-gantt-legend", "hidden");
 					this.cache = [];
 					g.Draw();
 					g.DrawDependencies();

@@ -18,6 +18,7 @@
  ******************************************************************************/
 (function() {
 
+   var TRAILING_ACTION_CLASS = "toolbar-trailing-action";
    var EXCEL_MODE_ACTION = "excel-mode", EXCEL_MODE_MSG = "button.excel-mode.description", EXCEL_MODE_EVENT = "excelModeChanged",
       VIEW_LIST_PREFIX = "View-";
 
@@ -151,9 +152,10 @@
                      },
                      createWidget : function(containerDiv, instance) {
                         var divEl = document.createElement("div");
-                        // First on the left, whatever the order the actions were registered in: away from the exports on the right
-                        containerDiv.insertBefore(divEl, containerDiv.firstChild);
+                        // Last of the left group, the toolbar moves it there: away from the exports on the right
+                        containerDiv.appendChild(divEl);
                         Dom.addClass(divEl, EXCEL_MODE_ACTION);
+                        Dom.addClass(divEl, TRAILING_ACTION_CLASS);
 
                         var widget = new YAHOO.widget.Button({
                            type : "checkbox",

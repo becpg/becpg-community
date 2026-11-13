@@ -6,6 +6,8 @@
       <action type="action-link" id="onActionDelete" permission="delete" label="menu.selected-items.delete" />
       <action type="action-link" id="onActionUp" permission="sort" label="menu.selected-items.up" />
       <action type="action-link" id="onActionDown" permission="sort" label="menu.selected-items.down" />
+      <action type="action-link" id="onActionIndent" permission="sort" label="menu.selected-items.indent" />
+      <action type="action-link" id="onActionOutdent" permission="sort" label="menu.selected-items.outdent" />
       <action type="action-link" id="onActionShowWused" permission="wused" list="!activityList" label="actions.wused" />
       <action type="action-link" id="onActionBulkEdit"  permission="edit,allPages" label="actions.bulk-edit" />
       <action type="action-link" id="onActionSelectColor"  permission="edit" label="actions.select-color" />

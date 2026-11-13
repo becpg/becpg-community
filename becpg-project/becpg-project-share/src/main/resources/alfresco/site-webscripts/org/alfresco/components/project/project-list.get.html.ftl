@@ -78,6 +78,9 @@
 				            
 				         </#list>
 				      </select>
+				      <#if view=="gantt" || view=="resources" >
+				      <span id="${el}-gantt-formats" class="gantt-formats"></span>
+				      </#if>
 		    	  </div>
 
 		       </div> 

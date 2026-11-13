@@ -36,7 +36,8 @@
 
                                                 this.taskLegends.push(taskLegend);
                                                 
-                                                html += '<span class="task-legend" style="background-color:#' + taskLegend.color + '" ></span><span>' + taskLegend.label +'</span>&nbsp;';
+                                                html += '<span class="legend-pill"><span class="task-legend" style="background-color:#' + taskLegend.color + '"></span>'
+                                                    + '<span class="legend-pill-label">' + Alfresco.util.encodeHTML(taskLegend.label) + '</span></span>';
                                             }
                                             
                                             Dom.get(this.id + "-legend").innerHTML = html;
@@ -49,6 +50,7 @@
                                                 {
                                                     g = new JSGantt.GanttChart('g', Dom.get(this.id + "-gantt"), g != null ? g
                                                             .getFormat() : null, true);
+                                                    g.setFormatSelectorHost(Dom.get(this.id + "-gantt-formats"));
                                                     g.setDateInputFormat("mediumDate");
                                                     g.setDateDisplayFormat("mediumDate");
                                                     var captionType = Alfresco.util.findValueByDotNotation(this.services.preferences.get(),
@@ -59,6 +61,10 @@
                                                     for (var i = 0; i < recordSet.getLength(); i++)
                                                     {
                                                         var oRecord = recordSet.getRecord(i);
+                                                        if (this.isBlankRow(oRecord))
+                                                        {
+                                                            continue;
+                                                        }
                                                         var task = oRecord.getData();
                                                         var taskId = task.nodeRef;
                                                         var precTaskIds = "";
@@ -160,6 +166,7 @@
                                             };
 
                                             this.extraAfterDataGridUpdate.push(fnDrawGantt);
+                                            this.options.blankRowsWithExtraUpdates = true;
                                             this.initTaskHandlers();
                                             
                                             callBack.call(this);

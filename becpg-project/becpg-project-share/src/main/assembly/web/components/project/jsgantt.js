@@ -858,6 +858,24 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 		 * @private
 		 */
 		var vShowRes = 0;
+
+		/**
+		 * Element the format switch is drawn in, the header of the list when null
+		 *
+		 * @property vFormatSelectorHost
+		 * @type HTMLElement
+		 * @default null
+		 */
+		var vFormatSelectorHost = null;
+
+		/**
+		 * Header of the name column, the "jsgantt.name" message when null
+		 *
+		 * @property vNameLabel
+		 * @type String
+		 * @default null
+		 */
+		var vNameLabel = null;
 		/**
 		 * Show duration column
 		 * 
@@ -1508,6 +1526,9 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 					vColUnit = 90;
 				}
 
+				// The period runs on until the chart fills the pane it is drawn in
+				JSGantt.extendMaxDate(vMaxDate, vFormat, vMinDate, vDiv.offsetWidth * JSGantt.CHART_PANE_SHARE * vColUnit / vColWidth);
+
 				vNumDays = (vMaxDate.getTime() - vMinDate.getTime()) / (24 * 60 * 60 * 1000);
 				vNumUnits = vNumDays / vColUnit;
 
@@ -1541,11 +1562,13 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 				vLeftTable += '</colgroup><thead><tr class="gheader">';
 
 
-				vLeftTable += '<th  colspan="' + colNumber + '">' + this.renderFormatSelector();
+				// The format switch sits in the header of the list unless the page gave it a place of its own
+				vLeftTable += '<th  colspan="' + colNumber + '">' + (vFormatSelectorHost ? '' : this.renderFormatSelector());
 
 				vLeftTable += '</th></tr>';
 
-				vLeftTable += '<tr class="gheader">' + ' <th colspan="2"><nobr></nobr></th>';
+				vLeftTable += '<tr class="gheader">' + ' <th colspan="2" class="gname-head"><nobr>'
+					+ (vNameLabel !== null ? vNameLabel : JSGantt.msg("jsgantt.name")) + '</nobr></th>';
 
 
 
@@ -1983,6 +2006,9 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 				vMainTable += vRightTable + this.renderToday(vMinDate, vMaxDate, vDayWidth) + '</div></div>';
 
 				vDiv.innerHTML = vMainTable;
+				if (vFormatSelectorHost) {
+					vFormatSelectorHost.innerHTML = this.renderFormatSelector();
+				}
 
 			}
 
@@ -2038,6 +2064,28 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 					}
 				}
 			}
+		};
+
+		/**
+		 * Gives the format switch a place outside the chart, a toolbar for instance
+		 *
+		 * @method setFormatSelectorHost
+		 * @param pHost
+		 *            {HTMLElement} - Element the switch is drawn in
+		 */
+		this.setFormatSelectorHost = function(pHost) {
+			vFormatSelectorHost = pHost;
+		};
+
+		/**
+		 * Sets the header of the name column, "Name" by default
+		 *
+		 * @method setNameLabel
+		 * @param pLabel
+		 *            {String} - Header text
+		 */
+		this.setNameLabel = function(pLabel) {
+			vNameLabel = pLabel;
 		};
 
 		/**
@@ -2430,6 +2478,36 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 
 		return (vDate);
 
+	};
+
+	/**
+	 * Share of the width of the Gantt taken by the chart, next to the list of tasks
+	 */
+	JSGantt.CHART_PANE_SHARE = 0.66;
+
+	/**
+	 * Pushes the last date of the chart forward, by whole weeks or whole quarters so that it
+	 * stays on a boundary of the format, until the chart spans a number of days.
+	 *
+	 * @method extendMaxDate
+	 * @param pMaxDate
+	 *            {Date} - Last date of the chart, moved in place
+	 * @param pFormat
+	 *            {String} - Current format (minute,hour,day...)
+	 * @param pMinDate
+	 *            {Date} - First date of the chart
+	 * @param pDays
+	 *            {Number} - Days the chart has to span
+	 */
+	JSGantt.extendMaxDate = function(pMaxDate, pFormat, pMinDate, pDays) {
+		var vDayTime = 24 * 60 * 60 * 1000, vMaxSteps = 1000;
+		for (var i = 0; i < vMaxSteps && (pMaxDate.getTime() - pMinDate.getTime()) / vDayTime < pDays; i++) {
+			if (pFormat == 'quarter') {
+				pMaxDate.setFullYear(pMaxDate.getFullYear(), pMaxDate.getMonth() + 4, 0);
+			} else {
+				pMaxDate.setDate(pMaxDate.getDate() + 7);
+			}
+		}
 	};
 
 	/**
