@@ -47,7 +47,8 @@ public class DockBarWebScriptTest {
 	public void setUp() throws IOException {
 		AuthenticationUtil.setFullyAuthenticatedUser(USER_NAME);
 		Description description = mock(Description.class);
-		when(description.getRequiredCache()).thenReturn(mock(Description.RequiredCache.class));
+		Description.RequiredCache requiredCache = mock(Description.RequiredCache.class);
+		when(description.getRequiredCache()).thenReturn(requiredCache);
 		when(res.getWriter()).thenReturn(new StringWriter());
 
 		webScript = spy(new DockBarWebScript());

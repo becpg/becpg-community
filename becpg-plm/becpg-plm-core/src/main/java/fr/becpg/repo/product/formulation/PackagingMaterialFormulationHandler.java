@@ -110,13 +110,11 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 					if (CompositePackMaterials.isComponent(packmaterial)) {
 						continue;
 					}
-					if (Boolean.TRUE.equals(packmaterial.getIsManual()) || isComposite(formulatedProduct, packmaterial)) {
-						toUpdate.remove(new Pair<>(packmaterial.getPkgLevel(), packmaterial.getPmlMaterial()));
-						continue;
-					}
 					Pair<PackagingLevel, NodeRef> key = new Pair<>(packmaterial.getPkgLevel(), packmaterial.getPmlMaterial());
 					MaterialContribution contribution = toUpdate.get(key);
-					if ((contribution == null) || (contribution.weight().doubleValue() == 0d)) {
+					if (Boolean.TRUE.equals(packmaterial.getIsManual()) || isComposite(formulatedProduct, packmaterial)) {
+						toUpdate.remove(key);
+					} else if ((contribution == null) || (contribution.weight().doubleValue() == 0d)) {
 						toRemove.add(packmaterial);
 					} else {
 						packmaterial.setPmlWeight(contribution.weight().doubleValue());

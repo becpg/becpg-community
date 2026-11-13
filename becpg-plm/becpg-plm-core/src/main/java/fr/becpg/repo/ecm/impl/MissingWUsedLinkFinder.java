@@ -17,7 +17,6 @@
  ******************************************************************************/
 package fr.becpg.repo.ecm.impl;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -49,13 +48,9 @@ final class MissingWUsedLinkFinder {
 	 * @return the where used lines whose list item was not found, empty when all are found
 	 */
 	static List<WUsedListDataItem> findMissingLinks(NodeRef productNodeRef, List<WUsedListDataItem> wUsedList, Set<NodeRef> listItemNodeRefs) {
-		List<WUsedListDataItem> missingLinks = new ArrayList<>();
-		for (WUsedListDataItem wUsedItem : wUsedList) {
-			if (isImpactedDirectUseOf(wUsedItem, productNodeRef) && !isLinkFound(wUsedItem.getLink(), listItemNodeRefs)) {
-				missingLinks.add(wUsedItem);
-			}
-		}
-		return missingLinks;
+		return wUsedList.stream()
+				.filter(wUsedItem -> isImpactedDirectUseOf(wUsedItem, productNodeRef) && !isLinkFound(wUsedItem.getLink(), listItemNodeRefs))
+				.toList();
 	}
 
 	private static boolean isLinkFound(NodeRef link, Set<NodeRef> listItemNodeRefs) {

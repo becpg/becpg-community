@@ -85,10 +85,9 @@ public final class PackagingComponentMaterials {
 				total = total.add(weightInKg(component));
 			}
 		}
-		List<ComponentShare> shares = new ArrayList<>();
-		for (PackagingComponentListDataItem carrier : carriers) {
-			shares.add(new ComponentShare(carrier, weight.multiply(weightInKg(carrier)).divide(total, MathContext.DECIMAL64)));
-		}
-		return shares;
+		BigDecimal carriedWeight = total;
+		return carriers.stream()
+				.map(carrier -> new ComponentShare(carrier, weight.multiply(weightInKg(carrier)).divide(carriedWeight, MathContext.DECIMAL64)))
+				.toList();
 	}
 }

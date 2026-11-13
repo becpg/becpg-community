@@ -97,7 +97,7 @@ public class StandardSoapTestProduct extends SampleProductBuilder {
 	private static final String MICROBIOS_LIST = "Microbios";
 	private static final String PROCESS_STEPS_LIST = "ProcessSteps";
 	private static final String REGULATORY_USAGES_PATH = CHARACTS_PATH + "RegulatoryUsages";
-	private static final String ING_TYPE_ITEM_PATH = "/app:company_home/cm:System/cm:Lists/bcpg:entityLists/cm:ingTypeItem";
+	private static final String ING_TYPE_ITEM_PATH = LISTS_PATH + "ingTypeItem";
 	private static final String REGULATORY_MODULE_COSMETICS = "COSMETICS";
 	private static final String CFU_PER_G = "CFU/g";
 	private static final String INCI_LIST_RULE = "INCI list";

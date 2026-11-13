@@ -377,7 +377,7 @@ public class MultiLevelExcelReportSearchPluginIT extends PLMBaseTestCase {
 	 * A copy of the composition and packaging template whose composition sheet carries the given level
 	 * parameter: the parameter of a sheet comes from its TYPE row, not from the export request.
 	 */
-	private NodeRef createTemplateWithCompositionParameter(String parameter) throws IOException {
+	private NodeRef createTemplateWithCompositionParameter(String parameter) {
 		byte[] templateContent = inReadTx(() -> {
 			try (InputStream in = contentService.getReader(compositionPackagingReportTpl, ContentModel.PROP_CONTENT).getContentInputStream();
 					XSSFWorkbook workbook = new XSSFWorkbook(in);
