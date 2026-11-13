@@ -145,13 +145,14 @@
                   "registerToolbarButtonAction",
                   {
                      actionName : EXCEL_MODE_ACTION,
-                     right : true,
+                     right : false,
                      evaluate : function(asset, entity) {
                         return asset.name != null && asset.name.indexOf(VIEW_LIST_PREFIX) !== 0;
                      },
                      createWidget : function(containerDiv, instance) {
                         var divEl = document.createElement("div");
-                        containerDiv.appendChild(divEl);
+                        // First on the left, whatever the order the actions were registered in: away from the exports on the right
+                        containerDiv.insertBefore(divEl, containerDiv.firstChild);
                         Dom.addClass(divEl, EXCEL_MODE_ACTION);
 
                         var widget = new YAHOO.widget.Button({

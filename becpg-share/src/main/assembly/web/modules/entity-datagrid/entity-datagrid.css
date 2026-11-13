@@ -1032,7 +1032,64 @@ div.dt-tooltip span.dt-tooltip-content::after {
 
 .datagrid .excel-mode .yui-dt-data td.yui-dt-editable:hover
 {
-   box-shadow: inset 0 0 0 2px #1f7a4d;
+   box-shadow: inset 0 0 0 1px #b9c4bd;
+}
+
+/* Excel mode: the one cell the keyboard acts on. Its editor, when open, is laid exactly over it */
+.datagrid .excel-mode .yui-dt-data td.excel-active-cell,
+.datagrid .excel-mode .yui-dt-data td.excel-active-cell:hover
+{
+   box-shadow: inset 0 0 0 2px var(--becpg-green, #2e9e6b);
+}
+
+div.yui-dt-editor.excel-cell-editor
+{
+   box-sizing: border-box;
+   margin: 0;
+   padding: 0;
+   border: 0;
+   background: #fff;
+   box-shadow: none;
+   outline: 2px solid var(--becpg-green, #2e9e6b);
+   outline-offset: -2px;
+}
+
+div.yui-dt-editor.excel-cell-editor input[type="text"],
+div.yui-dt-editor.excel-cell-editor textarea
+{
+   display: block;
+   box-sizing: border-box;
+   width: 100%;
+   margin: 0;
+   border: 0;
+   border-radius: 0;
+   outline: 0;
+   background: transparent;
+   box-shadow: none;
+   resize: none;
+   overflow: hidden;
+}
+
+/* Editors with no text to type (calendar, radio buttons) open as a panel from the corner of the cell */
+div.yui-dt-editor.excel-cell-editor.excel-cell-editor-panel
+{
+   padding: 6px;
+   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+div.yui-dt-editor.excel-cell-editor .ac-cell-basket:empty
+{
+   display: none;
+}
+
+div.yui-dt-editor.excel-cell-editor .ac-cell-basket
+{
+   padding: 4px 4px 0;
+}
+
+div.yui-dt-editor.excel-cell-editor .ac-cell-results
+{
+   left: 0;
 }
 
 .yui-dt-editor.yui-dt-editor-autocomplete
@@ -1207,4 +1264,21 @@ div.dt-tooltip span.dt-tooltip-content::after {
 {
    background-color: #f3f8f5;
    cursor: progress;
+}
+
+/* Excel mode: a blank row holding values but not yet every mandatory one, and the cells it still waits for */
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row.datagrid-blank-row-pending td
+{
+   background-color: #fafaf5;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td.excel-missing-mandatory
+{
+   background-color: #fff4e5;
+   box-shadow: inset 0 0 0 1px #e0a458;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td.excel-missing-mandatory.excel-active-cell
+{
+   box-shadow: inset 0 0 0 2px var(--becpg-green, #2e9e6b);
 }

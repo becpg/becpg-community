@@ -290,7 +290,12 @@
 }
 
 
-/* Excel mode switch of the data grids */
+/* Excel mode switch of the data grids, first action on the left */
+.datalist-toolbar .left div.excel-mode
+{
+   float: left;
+}
+
 .datalist-toolbar div.flat-button .excel-mode span.yui-checkbox-button button
 {
    background: url(images/excel-mode-16.svg) no-repeat 4px 4px;

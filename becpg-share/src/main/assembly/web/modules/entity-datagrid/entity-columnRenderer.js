@@ -55,8 +55,32 @@
 		SAVE_FAILURE_MSG: "message.details.failure"
 	};
 
-	var KEY_TAB = 9, KEY_ENTER = 13, KEY_UP = 38, KEY_DOWN = 40, LINE_BREAK = "\n", SINGLE_CELL_SELECTION = "singlecell",
-		TEXTAREA_HINT_MSG = "inline-edit.textarea.hint";
+	var KEY_TAB = 9, KEY_ENTER = 13, KEY_LEFT = 37, KEY_UP = 38, KEY_RIGHT = 39, KEY_DOWN = 40, LINE_BREAK = "\n",
+		SINGLE_CELL_SELECTION = "singlecell", TEXTAREA_HINT_MSG = "inline-edit.textarea.hint";
+
+	/**
+	 * Moves of the active cell of the Excel mode, and the arrow key asking for each of them
+	 */
+	var MOVE_LEFT = "left", MOVE_UP = "up", MOVE_RIGHT = "right", MOVE_DOWN = "down", ARROW_MOVES = {};
+	ARROW_MOVES[KEY_LEFT] = MOVE_LEFT;
+	ARROW_MOVES[KEY_UP] = MOVE_UP;
+	ARROW_MOVES[KEY_RIGHT] = MOVE_RIGHT;
+	ARROW_MOVES[KEY_DOWN] = MOVE_DOWN;
+
+	/**
+	 * Excel mode: class of an editor laid over its cell, of one opening as a panel under it (calendar,
+	 * radio buttons), and of the mandatory cells a blank row still misses before it becomes an item
+	 */
+	var EXCEL_EDITOR_CLASS = "excel-cell-editor", EXCEL_PANEL_EDITOR_CLASS = "excel-cell-editor-panel",
+		MISSING_MANDATORY_CLASS = "excel-missing-mandatory";
+
+	/**
+	 * Text styles of a cell its editor takes over, so that the text does not move when the editor opens
+	 */
+	var CELL_TEXT_STYLES = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "textAlign"];
+
+	var ITEM_DATA_FIELD = "itemData", PERMISSIONS_FIELD = "permissions", DATE_DISPLAY_MSG = "date-format.defaultDateOnly",
+		BOOLEAN_TRUE = "true", BOOLEAN_FALSE = "false", BOOLEAN_TRUE_MSG = "data.boolean.true", BOOLEAN_FALSE_MSG = "data.boolean.false";
 
 	/**
 	 * Query asking an autocomplete for every value, as the toggle of the form autocomplete does
@@ -76,6 +100,8 @@
 
 	/**
 	 * Hides a cell editor at the end of an edit and gives the keyboard focus back to the grid.
+	 * In Excel mode the grid scrolls inside its own box: focusing its rows must not scroll it,
+	 * the next click would land on another cell.
 	 */
 	var hideCellEditor = function() {
 		this.getContainerEl().style.display = "none";
@@ -84,12 +110,27 @@
 		}
 		this.isActive = false;
 		this.getDataTable()._oCellEditor = null;
-		this.getDataTable().focus();
+		if (CellEditorSupport.isExcel(this)) {
+			CellEditorSupport.focusQuietly(this.getDataTable().getTbodyEl());
+		} else {
+			this.getDataTable().focus();
+		}
 	};
 
-	var labelCellEditorButtons = function(editor, scope) {
+	/**
+	 * Ties a cell editor to its grid: how it hides, its button labels and, in Excel mode, its
+	 * layout over the cell.
+	 */
+	var bindCellEditor = function(editor, scope) {
+		editor.grid = scope;
+		editor._hide = hideCellEditor;
 		editor.LABEL_CANCEL = scope.msg("button.cancel");
 		editor.LABEL_SAVE = scope.msg("button.save");
+		if (isExcelMode(scope)) {
+			editor.move = function() {
+				CellEditorSupport.fitToCell(this);
+			};
+		}
 	};
 
 	/**
@@ -167,26 +208,133 @@
 			return editor.isActive && editor.editSession === session;
 		},
 
+		/**
+		 * Marks the editor as saving. Outside of the Excel mode the DataTable is disabled until
+		 * the answer; in Excel mode it stays usable: a disabled DataTable opens no editor, so
+		 * the click or key moving to the next cell while a value is being saved would be lost.
+		 */
+		block: function CellEditorSupport_block(editor) {
+			if (!CellEditorSupport.isExcel(editor)) {
+				editor.block();
+			}
+		},
+
+		/**
+		 * Tells whether the editor belongs to a grid running in Excel mode.
+		 */
+		isExcel: function CellEditorSupport_isExcel(editor) {
+			return editor.grid != null && isExcelMode(editor.grid);
+		},
+
 		listenToKeys: function CellEditorSupport_listenToKeys(editor) {
 			Event.on(editor.getContainerEl(), "keydown", CellEditorSupport.onKeyDown, editor, true);
+			Event.on(editor.getContainerEl(), "input", CellEditorSupport.growTextArea, editor, true);
 			editor.subscribe("showEvent", function() {
+				var input = editor.textbox || editor.textarea;
 				editor.shownInput = editor.getInputValue();
+				editor.shownText = input ? input.value : null;
+				CellEditorSupport.growTextArea.call(editor);
 			});
 		},
 
+		/**
+		 * Excel mode: a text area starts at the size of its cell and grows with its lines.
+		 */
+		growTextArea: function CellEditorSupport_growTextArea() {
+			var textarea = this.textarea;
+			if (textarea && CellEditorSupport.isExcel(this)) {
+				textarea.style.height = textarea.style.minHeight;
+				textarea.style.height = Math.max(textarea.scrollHeight, parseFloat(textarea.style.minHeight) || 0) + "px";
+			}
+		},
+
+		/**
+		 * Keys common to every editor: Tab and Shift+Tab save and edit the next or previous
+		 * editable cell of the row, Alt+Enter breaks the line of a text area, Enter saves it.
+		 * The Excel mode adds its own keys.
+		 */
 		onKeyDown: function CellEditorSupport_onKeyDown(event) {
 			if (event.keyCode === KEY_TAB) {
 				Event.stopEvent(event);
-				if (CellEditorSupport.leave(this)) {
-					CellEditorSupport.editSibling(this, event.shiftKey);
-				}
+				CellEditorSupport.moveFrom(this, event.shiftKey ? MOVE_LEFT : MOVE_RIGHT);
+			} else if (event.keyCode === KEY_ENTER && this.textarea && event.altKey) {
+				Event.preventDefault(event);
+				CellEditorSupport.insertAtCaret(this.textarea, LINE_BREAK);
+				CellEditorSupport.growTextArea.call(this);
+			} else if (CellEditorSupport.isExcel(this)) {
+				CellEditorSupport.onExcelKeyDown(this, event);
 			} else if (event.keyCode === KEY_ENTER && this.textarea && !event.shiftKey) {
 				Event.preventDefault(event);
-				if (event.altKey) {
-					CellEditorSupport.insertAtCaret(this.textarea, LINE_BREAK);
-				} else {
-					this.save();
-				}
+				this.save();
+			}
+		},
+
+		/**
+		 * Keys of the Excel mode: Enter saves and edits the cell below, an arrow saves and edits
+		 * the cell it points to once the caret has nowhere left to go in the editor.
+		 */
+		onExcelKeyDown: function CellEditorSupport_onExcelKeyDown(editor, event) {
+			var move = event.keyCode === KEY_ENTER ? CellEditorSupport.getEnterMove(editor, event) : CellEditorSupport.getArrowMove(editor, event);
+			if (move !== null) {
+				Event.preventDefault(event);
+				CellEditorSupport.moveFrom(editor, move);
+			}
+		},
+
+		/**
+		 * Enter that just picked a suggestion keeps the cell, Shift+Enter breaks the line of a text area.
+		 */
+		getEnterMove: function CellEditorSupport_getEnterMove(editor, event) {
+			return (editor.pickedOnKey === true || (editor.textarea && event.shiftKey)) ? null : MOVE_DOWN;
+		},
+
+		/**
+		 * Gives the move an arrow key asks for, null when the key belongs to the editor: a
+		 * selection being extended, the suggestions of an autocomplete (the down arrow opens
+		 * them), a drop-down or radio buttons, or a caret that can still move in the text.
+		 */
+		getArrowMove: function CellEditorSupport_getArrowMove(editor, event) {
+			var move = CellNavigation.getArrowMove(event.keyCode), input = editor.textbox || editor.textarea,
+				vertical = move === MOVE_UP || move === MOVE_DOWN;
+			if (move === null || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+				return null;
+			}
+			if (editor.autoComplete && vertical && (editor.listWasOpen === true || move === MOVE_DOWN)) {
+				return null;
+			}
+			if (!input) {
+				return editor.calendar ? move : null;
+			}
+			return CellEditorSupport.isCaretAtEdge(editor, input, move) ? move : null;
+		},
+
+		/**
+		 * Tells whether the caret cannot go further in the direction of a move: the text is
+		 * still selected as the editor opened it, or the caret sits on the edge the move leaves by.
+		 */
+		isCaretAtEdge: function CellEditorSupport_isCaretAtEdge(editor, input, move) {
+			var value = input.value, start = input.selectionStart, end = input.selectionEnd;
+			if (start === 0 && end === value.length && value === editor.shownText) {
+				return true;
+			}
+			if (move === MOVE_LEFT) {
+				return end === 0;
+			}
+			if (move === MOVE_RIGHT) {
+				return start === value.length;
+			}
+			if (!editor.textarea) {
+				return true;
+			}
+			return move === MOVE_UP ? value.substring(0, start).indexOf(LINE_BREAK) === -1 : value.indexOf(LINE_BREAK, end) === -1;
+		},
+
+		/**
+		 * Ends the edit and edits the cell a move leads to.
+		 */
+		moveFrom: function CellEditorSupport_moveFrom(editor, move) {
+			if (CellEditorSupport.leave(editor)) {
+				CellEditorSupport.editNeighbour(editor, move);
 			}
 		},
 
@@ -194,8 +342,9 @@
 		 * Ends the edit before moving to another cell: a typed value is saved, the other
 		 * editors already save on change and are only closed.
 		 *
-		 * @return {boolean} false when the edit does not go on in the grid: the value is invalid and
-		 *         the editor stays open, or the create dialog takes over
+		 * @return {boolean} false when the caller must not move to another cell: the value is invalid
+		 *         and the editor stays open, or the grid took the edit over (next mandatory cell of a
+		 *         blank row, create dialog)
 		 */
 		leave: function CellEditorSupport_leave(editor) {
 			if (editor.textbox || editor.textarea) {
@@ -218,32 +367,132 @@
 			textarea.selectionStart = textarea.selectionEnd = start + text.length;
 		},
 
-		findEditableSibling: function CellEditorSupport_findEditableSibling(dataTable, elTd, backwards) {
-			var elCell = backwards ? elTd.previousSibling : elTd.nextSibling, column;
-			while (elCell) {
-				column = elCell.nodeType === 1 ? dataTable.getColumn(elCell) : null;
-				if (column && column.editor && elCell.offsetWidth > 0) {
-					return elCell;
-				}
-				elCell = backwards ? elCell.previousSibling : elCell.nextSibling;
-			}
-			return null;
-		},
-
 		/**
-		 * The cell is looked up from the record: the row of the editor may have been redrawn since it opened.
+		 * Edits the editable cell a move leads to, if any. The cell is looked up from the
+		 * record: the row of the editor may have been redrawn since it opened.
 		 */
-		editSibling: function CellEditorSupport_editSibling(editor, backwards) {
+		editNeighbour: function CellEditorSupport_editNeighbour(editor, move) {
 			var dataTable = editor.getDataTable(), elTd = dataTable.getTdEl({ record: editor.getRecord(), column: editor.getColumn() }) || editor.getTdEl(),
-				elCell = CellEditorSupport.findEditableSibling(dataTable, elTd, backwards);
-			if (elCell) {
+				elCell = CellNavigation.findNeighbour(dataTable, elTd, move);
+			if (elCell && CellEditorSupport.isExcel(editor)) {
+				editor.grid.activateCell(elCell);
+			} else if (elCell) {
 				if (dataTable.get("selectionMode") === SINGLE_CELL_SELECTION) {
 					dataTable.unselectAllCells();
 					dataTable.selectCell(elCell);
 				}
 				dataTable.showCellEditor(elCell);
 			}
+		},
+
+		/**
+		 * Focuses an element without scrolling it into view.
+		 */
+		focusQuietly: function CellEditorSupport_focusQuietly(el) {
+			YAHOO.lang.later(0, el, function() {
+				try {
+					el.focus({ preventScroll: true });
+				} catch (e) {
+					Alfresco.logger.debug("Element cannot take the focus: " + e);
+				}
+			});
+		},
+
+		/**
+		 * Lays an editor of the Excel mode exactly over its cell. A text editor takes the box
+		 * and the text styles of the cell; the other editors (calendar, radio buttons) open
+		 * as a panel from the corner of the cell.
+		 */
+		fitToCell: function CellEditorSupport_fitToCell(editor) {
+			var container = editor.getContainerEl(), elTd = editor.getTdEl(), box = elTd.getBoundingClientRect(), input = editor.textbox || editor.textarea;
+			Dom.addClass(container, EXCEL_EDITOR_CLASS);
+			container.style.left = (box.left + Dom.getDocumentScrollLeft()) + "px";
+			container.style.top = (box.top + Dom.getDocumentScrollTop()) + "px";
+			container.style.minWidth = box.width + "px";
+			container.style.minHeight = box.height + "px";
+			if (input) {
+				container.style.width = box.width + "px";
+				CellEditorSupport.copyCellStyle(elTd, input, box);
+			} else {
+				Dom.addClass(container, EXCEL_PANEL_EDITOR_CLASS);
+			}
+		},
+
+		/**
+		 * Gives the input of an editor the height, the text styles and the text offsets of its cell.
+		 */
+		copyCellStyle: function CellEditorSupport_copyCellStyle(elTd, input, box) {
+			var liner = Dom.getFirstChild(elTd) || elTd, linerBox = liner.getBoundingClientRect(),
+				padding = function(side) {
+					return parseFloat(Dom.getStyle(liner, "padding" + side)) || 0;
+				};
+			for (var i = 0; i < CELL_TEXT_STYLES.length; i++) {
+				Dom.setStyle(input, CELL_TEXT_STYLES[i], Dom.getStyle(liner, CELL_TEXT_STYLES[i]));
+			}
+			input.style.height = input.style.minHeight = box.height + "px";
+			input.style.paddingLeft = (linerBox.left - box.left + padding("Left")) + "px";
+			input.style.paddingRight = (box.right - linerBox.right + padding("Right")) + "px";
+			input.style.paddingTop = input.style.paddingBottom = (linerBox.top - box.top + padding("Top")) + "px";
 		}
+	};
+
+	/**
+	 * Finds the cells the keyboard moves to: the next editable cell in a direction, skipping
+	 * the cells that cannot be edited (no editor, hidden column, read only row such as the total row).
+	 */
+	var CellNavigation = {
+
+		MOVE_LEFT: MOVE_LEFT,
+
+		MOVE_RIGHT: MOVE_RIGHT,
+
+		isEditable: function CellNavigation_isEditable(dataTable, elCell) {
+			var column = elCell.nodeType === 1 ? dataTable.getColumn(elCell) : null, record = column ? dataTable.getRecord(elCell) : null;
+			return column != null && column.editor != null && elCell.offsetWidth > 0 && record != null
+				&& record.getData(PERMISSIONS_FIELD).userAccess.edit ? true : false;
+		},
+
+		/**
+		 * @param dataTable {YAHOO.widget.DataTable} the table
+		 * @param elTd {HTMLElement} the cell to move from
+		 * @param move {String} left, up, right or down
+		 * @return {HTMLElement} the next editable cell of the row or of the column, null when there is none
+		 */
+		findNeighbour: function CellNavigation_findNeighbour(dataTable, elTd, move) {
+			var horizontal = move === MOVE_LEFT || move === MOVE_RIGHT, backwards = move === MOVE_LEFT || move === MOVE_UP,
+				el = horizontal ? elTd : elTd.parentNode, elCell;
+			el = backwards ? el.previousSibling : el.nextSibling;
+			while (el) {
+				elCell = horizontal ? el : (el.cells ? el.cells[elTd.cellIndex] : null);
+				if (elCell && CellNavigation.isEditable(dataTable, elCell)) {
+					return elCell;
+				}
+				el = backwards ? el.previousSibling : el.nextSibling;
+			}
+			return null;
+		},
+
+		/**
+		 * @param keyCode {number} the code of a key
+		 * @return {String} the move an arrow key asks for, null for any other key
+		 */
+		getArrowMove: function CellNavigation_getArrowMove(keyCode) {
+			return ARROW_MOVES.hasOwnProperty(keyCode) ? ARROW_MOVES[keyCode] : null;
+		}
+	};
+
+	/**
+	 * Shows a cell of a blank row of the Excel mode. The row holds no item yet: its pending
+	 * values are shown as plain text, the renderers of the columns expect an item. The
+	 * mandatory cells still to fill before the row becomes an item are marked.
+	 */
+	var formatBlankRowCell = function(datagrid, elCell, oRecord, oColumn) {
+		var data = oRecord.getData(ITEM_DATA_FIELD)[oColumn.key], entries = data == null ? [] : (YAHOO.lang.isArray(data) ? data : [data]), labels = [];
+		for (var i = 0; i < entries.length; i++) {
+			labels.push($html(entries[i].displayValue));
+		}
+		elCell.innerHTML = labels.join(VALUE_SEPARATOR + " ");
+		Dom[datagrid.isMissingMandatoryCell(oRecord, oColumn) ? "addClass" : "removeClass"](elCell.parentNode, MISSING_MANDATORY_CLASS);
 	};
 
 	/**
@@ -294,6 +543,8 @@
 			this.results = this.fieldEl.appendChild(document.createElement("div"));
 			this.results.className = RESULTS_CLASS;
 
+			// Registered ahead of the autocomplete, which closes its list while handling the key
+			Event.on(this.textbox, "keydown", this._beforeAutoCompleteKey, this, true);
 			this.autoComplete = this._createAutoComplete();
 			Event.on(this.basket, "click", this._onBasketClick, this, true);
 			Event.on(this.textbox, "keypress", this._onKeyPress, this, true);
@@ -379,6 +630,15 @@
 			this.autoComplete.sendQuery(this._isTextTyped() ? this.textbox.value : ALL_VALUES_QUERY);
 		},
 
+		/**
+		 * Remembers what the suggestions looked like when a key went down: the grid keys of
+		 * the Excel mode leave the arrows and Enter to an open list, and to a pick made by the key.
+		 */
+		_beforeAutoCompleteKey: function AutoCompleteCellEditor__beforeAutoCompleteKey() {
+			this.listWasOpen = this.autoComplete != null && this.autoComplete.isContainerOpen();
+			this.pickedOnKey = false;
+		},
+
 		_onKeyDown: function AutoCompleteCellEditor__onKeyDown(event) {
 			if (event.keyCode === KEY_DOWN && !this.autoComplete.isContainerOpen()) {
 				Event.preventDefault(event);
@@ -400,6 +660,7 @@
 		 * Takes the picked suggestion: replaces the value and saves, or adds a chip.
 		 */
 		pick: function AutoCompleteCellEditor_pick(item) {
+			this.pickedOnKey = true;
 			if (!this.multiple) {
 				this.selection = [item];
 				this.textbox.value = item.displayValue;
@@ -499,6 +760,8 @@
 	YAHOO.lang.augmentObject(beCPG.widget.AutoCompleteCellEditor, YAHOO.widget.BaseCellEditor);
 
 	beCPG.module.EntityDataGridConstants = GridConstants;
+
+	beCPG.module.EntityDataGridCellNavigation = CellNavigation;
 
 	/**
 	 * Entity DataGrid Renderers constructor.
@@ -748,6 +1011,14 @@
 						nestedColumnKey = oColumn.key.split("|")[1];
 					}
 
+					if (isBlankRow(datagrid, oRecord)) {
+						formatBlankRowCell(datagrid, elCell, oRecord, oColumn);
+						return;
+					}
+					if (elCell.parentNode.className.indexOf(MISSING_MANDATORY_CLASS) > -1) {
+						Dom.removeClass(elCell.parentNode, MISSING_MANDATORY_CLASS);
+					}
+
 					if (!oData && oRecord.getData("itemData")) {
 						oData = oRecord.getData("itemData")[columnKey];
 
@@ -971,8 +1242,9 @@
 				if (isBlankRow(scope, record)) {
 					var formData = {};
 					formData[isAssociation ? column.formsName + ADDED_SUFFIX : column.formsName] = newValues.join(VALUE_SEPARATOR);
+					var cell = this.getInputValue().slice(0);
 					this._hide();
-					return scope.saveBlankRowCell(record, formData);
+					return scope.saveBlankRowCell(record, { column: curCol, formData: formData, cell: cell });
 				}
 
 				var request = { successCallback: { fn: onSaved, scope: scope }, failureCallback: { fn: onFailed, scope: scope } };
@@ -1008,14 +1280,13 @@
 				}
 
 				this.savingSession = session;
-				this.block();
+				CellEditorSupport.block(this);
 				beCPG.util.incLockCount();
 				Alfresco.util.Ajax.jsonPost(request);
 				return true;
 			};
 
-			editor._hide = hideCellEditor;
-			labelCellEditorButtons(editor, scope);
+			bindCellEditor(editor, scope);
 
 			return editor;
 		},
@@ -1207,6 +1478,9 @@
 							editor = new YAHOO.widget.TextareaCellEditor({ disableBtns: true });
 							editor.focus = function() {
 								this.getDataTable()._focusEl(this.textarea);
+								if (isExcelMode(scope)) {
+									this.textarea.select();
+								}
 							};
 							// The DataTable blur event is the only save on blur: the text area also loses
 							// the focus when the editor hides, which would save a second time.
@@ -1336,18 +1610,32 @@
 			};
 
 			/**
-			 * Hands the first value typed in a blank row of the Excel mode to the grid, which
-			 * creates the item with it. An empty value creates nothing.
+			 * Gives the text a value typed in a blank row is shown as, until the repository formats it.
 			 */
-			var saveInBlankRow = function(cellEditor, value) {
-				var formData = {}, record = cellEditor.getRecord();
-				if (value == null || value === "") {
+			var toDisplayValue = function(cellEditor, inputValue, value) {
+				if (cellEditor instanceof YAHOO.widget.DateCellEditor) {
+					return Alfresco.util.formatDate(inputValue, scope.msg(DATE_DISPLAY_MSG));
+				}
+				if (cellEditor instanceof YAHOO.widget.RadioCellEditor) {
+					return BOOLEAN_TRUE === value ? scope.msg(BOOLEAN_TRUE_MSG) : (BOOLEAN_FALSE === value ? scope.msg(BOOLEAN_FALSE_MSG) : "");
+				}
+				return value;
+			};
+
+			/**
+			 * Hands a value typed in a blank row of the Excel mode to the grid, which keeps it
+			 * until the row can become an item. An empty value only clears a value typed before.
+			 */
+			var saveInBlankRow = function(cellEditor, inputValue, value) {
+				var formData = {}, record = cellEditor.getRecord(), curCol = cellEditor.getColumn(), isEmpty = value == null || value === "";
+				if (isEmpty && record.getData(ITEM_DATA_FIELD)[curCol.key] == null) {
 					cellEditor.cancel();
 					return true;
 				}
-				formData[column.formsName || cellEditor.getColumn().getField()] = value;
+				formData[column.formsName || curCol.getField()] = isEmpty ? "" : value;
 				cellEditor._hide();
-				return scope.saveBlankRowCell(record, formData);
+				return scope.saveBlankRowCell(record, { column: curCol, formData: formData,
+					cell: isEmpty ? null : { value: value, displayValue: toDisplayValue(cellEditor, inputValue, value) } });
 			};
 
 			/**
@@ -1483,11 +1771,11 @@
 				}
 
 				if (isBlankRow(scope, record)) {
-					return saveInBlankRow(this, validValue);
+					return saveInBlankRow(this, inputValue, validValue);
 				}
 
 				this.savingSession = session;
-				this.block();
+				CellEditorSupport.block(this);
 
 				beCPG.util.incLockCount();
 
@@ -1537,8 +1825,7 @@
 			 * 
 			 * @method _hide
 			 */
-			editor._hide = hideCellEditor;
-			labelCellEditorButtons(editor, scope);
+			bindCellEditor(editor, scope);
 
 			return editor;
 		},

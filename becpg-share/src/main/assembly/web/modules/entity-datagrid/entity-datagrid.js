@@ -51,7 +51,22 @@
      */
     var EXCEL_MODE_TOOLBAR = "beCPG.component.EntityDataListToolbar";
 
-    var EXCEL_MODE_CLASS = "excel-mode", TOTAL_ROW_CLASS = "datagrid-total-row", EXCEL_MODE_COLUMNS_PARAM = "&withControls=true";
+    var EXCEL_MODE_CLASS = "excel-mode", TOTAL_ROW_CLASS = "datagrid-total-row";
+
+    /**
+     * Excel mode: the columns come with their form control, which tells how a cell is edited, and
+     * with their default value, which a blank row starts with
+     */
+    var EXCEL_MODE_COLUMNS_PARAM = "&withControls=true&withDefaults=true";
+
+    /**
+     * Excel mode: class of the one cell the keyboard acts on, and the keys opening its editor
+     * when it is closed
+     */
+    var ACTIVE_CELL_CLASS = "excel-active-cell", STICKY_CELL_CLASS = "sticky", KEY_TAB = 9, KEY_ENTER = 13, KEY_F2 = 113,
+        KEY_DOWN_EVENT = "keydown", EDITOR_BLUR_EVENT = "editorBlurEvent", TABLE_BLUR_EVENT = "tableBlurEvent";
+
+    var CellNavigation = beCPG.module.EntityDataGridCellNavigation;
 
     /**
      * Names shared with the cell editors, which save through the same form service
@@ -71,7 +86,15 @@
      */
     var BLANK_ROW_FLAG = "blankRow", BLANK_ROW_CREATION = "blankRowCreation";
 
-    var BLANK_ROW_CLASS = "datagrid-blank-row", BLANK_ROW_SAVING_CLASS = "datagrid-blank-row-saving";
+    /**
+     * Record field of a blank row holding the values typed so far, keyed by form field name,
+     * until every mandatory column has one and the row can become an item
+     */
+    var BLANK_ROW_PENDING = "blankRowPending", ITEM_DATA_FIELD = "itemData", PROPERTY_TYPE = "property", LIST_CONSTRAINT = "LIST",
+        LIST_LABEL_SEPARATOR = "|";
+
+    var BLANK_ROW_CLASS = "datagrid-blank-row", BLANK_ROW_SAVING_CLASS = "datagrid-blank-row-saving",
+        BLANK_ROW_PENDING_CLASS = "datagrid-blank-row-pending";
 
     /**
      * Distance to the bottom of the grid, in pixels, under which more blank rows are added,
@@ -860,6 +883,7 @@
                     }
                     toggleClass(elTr, BLANK_ROW_CLASS, oRecord.getData(BLANK_ROW_FLAG) === true);
                     toggleClass(elTr, BLANK_ROW_SAVING_CLASS, oRecord.getData(BLANK_ROW_CREATION) != null);
+                    toggleClass(elTr, BLANK_ROW_PENDING_CLASS, oRecord.getData(BLANK_ROW_PENDING) != null);
                     toggleClass(elTr, TOTAL_ROW_CLASS, oRecord.getData(ITEM_TYPE_FIELD) === COMPUTED_TOTAL_ITEM_TYPE);
                     return true;
                 },
@@ -1261,6 +1285,9 @@
                     if (editor && editor.isActive && editor.getRecord() === record) {
                         editor._oRecord = dataTable.getRecord(index);
                     }
+                    if (this.activeCell != null && this.activeCell.record === record) {
+                        this.activeCell.record = dataTable.getRecord(index);
+                    }
                     return dataTable.getRecord(index);
                 },
 
@@ -1290,7 +1317,8 @@
                 },
 
                 /**
-                 * Moves the cell editor open on a row that left the table to the row that took its place.
+                 * Moves the cell editor open on a row that left the table, and the active cell of
+                 * the Excel mode, to the row that took its place.
                  *
                  * @method _moveCellEditor
                  * @private
@@ -1298,19 +1326,27 @@
                  * @param newRecord {YAHOO.widget.Record} the row showing the same item, may be null
                  */
                 _moveCellEditor: function EntityDataGrid__moveCellEditor(oldRecord, newRecord) {
-                    var dataTable = this.widgets.dataTable, editor = dataTable.getCellEditor();
-                    if (newRecord === null || !editor || !editor.isActive || editor.getRecord() !== oldRecord) {
+                    var me = this, dataTable = this.widgets.dataTable, editor = dataTable.getCellEditor(), active = this.activeCell,
+                        movesEditor = editor != null && editor.isActive && editor.getRecord() === oldRecord,
+                        movesActiveCell = active != null && active.record === oldRecord;
+                    if (newRecord === null || (!movesEditor && !movesActiveCell)) {
                         return;
                     }
+                    var column = movesEditor ? editor.getColumn() : active.column;
                     var placeEditor = function EntityDataGrid__moveCellEditor_placeEditor() {
-                        var elTd = dataTable.getTdEl({ record: newRecord, column: editor.getColumn() });
-                        if (elTd && editor.isActive && editor.getRecord() === newRecord) {
+                        var elTd = dataTable.getTdEl({ record: newRecord, column: column });
+                        if (elTd && movesActiveCell) {
+                            me._setActiveCell(elTd);
+                        }
+                        if (elTd && movesEditor && editor.isActive && editor.getRecord() === newRecord) {
                             editor._elTd = elTd;
                             editor.move();
                         }
                         return elTd != null;
                     };
-                    editor._oRecord = newRecord;
+                    if (movesEditor) {
+                        editor._oRecord = newRecord;
+                    }
                     if (!placeEditor()) {
                         // The row of an added record is drawn later, by the render chain of the DataTable
                         var onRowAdded = function EntityDataGrid__moveCellEditor_onRowAdded(oArgs) {
@@ -1321,6 +1357,218 @@
                         };
                         dataTable.subscribe(ROW_ADD_EVENT, onRowAdded);
                     }
+                },
+
+                /**
+                 * Excel mode: makes a cell the active cell and opens its editor, closing the one
+                 * open on another cell. The cell is first scrolled clear of what would cover its
+                 * editor: the frozen columns, the header and the total row.
+                 *
+                 * @method activateCell
+                 * @param elCell {HTMLElement} the cell, or an element inside it
+                 * @return {boolean} true when the editor of the cell is open
+                 */
+                activateCell: function EntityDataGrid_activateCell(elCell) {
+                    var dataTable = this.widgets.dataTable, elTd = dataTable.getTdEl(elCell), editor;
+                    if (!elTd) {
+                        return false;
+                    }
+                    this._revealCell(elTd);
+                    dataTable.showCellEditor(elTd);
+                    editor = dataTable.getCellEditor();
+                    if (editor && editor.isActive && editor.getTdEl() === elTd) {
+                        this._setActiveCell(elTd);
+                        return true;
+                    }
+                    this._clearActiveCell();
+                    return false;
+                },
+
+                /**
+                 * Excel mode: the grid has one active cell of its own instead of the cell
+                 * selection of the DataTable, whose arrow keys move a highlight without editing.
+                 *
+                 * @method _setupActiveCell
+                 * @private
+                 */
+                _setupActiveCell: function EntityDataGrid__setupActiveCell() {
+                    var dataTable = this.widgets.dataTable;
+                    this.activeCell = null;
+                    dataTable._handleSingleCellSelectionByKey = function EntityDataGrid_ignoreSelectionKey() {
+                        return;
+                    };
+                    Event.on(dataTable.getTbodyEl(), KEY_DOWN_EVENT, this.onTableKeyDown, this, true);
+                    dataTable.subscribe(EDITOR_BLUR_EVENT, this.onCellEditorBlur, this, true);
+                    dataTable.subscribe(TABLE_BLUR_EVENT, this.onTableBlur, this, true);
+                },
+
+                _setActiveCell: function EntityDataGrid__setActiveCell(elTd) {
+                    var dataTable = this.widgets.dataTable;
+                    this._clearActiveCell();
+                    Dom.addClass(elTd, ACTIVE_CELL_CLASS);
+                    this.activeCell = { el: elTd, record: dataTable.getRecord(elTd), column: dataTable.getColumn(elTd) };
+                },
+
+                _clearActiveCell: function EntityDataGrid__clearActiveCell() {
+                    if (this.activeCell != null) {
+                        Dom.removeClass(this.activeCell.el, ACTIVE_CELL_CLASS);
+                        this.activeCell = null;
+                    }
+                },
+
+                /**
+                 * Gives the element of the active cell. It is looked up from its record, the row
+                 * may have been drawn again since the cell was activated.
+                 *
+                 * @method _getActiveCellEl
+                 * @private
+                 * @return {HTMLElement} the active cell, null when there is none or its row left the table
+                 */
+                _getActiveCellEl: function EntityDataGrid__getActiveCellEl() {
+                    var active = this.activeCell, dataTable = this.widgets.dataTable, elTd;
+                    if (active == null) {
+                        return null;
+                    }
+                    elTd = dataTable.getTdEl({ record: active.record, column: active.column });
+                    if (elTd === null && Dom.inDocument(active.el)) {
+                        elTd = active.el;
+                        active.record = dataTable.getRecord(elTd);
+                    }
+                    return elTd;
+                },
+
+                /**
+                 * Scrolls the grid so that a cell is fully visible.
+                 *
+                 * @method _revealCell
+                 * @private
+                 * @param elTd {HTMLElement} the cell
+                 */
+                _revealCell: function EntityDataGrid__revealCell(elTd) {
+                    var grid = Dom.get(this.id + "-grid"), cell = elTd.getBoundingClientRect(), view = this._getCellViewport(grid, elTd);
+                    if (cell.left < view.left) {
+                        grid.scrollLeft -= view.left - cell.left;
+                    } else if (cell.right > view.right) {
+                        grid.scrollLeft += Math.min(cell.right - view.right, cell.left - view.left);
+                    }
+                    if (cell.top < view.top) {
+                        grid.scrollTop -= view.top - cell.top;
+                    } else if (cell.bottom > view.bottom) {
+                        grid.scrollTop += Math.min(cell.bottom - view.bottom, cell.top - view.top);
+                    }
+                },
+
+                /**
+                 * Gives the part of the grid a cell is not covered in: under the header, right of
+                 * the frozen columns of its row and above the total row.
+                 *
+                 * @method _getCellViewport
+                 * @private
+                 * @param grid {HTMLElement} the scrolling box of the grid
+                 * @param elTd {HTMLElement} the cell
+                 * @return {Object} left, top, right and bottom, in window coordinates
+                 */
+                _getCellViewport: function EntityDataGrid__getCellViewport(grid, elTd) {
+                    var dataTable = this.widgets.dataTable, box = grid.getBoundingClientRect(), row = elTd.parentNode,
+                        headerRow = dataTable.getTheadEl().rows[0], totalRecord = this._findRecordByParameter(COMPUTED_TOTAL_ITEM_TYPE, ITEM_TYPE_FIELD),
+                        totalRow = totalRecord !== null ? dataTable.getTrEl(totalRecord) : null,
+                        view = { left: box.left, top: box.top, right: box.left + grid.clientWidth, bottom: box.top + grid.clientHeight };
+                    if (headerRow && headerRow.cells.length > 0) {
+                        view.top = headerRow.cells[0].getBoundingClientRect().bottom;
+                    }
+                    for (var i = 0; !Dom.hasClass(elTd, STICKY_CELL_CLASS) && i < row.cells.length; i++) {
+                        if (Dom.hasClass(row.cells[i], STICKY_CELL_CLASS)) {
+                            view.left = Math.max(view.left, row.cells[i].getBoundingClientRect().right);
+                        }
+                    }
+                    if (totalRow && totalRow !== row && this.isExcelMode()) {
+                        view.bottom -= totalRow.offsetHeight;
+                    }
+                    return view;
+                },
+
+                /**
+                 * Keeps the open cell editor of the Excel mode over its cell when the grid scrolls
+                 * or the window is resized: the editor lives outside of the grid.
+                 *
+                 * @method _repositionCellEditor
+                 * @private
+                 */
+                _repositionCellEditor: function EntityDataGrid__repositionCellEditor() {
+                    var editor = this.widgets.dataTable != null ? this.widgets.dataTable.getCellEditor() : null;
+                    if (editor && editor.isActive && this.isExcelMode()) {
+                        editor.move();
+                    }
+                },
+
+                /**
+                 * Excel mode keys of the grid itself, when the active cell has no editor open
+                 * (after Escape, or once a picked value is saved): the arrows and Tab edit the
+                 * neighbour cell, Enter and F2 edit the active cell, a character types over its value.
+                 *
+                 * @method onTableKeyDown
+                 * @param event {HTMLEvent} the keydown event
+                 */
+                onTableKeyDown: function EntityDataGrid_onTableKeyDown(event) {
+                    var dataTable = this.widgets.dataTable, elTd = dataTable.getCellEditor() ? null : this._getActiveCellEl(), move, neighbour;
+                    if (elTd === null || event.ctrlKey || event.metaKey || event.altKey) {
+                        return;
+                    }
+                    move = event.keyCode === KEY_TAB ? (event.shiftKey ? CellNavigation.MOVE_LEFT : CellNavigation.MOVE_RIGHT) : CellNavigation.getArrowMove(event.keyCode);
+                    if (move !== null) {
+                        neighbour = CellNavigation.findNeighbour(dataTable, elTd, move);
+                        if (neighbour !== null) {
+                            Event.preventDefault(event);
+                            this.activateCell(neighbour);
+                        }
+                    } else if (event.keyCode === KEY_ENTER || event.keyCode === KEY_F2) {
+                        Event.preventDefault(event);
+                        this.activateCell(elTd);
+                    } else if (event.key != null && event.key.length === 1) {
+                        this._typeOverCell(elTd);
+                    }
+                },
+
+                /**
+                 * Opens the editor of a cell for a character being typed: the input takes the
+                 * focus right away, so that the character lands in it and replaces its content.
+                 *
+                 * @method _typeOverCell
+                 * @private
+                 * @param elTd {HTMLElement} the cell
+                 */
+                _typeOverCell: function EntityDataGrid__typeOverCell(elTd) {
+                    var editor = this.activateCell(elTd) ? this.widgets.dataTable.getCellEditor() : null, input = editor ? (editor.textbox || editor.textarea) : null;
+                    if (input) {
+                        input.focus();
+                        input.select();
+                    }
+                },
+
+                /**
+                 * Excel mode: a click out of the grid, or on a cell that is not edited, leaves no
+                 * active cell. A click on an editable cell activates it right after.
+                 *
+                 * @method onCellEditorBlur
+                 */
+                onCellEditorBlur: function EntityDataGrid_onCellEditorBlur() {
+                    this._clearActiveCell();
+                },
+
+                /**
+                 * A click out of the grid. The flag lasts for the click only: the grid does not
+                 * take the keyboard back to a blank row the user is leaving.
+                 *
+                 * @method onTableBlur
+                 */
+                onTableBlur: function EntityDataGrid_onTableBlur() {
+                    if (!this.widgets.dataTable.getCellEditor()) {
+                        this._clearActiveCell();
+                    }
+                    this.leavingTable = true;
+                    YAHOO.lang.later(0, this, function EntityDataGrid_onTableBlur_done() {
+                        this.leavingTable = false;
+                    });
                 },
 
                 /**
@@ -1437,6 +1685,7 @@
                 onGridScroll: function EntityDataGrid_onGridScroll() {
                     var grid = Dom.get(this.id + "-grid"), scrolledDown = grid.scrollTop !== this.lastGridScrollTop;
                     this.lastGridScrollTop = grid.scrollTop;
+                    this._repositionCellEditor();
                     if (scrolledDown && grid.scrollHeight - grid.scrollTop - grid.clientHeight < SCROLL_END_MARGIN) {
                         this._ensureBlankRows(this._countBlankRows() + BLANK_ROW_COUNT);
                     }
@@ -1482,50 +1731,248 @@
                     }
                     var top = grid.getBoundingClientRect().top + Dom.getDocumentScrollTop();
                     Dom.setStyle(grid, "height", Math.max(Dom.getViewportHeight() - top - VIEWPORT_BOTTOM_MARGIN, 0) + "px");
+                    this._repositionCellEditor();
                 },
 
                 /**
-                 * Saves a value typed in a blank row of the Excel mode. The first value creates
-                 * the item; the values typed while the item is being created are saved on it
-                 * right after. A list whose items need more than one value to exist gets the
-                 * create dialog instead, filled with what was typed.
+                 * Takes a value typed in a blank row of the Excel mode. The row keeps its values,
+                 * shown in their cells, until every mandatory column has one: the item is then
+                 * created with all of them at once. The values typed while the item is being
+                 * created are saved on it right after.
                  *
                  * @method saveBlankRowCell
                  * @param record {YAHOO.widget.Record} the blank row
-                 * @param formData {Object} the value, keyed by its form field name (prop_x, assoc_x_added)
-                 * @return {boolean} true when the edit goes on in the grid, false when the create dialog takes over
+                 * @param edit {Object} column (the edited YAHOO.widget.Column), formData (the value, keyed by its
+                 *           form field name: prop_x, assoc_x_added) and cell (the value as the cell shows it)
+                 * @return {boolean} true when the caller may move to another cell, false when the grid moves
+                 *         the editor itself, to the next mandatory cell of the row
                  */
-                saveBlankRowCell: function EntityDataGrid_saveBlankRowCell(record, formData) {
-                    var creation = record.getData(BLANK_ROW_CREATION);
-                    if (creation == null && this._needsCreateDialog(formData)) {
-                        this._openCreateDialog(formData);
+                saveBlankRowCell: function EntityDataGrid_saveBlankRowCell(record, edit) {
+                    var creation = record.getData(BLANK_ROW_CREATION), missing;
+                    this._showPendingCell(record, edit);
+                    if (creation != null) {
+                        YAHOO.lang.augmentObject(creation.queue, edit.formData, true);
+                        this._redrawRow(record);
+                        return true;
+                    }
+                    this._keepPendingValues(record, edit.formData);
+                    missing = this._getMissingMandatoryColumns(record);
+                    if (missing.length === 0) {
+                        this._createBlankRowItem(record, record.getData(BLANK_ROW_PENDING));
+                        return true;
+                    }
+                    this._redrawRow(record);
+                    return !this._editCellLater(record, this._getNextColumn(missing, edit.column));
+                },
+
+                /**
+                 * Puts the value of an edit in the data its cell is drawn from, or takes it out when it was cleared.
+                 *
+                 * @method _showPendingCell
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param edit {Object} the edit: column, formData, cell
+                 */
+                _showPendingCell: function EntityDataGrid__showPendingCell(record, edit) {
+                    var itemData = record.getData(ITEM_DATA_FIELD), isEmpty = edit.cell == null || (YAHOO.lang.isArray(edit.cell) && edit.cell.length === 0);
+                    if (isEmpty) {
+                        delete itemData[edit.column.key];
+                    } else {
+                        itemData[edit.column.key] = edit.cell;
+                    }
+                },
+
+                /**
+                 * Adds values to the ones a blank row holds until it becomes an item. The row
+                 * starts with the default values of its mandatory properties.
+                 *
+                 * @method _keepPendingValues
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param formData {Object} the values, keyed by form field name; an empty one is dropped
+                 */
+                _keepPendingValues: function EntityDataGrid__keepPendingValues(record, formData) {
+                    var pending = record.getData(BLANK_ROW_PENDING) || this._getDefaultValues(record);
+                    for (var field in formData) {
+                        if (formData.hasOwnProperty(field) && formData[field] === "") {
+                            delete pending[field];
+                        } else if (formData.hasOwnProperty(field)) {
+                            pending[field] = formData[field];
+                        }
+                    }
+                    record.setData(BLANK_ROW_PENDING, pending);
+                },
+
+                /**
+                 * Gives the default values of the mandatory properties of the list, and shows
+                 * them in the cells of a blank row the user did not fill.
+                 *
+                 * @method _getDefaultValues
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @return {Object} the default values, keyed by form field name
+                 */
+                _getDefaultValues: function EntityDataGrid__getDefaultValues(record) {
+                    var defaults = {}, itemData = record.getData(ITEM_DATA_FIELD), column, value;
+                    for (var i = 0, ii = this.datalistColumns.length; i < ii; i++) {
+                        column = this.datalistColumns[i];
+                        value = column.defaultValue;
+                        if (column.type == PROPERTY_TYPE && value != null && value !== "" && this._isMandatoryColumn(column)) {
+                            defaults[column.formsName] = value;
+                            if (itemData[column.formsName] == null) {
+                                itemData[column.formsName] = { value: value, displayValue: this._getListLabel(column, value) };
+                            }
+                        }
+                    }
+                    return defaults;
+                },
+
+                /**
+                 * Gives the label of a value of a list constraint, declared as "value|label".
+                 *
+                 * @method _getListLabel
+                 * @private
+                 * @param column {Object} the column description
+                 * @param value {String} the value
+                 * @return {String} the label, the value itself when the column has no label for it
+                 */
+                _getListLabel: function EntityDataGrid__getListLabel(column, value) {
+                    var constraints = column.constraints || [], allowedValues, parts;
+                    for (var i = 0; i < constraints.length; i++) {
+                        allowedValues = (constraints[i].type === LIST_CONSTRAINT && constraints[i].parameters) ? constraints[i].parameters.allowedValues : null;
+                        for (var j in allowedValues) {
+                            if (allowedValues.hasOwnProperty(j)) {
+                                parts = String(allowedValues[j]).split(LIST_LABEL_SEPARATOR);
+                                if (parts[0] === String(value)) {
+                                    return parts.length > 1 ? parts[1] : parts[0];
+                                }
+                            }
+                        }
+                    }
+                    return value;
+                },
+
+                /**
+                 * Tells whether a blank row needs a value in a column before it becomes an item:
+                 * a mandatory column the user sees and can edit.
+                 *
+                 * @method _isMandatoryColumn
+                 * @private
+                 * @param column {Object} the column description
+                 * @return {boolean} true when the column must be filled
+                 */
+                _isMandatoryColumn: function EntityDataGrid__isMandatoryColumn(column) {
+                    var tableColumn = column.mandatory === true ? this.widgets.dataTable.getColumn(column.formsName) : null;
+                    return tableColumn != null && !tableColumn.hidden && tableColumn.editor != null;
+                },
+
+                _getFormField: function EntityDataGrid__getFormField(column) {
+                    return column.type == ASSOCIATION_TYPE ? column.formsName + ADDED_SUFFIX : column.formsName;
+                },
+
+                /**
+                 * Lists the mandatory columns a blank row has no value for yet.
+                 *
+                 * @method _getMissingMandatoryColumns
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @return {Array} the column descriptions, in the order of the list
+                 */
+                _getMissingMandatoryColumns: function EntityDataGrid__getMissingMandatoryColumns(record) {
+                    var pending = record.getData(BLANK_ROW_PENDING) || {}, missing = [], column;
+                    for (var i = 0, ii = this.datalistColumns.length; i < ii; i++) {
+                        column = this.datalistColumns[i];
+                        if (this._isMandatoryColumn(column) && !pending.hasOwnProperty(this._getFormField(column))) {
+                            missing.push(column);
+                        }
+                    }
+                    return missing;
+                },
+
+                /**
+                 * Tells whether a cell of a blank row is a mandatory cell still to fill, once the
+                 * row holds a first value.
+                 *
+                 * @method isMissingMandatoryCell
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param tableColumn {YAHOO.widget.Column} the column of the cell
+                 * @return {boolean} true when the row waits for a value in that cell
+                 */
+                isMissingMandatoryCell: function EntityDataGrid_isMissingMandatoryCell(record, tableColumn) {
+                    var pending = record.getData(BLANK_ROW_PENDING), column = this.datalistColumns[tableColumn.key];
+                    return pending != null && YAHOO.lang.isObject(column) && this._isMandatoryColumn(column)
+                        && !pending.hasOwnProperty(this._getFormField(column));
+                },
+
+                /**
+                 * Gives the mandatory column to fill next: the first one right of the cell just
+                 * edited, else the first one of the row.
+                 *
+                 * @method _getNextColumn
+                 * @private
+                 * @param columns {Array} the column descriptions still to fill, not empty
+                 * @param editedColumn {YAHOO.widget.Column} the column just edited
+                 * @return {Object} the column description
+                 */
+                _getNextColumn: function EntityDataGrid__getNextColumn(columns, editedColumn) {
+                    var dataTable = this.widgets.dataTable;
+                    for (var i = 0; i < columns.length; i++) {
+                        if (dataTable.getColumn(columns[i].formsName).getKeyIndex() > editedColumn.getKeyIndex()) {
+                            return columns[i];
+                        }
+                    }
+                    return columns[0];
+                },
+
+                /**
+                 * Draws a row again from its record: its classes and every cell.
+                 *
+                 * @method _redrawRow
+                 * @private
+                 * @param record {YAHOO.widget.Record} the row
+                 */
+                _redrawRow: function EntityDataGrid__redrawRow(record) {
+                    var dataTable = this.widgets.dataTable, elTr = dataTable.getTrEl(record);
+                    if (!elTr) {
+                        return;
+                    }
+                    this.rowFormatter(elTr, record);
+                    for (var i = 0; i < elTr.cells.length; i++) {
+                        dataTable.formatCell(elTr.cells[i].firstChild, record, dataTable.getColumn(elTr.cells[i]));
+                    }
+                },
+
+                /**
+                 * Opens the editor of a cell of a blank row once the edit in progress is over,
+                 * unless the user is clicking out of the grid.
+                 *
+                 * @method _editCellLater
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param column {Object} the column description of the cell
+                 * @return {boolean} true when the editor is going to open
+                 */
+                _editCellLater: function EntityDataGrid__editCellLater(record, column) {
+                    if (this.leavingTable === true) {
                         return false;
                     }
-                    if (creation != null) {
-                        YAHOO.lang.augmentObject(creation.queue, formData, true);
-                    } else {
-                        this._createBlankRowItem(record, formData);
-                    }
+                    YAHOO.lang.later(0, this, this._editCell, [record, column.formsName]);
                     return true;
                 },
 
                 /**
-                 * Tells whether an item cannot be created from the given values alone: the
-                 * repository rejects an item missing one of its mandatory associations.
+                 * Opens the editor of a cell, unless the user opened another one meanwhile.
                  *
-                 * @method _needsCreateDialog
+                 * @method _editCell
                  * @private
-                 * @param formData {Object} the values, keyed by form field name
-                 * @return {boolean} true when the create dialog has to collect the other values
+                 * @param record {YAHOO.widget.Record} the row
+                 * @param columnKey {String} the key of the column
                  */
-                _needsCreateDialog: function EntityDataGrid__needsCreateDialog(formData) {
-                    for (var i = 0, ii = this.datalistColumns.length; i < ii; i++) {
-                        var column = this.datalistColumns[i];
-                        if (column.mandatory && column.type == ASSOCIATION_TYPE && !formData.hasOwnProperty(column.formsName + ADDED_SUFFIX)) {
-                            return true;
-                        }
+                _editCell: function EntityDataGrid__editCell(record, columnKey) {
+                    var dataTable = this.widgets.dataTable, elTd = dataTable.getTdEl({ record: record, column: dataTable.getColumn(columnKey) });
+                    if (elTd && !dataTable.getCellEditor()) {
+                        this.activateCell(elTd);
                     }
-                    return false;
                 },
 
                 /**
@@ -1534,13 +1981,14 @@
                  * @method _createBlankRowItem
                  * @private
                  * @param record {YAHOO.widget.Record} the blank row
-                 * @param formData {Object} the first values of the item, keyed by form field name
+                 * @param formData {Object} the values the row holds, keyed by form field name
                  */
                 _createBlankRowItem: function EntityDataGrid__createBlankRowItem(record, formData) {
                     var creation = { record: record, formData: formData, queue: {}, nodeRef: null }, dataObj = YAHOO.lang.merge(formData);
                     dataObj[DESTINATION_FIELD] = this._getBlankRowDestination();
                     record.setData(BLANK_ROW_CREATION, creation);
-                    Dom.addClass(this.widgets.dataTable.getTrEl(record), BLANK_ROW_SAVING_CLASS);
+                    record.setData(BLANK_ROW_PENDING, null);
+                    this._redrawRow(record);
 
                     Alfresco.util.Ajax.jsonPost(
                         {
@@ -1647,7 +2095,7 @@
                 },
 
                 /**
-                 * The repository refused the item: the row goes back to a plain blank row and the
+                 * The repository refused the item: the row goes back to an empty blank row and the
                  * create dialog collects what the item needs, filled with the values typed so far.
                  *
                  * @method _onBlankRowCreationFailed
@@ -1656,7 +2104,8 @@
                  */
                 _onBlankRowCreationFailed: function EntityDataGrid__onBlankRowCreationFailed(creation) {
                     creation.record.setData(BLANK_ROW_CREATION, null);
-                    Dom.removeClass(this.widgets.dataTable.getTrEl(creation.record), BLANK_ROW_SAVING_CLASS);
+                    creation.record.setData(ITEM_DATA_FIELD, {});
+                    this._redrawRow(creation.record);
                     this._openCreateDialog(YAHOO.lang.merge(creation.formData, creation.queue));
                 },
 
@@ -2704,6 +3153,10 @@
                         this.afterDataGridUpdate = [];
 
                         this._fitGridToViewport();
+                        // The rows were drawn again, their cells may show other items
+                        if (!this.widgets.dataTable.getCellEditor()) {
+                            this._clearActiveCell();
+                        }
                         // Deferred: an empty list fires this event before its rows are replaced
                         YAHOO.lang.later(0, this, this._ensureBlankRows);
 
@@ -2725,7 +3178,7 @@
                             if (elTargetCell) {
                                 var elCell = me.widgets.dataTable.getTdEl(elTargetCell);
 
-                                if (me.isExcelMode() || Dom.hasClass(elCell, YAHOO.widget.DataTable.CLASS_SELECTED)) {
+                                if (Dom.hasClass(elCell, YAHOO.widget.DataTable.CLASS_SELECTED)) {
                                     me.widgets.dataTable.onEventShowCellEditor(oArgs);
                                 }
                             }
@@ -2736,10 +3189,10 @@
 
                             var column = me.widgets.dataTable.getColumn(oArgs.target);
 
-                            if (column.editor != null && me.isExcelMode()) {
-                                // The editor opens last, so that it keeps the keyboard focus
-                                me.widgets.dataTable.onEventSelectCell(oArgs);
-                                showCellEditor(oArgs);
+                            if (me.isExcelMode() && column.editor != null) {
+                                me.activateCell(oArgs.target);
+                            } else if (me.isExcelMode()) {
+                                me._clearActiveCell();
                             } else if (column.editor != null) {
                                 me.widgets.dataTable.focus();
                                 showCellEditor(oArgs);
@@ -2750,7 +3203,7 @@
                         this.widgets.dataTable.subscribe("tbodyKeyEvent", function(oArgs) {
                             var nKey = Event.getCharCode(oArgs.event);
 
-                            if ((nKey > 47 && nKey < 90) || (nKey > 95 && nKey < 106)) {
+                            if (!me.isExcelMode() && ((nKey > 47 && nKey < 90) || (nKey > 95 && nKey < 106))) {
                                 showCellEditor(
                                     {
                                         target: this.getLastSelectedCell()
@@ -2763,6 +3216,9 @@
                         this.widgets.dataTable.subscribe("cellSelectEvent",
                             this.widgets.dataTable.clearTextSelection);
 
+                        if (this.isExcelMode()) {
+                            this._setupActiveCell();
+                        }
                     }
 
                     if (this.options.sortable) {
@@ -4170,7 +4626,8 @@
                             p_obj.onResponse.call(this);
                         }
 
-                        if (p_obj.updateOnly && this.scopeId == "" && this._countBlankRows() > 0) {
+                        // In Excel mode too: that refresh keeps the open cell editor and the active cell on their row
+                        if (p_obj.updateOnly && this.scopeId == "" && (this.isExcelMode() || this._countBlankRows() > 0)) {
                             this._updateRowsAroundBlankRows(sRequest, oResponse, oPayload);
                             if (p_obj.callback) {
                                 p_obj.callback.call(this);
