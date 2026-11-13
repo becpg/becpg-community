@@ -192,6 +192,10 @@
                <span id="${el}-view-toggle" class="search-view-toggle">
                   <a href="#" class="search-view search-view-list" data-view="list" title="${msg("button.view.list")?html}"></a><a href="#" class="search-view search-view-sheet" data-view="sheet" title="${msg("button.view.sheet")?html}"></a><a href="#" class="search-view search-view-grid" data-view="grid" title="${msg("button.view.grid")?html}"></a>
                </span>
+               <span id="${el}-sheet-columns" class="search-sheet-columns">
+                  <a href="#" class="search-view search-sheet-columns-button" title="${msg("button.columns")?html}"></a>
+                  <div class="search-sheet-columns-menu hidden"></div>
+               </span>
                <span class="yui-button yui-push-button" id="${el}-sort-menubutton">
                   <span class="first-child"><button></button></span>
                </span>

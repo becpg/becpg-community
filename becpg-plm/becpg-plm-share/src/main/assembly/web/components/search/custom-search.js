@@ -50,6 +50,14 @@
 	var LIST_COLUMNS = [ "image", "summary" ], SHEET_NAME_COLUMN = "sheet|name", SHEET_COLUMN_PREFIX = "sheet|",
 			FIELD_PREFIXES = [ "prop_", "assoc_" ], FIELD_SEPARATOR = ",", VALUE_SEPARATOR = ", ";
 
+	/**
+	 * Sheet view: the picture column keeps a thumbnail size, and the columns the user picks are kept
+	 * in the browser per user and per type
+	 */
+	var IMAGE_COLUMN = "image", SUMMARY_COLUMN = "summary", SHEET_THUMBNAIL_WIDTH = 40, LIST_THUMBNAIL_WIDTH = 100,
+			COLUMNS_STORAGE_PREFIX = "fr.becpg.search.columns.", SHEET_COLUMNS_SUFFIX = "-sheet-columns", COLUMNS_MENU_CLASS = "search-sheet-columns-menu",
+			COLUMNS_BUTTON_CLASS = "search-sheet-columns-button", THUMBNAIL_CHOICE = "thumbnail", CHOICE_ATTRIBUTE = "data-column", VISIBLE_CLASS = "visible";
+
 	// Define constructor...
 	beCPG.custom.Search = function CustomSearch_constructor(htmlId) {
 		beCPG.custom.Search.superclass.constructor.call(this, htmlId);
@@ -224,6 +232,7 @@
 							this.setupFacets();
 							this.setupViewToggle();
 							this.setupSavedSearches();
+							this.setupColumnPicker();
 
 							// The results are loaded chunk by chunk when the end of the list comes on screen,
 							// the button being the fallback when no scroll event can occur
@@ -971,6 +980,7 @@
 							this.currentView = view;
 							this._toggleClass(this.id + RESULTS_SUFFIX, GRID_VIEW_CLASS, view === GRID_VIEW);
 							this._toggleClass(this.id + RESULTS_SUFFIX, SHEET_VIEW_CLASS, view === SHEET_VIEW);
+							this._toggleClass(this.id + SHEET_COLUMNS_SUFFIX, VISIBLE_CLASS, view === SHEET_VIEW);
 							for (var i = 0; i < links.length; i++) {
 								this._toggleClass(links[i], FACET_SELECTED_CLASS, links[i].getAttribute(VIEW_ATTRIBUTE) === view);
 							}
@@ -1001,8 +1011,12 @@
 							if (this.sheetColumnKeys || records.length === 0) {
 								return;
 							}
-							for (var i = 0; i < LIST_COLUMNS.length; i++) {
-								dataTable.hideColumn(LIST_COLUMNS[i]);
+							var columnChoice = this._getStoredColumnChoice();
+							dataTable.hideColumn(SUMMARY_COLUMN);
+							if (columnChoice.thumbnail) {
+								dataTable.setColumnWidth(dataTable.getColumn(IMAGE_COLUMN), SHEET_THUMBNAIL_WIDTH);
+							} else {
+								dataTable.hideColumn(IMAGE_COLUMN);
 							}
 							this.sheetColumnKeys = [ SHEET_NAME_COLUMN ];
 							dataTable.insertColumn({
@@ -1010,7 +1024,7 @@
 								label : this.msg("label.name"),
 								formatter : this.bind(this._renderSheetName)
 							});
-							var fields = this._getSheetFields(records);
+							var fields = this._getSheetFields(records, columnChoice.fields);
 							for (var j = 0; j < fields.length; j++) {
 								this.sheetColumnKeys.push(SHEET_COLUMN_PREFIX + fields[j].key);
 								dataTable.insertColumn({
@@ -1034,20 +1048,40 @@
 							for (var j = 0; j < LIST_COLUMNS.length; j++) {
 								dataTable.showColumn(LIST_COLUMNS[j]);
 							}
+							dataTable.setColumnWidth(dataTable.getColumn(IMAGE_COLUMN), LIST_THUMBNAIL_WIDTH);
 							this.sheetColumnKeys = null;
 							dataTable.render();
 						},
 
 						/**
-						 * The metadata fields of the search configuration that hold a value in at least
-						 * one loaded result, in the configured order: a field the type never fills would
-						 * only add an empty column.
+						 * The columns of the sheet, in the configured order: those the user picked or, until
+						 * they pick some, the fields holding a value in at least one loaded result, a field
+						 * the type never fills only adding an empty column.
+						 * 
+						 * @param records {Array} the loaded results
+						 * @param pickedKeys {Array} the fields the user picked, null when they never did
 						 */
-						_getSheetFields : function Search__getSheetFields(records) {
+						_getSheetFields : function Search__getSheetFields(records, pickedKeys) {
+							var fields = this._getAvailableSheetFields(records, pickedKeys === null), shown = [];
+							for (var i = 0; i < fields.length; i++) {
+								if (pickedKeys === null || beCPG.util.contains(pickedKeys, fields[i].key)) {
+									shown.push(fields[i]);
+								}
+							}
+							return shown;
+						},
+
+						/**
+						 * The metadata fields of the search configuration that the type of the results has.
+						 * 
+						 * @param records {Array} the loaded results
+						 * @param mustBeFilled {boolean} true to keep only the fields holding a value
+						 */
+						_getAvailableSheetFields : function Search__getAvailableSheetFields(records, mustBeFilled) {
 							var names = this.options.metadataFields.split(FIELD_SEPARATOR), fields = [];
 							for (var i = 0; i < names.length; i++) {
 								for (var j = 0; j < FIELD_PREFIXES.length; j++) {
-									var key = FIELD_PREFIXES[j] + names[i], label = this._getFilledFieldLabel(records, key);
+									var key = FIELD_PREFIXES[j] + names[i], label = this._getFieldLabel(records, key, mustBeFilled);
 									if (label) {
 										fields.push({
 											key : key,
@@ -1060,14 +1094,116 @@
 							return fields;
 						},
 
-						_getFilledFieldLabel : function Search__getFilledFieldLabel(records, key) {
+						_getFieldLabel : function Search__getFieldLabel(records, key, mustBeFilled) {
 							for (var i = 0; i < records.length; i++) {
 								var data = (records[i].getData("itemData") || {})[key];
-								if (data && data.label && this._getSheetValues(data).length > 0) {
+								if (data && data.label && (!mustBeFilled || this._getSheetValues(data).length > 0)) {
 									return data.label;
 								}
 							}
 							return null;
+						},
+
+						/**
+						 * The columns the user picked for the type searched: the thumbnail flag and the field
+						 * keys, null fields meaning they never picked any.
+						 */
+						_getStoredColumnChoice : function Search__getStoredColumnChoice() {
+							try {
+								var stored = window.localStorage.getItem(this._getColumnStorageKey());
+								if (stored) {
+									return YAHOO.lang.JSON.parse(stored);
+								}
+							} catch (e) {
+								Alfresco.logger.warn("The picked columns cannot be read from this browser");
+							}
+							return {
+								thumbnail : true,
+								fields : null
+							};
+						},
+
+						_storeColumnChoice : function Search__storeColumnChoice(choice) {
+							try {
+								window.localStorage.setItem(this._getColumnStorageKey(), YAHOO.lang.JSON.stringify(choice));
+							} catch (e) {
+								Alfresco.logger.warn("The picked columns cannot be kept in this browser");
+							}
+						},
+
+						_getColumnStorageKey : function Search__getColumnStorageKey() {
+							return COLUMNS_STORAGE_PREFIX + Alfresco.constants.USERNAME + "." + (this._getSearchCriteria().datatype || "");
+						},
+
+						/**
+						 * The column picker of the sheet view: a list of check boxes, the thumbnail first.
+						 * 
+						 * @method setupColumnPicker
+						 */
+						setupColumnPicker : function Search_setupColumnPicker() {
+							var container = Dom.get(this.id + SHEET_COLUMNS_SUFFIX);
+							if (!container) {
+								return;
+							}
+							this.columnsMenu = Dom.getElementsByClassName(COLUMNS_MENU_CLASS, "div", container)[0];
+							Event.on(Dom.getElementsByClassName(COLUMNS_BUTTON_CLASS, "a", container)[0], "click", this.onColumnsButtonClick, this, true);
+							Event.on(this.columnsMenu, "change", this.onColumnChoiceChange, this, true);
+							Event.on(document, "click", function(e) {
+								if (!Dom.isAncestor(container, Event.getTarget(e))) {
+									Dom.addClass(this.columnsMenu, HIDDEN_CLASS);
+								}
+							}, this, true);
+						},
+
+						onColumnsButtonClick : function Search_onColumnsButtonClick(e) {
+							Event.preventDefault(e);
+							if (Dom.hasClass(this.columnsMenu, HIDDEN_CLASS)) {
+								this.columnsMenu.innerHTML = this._renderColumnChoices();
+								Dom.removeClass(this.columnsMenu, HIDDEN_CLASS);
+							} else {
+								Dom.addClass(this.columnsMenu, HIDDEN_CLASS);
+							}
+						},
+
+						_renderColumnChoices : function Search__renderColumnChoices() {
+							var records = this.widgets.dataTable.getRecordSet().getRecords(), choice = this._getStoredColumnChoice();
+							var shown = this._getSheetFields(records, choice.fields), shownKeys = [], fields = this._getAvailableSheetFields(records, false);
+							for (var i = 0; i < shown.length; i++) {
+								shownKeys.push(shown[i].key);
+							}
+							var html = this._renderColumnChoice(THUMBNAIL_CHOICE, this.msg("label.thumbnail"), choice.thumbnail);
+							for (var j = 0; j < fields.length; j++) {
+								html += this._renderColumnChoice(fields[j].key, fields[j].label, beCPG.util.contains(shownKeys, fields[j].key));
+							}
+							return html;
+						},
+
+						_renderColumnChoice : function Search__renderColumnChoice(key, label, isChecked) {
+							return '<label><input type="checkbox" ' + CHOICE_ATTRIBUTE + '="' + $html(key) + '"' + (isChecked ? ' checked="checked"' : "") + ' /> '
+									+ $html(label) + '</label>';
+						},
+
+						/**
+						 * Keeps the columns now checked and draws the sheet again with them.
+						 * 
+						 * @method onColumnChoiceChange
+						 */
+						onColumnChoiceChange : function Search_onColumnChoiceChange() {
+							var boxes = this.columnsMenu.getElementsByTagName("input"), choice = {
+								thumbnail : false,
+								fields : []
+							};
+							for (var i = 0; i < boxes.length; i++) {
+								var key = boxes[i].getAttribute(CHOICE_ATTRIBUTE);
+								if (key === THUMBNAIL_CHOICE) {
+									choice.thumbnail = boxes[i].checked;
+								} else if (boxes[i].checked) {
+									choice.fields.push(key);
+								}
+							}
+							this._storeColumnChoice(choice);
+							this._hideSheetColumns();
+							this._showSheetColumns();
 						},
 
 						_getSheetValues : function Search__getSheetValues(data) {
