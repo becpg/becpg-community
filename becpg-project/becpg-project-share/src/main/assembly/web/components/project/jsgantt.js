@@ -2170,7 +2170,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 			return '<div id="bardiv_' + vcurrDivID + '" class="gtaskdiv" style="position:absolute; left:'
 				+ Math.ceil(vTaskLeft * (vDayWidth) - 1) + 'px; height:18px;z-index:2; width:'
 				+ Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px">' + '<div id="taskbar_' + vcurrDivID + '" title="' + vDateRowStr
-				+ '" class="gtask' + (vTask.getIsCritical() ? ' critical' : '') + this.getBarStateClass(vTask, 'gtask') + '" style="background-color:#' + vTask.getColor() + '; width:' + Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px;"  >'
+				+ '" class="gtask' + (vTask.getIsCritical() ? ' critical' : '') + this.getBarStateClass(vTask, 'gtask') + '" style="background-color:#' + vTask.getColor() + '; --gtask-legend-color:#' + vTask.getColor() + '; width:' + Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px;"  >'
 				+ '<div class="gcomplete" style="width:' + vTask.getCompStr() + ';">' + '</div>' + '</div>'
 				+ this.renderCaption(vCaptionStr, vTask, Math.ceil((vTaskRight) * (vDayWidth) - 1) + 6) + '</div>';
 
