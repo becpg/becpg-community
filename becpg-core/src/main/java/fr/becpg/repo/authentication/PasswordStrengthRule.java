@@ -30,10 +30,19 @@ final class PasswordStrengthRule {
 	 */
 	static boolean isSatisfiedBy(String password) {
 		return password != null && password.length() >= MIN_LENGTH
+				&& password.chars().noneMatch(PasswordStrengthRule::isWhitespace)
 				&& password.chars().anyMatch(Character::isUpperCase)
 				&& password.chars().anyMatch(Character::isLowerCase)
 				&& password.chars().anyMatch(Character::isDigit)
 				&& password.chars().anyMatch(PasswordStrengthRule::isSpecial);
+	}
+
+	/**
+	 * Whitespace is rejected because it is invisible in the mail that carries the password and a
+	 * trailing one, often left by a copy and paste, cannot be typed back by the user.
+	 */
+	private static boolean isWhitespace(int character) {
+		return Character.isWhitespace(character) || Character.isSpaceChar(character);
 	}
 
 	private static boolean isSpecial(int character) {

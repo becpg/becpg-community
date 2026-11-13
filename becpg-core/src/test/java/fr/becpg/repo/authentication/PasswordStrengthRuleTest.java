@@ -20,6 +20,10 @@ public class PasswordStrengthRuleTest {
 
     private static final String VALID_PASSWORD = BASE_WITHOUT_SPECIAL + "!";
 
+    private static final String PASSWORD_WITH_INNER_SPACE = "Abcdefgh 12345!";
+
+    private static final String PASSWORD_WITH_ACCENT = "Abcdéfgh12345!";
+
     private static final String SPECIAL_CHARS_OUTSIDE_FORMER_ALPHABET = "?~,;:'/\\|<>\"`";
 
     @Test
@@ -43,6 +47,33 @@ public class PasswordStrengthRuleTest {
         assertTrue("A visible special character must be accepted", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD));
         assertFalse("A space must not count as a special character", PasswordStrengthRule.isSatisfiedBy(BASE_WITHOUT_SPECIAL + " "));
         assertFalse("A tab must not count as a special character", PasswordStrengthRule.isSatisfiedBy(BASE_WITHOUT_SPECIAL + "\t"));
+    }
+
+    @Test
+    public void testRejectsPasswordContainingSpace() {
+        assertTrue("A password without space must be accepted", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD));
+        assertFalse("A space inside the password must be rejected", PasswordStrengthRule.isSatisfiedBy(PASSWORD_WITH_INNER_SPACE));
+    }
+
+    @Test
+    public void testRejectsPasswordWithLeadingOrTrailingSpace() {
+        assertTrue("A password without space must be accepted", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD));
+        assertFalse("A leading space must be rejected", PasswordStrengthRule.isSatisfiedBy(" " + VALID_PASSWORD));
+        assertFalse("A trailing space must be rejected", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD + " "));
+    }
+
+    @Test
+    public void testRejectsPasswordContainingOtherWhitespace() {
+        assertTrue("A password without whitespace must be accepted", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD));
+        assertFalse("A tab must be rejected", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD + "\t"));
+        assertFalse("A line feed must be rejected", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD + "\n"));
+        assertFalse("A no-break space must be rejected", PasswordStrengthRule.isSatisfiedBy(VALID_PASSWORD + " "));
+    }
+
+    @Test
+    public void testAcceptsAccentedLetters() {
+        assertTrue("An accented letter must be accepted", PasswordStrengthRule.isSatisfiedBy(PASSWORD_WITH_ACCENT));
+        assertFalse("An accented password with a space must be rejected", PasswordStrengthRule.isSatisfiedBy(PASSWORD_WITH_ACCENT + " "));
     }
 
     @Test
