@@ -43,6 +43,8 @@
    var K_CSS_UNITS = 96.0 / 72.0;
    var K_MIN_SCALE = 0.05;
    var K_MAX_SCALE = 5.0;
+   var K_MIN_PREVIEWER_HEIGHT = 300;
+   var K_STICKY_FOOTER_CLASS = "sticky-footer";
 
    /**
     * YUI aliases
@@ -744,13 +746,7 @@
             }
             else
             {
-               var sourceYuiEl = new YAHOO.util.Element(this.wp.getPreviewerElement()),
-                   docHeight = Dom.getDocumentHeight(),
-                   clientHeight = Dom.getClientHeight();
-			      // Take the smaller of the two
-			      var previewHeight = ((docHeight < clientHeight) ? docHeight : clientHeight) - 220;
-			      // Leave space for header etc.
-               Dom.setStyle(this.wp.getPreviewerElement(), "height", previewHeight + "px");
+               Dom.setStyle(this.wp.getPreviewerElement(), "height", this._getAvailablePreviewerHeight() + "px");
             }
          }
          else if (this.fullscreen)
@@ -761,6 +757,27 @@
          {
             Dom.setStyle(this.wp.getPreviewerElement(), "height", (window.innerHeight || Dom.getViewportHeight()).toString() + "px");
          }
+      },
+
+      /**
+       * Compute the height that lets the previewer fill the window between its own top and the page footer,
+       * so that the page itself does not scroll and only the viewer does. A fixed header allowance does not
+       * hold, since the previewer sits lower on the entity pages than on the document details page.
+       *
+       * @method _getAvailablePreviewerHeight
+       * @return {number} the previewer height in pixels
+       * @private
+       */
+      _getAvailablePreviewerHeight: function PdfJs_getAvailablePreviewerHeight()
+      {
+         var previewer = this.wp.getPreviewerElement(),
+            footer = Dom.getElementsByClassName(K_STICKY_FOOTER_CLASS, "div")[0],
+            footerHeight = footer ? footer.offsetHeight : 0,
+            borderHeight = previewer.offsetHeight - previewer.clientHeight,
+            previewerTop = Math.ceil(previewer.getBoundingClientRect().top + Dom.getDocumentScrollTop()),
+            availableHeight = Dom.getClientHeight() - previewerTop - footerHeight - borderHeight;
+
+         return Math.max(availableHeight, K_MIN_PREVIEWER_HEIGHT);
       },
 
       /**
