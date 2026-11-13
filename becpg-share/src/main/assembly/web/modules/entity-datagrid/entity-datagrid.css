@@ -1017,3 +1017,113 @@ div.dt-tooltip span.dt-tooltip-content::after {
    color: #607d8b;
    font-style: italic;
 }
+
+
+/* Excel mode: every editable cell is edited in place */
+.datagrid .excel-mode .yui-dt-data td
+{
+   border-right: 1px solid #e3e3e3;
+}
+
+.datagrid .excel-mode .yui-dt-data td.yui-dt-editable
+{
+   cursor: cell;
+}
+
+.datagrid .excel-mode .yui-dt-data td.yui-dt-editable:hover
+{
+   box-shadow: inset 0 0 0 2px #1f7a4d;
+}
+
+.yui-dt-editor.yui-dt-editor-autocomplete
+{
+   padding: 3px;
+   border: 2px solid #1f7a4d;
+   background: #fff;
+   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field
+{
+   position: relative;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field input.yui-ac-input
+{
+   position: static;
+   box-sizing: border-box;
+   padding: 4px 6px;
+   border: 0;
+   outline: 0;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results
+{
+   position: absolute;
+   top: 100%;
+   left: -5px;
+   z-index: 10;
+   min-width: 100%;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results .yui-ac-content
+{
+   position: static;
+   width: auto;
+   min-width: 22em;
+   max-height: 22em;
+   overflow-y: auto;
+   border: 1px solid #c5d6e2;
+   background: #fff;
+   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li
+{
+   padding: 4px 8px;
+   cursor: pointer;
+   list-style: none;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-highlight,
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-prehighlight
+{
+   background: #e3f6f0;
+   color: inherit;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-highlight span,
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-prehighlight span
+{
+   color: #004254;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li span
+{
+   display: block;
+   min-height: 16px;
+   background-repeat: no-repeat;
+   background-position: 0 center;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li span[class]:not([class=""])
+{
+   padding-left: 22px;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-chip
+{
+   display: inline-block;
+   margin: 0 4px 4px 0;
+   padding: 1px 4px 1px 8px;
+   border-radius: 10px;
+   background: #e4eeef;
+   font-weight: bold;
+}
+
+.yui-dt-editor-autocomplete a.ac-cell-chip-remove
+{
+   margin-left: 4px;
+   padding: 0 3px;
+   text-decoration: none;
+}

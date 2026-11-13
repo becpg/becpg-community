@@ -47,6 +47,42 @@
     var COMPUTED_TOTAL_ITEM_TYPE = "total";
 
     /**
+     * Browser storage key of the Excel mode switch, shared with the toolbar button
+     */
+    var EXCEL_MODE_STORAGE_KEY = "fr.becpg.entityDataGrid.excelMode";
+
+    /**
+     * Toolbar holding the Excel mode switch: without it on the page the mode stays off
+     */
+    var EXCEL_MODE_TOOLBAR = "beCPG.component.EntityDataListToolbar";
+
+    /**
+     * Page size of a grid when nothing else is configured, and the sizes offered by the paginator
+     */
+    var DEFAULT_PAGE_SIZE = 50, PAGE_SIZE_OPTIONS = [50, 100, 200, 500], MAX_PAGE_SIZE = 500;
+
+    /**
+     * Browser storage key prefix of the page size a user last chose for a list
+     */
+    var PAGE_SIZE_STORAGE_PREFIX = "fr.becpg.entityDataGrid.pageSize.";
+
+    /**
+     * Key of the instance wide page size among the configured page sizes, the other keys being list names
+     */
+    var GLOBAL_PAGE_SIZE_KEY = "";
+
+    /**
+     * Reads a page size coming from the configuration or from the browser storage.
+     *
+     * @param value {string|number} the raw page size
+     * @return {number|null} the page size, null when it is missing or out of bounds
+     */
+    var toPageSize = function(value) {
+        var pageSize = parseInt(value, 10);
+        return (isNaN(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) ? null : pageSize;
+    };
+
+    /**
      * Entity DataGrid constructor.
      * 
      * @param htmlId
@@ -96,6 +132,7 @@
         Bubbling.on("refreshDataGrids", this.onDataGridRefresh, this);
         Bubbling.on("versionChangeFilter", this.onChangeFilter, this);
         Bubbling.on("changeSelectedColumns", this.onChangeSelectedColumns, this);
+        Bubbling.on("excelModeChanged", this.onExcelModeChanged, this);
 
         Bubbling.on(this.scopeId + "columnRenamed", this.onColumnRenamed, this);
 
@@ -1023,7 +1060,7 @@
 
                     Alfresco.util.Ajax.jsonGet(
                         {
-                            url: this._getColumnUrl(this.options.columnFormId),
+                            url: this._getColumnUrl(this.options.columnFormId) + (this.isExcelMode() ? "&withControls=true" : ""),
                             successCallback:
                             {
                                 fn: this.onDatalistColumns,
@@ -1041,6 +1078,73 @@
                                     title: this.msg("message.error.columns.title"),
                                     text: this.msg("message.error.columns.description"),
                                     listToken: listToken
+                                },
+                                scope: this
+                            }
+                        });
+                },
+
+                /**
+                 * Tells whether the grid is in Excel mode: one click opens the cell editor and
+                 * associations and list values are picked from an autocomplete inside the cell.
+                 * The choice is kept in the browser, it is plain interface state.
+                 *
+                 * @method isExcelMode
+                 * @return {boolean} true when the Excel mode is on for an editable grid of an entity page
+                 */
+                isExcelMode: function EntityDataGrid_isExcelMode() {
+                    if (this.options.saveFieldUrl == null || Alfresco.util.ComponentManager.find({ name: EXCEL_MODE_TOOLBAR }).length === 0) {
+                        return false;
+                    }
+                    try {
+                        return window.localStorage.getItem(EXCEL_MODE_STORAGE_KEY) === "true";
+                    } catch (e) {
+                        return false;
+                    }
+                },
+
+                /**
+                 * Rebuilds the grid when the Excel mode is switched from the toolbar.
+                 *
+                 * @method onExcelModeChanged
+                 */
+                onExcelModeChanged: function EntityDataGrid_onExcelModeChanged() {
+                    if (this.options.saveFieldUrl != null && this.widgets.dataTable) {
+                        this.populateDataGrid();
+                    }
+                },
+
+                /**
+                 * Reloads one row from the repository, so that a cell saved in place shows what
+                 * the repository computed (display values, formulated columns).
+                 *
+                 * @method reloadRecord
+                 * @param record {YAHOO.widget.Record} the row to reload
+                 */
+                reloadRecord: function EntityDataGrid_reloadRecord(record) {
+                    var nodeRef = new Alfresco.util.NodeRef(record.getData("nodeRef")), url = this.options.itemUrl + nodeRef.uri
+                        + ((this.options.entityNodeRef != null && this.options.entityNodeRef.length > 0) ? "?entityNodeRef=" + this.options.entityNodeRef + "&" : "?")
+                        + "itemType=" + encodeURIComponent(this._getItemType()) + "&dataListName=" + encodeURIComponent(this._getDataListName())
+                        + "&site=" + this.options.siteId;
+
+                    Alfresco.util.Ajax.jsonPost(
+                        {
+                            url: url,
+                            dataObj: this._buildDataGridParams(),
+                            successCallback:
+                            {
+                                fn: function EntityDataGrid_reloadRecord_success(response) {
+                                    if (response.json && response.json.item) {
+                                        this.widgets.dataTable.updateRow(record, response.json.item);
+                                    }
+                                    Bubbling.fire("dirtyDataTable", { "record": record });
+                                },
+                                scope: this
+                            },
+                            failureCallback:
+                            {
+                                fn: function EntityDataGrid_reloadRecord_failure() {
+                                    this._updateDataGrid.call(this, { page: this.currentPage });
                                 },
                                 scope: this
                             }
@@ -1469,8 +1573,93 @@
                         : "?") + "itemType=" + encodeURIComponent(this._getItemType()) + "&dataListName=" + encodeURIComponent(this._getDataListName()) + "&pageSize=" + encodeURIComponent(this._getPageSize()) + "&site=" + this.options.siteId + this._buildSortParam() + this.options.extraDataParams + "&readOnly=" + this.options.readOnly;
                 },
 
+                /**
+                 * Page size in use: the one chosen in this page, else the one the user last
+                 * chose for this list, else the default one.
+                 */
                 _getPageSize: function() {
-                    return this.pageSize != null ? this.pageSize : this.options.pageSize;
+                    if (this.pageSize != null) {
+                        return this.pageSize;
+                    }
+                    var remembered = this._getRememberedPageSize();
+                    return remembered != null ? remembered : this._getDefaultPageSize();
+                },
+
+                /**
+                 * Page size configured in the share configuration (EntityDataLists / page-sizes),
+                 * for this list or else for the whole instance.
+                 *
+                 * @param key {string} a list name, or GLOBAL_PAGE_SIZE_KEY
+                 * @return {number|null} the configured page size, if any
+                 */
+                _getConfiguredPageSize: function(key) {
+                    var configured = beCPG.constants != null ? beCPG.constants.DATAGRID_PAGE_SIZES : null;
+                    return (configured != null && key != null) ? toPageSize(configured[key]) : null;
+                },
+
+                /**
+                 * Default page size: the one configured for the list, else the one the component
+                 * asked for, else the one configured for the instance.
+                 */
+                _getDefaultPageSize: function() {
+                    var listPageSize = this._getConfiguredPageSize(this._getDataListName());
+                    if (listPageSize != null) {
+                        return listPageSize;
+                    }
+                    if (this.options.pageSize !== DEFAULT_PAGE_SIZE) {
+                        return this.options.pageSize;
+                    }
+                    var globalPageSize = this._getConfiguredPageSize(GLOBAL_PAGE_SIZE_KEY);
+                    return globalPageSize != null ? globalPageSize : DEFAULT_PAGE_SIZE;
+                },
+
+                /**
+                 * Sizes offered by the paginator: the standard ones and the configured ones.
+                 */
+                _getPageSizeOptions: function() {
+                    var pageSizes = PAGE_SIZE_OPTIONS.slice(0), configured = [this._getConfiguredPageSize(this._getDataListName()),
+                        this._getConfiguredPageSize(GLOBAL_PAGE_SIZE_KEY)];
+                    for (var i = 0; i < configured.length; i++) {
+                        if (configured[i] != null && !beCPG.util.contains(pageSizes, configured[i])) {
+                            pageSizes.push(configured[i]);
+                        }
+                    }
+                    return pageSizes.sort(function(a, b) {
+                        return a - b;
+                    });
+                },
+
+                /**
+                 * Browser storage key of the remembered page size, per user and per list. A view
+                 * asking for its own page size (the project Gantt) keeps its own memory.
+                 */
+                _getPageSizeStorageKey: function() {
+                    var listName = this._getDataListName();
+                    if (listName == null) {
+                        return null;
+                    }
+                    return PAGE_SIZE_STORAGE_PREFIX + Alfresco.constants.USERNAME + "." + listName
+                        + (this.options.pageSize !== DEFAULT_PAGE_SIZE ? "." + this.options.pageSize : "");
+                },
+
+                _getRememberedPageSize: function() {
+                    var storageKey = this._getPageSizeStorageKey();
+                    try {
+                        return storageKey != null ? toPageSize(window.localStorage.getItem(storageKey)) : null;
+                    } catch (e) {
+                        return null;
+                    }
+                },
+
+                _rememberPageSize: function(pageSize) {
+                    var storageKey = this._getPageSizeStorageKey();
+                    try {
+                        if (storageKey != null) {
+                            window.localStorage.setItem(storageKey, pageSize);
+                        }
+                    } catch (e) {
+                        Alfresco.logger.warn("Page size cannot be stored in this browser");
+                    }
                 },
 
                 /**
@@ -1625,6 +1814,8 @@
                     this.widgets.dataTable = new YAHOO.widget.GroupedDataTable(this.id + "-grid",
                         columnDefinitions, this.widgets.dataSource, dataTableOptions);
 
+                    Dom[this.isExcelMode() ? "addClass" : "removeClass"](this.id + "-grid", "excel-mode");
+
                     if (this.options.usePagination) {
 
                         var paginationContainers = [];
@@ -1647,7 +1838,7 @@
                                 pageReportTemplate: this.msg("pagination.template.page-report"),
                                 previousPageLinkLabel: this.msg("pagination.previousPageLinkLabel"),
                                 nextPageLinkLabel: this.msg("pagination.nextPageLinkLabel"),
-                                rowsPerPageOptions: [50, 100, 200, 500]
+                                rowsPerPageOptions: this._getPageSizeOptions()
                             });
 
                         var handlePagination = function EntityDataGrid_handlePagination(state, me) {
@@ -1656,6 +1847,7 @@
 
                             if (state.rowsPerPage != me._getPageSize()) {
                                 me.pageSize = state.rowsPerPage;
+                                me._rememberPageSize(me.pageSize);
                                 if (me.options.storePageSizeInPrefs) {
                                     me.services.preferences.set("fr.becpg.entityDataGrid." + me._getDataListName(), { "pageSize": me.pageSize });
                                 }
@@ -1698,7 +1890,8 @@
                                 me.widgets.dataTable.set("sortedBy", { key: me.currentSort, dir: me.currentSortDir });
                             }
 
-                            if (oResponse.meta.totalRecords > me._getPageSize() || me._getPageSize() > me.options.pageSize) {
+                            // Shown as soon as a smaller page size would split the list, so that a remembered size can be changed back
+                            if (oResponse.meta.totalRecords > Math.min(me._getPageSize(), PAGE_SIZE_OPTIONS[0])) {
                                 Dom.removeClass(me.id + "-paginator", "hidden");
                                 if (me.options.displayBottomPagination) {
                                     Dom.removeClass(me.id + "-paginatorBottom", "hidden");
@@ -1907,7 +2100,7 @@
                             if (elTargetCell) {
                                 var elCell = me.widgets.dataTable.getTdEl(elTargetCell);
 
-                                if (Dom.hasClass(elCell, YAHOO.widget.DataTable.CLASS_SELECTED)) {
+                                if (me.isExcelMode() || Dom.hasClass(elCell, YAHOO.widget.DataTable.CLASS_SELECTED)) {
                                     me.widgets.dataTable.onEventShowCellEditor(oArgs);
                                 }
                             }
@@ -1918,7 +2111,11 @@
 
                             var column = me.widgets.dataTable.getColumn(oArgs.target);
 
-                            if (column.editor != null) {
+                            if (column.editor != null && me.isExcelMode()) {
+                                // The editor opens last, so that it keeps the keyboard focus
+                                me.widgets.dataTable.onEventSelectCell(oArgs);
+                                showCellEditor(oArgs);
+                            } else if (column.editor != null) {
                                 me.widgets.dataTable.focus();
                                 showCellEditor(oArgs);
                                 me.widgets.dataTable.onEventSelectCell(oArgs);

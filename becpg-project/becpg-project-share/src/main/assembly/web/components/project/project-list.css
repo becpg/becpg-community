@@ -441,3 +441,125 @@
 
 
 
+
+/* Legends as filter pills: colour, label, number of projects */
+.project-list.filters-in-toolbar .project-list-bar .yui-u.first {
+	display: none;
+}
+
+.project-list.filters-in-toolbar .project-list-bar .yui-u {
+	float: none;
+	width: auto;
+	margin-left: 0;
+}
+
+.project-list .legend a.legend-pill {
+	display: inline-flex;
+	align-items: center;
+	margin: 2px 6px 2px 0;
+	padding: 2px 10px 2px 6px;
+	border: 1px solid #d9d9d9;
+	border-radius: 14px;
+	background-color: #fff;
+	color: inherit;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.project-list .legend a.legend-pill:hover,
+.project-list .legend a.legend-pill-active {
+	border-color: #7f7f7f;
+}
+
+.project-list .legend a.legend-pill-active {
+	background-color: #f0f0f0;
+}
+
+.project-list .legend .legend-pill-count {
+	margin-left: 6px;
+	font-weight: bold;
+}
+
+.project-list .yui-dt-col-prop_cm_name li.project-planning .overdue-pill {
+	margin-right: 8px;
+}
+
+.project-list .yui-dt-col-prop_cm_name .project-progress-track {
+	width: 150px;
+}
+
+.project-list .project-activity-details .activity-author {
+	display: none;
+	font-weight: bold;
+}
+
+.datagrid span.task-state {
+	display: inline-block;
+	height: 16px;
+	vertical-align: middle;
+}
+
+.datagrid span.task-state-label {
+	display: none;
+}
+
+/* Number of comments next to the comment action of a row */
+.project-list .onActionShowComments a .comment-count {
+	margin-left: 6px;
+	font-weight: bold;
+}
+
+/* Gantt and resources views */
+.project-list .gantt-legend {
+	display: none;
+}
+
+.project-list .resource-task-count {
+	margin-left: 8px;
+	color: #7f7f7f;
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+/* Quick comment popup */
+.project-quick-comment .quick-comment-last {
+	margin-bottom: 10px;
+	padding: 8px 10px;
+	border-bottom: 1px solid #e0e0e0;
+	max-height: 12em;
+	overflow: auto;
+}
+
+.project-quick-comment .quick-comment-last.hidden {
+	display: none;
+}
+
+.project-quick-comment .quick-comment-author {
+	font-weight: bold;
+}
+
+.project-quick-comment .quick-comment-date {
+	margin-left: 6px;
+	color: #7f7f7f;
+}
+
+.project-quick-comment .quick-comment-text p {
+	margin: 2px 0;
+}
+
+.project-quick-comment textarea.quick-comment-content {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 5em;
+	resize: vertical;
+}
+
+.project-quick-comment .quick-comment-footer {
+	margin-top: 8px;
+	text-align: right;
+}
+
+.project-quick-comment .quick-comment-all {
+	float: left;
+	line-height: 2.2em;
+}

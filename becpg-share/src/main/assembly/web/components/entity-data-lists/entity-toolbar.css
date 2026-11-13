@@ -288,3 +288,18 @@
 {
    background: url(images/eco-apply-16.png) no-repeat 8px 4px;
 }
+
+
+/* Excel mode switch of the data grids */
+.datalist-toolbar div.flat-button .excel-mode span.yui-checkbox-button button
+{
+   background: url(images/excel-mode-16.svg) no-repeat 4px 4px;
+   min-width: 24px;
+}
+
+.datalist-toolbar div.flat-button .excel-mode span.yui-checkbox-button.yui-checkbox-button-checked
+{
+   border-radius: 4px;
+   background-color: #d9efe2;
+   box-shadow: inset 0 0 0 1px #1f7a4d;
+}

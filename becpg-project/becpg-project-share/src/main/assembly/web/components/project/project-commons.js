@@ -9,6 +9,15 @@
    var COMMENT_EVENTCLASS = Alfresco.util.generateDomId(null, "comment");
    var COMMENT_PROJECTEVENTCLASS = Alfresco.util.generateDomId(null, "commentProject");
 
+   var OVERDUE_LEVEL_OK = "ok", OVERDUE_LEVEL_WARN = "warn", OVERDUE_LEVEL_ALERT = "alert";
+   // From this number of days late, the delay pill switches from the hourglass to the alert icon
+   var OVERDUE_ALERT_DAYS = 30;
+   var PRIORITY_KEYS = {
+      "1" : "high",
+      "2" : "medium",
+      "3" : "low"
+   };
+
    beCPG.component.ProjectCommons = {};
    beCPG.component.ProjectCommons.prototype = {
 
@@ -201,6 +210,88 @@
 
           return "overdue-negative" + suffix;
        },
+       /**
+        * @param project {object} project record
+        * @return {Number} days late, 0 when the project is on time or when the delay is unknown
+        */
+       getOverdueDays : function PL_getOverdueDays(project) {
+          var overdue = (project && project.itemData) ? project.itemData["prop_pjt_projectOverdue"] : null;
+          return (overdue && overdue.value != null && !isNaN(overdue.value)) ? Number(overdue.value) : 0;
+       },
+
+       /**
+        * @param days {Number} days late
+        * @return {String} ok, warn or alert
+        */
+       getOverdueLevel : function PL_getOverdueLevel(days) {
+          if (days <= 0) {
+             return OVERDUE_LEVEL_OK;
+          }
+          return days >= OVERDUE_ALERT_DAYS ? OVERDUE_LEVEL_ALERT : OVERDUE_LEVEL_WARN;
+       },
+
+       /**
+        * Delay of a project as a pill: icon (on time, late, very late) and number of days.
+        *
+        * @param project {object} project record
+        * @return {String} html, empty when the project has no delay information
+        */
+       getOverduePill : function PL_getOverduePill(project) {
+          var overdue = (project && project.itemData) ? project.itemData["prop_pjt_projectOverdue"] : null;
+          if (!overdue || overdue.value == null) {
+             return "";
+          }
+          var days = this.getOverdueDays(project);
+          return '<span class="overdue-pill overdue-pill-' + this.getOverdueLevel(days) + '" title="' + this.msg("overdue.title") + '">'
+                + '<span class="overdue-pill-icon"></span>' + $html(overdue.displayValue != null ? overdue.displayValue : days)
+                + '&nbsp;' + this.msg("overdue.day") + '</span>';
+       },
+
+       /**
+        * @param task {object} task record
+        * @return {Number} days spent beyond the planned duration, 0 when the task is on time
+        */
+       getTaskOverdueDays : function PL_getTaskOverdueDays(task) {
+          var real = task.itemData["prop_pjt_tlRealDuration"], planned = task.itemData["prop_pjt_tlDuration"];
+          if (real && real.value != null && planned && planned.value != null && real.value > planned.value) {
+             return real.value - planned.value;
+          }
+          return 0;
+       },
+
+       /**
+        * Completion as a filled bar followed by the percentage.
+        *
+        * @param percent {Number} completion percentage
+        * @return {String} html
+        */
+       getProgressBar : function PL_getProgressBar(percent) {
+          var value = Math.round(Number(percent));
+          if (isNaN(value)) {
+             value = 0;
+          }
+          value = Math.max(0, Math.min(100, value));
+          return '<span class="project-progress" title="' + this.msg("completion.title") + '">'
+                + '<span class="project-progress-track"><span class="project-progress-fill" style="width:' + value + '%"></span></span>'
+                + '<span class="project-progress-value">' + value + '&nbsp;%</span></span>';
+       },
+
+       /**
+        * Priority of a project as its icon followed by its label.
+        *
+        * @param record {object} project record
+        * @return {String} html, empty when the project has no priority
+        */
+       getPriorityLabel : function PL_getPriorityLabel(record) {
+          var priority = record.itemData["prop_pjt_projectPriority"];
+          var priorityKey = priority ? PRIORITY_KEYS[priority.value + ""] : null;
+          if (!priorityKey) {
+             return "";
+          }
+          return '<span class="project-priority project-priority-' + priorityKey + '">' + this.getPriorityImg(record, false)
+                + '<span class="project-priority-label">' + $html(this.msg("priority." + priorityKey)) + '</span></span>';
+       },
+
        extractDates : function(record, start, isTask) {
 
           var startDate = null, endDate = null, dueDate = null,targetStartDate = null, targetEndDate= null;
@@ -542,7 +633,7 @@
     	  
 
           var title = record.itemData["prop_cm_name"].displayValue, code = record.itemData["prop_bcpg_code"]!=null ? record.itemData["prop_bcpg_code"].displayValue : "", 
-          overdue = '', ret = "", state = record.itemData["prop_pjt_projectState"].value;
+          ret = "", state = record.itemData["prop_pjt_projectState"].value;
 
           var size = oColumn.tooltip!=null ? oColumn.tooltip : 100;
           
@@ -606,37 +697,16 @@
             	  }
         	 }	  
         		  
-        	  var dates = this.extractDates(record), end = dates.due;
-              var  dateLine = (dates.start ? Alfresco.util.formatDate(dates.start, "shortDate") : scope
-                    .msg("label.none"));
+        	  var dates = this.extractDates(record), end = dates.end != null ? dates.end : dates.due;
+              var dateLine = (dates.start ? Alfresco.util.formatDate(dates.start, "shortDate") : this.msg("label.none"))
+                    + " - " + (end ? Alfresco.util.formatDate(end, "shortDate") : this.msg("label.none"));
 
-              if (dates.end != null) {
-                 end = dates.end;
-              }
-              dateLine += " - ";
-              
-              dateLine += (dates.start ? Alfresco.util.formatDate(end, "shortDate") : scope
-                    .msg("label.none"));
-    		   
-              ret+="<li>";
-              
-              overdue = record.itemData["prop_pjt_projectOverdue"];
-              if(overdue!=null && overdue.value!=null){
-            	  ret +=  '<span class="small ' + this.getOverdueClass(record,32) + '" title="'+$html(overdue.value)+ '&nbsp;' + this.msg("overdue.day")+'"></span>';
-              }
-              
-              ret += '<span class="project-date">' + dateLine + '</span>';    
-              
-             
-              if(overdue!=null && overdue.value!=null  && overdue.value > 0){ 
-            	 ret += '&nbsp;<span class="project-overdue">('+ $html(overdue.value)+ '&nbsp;' + this.msg("overdue.day")+')</span>';
-              }
-              ret += '</li>';
-              var progress =record.itemData["prop_pjt_completionPercent"];
-              if(progress!=null){
-              
-            	  ret += "<li><progress max='100' value='"+progress.value+"' >'"+$html(progress.value)+ "&nbsp; %</progress></li>";
-   			
+              ret += '<li class="project-planning">' + this.getOverduePill(record)
+                    + '<span class="project-date">' + dateLine + '</span></li>';
+
+              var progress = record.itemData["prop_pjt_completionPercent"];
+              if (progress != null) {
+                 ret += '<li class="project-completion">' + this.getProgressBar(progress.value) + '</li>';
               }
               ret +="</ul>"
 

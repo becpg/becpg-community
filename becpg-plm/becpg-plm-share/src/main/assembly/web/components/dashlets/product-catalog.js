@@ -423,8 +423,8 @@
                         return "";
                      }
 
-                     return ' <span class="product-state entity-' + $html(record.entityState) + '">[' + $html(this
-                           .getStateLabel(record.entityState)) + ']</span>';
+                     return ' <span class="product-state entity-' + $html(record.entityState) + '"><span class="state-bracket">[</span>' + $html(this
+                           .getStateLabel(record.entityState)) + '<span class="state-bracket">]</span></span>';
                   },
 
                   /**

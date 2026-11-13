@@ -62,6 +62,7 @@
 		<div id="${el}-body" class="project-list datagrid">
 		    <div class="yui-gf project-list-bar datagrid-bar  flat-button">
 		      <div class="yui-u first">
+		    	  <div id="${el}-filters-holder" class="project-filters">
 		    	  <span class="yui-button yui-menu-button" id="${el}-filters">
 			            <span class="first-child">
 			               <button type="button" tabindex="0"></button>
@@ -76,7 +77,8 @@
 				            </#if>
 				            
 				         </#list>
-				      </select>	
+				      </select>
+		    	  </div>
 
 		       </div> 
 			    <div class="yui-u">
@@ -89,6 +91,20 @@
 						  </div>
 			     </div>
 			  </div>
+			   <#if view=="gantt" || view=="resources" >
+			   <div id="${el}-gantt-legend" class="gantt-legend">
+			      <span class="gantt-legend-item gantt-legend-done">${msg("gantt.legend.done")}</span>
+			      <span class="gantt-legend-item gantt-legend-remaining">${msg("gantt.legend.remaining")}</span>
+			      <span class="gantt-legend-item gantt-legend-late">${msg("gantt.legend.late")}</span>
+			      <#if view=="gantt">
+			      <span class="gantt-legend-item gantt-legend-completed-task">${msg("gantt.legend.completed-task")}</span>
+			      <span class="gantt-legend-item gantt-legend-dependency">${msg("gantt.legend.dependency")}</span>
+			      <#else>
+			      <span class="gantt-legend-item gantt-legend-load">${msg("gantt.legend.load")}</span>
+			      </#if>
+			      <span class="gantt-legend-item gantt-legend-today">${msg("jsgantt.today")}</span>
+			   </div>
+			   </#if>
 			   <div id="${el}-grid"  class="projects grid" <#if view=="gantt" || view=="resources" >style="display:none;"</#if>> </div>
 			   <div id="${el}-gantt" class="projects ${view}" <#if view!="gantt" && view!="resources" >style="display:none;"</#if>> </div>
 						

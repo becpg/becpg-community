@@ -17,10 +17,170 @@
  *   If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 (function() {
+
+   var EXCEL_MODE_ACTION = "excel-mode", EXCEL_MODE_STORAGE_KEY = "fr.becpg.entityDataGrid.excelMode";
+
+   /**
+    * The Excel mode is plain interface state: it stays in the browser, where the grids read it.
+    */
+   var readExcelMode = function() {
+      try {
+         return window.localStorage.getItem(EXCEL_MODE_STORAGE_KEY) === "true";
+      } catch (e) {
+         return false;
+      }
+   };
+
+   var writeExcelMode = function(enabled) {
+      try {
+         window.localStorage.setItem(EXCEL_MODE_STORAGE_KEY, enabled ? "true" : "false");
+      } catch (e) {
+         Alfresco.logger.warn("Excel mode cannot be stored in this browser");
+      }
+   };
+
+   var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event;
+
+   var FULL_SCREEN_LIST_ACTION = "full-screen-list", FULL_SCREEN_LISTS = ["ingList"], FULL_SCREEN_CLASS = "full-screen",
+      FULL_SCREEN_MSG = "button.full-screen", HIDDEN_CLASS = "hidden", PAGE_ELEMENT = "Share", CONTENT_ELEMENT = "alf-content",
+      CONTENT_COLUMN_CLASS = "yui-b", HEADER_ELEMENT = "share-header", PAGE_CHROME_ELEMENTS = [HEADER_ELEMENT, "alf-hd", "alf-filters", "alf-ft"],
+      BUTTON_TEMPLATE_ELEMENT = "custom-toolBar-template-button", FULL_SCREEN_CHANGE_EVENTS = ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange"];
+
+   /**
+    * Full screen display of a plain data list: the page chrome (header, list of the data lists,
+    * footer) is hidden and the browser goes full screen. The composition, packaging and process
+    * lists have their own action, which also brings a quick add form.
+    */
+   var FullScreenLayout = {
+
+      contentMarginLeft : null,
+
+      listensToBrowser : false,
+
+      isOn : function() {
+         return Dom.hasClass(HEADER_ELEMENT, HIDDEN_CLASS);
+      },
+
+      toggle : function() {
+         FullScreenLayout.listenToBrowser();
+         if (FullScreenLayout.isOn()) {
+            FullScreenLayout.exitBrowserFullScreen();
+            FullScreenLayout.exit();
+         } else {
+            FullScreenLayout.enterBrowserFullScreen();
+            FullScreenLayout.enter();
+         }
+      },
+
+      enter : function() {
+         var content = Dom.get(CONTENT_ELEMENT);
+         FullScreenLayout.contentMarginLeft = content ? content.style.marginLeft : null;
+         Dom.addClass(PAGE_CHROME_ELEMENTS, HIDDEN_CLASS);
+         Dom.addClass(PAGE_ELEMENT, FULL_SCREEN_CLASS);
+         Dom.removeClass(CONTENT_ELEMENT, CONTENT_COLUMN_CLASS);
+         Dom.setStyle(CONTENT_ELEMENT, "margin-left", "");
+         YAHOO.Bubbling.fire("refreshFloatingHeader");
+      },
+
+      exit : function() {
+         Dom.removeClass(PAGE_CHROME_ELEMENTS, HIDDEN_CLASS);
+         Dom.removeClass(PAGE_ELEMENT, FULL_SCREEN_CLASS);
+         Dom.addClass(CONTENT_ELEMENT, CONTENT_COLUMN_CLASS);
+         Dom.setStyle(CONTENT_ELEMENT, "margin-left", FullScreenLayout.contentMarginLeft || "");
+         YAHOO.Bubbling.fire("refreshFloatingHeader");
+      },
+
+      getBrowserFullScreenElement : function() {
+         return document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || null;
+      },
+
+      enterBrowserFullScreen : function() {
+         var page = document.documentElement, request = page.requestFullscreen || page.webkitRequestFullScreen || page.mozRequestFullScreen;
+         if (request) {
+            request.call(page);
+         }
+      },
+
+      exitBrowserFullScreen : function() {
+         var exit = document.exitFullscreen || document.webkitCancelFullScreen || document.mozCancelFullScreen;
+         if (exit && FullScreenLayout.getBrowserFullScreenElement() !== null) {
+            exit.call(document);
+         }
+      },
+
+      /**
+       * Escape leaves the browser full screen without going through the toolbar button.
+       */
+      listenToBrowser : function() {
+         if (!FullScreenLayout.listensToBrowser) {
+            FullScreenLayout.listensToBrowser = true;
+            for (var i = 0; i < FULL_SCREEN_CHANGE_EVENTS.length; i++) {
+               Event.addListener(document, FULL_SCREEN_CHANGE_EVENTS[i], FullScreenLayout.onBrowserFullScreenChange);
+            }
+         }
+      },
+
+      onBrowserFullScreenChange : function() {
+         if (FullScreenLayout.getBrowserFullScreenElement() === null && FullScreenLayout.isOn()) {
+            FullScreenLayout.exit();
+         }
+      }
+   };
+
    if (beCPG.component.EntityDataListToolbar) {
+
+      YAHOO.Bubbling.fire("registerToolbarButtonAction", {
+         actionName : FULL_SCREEN_LIST_ACTION,
+         evaluate : function(asset, entity) {
+            return asset.name != null && beCPG.util.contains(FULL_SCREEN_LISTS, asset.name);
+         },
+         createWidget : function(containerDiv, instance) {
+            var buttonName = FULL_SCREEN_LIST_ACTION + "Button", divEl = Dom.get(BUTTON_TEMPLATE_ELEMENT).cloneNode(true);
+
+            // Same class as the action of the composition lists, so that every theme draws the same button
+            Dom.setAttribute(divEl, "id", instance.id + "-" + FULL_SCREEN_LIST_ACTION + "ContainerDiv");
+            Dom.addClass(divEl, FULL_SCREEN_CLASS);
+            containerDiv.appendChild(divEl);
+            Dom.setAttribute(Dom.getFirstChild(divEl), "id", instance.id + "-" + buttonName);
+
+            var widget = Alfresco.util.createYUIButton(instance, buttonName, FullScreenLayout.toggle);
+            widget.set("label", instance.msg(FULL_SCREEN_MSG));
+            widget.set("title", instance.msg(FULL_SCREEN_MSG + ".description"));
+            Dom.removeClass(divEl, HIDDEN_CLASS);
+            return widget;
+         }
+      });
 
 
 	   
+	   YAHOO.Bubbling
+            .fire(
+                  "registerToolbarButtonAction",
+                  {
+                     actionName : EXCEL_MODE_ACTION,
+                     right : true,
+                     evaluate : function(asset, entity) {
+                        return asset.name !== null && asset.name.indexOf("View-") !== 0;
+                     },
+                     createWidget : function(containerDiv, instance) {
+                        var divEl = document.createElement("div");
+                        containerDiv.appendChild(divEl);
+                        YAHOO.util.Dom.addClass(divEl, EXCEL_MODE_ACTION);
+
+                        var widget = new YAHOO.widget.Button({
+                           type : "checkbox",
+                           title : instance.msg("button.excel-mode.description"),
+                           container : divEl,
+                           checked : readExcelMode()
+                        });
+                        widget.on("checkedChange", function(event) {
+                           writeExcelMode(event.newValue);
+                           YAHOO.Bubbling.fire("excelModeChanged");
+                        });
+                        return widget;
+                     }
+                  });
+
 	   YAHOO.Bubbling
             .fire(
                   "registerToolbarButtonAction",

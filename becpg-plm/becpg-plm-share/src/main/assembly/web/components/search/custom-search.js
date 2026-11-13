@@ -497,7 +497,7 @@
 								    }
 								
 								    if (stateToDisplay != null) {
-								        desc += ' <span class="product-state entity-' + stateToDisplay.value + '">[' + stateToDisplay.displayValue + ']</span>';
+								        desc += ' <span class="product-state entity-' + stateToDisplay.value + '"><span class="state-bracket">[</span>' + stateToDisplay.displayValue + '<span class="state-bracket">]</span></span>';
 								    }
 								}
 										

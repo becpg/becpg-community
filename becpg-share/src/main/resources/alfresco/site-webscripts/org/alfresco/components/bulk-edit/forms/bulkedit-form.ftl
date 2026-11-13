@@ -11,7 +11,8 @@
 <#assign isTabbed = !(fields??) && ((form.editTemplate?? && (form.editTemplate == "tab-edit" || form.editTemplate?ends_with("tab-edit-form.ftl"))) || (form.createTemplate?? && (form.createTemplate == "tab-edit" || form.createTemplate?ends_with("tab-edit-form.ftl")))) />
 
 
-<div id="${el}-dialog">
+<#-- A bulk edit of a few chosen fields keeps the compact dialog. -->
+<div id="${el}-dialog"<#if !(fields??)> class="${formLib.editDialogClasses(isTabbed)}"</#if>>
    <div id="${el}-dialogTitle" class="hd">${msg("title")}</div>
    <div class="bd">
 
@@ -54,6 +55,9 @@
             </div>
 
             <div class="bdft">
+               <#if form.showCaption?exists && form.showCaption>
+                  <span class="bcpg-required-caption"><span class="mandatory-indicator">*</span>${msg("form.required.fields")}</span>
+               </#if>
                <input id="${formId}-bulkAction" name="-" type="checkbox">&nbsp;<span id="${formId}-bulkAction-msg">&nbsp;</span></input>
                <input id="${formId}-submit" type="submit" value="${msg("form.button.submit.label")}" />
                &nbsp;<input id="${formId}-cancel" type="button" value="${msg("form.button.cancel.label")}" />

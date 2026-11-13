@@ -10,13 +10,28 @@ var g; // gantt var
     /**
      * YUI Library aliases
      */
-    var Dom = YAHOO.util.Dom;
+    var Dom = YAHOO.util.Dom, Selector = YAHOO.util.Selector;
 
     /**
      * Alfresco Slingshot aliases
      */
     var $html = Alfresco.util.encodeHTML;
-    
+
+    var VIEW_DATATABLE = "dataTable";
+    var FILTER_FORM_ID = "filterform";
+    var LEGEND_DEFAULT_COLOR = "FFBC00";
+    var LEGEND_COLOR_PATTERN = /^[0-9a-fA-F]{3,8}$/;
+    var LEGEND_ACTIVE_CLASS = "legend-pill-active";
+    var TOOLBAR_LEFT_SELECTOR = "div.project-list-toolbar div.header-bar div.left";
+    var FILTERS_IN_TOOLBAR_CLASS = "filters-in-toolbar";
+    var ACTION_SHOW_COMMENTS = "onActionShowComments";
+    var COMMENT_COUNT_CLASS = "comment-count";
+    var COMMENTS_PAGE_URL = "/comments?reverse=true&startIndex=0&pageSize=1";
+    var QUICK_COMMENT_WIDTH = "30em";
+    // above the sticky header cells of the datagrid
+    var QUICK_COMMENT_Z_INDEX = 20;
+    var GANTT_DEFAULT_COLOR = "FFBC00";
+
 
     /**
      * DocumentList constructor.
@@ -187,6 +202,8 @@ var g; // gantt var
 							} 
 
 
+                            this._moveFiltersToToolbar();
+
                             this.widgets.filter = Alfresco.util.createYUIButton(this, "filters", this.onMenuFilterChanged, {
                                 type : "menu",
                                 menu : "filters-menu",
@@ -229,29 +246,8 @@ var g; // gantt var
 
                                                 this.options.parentNodeRef = response.json.parentNodeRef;
 
-                                                var html = "";
+                                                this.renderLegends(data);
 
-                                                for ( var i in data)
-                                                {
-
-                                                    var taskLegend =
-                                                    {
-                                                        id : data[i].nodeRef,
-                                                        label : data[i].label,
-                                                        color : data[i].color!=null ? data[i].color.toString().replace('#', '') : "FFBC00",
-                                                        nbProjects : data[i].nbProjects
-                                                    };
-	                                                this.taskLegends.push(taskLegend);
-	
-	                                                html += '<span class="task-legend" style="background-color:#' + taskLegend.color + '" ></span><span><a href='+Alfresco.util
-	                                                    .siteURL("project-list?view="+
-	                                                            this.view+"#filter=filterform|%7B%22prop_pjt_projectState%22%3A%22InProgress%22%2C%22prop_pjt_projectLegends%22%3A%22"
-	                                                            +encodeURIComponent(taskLegend.id)+"%22%7D")+">"
-	                                                    + taskLegend.label + ' ('+taskLegend.nbProjects +')</a></span>&nbsp;';
-                                               
-                                                }
-
-                                                Dom.get(this.id + "-legend").innerHTML = html;
                                                 if (this.view == "gantt")
                                                 {
                                                     this.options.pageSize = 10;
@@ -286,6 +282,99 @@ var g; // gantt var
                                     });
 
                         },
+                        /**
+                         * The filter menu sits next to the view buttons, the bar of the list is left to the legends.
+                         *
+                         * @method _moveFiltersToToolbar
+                         */
+                        _moveFiltersToToolbar : function PL__moveFiltersToToolbar()
+                        {
+                            var holder = Dom.get(this.id + "-filters-holder"), toolbar = Selector.query(TOOLBAR_LEFT_SELECTOR, document, true);
+                            if (holder && toolbar)
+                            {
+                                toolbar.appendChild(holder);
+                                Dom.addClass(this.id + "-body", FILTERS_IN_TOOLBAR_CLASS);
+                            }
+                        },
+
+                        /**
+                         * Draws the task legends as filter pills: colour, label and number of projects.
+                         *
+                         * @method renderLegends
+                         * @param legends {Array} legends returned by the project info webscript
+                         */
+                        renderLegends : function PL_renderLegends(legends)
+                        {
+                            var html = "";
+                            this.taskLegends = [];
+
+                            for (var i = 0; i < legends.length; i++)
+                            {
+                                var taskLegend = this._toTaskLegend(legends[i]);
+                                this.taskLegends.push(taskLegend);
+                                html += this._getLegendPill(taskLegend, this.taskLegends.length - 1);
+                            }
+
+                            Dom.get(this.id + "-legend").innerHTML = html;
+                            this._updateLegendSelection(this.options.filter);
+                        },
+
+                        _toTaskLegend : function PL__toTaskLegend(legend)
+                        {
+                            var color = legend.color != null ? legend.color.toString().replace('#', '') : LEGEND_DEFAULT_COLOR;
+                            return {
+                                id : legend.nodeRef,
+                                label : legend.label,
+                                color : LEGEND_COLOR_PATTERN.test(color) ? color : LEGEND_DEFAULT_COLOR,
+                                nbProjects : legend.nbProjects
+                            };
+                        },
+
+                        _getLegendUrl : function PL__getLegendUrl(taskLegend)
+                        {
+                            var filterData = {
+                                "prop_pjt_projectState" : "InProgress",
+                                "prop_pjt_projectLegends" : taskLegend.id
+                            };
+                            return Alfresco.util.siteURL("project-list?view=" + this.view + "#filter=" + FILTER_FORM_ID + "|"
+                                    + encodeURIComponent(YAHOO.lang.JSON.stringify(filterData)));
+                        },
+
+                        _getLegendPill : function PL__getLegendPill(taskLegend, index)
+                        {
+                            return '<a id="' + this.id + '-legend-' + index + '" class="legend-pill" href="' + this._getLegendUrl(taskLegend) + '">'
+                                    + '<span class="task-legend" style="background-color:#' + taskLegend.color + '"></span>'
+                                    + '<span class="legend-pill-label">' + $html(taskLegend.label) + '</span>'
+                                    + '<span class="legend-pill-count">' + $html(taskLegend.nbProjects) + '</span></a>';
+                        },
+
+                        /**
+                         * Highlights the legend pill the current filter is restricted to.
+                         *
+                         * @method _updateLegendSelection
+                         * @param filter {object} current filter
+                         */
+                        _updateLegendSelection : function PL__updateLegendSelection(filter)
+                        {
+                            var filterData = "";
+                            if (filter && filter.filterId == FILTER_FORM_ID && filter.filterData)
+                            {
+                                filterData = YAHOO.lang.isString(filter.filterData) ? filter.filterData : YAHOO.lang.JSON.stringify(filter.filterData);
+                            }
+                            for (var i = 0; i < this.taskLegends.length; i++)
+                            {
+                                var pill = Dom.get(this.id + "-legend-" + i);
+                                if (pill && filterData.indexOf(this.taskLegends[i].id) > -1)
+                                {
+                                    Dom.addClass(pill, LEGEND_ACTIVE_CLASS);
+                                }
+                                else if (pill)
+                                {
+                                    Dom.removeClass(pill, LEGEND_ACTIVE_CLASS);
+                                }
+                            }
+                        },
+
                         initDataTable : function PL_initDataTable()
                         {
                             beCPG.component.ProjectList.superclass.onReady.call(this);
@@ -304,7 +393,7 @@ var g; // gantt var
                             if (this.view == "resources")
                             {
                                 fields = [ "pjt_tlTaskName", "pjt_tlIsMilestone", "pjt_tlDuration", "pjt_tlResources",
-                                        "pjt_tlTaskLegend", "pjt_tlState", "pjt_completionPercent", "pjt_tlStart",
+                                        "pjt_tlTaskLegend", "pjt_tlState", "pjt_completionPercent", "pjt_tlRealDuration", "pjt_tlStart",
                                         "pjt_tlEnd", "pjt_tlWorkflowInstance", "fm_commentCount",
                                         "pjt_project|cm_name|pjt_projectHierarchy1|pjt_projectHierarchy2|pjt_completionPercent|bcpg_code" ];
 
@@ -368,7 +457,8 @@ var g; // gantt var
                                          var itemData = oData.itemData || {};
                                          var projectId = oData.nodeRef;
 
-                                         var title = '<span class="' + this.getOverdueClass(oData) + '">' + this
+                                         var projectState = itemData["prop_pjt_projectState"] != null ? itemData["prop_pjt_projectState"].value : "";
+                                         var title = '<span class="' + this.getOverdueClass(oData) + ' gantt-project-state-' + $html(projectState) + '">' + this
                                                  .getProjectTitle(oData) + '</span>';
 
                                          var initiator = itemData["assoc_pjt_projectManager"] != null ? itemData["assoc_pjt_projectManager"].displayValue : null;
@@ -381,8 +471,10 @@ var g; // gantt var
 
                                          var dates = this.extractDates(oData);
 
-                                         g.AddTaskItem(new JSGantt.TaskItem(projectId, title, dates.start, dates.due,
-                                                 'FFBC00', '', 0, initiator, percent, 1, 0, 0));
+                                         var projectItem = new JSGantt.TaskItem(projectId, title, dates.start, dates.due,
+                                                 GANTT_DEFAULT_COLOR, '', 0, initiator, percent, 1, 0, 0);
+                                         projectItem.setLate(this.getOverdueDays(oData) > 0);
+                                         g.AddTaskItem(projectItem);
 
                                          var start = dates.start;
 
@@ -445,10 +537,12 @@ var g; // gantt var
                                                  this.cache[taskId] = tdates;
                                              }
 
-                                             g.AddTaskItem(new JSGantt.TaskItem(taskId, this.getTaskTitle(task,
+                                             var taskItem = new JSGantt.TaskItem(taskId, this.getTaskTitle(task,
                                                      oData.nodeRef), tdates.start, tdates.end, this
                                                      .getTaskColor(task), null, tlIsMilestone ? 1 : 0, taskOwner,
-                                                     tlPercent, pGroup, pParent, 1, precTaskIds));
+                                                     tlPercent, pGroup, pParent, 1, precTaskIds);
+                                             taskItem.setLate(this.getTaskOverdueDays(task) > 0);
+                                             g.AddTaskItem(taskItem);
 
                                          }
 
@@ -484,61 +578,11 @@ var g; // gantt var
                                     g.setDateInputFormat("mediumDate");
                                     g.setDateDisplayFormat("mediumDate");
                                     g.setCaptionType('Resource');
-                                    var start = new Date();
-                                    var resources = [];
+                                    var resourceGroups = this._groupTasksByResource(recordSet);
 
-                                    for (var i = 0; i < recordSet.getLength(); i++){
-
-                                        var oRecord = recordSet.getRecord(i);
-                                        var task = oRecord.getData();
-                                       
-                                        		
-                                         for (var z = 0; z < task["itemData"]["assoc_pjt_tlResources"].length ; z++){	
-											var taskResourceParent = task["itemData"]["assoc_pjt_tlResources"][z];
-	 										var taskOwnerParent = taskResourceParent.value;
-	                                        if (!resources[taskOwnerParent]){
-	                                        	resources[taskOwnerParent] = true;
-	                                        
-	                                            g.AddTaskItem(new JSGantt.TaskItem(taskOwnerParent, ('<span class="resource-title">' + taskResourceParent.displayValue + '</span>'), null, null,
-	                                                    'FFBC00', '', 0, '', 0, 1, 0, 1));
-	                                            
-	                                            
-	                                            for (var j = 0; j < recordSet.getLength(); j++){
-	                                            	var innerRecord = recordSet.getRecord(j);
-	                                                var innerTask = innerRecord.getData();
-	                                                
-	                                                for (var zz = 0; zz < innerTask["itemData"]["assoc_pjt_tlResources"].length ; zz++){	
-		
-													   	var taskResource = innerTask["itemData"]["assoc_pjt_tlResources"][zz];
-				 										var taskOwner = taskResource.value;
-				 										
-		                                                if(taskOwnerParent == taskOwner){
-		                                                	var taskId = innerTask.nodeRef;
-		                                                	var title = innerTask["itemData"]["dt_pjt_project"]["itemData"]["prop_cm_name"].displayValue;
-		                                                	var tlIsMilestone = innerTask["itemData"]["prop_pjt_tlIsMilestone"].value;
-		                                                	var tlPercent = innerTask["itemData"]["prop_pjt_completionPercent"].value;
-		                                                	var tdates = this.cache[taskId];
-		                                                	if (!tdates){
-		                                                		tdates = this.extractDates(innerTask, start, true);
-		                                                		this.cache[taskId] = tdates;
-		                                                	}
-		                                                	var taskNameField = innerTask["itemData"]["prop_pjt_tlTaskName"];
-		                                                	var originalTaskName = taskNameField.displayValue;
-		                                                	taskNameField.displayValue = innerTask["itemData"]["dt_pjt_project"]["itemData"]["prop_bcpg_code"].displayValue + " - " + originalTaskName;
-		                                                	var taskTitle = this.getTaskTitle(innerTask, null);
-		                                                	taskNameField.displayValue = originalTaskName;
-		                                                	
-		                                                	g.AddTaskItem(new JSGantt.TaskItem(taskId, taskTitle, tdates.start, tdates.end,
-		                                                			this.getTaskColor(innerTask), null, tlIsMilestone ? 1 : 0, title , tlPercent,
-		                                                					0, taskOwner, 1));
-		                                                }
-	                                                }		
-	                                            }
-	                                            
-	                                        }
-                                        }
-                                        
-
+                                    for (var i = 0; i < resourceGroups.length; i++)
+                                    {
+                                        this._addResourceGroup(resourceGroups[i]);
                                     }
 
                                     g.Draw();
@@ -558,6 +602,75 @@ var g; // gantt var
                         },
 
                         /**
+                         * Groups the tasks of the page by resource, in order of first appearance. A task
+                         * assigned to several resources appears under each of them.
+                         *
+                         * @method _groupTasksByResource
+                         * @param recordSet {YAHOO.widget.RecordSet} tasks of the current page
+                         * @return {Array} groups of {resource, tasks}
+                         */
+                        _groupTasksByResource : function PL__groupTasksByResource(recordSet)
+                        {
+                            var groups = [], groupsByResource = {};
+
+                            for (var i = 0; i < recordSet.getLength(); i++)
+                            {
+                                var task = recordSet.getRecord(i).getData(), resources = task["itemData"]["assoc_pjt_tlResources"] || [];
+
+                                for (var j = 0; j < resources.length; j++)
+                                {
+                                    var resourceId = resources[j].value;
+                                    if (!groupsByResource[resourceId])
+                                    {
+                                        groupsByResource[resourceId] = {
+                                            resource : resources[j],
+                                            tasks : []
+                                        };
+                                        groups.push(groupsByResource[resourceId]);
+                                    }
+                                    groupsByResource[resourceId].tasks.push(task);
+                                }
+                            }
+                            return groups;
+                        },
+
+                        _addResourceGroup : function PL__addResourceGroup(resourceGroup)
+                        {
+                            var resourceId = resourceGroup.resource.value, taskCount = resourceGroup.tasks.length;
+                            var title = '<span class="resource-title">' + $html(resourceGroup.resource.displayValue) + '</span>'
+                                    + '<span class="resource-task-count">' + this.msg(taskCount > 1 ? "resources.tasks.count" : "resources.tasks.one", taskCount) + '</span>';
+
+                            g.AddTaskItem(new JSGantt.TaskItem(resourceId, title, null, null, GANTT_DEFAULT_COLOR, '', 0, '', 0, 1, 0, 1));
+
+                            for (var i = 0; i < taskCount; i++)
+                            {
+                                this._addResourceTask(resourceId, resourceGroup.tasks[i]);
+                            }
+                        },
+
+                        _addResourceTask : function PL__addResourceTask(resourceId, task)
+                        {
+                            var itemData = task["itemData"], project = itemData["dt_pjt_project"]["itemData"], taskId = task.nodeRef;
+                            var tdates = this.cache[taskId];
+                            if (!tdates)
+                            {
+                                tdates = this.extractDates(task, new Date(), true);
+                                this.cache[taskId] = tdates;
+                            }
+
+                            var taskNameField = itemData["prop_pjt_tlTaskName"], originalTaskName = taskNameField.displayValue;
+                            taskNameField.displayValue = project["prop_bcpg_code"].displayValue + " - " + originalTaskName;
+                            var taskTitle = this.getTaskTitle(task, null);
+                            taskNameField.displayValue = originalTaskName;
+
+                            var taskItem = new JSGantt.TaskItem(taskId, taskTitle, tdates.start, tdates.end, this.getTaskColor(task), null,
+                                    itemData["prop_pjt_tlIsMilestone"].value ? 1 : 0, $html(project["prop_cm_name"].displayValue),
+                                    itemData["prop_pjt_completionPercent"].value, 0, resourceId, 1);
+                            taskItem.setLate(this.getTaskOverdueDays(task) > 0);
+                            g.AddTaskItem(taskItem);
+                        },
+
+                        /**
                          * Fired when the currently active filter has changed
                          * 
                          * @method onFilterChanged
@@ -572,6 +685,7 @@ var g; // gantt var
                             var filter = Alfresco.util.cleanBubblingObject(args[1]);
                             filter = (this.options.filter.filterId && filter.filterId != "filterform") ? this.options.filter : filter; 
                             this.options.filter = filter;
+                            this._updateLegendSelection(filter);
                           
                             if (filter.filterId == "filterform" || filter.filterId == "all" || filter.filterId == "my-projects")
                             {
@@ -643,6 +757,275 @@ var g; // gantt var
                         	 }
                         	 
                          },
+
+                        /**
+                         * Adds the number of comments to the comment action of the highlighted row.
+                         *
+                         * @method onEventHighlightRow
+                         * @param oArgs.target {HTMLElement} highlighted row
+                         */
+                        onEventHighlightRow : function PL_onEventHighlightRow(oArgs)
+                        {
+                            beCPG.component.ProjectList.superclass.onEventHighlightRow.call(this, oArgs);
+                            this._showCommentCount(oArgs.target.id);
+                        },
+
+                        _showCommentCount : function PL__showCommentCount(recordId)
+                        {
+                            var elActions = Dom.get(this.id + "-actions-" + recordId), record = this.widgets.dataTable.getRecord(recordId);
+                            var link = elActions ? Selector.query("div." + ACTION_SHOW_COMMENTS + " a", elActions, true) : null;
+                            if (!link || !record || Selector.query("span." + COMMENT_COUNT_CLASS, link, true))
+                            {
+                                return;
+                            }
+                            var count = this._getCommentCount(record.getData());
+                            if (count > 0)
+                            {
+                                var badge = document.createElement("span");
+                                badge.className = COMMENT_COUNT_CLASS;
+                                badge.innerHTML = $html(count);
+                                link.appendChild(badge);
+                            }
+                        },
+
+                        _getCommentCount : function PL__getCommentCount(item)
+                        {
+                            var commentCount = item.itemData ? item.itemData["prop_fm_commentCount"] : null;
+                            return (commentCount && commentCount.value) ? Number(commentCount.value) : 0;
+                        },
+
+                        /**
+                         * Comments a project from its row without leaving the list. Tasks keep the full comment dialog.
+                         *
+                         * @method onActionShowComments
+                         * @param item {object} record data of the row
+                         * @param owner {HTMLElement} element of the action, the popup is anchored to it
+                         */
+                        onActionShowComments : function PL_onActionShowComments(item, owner)
+                        {
+                            if (this.view == VIEW_DATATABLE && item && item.nodeRef)
+                            {
+                                this.showQuickComment(item, this._getQuickCommentAnchor(item, owner));
+                            }
+                            else
+                            {
+                                beCPG.component.ProjectList.superclass.onActionShowComments.call(this, item);
+                            }
+                        },
+
+                        /**
+                         * The action is also reachable from the "more" menu, which lives outside the table: fall back on the row of the record.
+                         *
+                         * @method _getQuickCommentAnchor
+                         * @param item {object} record data of the row
+                         * @param owner {HTMLElement} element of the action
+                         * @return {HTMLElement} last cell of the row, or null when the row is not displayed
+                         */
+                        _getQuickCommentAnchor : function PL__getQuickCommentAnchor(item, owner)
+                        {
+                            var cell = owner && owner.nodeType ? Dom.getAncestorByTagName(owner, "td") : null, row;
+                            if (!cell)
+                            {
+                                row = this.widgets.dataTable.getTrEl(this._findRecordByParameter(item.nodeRef, "nodeRef"));
+                                cell = row ? row.cells[row.cells.length - 1] : null;
+                            }
+                            return cell;
+                        },
+
+                        /**
+                         * Quick comment popup: last comment of the project, input area, cancel and send.
+                         *
+                         * @method showQuickComment
+                         * @param project {object} project record data
+                         * @param anchor {HTMLElement} element the popup is aligned with
+                         */
+                        showQuickComment : function PL_showQuickComment(project, anchor)
+                        {
+                            this._destroyQuickComment();
+
+                            var panelId = this.id + "-quick-comment", panelEl = document.createElement("div");
+                            panelEl.id = panelId;
+                            panelEl.className = "project-quick-comment";
+                            panelEl.innerHTML = this._getQuickCommentMarkup(panelId, project);
+
+                            var config = {
+                                width : QUICK_COMMENT_WIDTH,
+                                modal : false,
+                                zIndex : QUICK_COMMENT_Z_INDEX
+                            };
+                            if (anchor)
+                            {
+                                config.fixedcenter = false;
+                            }
+                            this.widgets.quickCommentPanel = Alfresco.util.createYUIPanel(panelEl, config);
+                            this._bindQuickComment(project);
+                            this.widgets.quickCommentPanel.show();
+                            this._alignQuickComment(anchor);
+                            this._loadLastComment(project.nodeRef);
+                            Dom.get(panelId + "-content").focus();
+                        },
+
+                        /**
+                         * Places the popup under the row, its right edge on the right edge of the anchor cell.
+                         *
+                         * @method _alignQuickComment
+                         * @param anchor {HTMLElement} cell of the row, null keeps the popup centred
+                         */
+                        _alignQuickComment : function PL__alignQuickComment(anchor)
+                        {
+                            var panel = this.widgets.quickCommentPanel, region = anchor ? Dom.getRegion(anchor) : null;
+                            if (region)
+                            {
+                                panel.cfg.setProperty("xy", [ Math.max(0, region.right - panel.element.offsetWidth), region.bottom ]);
+                            }
+                        },
+
+                        _getQuickCommentMarkup : function PL__getQuickCommentMarkup(panelId, project)
+                        {
+                            var name = project.itemData && project.itemData["prop_cm_name"] ? project.itemData["prop_cm_name"].displayValue : "";
+                            return '<div class="hd">' + $html(this.msg("quick-comment.title", name)) + '</div>'
+                                    + '<div class="bd">'
+                                    + '<div id="' + panelId + '-last" class="quick-comment-last hidden"></div>'
+                                    + '<textarea id="' + panelId + '-content" class="quick-comment-content" rows="3" placeholder="'
+                                    + $html(this.msg("quick-comment.placeholder")) + '"></textarea>'
+                                    + '<div class="quick-comment-footer">'
+                                    + '<a href="#" id="' + panelId + '-all" class="quick-comment-all">' + $html(this.msg("quick-comment.all")) + '</a>'
+                                    + '<button type="button" id="' + panelId + '-cancel">' + $html(this.msg("button.cancel")) + '</button>'
+                                    + '<button type="button" id="' + panelId + '-send">' + $html(this.msg("quick-comment.send")) + '</button>'
+                                    + '</div></div>';
+                        },
+
+                        _bindQuickComment : function PL__bindQuickComment(project)
+                        {
+                            var me = this, panelId = this.id + "-quick-comment";
+
+                            this.widgets.quickCommentCancel = Alfresco.util.createYUIButton(this, "quick-comment-cancel", this._hideQuickComment);
+                            this.widgets.quickCommentSend = Alfresco.util.createYUIButton(this, "quick-comment-send", function()
+                            {
+                                me._sendQuickComment(project);
+                            });
+                            this.widgets.quickCommentSend.addClass("alf-primary-button");
+                            this.widgets.quickCommentSend.addClass("quick-comment-send");
+
+                            YAHOO.util.Event.on(panelId + "-all", "click", function(e)
+                            {
+                                YAHOO.util.Event.stopEvent(e);
+                                me._hideQuickComment();
+                                me.onActionCommentProject("node-" + project.nodeRef);
+                            });
+                        },
+
+                        _hideQuickComment : function PL__hideQuickComment()
+                        {
+                            if (this.widgets.quickCommentPanel)
+                            {
+                                this.widgets.quickCommentPanel.hide();
+                            }
+                        },
+
+                        /**
+                         * The previous popup is only destroyed when a new one opens: destroying it from one
+                         * of its own buttons would remove the button while YUI still handles its click.
+                         */
+                        _destroyQuickComment : function PL__destroyQuickComment()
+                        {
+                            if (this.widgets.quickCommentPanel)
+                            {
+                                this.widgets.quickCommentPanel.destroy();
+                                this.widgets.quickCommentPanel = null;
+                            }
+                        },
+
+                        _loadLastComment : function PL__loadLastComment(nodeRef)
+                        {
+                            Alfresco.util.Ajax.jsonGet(
+                            {
+                                url : Alfresco.constants.URL_SERVICECONTEXT + "components/node/" + nodeRef.replace(":/", "") + COMMENTS_PAGE_URL,
+                                successCallback :
+                                {
+                                    fn : function(response)
+                                    {
+                                        var items = response.json ? response.json.items : null;
+                                        if (items && items.length > 0)
+                                        {
+                                            this._renderLastComment(items[0]);
+                                        }
+                                    },
+                                    scope : this
+                                }
+                            });
+                        },
+
+                        _renderLastComment : function PL__renderLastComment(comment)
+                        {
+                            var container = Dom.get(this.id + "-quick-comment-last");
+                            if (!container)
+                            {
+                                return;
+                            }
+                            var author = comment.author || {}, authorName = ((author.firstName || "") + " " + (author.lastName || "")).replace(/^\s+|\s+$/g, "");
+                            // relativeTime returns markup
+                            var date = comment.modifiedOnISO ? Alfresco.util.relativeTime(Alfresco.util.fromISO8601(comment.modifiedOnISO)) : "";
+
+                            // The comment body is rich text already sanitised by the repository, as in the comment list
+                            container.innerHTML = '<div class="quick-comment-meta"><span class="quick-comment-author">' + $html(authorName || author.username || "")
+                                    + '</span><span class="quick-comment-date">' + date + '</span></div>'
+                                    + '<div class="quick-comment-text">' + (comment.content || "") + '</div>';
+                            Dom.removeClass(container, "hidden");
+                        },
+
+                        _sendQuickComment : function PL__sendQuickComment(project)
+                        {
+                            var field = Dom.get(this.id + "-quick-comment-content"), text = field ? field.value.replace(/^\s+|\s+$/g, "") : "";
+                            if (text.length === 0)
+                            {
+                                field.focus();
+                                return;
+                            }
+
+                            var comment = {
+                                content : "<p>" + $html(text).replace(/\r?\n/g, "<br />") + "</p>"
+                            };
+                            if (project.siteId)
+                            {
+                                comment.site = project.siteId;
+                            }
+
+                            this.widgets.quickCommentSend.set("disabled", true);
+                            Alfresco.util.Ajax.jsonPost(
+                            {
+                                url : Alfresco.constants.PROXY_URI + "api/node/" + project.nodeRef.replace(":/", "") + "/comments",
+                                dataObj : comment,
+                                successCallback :
+                                {
+                                    fn : function()
+                                    {
+                                        this._hideQuickComment();
+                                        Alfresco.util.PopupManager.displayMessage(
+                                        {
+                                            text : this.msg("quick-comment.success")
+                                        });
+                                        YAHOO.Bubbling.fire(this.scopeId + "dataItemUpdated",
+                                        {
+                                            nodeRef : project.nodeRef
+                                        });
+                                    },
+                                    scope : this
+                                },
+                                failureCallback :
+                                {
+                                    fn : function()
+                                    {
+                                        this.widgets.quickCommentSend.set("disabled", false);
+                                        Alfresco.util.PopupManager.displayMessage(
+                                        {
+                                            text : this.msg("quick-comment.failure")
+                                        });
+                                    },
+                                    scope : this
+                                }
+                            });
+                        },
 
                         /**
                          * Data Item created event handler

@@ -53,6 +53,9 @@
           </#if>
           "dataType": "${col.dataType}"
       <#else>
+         <#if col.endpointMany??>
+         "endpointMany": ${col.endpointMany?string},
+         </#if>
          "dataType": "${col.endpointType}"
       </#if>
       <#if col.columns??>

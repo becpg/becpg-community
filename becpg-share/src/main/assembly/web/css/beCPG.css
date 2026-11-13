@@ -1353,3 +1353,232 @@ div.yui-dialog {
 [dir="auto"] {
 	text-align: start;
 }
+
+/* Translations dialog: languages on the left, reference text and editor on the right */
+.yui-panel-container:has(> .multilingual-form) {
+	width: 48em !important;
+	max-width: 96vw;
+	height: auto !important;
+}
+
+.yui-panel-container > .multilingual-form {
+	width: 100% !important;
+}
+
+.multilingual-form .hd .ml-subtitle {
+	display: block;
+	font-size: 0.8em;
+	font-weight: normal;
+	opacity: 0.85;
+}
+
+.multilingual-form .bd .form-container {
+	padding: 0;
+}
+
+.multilingual-form .ml-body {
+	display: flex;
+	min-height: 17em;
+}
+
+.multilingual-form .ml-langs {
+	flex: 0 0 14em;
+	display: flex;
+	flex-direction: column;
+	border-right: 1px solid var(--becpg-ml-border, #e3e0d8);
+	background: var(--becpg-ml-list-background, #fbfaf7);
+}
+
+.multilingual-form .ml-lang-list {
+	flex: 1 1 auto;
+	margin: 0;
+	padding: 0.4em 0;
+	list-style: none;
+	max-height: 24em;
+	overflow-y: auto;
+}
+
+.multilingual-form .ml-lang {
+	display: flex;
+	align-items: center;
+	padding: 0.5em 0.8em;
+	border-left: 3px solid transparent;
+	cursor: pointer;
+}
+
+.multilingual-form .ml-lang-ref {
+	cursor: default;
+}
+
+.multilingual-form .ml-lang-removed {
+	display: none;
+}
+
+.multilingual-form .ml-lang:hover,
+.multilingual-form .ml-lang-selected {
+	background: var(--becpg-ml-selected-background, #e3f6f0);
+}
+
+.multilingual-form .ml-lang-ref:hover {
+	background: transparent;
+}
+
+.multilingual-form .ml-lang-selected {
+	border-left-color: var(--becpg-ml-accent, #00c99a);
+}
+
+.multilingual-form .ml-lang-selected .ml-lang-name {
+	font-weight: bold;
+}
+
+.multilingual-form .ml-lang img.icon16_11 {
+	flex: 0 0 auto;
+	margin-right: 0.7em;
+}
+
+.multilingual-form .ml-lang-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.multilingual-form .ml-lang-name,
+.multilingual-form .ml-lang-status {
+	display: block;
+}
+
+.multilingual-form .ml-lang-status {
+	font-size: 0.85em;
+	color: var(--becpg-ml-muted, #8a9a9c);
+}
+
+.multilingual-form .ml-lang-done .ml-lang-status {
+	color: var(--becpg-ml-done, #2b7d4f);
+}
+
+.multilingual-form a.ml-lang-remove {
+	flex: 0 0 auto;
+	padding: 0 0.3em;
+	font-size: 1.3em;
+	line-height: 1;
+	color: var(--becpg-ml-muted, #8a9a9c);
+	text-decoration: none;
+}
+
+.multilingual-form a.ml-lang-remove:hover {
+	color: var(--becpg-ml-danger, #b42318);
+}
+
+.multilingual-form .ml-add {
+	padding: 0.7em 0.8em;
+}
+
+.multilingual-form .ml-add select {
+	width: 100%;
+	padding: 0.45em;
+	border: 1px dashed var(--becpg-ml-muted, #8a9a9c);
+	border-radius: 4px;
+	background: transparent;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+.multilingual-form .ml-editor {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 1em 1.2em;
+}
+
+.multilingual-form .ml-reference {
+	margin-bottom: 1em;
+	padding: 0.7em 0.9em;
+	border-radius: 4px;
+	background: var(--becpg-ml-reference-background, #f6f4ef);
+}
+
+.multilingual-form .ml-reference-title {
+	margin-bottom: 0.4em;
+	font-size: 0.85em;
+	font-weight: bold;
+}
+
+.multilingual-form .ml-reference-value {
+	max-height: 9em;
+	overflow-y: auto;
+	white-space: pre-wrap;
+}
+
+.multilingual-form .ml-panel.form-field {
+	margin: 0;
+	padding: 0;
+}
+
+.multilingual-form .ml-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 0.6em;
+}
+
+.multilingual-form .ml-panel-head label {
+	margin: 0;
+	font-weight: bold;
+}
+
+.multilingual-form button.ml-translate {
+	padding: 0.4em 0.9em 0.4em 2.2em;
+	border: 1px solid var(--becpg-ml-border, #cfd8d8);
+	border-radius: 4px;
+	background: #fff url("../../components/images/translate-16.png") no-repeat 0.7em center;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+.multilingual-form button.ml-translate:hover {
+	background-color: var(--becpg-ml-selected-background, #e3f6f0);
+}
+
+.multilingual-form .ml-panel input[type="text"],
+.multilingual-form .ml-panel textarea {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	padding: 0.6em 0.8em;
+	border: 1px solid var(--becpg-ml-border, #cfd8d8);
+	border-radius: 4px;
+}
+
+.multilingual-form .ml-panel-head label {
+	white-space: nowrap;
+}
+
+.multilingual-form button.ml-translate {
+	white-space: nowrap;
+}
+
+.multilingual-form .ml-readonly-value {
+	min-height: 4em;
+	white-space: pre-wrap;
+}
+
+.multilingual-form .ml-empty {
+	padding: 2em 0;
+	color: var(--becpg-ml-muted, #8a9a9c);
+	text-align: center;
+}
+
+.multilingual-form .bdft {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+}
+
+.multilingual-form .bdft .ml-count {
+	flex: 1 1 auto;
+	text-align: left;
+	color: var(--becpg-ml-muted, #5a6b6e);
+}
+
+/* Data list item dialog (bcpg-edit-dialog): the footer copy of the mandatory caption is a theme hook, off by default */
+.bcpg-edit-dialog .bdft .bcpg-required-caption {
+	display: none;
+}
