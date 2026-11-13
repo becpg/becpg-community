@@ -437,6 +437,21 @@ div.selected-items, div.item-select {
 }
 
 /* Criteria panel: a bounded card, its sets behind tabs */
+/* the search button of the panel stays inside it, on the right */
+.search .yuimenu[id$="-adv-search-panel"] .form-row {
+	display: flex;
+	justify-content: flex-end;
+	box-sizing: border-box;
+	width: auto;
+	margin: 8px 0 0;
+}
+
+.search .yuimenu[id$="-adv-search-panel"] .form-row > .yui-u {
+	float: none;
+	width: auto;
+	margin: 0;
+}
+
 .search .yuimenu[id$="-adv-search-panel"] {
 	overflow: hidden;
 }
