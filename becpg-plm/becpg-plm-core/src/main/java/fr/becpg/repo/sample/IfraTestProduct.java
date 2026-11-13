@@ -350,10 +350,7 @@ public class IfraTestProduct extends StandardSoapTestProduct {
 	 */
 	@Override
 	protected List<RegulatoryListDataItem> createMarketList() {
-		List<NodeRef> usages = new ArrayList<>();
-		for (IfraUsage usage : definition.usages()) {
-			usages.add(getOrCreateUsageRef(usage.name(), usage.code(), MODULE_IFRA));
-		}
+		List<NodeRef> usages = definition.usages().stream().map(usage -> getOrCreateUsageRef(usage.name(), usage.code(), MODULE_IFRA)).toList();
 		return buildMarketList(List.of(getOrCreateCountryRef(WORLD_CODE, WORLD)), usages);
 	}
 

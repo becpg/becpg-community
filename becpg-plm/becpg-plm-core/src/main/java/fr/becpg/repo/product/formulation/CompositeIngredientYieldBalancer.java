@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.ObjDoubleConsumer;
 import java.util.function.Predicate;
 
 import org.apache.commons.logging.Log;
@@ -109,7 +110,7 @@ public class CompositeIngredientYieldBalancer {
 			IngListDataItem item = entry.getKey();
 			Double valueAfterEvaporation = getter.apply(item);
 			if ((item.getParent() != null) && (valueAfterEvaporation != null) && (entry.getValue() != null)) {
-				deductFromAncestors(item, (entry.getValue() / yieldFactor) - valueAfterEvaporation, getter, setter);
+				deductFromAncestors(item, (entry.getValue() / yieldFactor) - valueAfterEvaporation, getter, setter::accept);
 			}
 		}
 	}
@@ -243,7 +244,7 @@ public class CompositeIngredientYieldBalancer {
 	 * @param setter the mutator of the column to spread
 	 */
 	private void spreadOverChildren(IngListDataItem parent, List<IngListDataItem> children, Function<IngListDataItem, Double> getter,
-			BiConsumer<IngListDataItem, Double> setter) {
+			ObjDoubleConsumer<IngListDataItem> setter) {
 
 		Double parentValue = getter.apply(parent);
 		if (parentValue == null) {
@@ -277,7 +278,7 @@ public class CompositeIngredientYieldBalancer {
 	 * @param setter the mutator of the column to aggregate
 	 */
 	private void aggregateChildren(IngListDataItem parent, List<IngListDataItem> children, Function<IngListDataItem, Double> getter,
-			BiConsumer<IngListDataItem, Double> setter) {
+			ObjDoubleConsumer<IngListDataItem> setter) {
 
 		double sum = 0d;
 		for (IngListDataItem child : children) {
@@ -400,7 +401,7 @@ public class CompositeIngredientYieldBalancer {
 	 * @param setter the mutator of the column
 	 */
 	private static void deductFromAncestors(IngListDataItem item, double lostValue, Function<IngListDataItem, Double> getter,
-			BiConsumer<IngListDataItem, Double> setter) {
+			ObjDoubleConsumer<IngListDataItem> setter) {
 		IngListDataItem parent = item.getParent();
 		int depth = 0;
 		while ((parent != null) && (depth < MAX_DEPTH)) {

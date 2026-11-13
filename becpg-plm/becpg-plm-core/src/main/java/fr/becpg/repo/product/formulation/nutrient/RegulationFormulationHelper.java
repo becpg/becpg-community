@@ -702,11 +702,11 @@ public class RegulationFormulationHelper {
 					secondaryTmin.put(key, tolerances.getSecond());
 				}
 
-				if (n instanceof VariantAwareDataItem) {
+				if (n instanceof VariantAwareDataItem variantAware) {
 					for (int i = 1; i <= VariantAwareDataItem.VARIANT_COLUMN_SIZE; i++) {
-						if (((VariantAwareDataItem) n).getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i) != null) {
+						if (variantAware.getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i) != null) {
 							JSONObject variant = new JSONObject();
-							variant.put(key, rounding.round(((VariantAwareDataItem) n).getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i)));
+							variant.put(key, rounding.round(variantAware.getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i)));
 							variants.put(VariantAwareDataItem.VARIANT_COLUMN_NAME + i, variant);
 						}
 					}
