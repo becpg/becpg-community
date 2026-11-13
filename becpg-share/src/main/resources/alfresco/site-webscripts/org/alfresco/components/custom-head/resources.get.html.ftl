@@ -16,7 +16,9 @@
 
 
 <@markup id="custom-css-alfrescoResources" target="resources" action="after">
+    <#if !user.isGuest>
     <link rel="stylesheet" type="text/css" href="${url.context}/proxy/alfresco/becpg/entity/icons.css" />
+    </#if>
     <@link rel="stylesheet" type="text/css" href="${url.context}/res/css/beCPG.css" group="template-common" />
     <@link rel="stylesheet" type="text/css" href="${url.context}/res/css/beCPG-iconsets.css" group="template-common" />
     <@link rel="stylesheet" type="text/css" href="${url.context}/res/components/entity-suggestions/entity-suggestions.css" group="template-common" />

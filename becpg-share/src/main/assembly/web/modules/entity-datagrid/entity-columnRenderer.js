@@ -970,7 +970,7 @@
 			this.registerRenderer(
 			    ["bcpg:httpLink1", "bcpg:httpLink2", "bcpg:httpLink3", "bcpg:httpLink4", "bcpg:httpLink5"],
 			    function(oRecord, data, label, scope, z, zz, elCell, oColumn) {
-			        const regex = /"([^"]+)":(https?:\/\/[^\s]+)|(?:https?:\/\/[^\s]+)/g;
+			        var regex = /"([^"]+)":(https?:\/\/[^\s]+)|(?:https?:\/\/[^\s]+)/;
 
 			        // Check if data.value exists and is not empty
 			        if (typeof data.value === 'undefined' || data.value === null || data.value === "") {
@@ -978,7 +978,7 @@
 			        }
 
 			        var match = regex.exec(data.value);
-			        var outputHTML = "";
+			        var ret = Alfresco.util.encodeHTML(data.value);
 
 			        if (match) {
 			            var anchorText = "";
@@ -993,7 +993,7 @@
 			                anchorText = match[0];
 			                href = match[0];
 			            }
-			            ret = '<span class="link"><a href="'+href+'" target="_blank" rel="noopener noreferrer">'+anchorText+' </a></span>';
+			            ret = '<span class="link"><a href="' + Alfresco.util.encodeHTML(href) + '" target="_blank" rel="noopener noreferrer">' + Alfresco.util.encodeHTML(anchorText) + ' </a></span>';
 			        }
 
 			        return ret;
