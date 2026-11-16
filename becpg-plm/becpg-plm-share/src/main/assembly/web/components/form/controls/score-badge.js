@@ -229,10 +229,17 @@
         }
     }
 
-    function badgeUrl(code, scoreClass) {
-        var url = Alfresco.constants.PROXY_URI + "becpg/score/badge/" + encodeURIComponent(code);
-        if (!isBlank(scoreClass)) {
-            url += "/" + encodeURIComponent(scoreClass);
+    /**
+     * The repository badge of a class, taken from the version of the score: two versions sharing
+     * a code may grade differently (Green-Score 2021 A to E, 2024 A+ to F).
+     */
+    function badgeUrl(details) {
+        var url = Alfresco.constants.PROXY_URI + "becpg/score/badge/" + encodeURIComponent(details.code);
+        if (!isBlank(details["class"])) {
+            url += "/" + encodeURIComponent(details["class"]);
+        }
+        if (!isBlank(details.version)) {
+            url += "?version=" + encodeURIComponent(details.version);
         }
         return url;
     }
@@ -254,11 +261,12 @@
             + '<span id="' + fallbackId + '" style="display:none;">' + fallbackHtml + '</span>';
     }
 
-    function renderRepositoryBadge(code, scoreClass, fallbackHtml) {
-        if (isBlank(code)) {
+    function renderRepositoryBadge(details, fallbackHtml) {
+        if (isBlank(details.code)) {
             return fallbackHtml;
         }
-        return renderImageWithFallback(badgeUrl(code, scoreClass), isBlank(scoreClass) ? code : scoreClass, "score-badge-img", fallbackHtml);
+        var alt = isBlank(details["class"]) ? details.code : details["class"];
+        return renderImageWithFallback(badgeUrl(details), alt, "score-badge-img", fallbackHtml);
     }
 
     /**
@@ -865,9 +873,9 @@
         if (isServerDrawn(details, nodeRef)) {
             body = renderServerMarking(details, nodeRef, fallback);
         } else if (isServerDrawnAfterArtwork(details, nodeRef)) {
-            body = renderRepositoryBadge(details.code, details["class"], renderServerMarking(details, nodeRef, fallback));
+            body = renderRepositoryBadge(details, renderServerMarking(details, nodeRef, fallback));
         } else {
-            body = renderRepositoryBadge(details.code, details["class"], fallback);
+            body = renderRepositoryBadge(details, fallback);
         }
 
         return '<span class="score-badge" title="' + beCPG.util.encodeAttr(buildTooltip(details, scope)) + '">' + body + "</span>";

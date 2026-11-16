@@ -49,12 +49,17 @@ public class ScoreBadgeService {
 	/**
 	 * <p>Finds the badge of a score class, falling back on the default badge of the score.</p>
 	 *
+	 * <p>Two versions of a score share its code but not always its grading: the badges of the
+	 * Green-Score 2021 (A to E) are no artwork for the 2024 version (A+ to F). The version of the
+	 * computed score therefore selects the definition whose badges are used.</p>
+	 *
 	 * @param code the score code, as held by {@code bcpg:scoreDefCode}
+	 * @param version the version of the computed score, null or blank for any version
 	 * @param scoreClass the class of the computed score, may be null for a scale without classes
 	 * @return a {@link java.util.Optional} object
 	 */
-	public Optional<NodeRef> findBadge(String code, String scoreClass) {
-		Optional<ScoreDefinitionItem> definition = scoreDefinitionService.findByCode(code, null);
+	public Optional<NodeRef> findBadge(String code, String version, String scoreClass) {
+		Optional<ScoreDefinitionItem> definition = scoreDefinitionService.findByCode(code, version);
 
 		if (definition.isEmpty()) {
 			return Optional.empty();
