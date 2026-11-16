@@ -66,6 +66,9 @@
 				<#elseif row.item.typeShort == "bcpg:compoList" >				
 				"name": "${row.item.assocs["bcpg:compoListProduct"][0].properties.name!""}",
 				"title": "${row.item.assocs["bcpg:compoListProduct"][0].properties.name!""}",	
+				<#elseif row.item.typeShort == "pack:packMaterialList" && row.item.assocs["pack:pmlMaterial"]?? >
+				"name": "${row.item.assocs["pack:pmlMaterial"][0].properties["bcpg:lvValue"]!""}",
+				"title": "${row.item.assocs["pack:pmlMaterial"][0].properties["bcpg:lvValue"]!""}",
 				<#elseif row.item.typeShort == "bcpg:productList" >				
 				"name": "${row.item.assocs["bcpg:productListProduct"][0].properties.name!""}",
 				"title": "${row.item.assocs["bcpg:productListProduct"][0].properties.name!""}",	

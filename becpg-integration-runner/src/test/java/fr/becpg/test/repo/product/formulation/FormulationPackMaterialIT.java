@@ -222,11 +222,12 @@ public class FormulationPackMaterialIT extends PLMBaseTestCase {
 
 	/**
 	 * A composite material (a line with component lines) is computed from its components on the
-	 * packaging, then reaches the finished product as one material: its components are not counted
-	 * on their own (see #38305).
+	 * packaging, then reaches the finished product as one material followed by its component lines,
+	 * so that the detail of its layers is known on the product too (see #38305). Formulating again
+	 * neither duplicates nor drops the component lines.
 	 */
 	@Test
-	public void testCompositeMaterialCountsAsOneMaterial() throws Exception {
+	public void testCompositeMaterialReachesTheProductWithItsComponents() {
 		final NodeRef compositePackagingNodeRef = inWriteTx(() -> {
 			PackMaterialListDataItem film = PackMaterialListDataItem.build().withMaterial(packMaterial1NodeRef).withPkgLevel(PackagingLevel.Primary);
 			PackagingMaterialData lid = PackagingMaterialData.build().withName("Composite lid").withTare(0.0035d, TareUnit.kg)
@@ -243,7 +244,7 @@ public class FormulationPackMaterialIT extends PLMBaseTestCase {
 			productService.formulate(compositePackagingNodeRef);
 
 			FinishedProductData finishedProduct = FinishedProductData.build().withName("Produit fini composite").withUnit(ProductUnit.P).withQty(1d)
-					.withPackagingList(List.of(PackagingListDataItem.build().withQty(1d).withUnit(ProductUnit.P)
+					.withPackagingList(List.of(PackagingListDataItem.build().withQty(2d).withUnit(ProductUnit.P)
 							.withPkgLevel(PackagingLevel.Primary).withProduct(compositePackagingNodeRef)));
 
 			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
@@ -251,15 +252,111 @@ public class FormulationPackMaterialIT extends PLMBaseTestCase {
 
 		inWriteTx(() -> {
 			productService.formulate(finishedProductNodeRef);
+			return null;
+		});
+		inWriteTx(() -> {
+			productService.formulate(finishedProductNodeRef);
+			return null;
+		});
 
-			ProductData formulatedProduct = (ProductData) alfrescoRepository.findOne(finishedProductNodeRef);
+		inReadTx(() -> {
+			List<PackMaterialListDataItem> packMaterials = ((ProductData) alfrescoRepository.findOne(finishedProductNodeRef)).getPackMaterialList();
 
-			assertEquals("Only the composite reaches the finished product", 1, formulatedProduct.getPackMaterialList().size());
+			assertEquals("The composite reaches the finished product with its two components", 3, packMaterials.size());
 
-			PackMaterialListDataItem composite = formulatedProduct.getPackMaterialList().get(0);
+			PackMaterialListDataItem composite = packMaterials.get(0);
 			assertEquals(packMaterial1NodeRef, composite.getPmlMaterial());
-			assertEquals(3.5d, composite.getPmlWeight(), 0.001d);
+			assertNull(composite.getParent());
+			assertEquals("Two lids", 7d, composite.getPmlWeight(), 0.001d);
 			assertEquals(17.143d, composite.getPmlRecycledPercentage(), 0.001d);
+
+			PackMaterialListDataItem pe = packMaterials.get(2);
+			assertEquals(packMaterial3NodeRef, pe.getPmlMaterial());
+			assertEquals(composite.getNodeRef(), pe.getParent().getNodeRef());
+			assertEquals(Integer.valueOf(2), pe.getDepthLevel());
+			assertEquals(4d, pe.getPmlWeight(), 0.001d);
+			assertEquals(30d, pe.getPmlRecycledPercentage(), 0.001d);
+			assertEquals(3d, packMaterials.get(1).getPmlWeight(), 0.001d);
+			return null;
+		});
+	}
+
+	/**
+	 * A component entered by hand on the finished product stays next to the formulated ones, which
+	 * keep following the packaging, and the composite is rolled up from all of them (see #38305).
+	 */
+	@Test
+	public void testManualComponentStaysNextToTheFormulatedOnes() {
+		final NodeRef compositePackagingNodeRef = inWriteTx(() -> {
+			PackMaterialListDataItem film = PackMaterialListDataItem.build().withMaterial(packMaterial1NodeRef).withPkgLevel(PackagingLevel.Primary);
+			PackagingMaterialData lid = PackagingMaterialData.build().withName("Composite lid with a manual layer").withTare(0.0035d, TareUnit.kg)
+					.withPackMaterialList(List.of(film,
+							PackMaterialListDataItem.build().withMaterial(packMaterial2NodeRef).withWeight(1.5d).withPkgLevel(PackagingLevel.Primary)
+									.withParent(film),
+							PackMaterialListDataItem.build().withMaterial(packMaterial3NodeRef).withWeight(2d).withPkgLevel(PackagingLevel.Primary)
+									.withParent(film)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), lid).getNodeRef();
+		});
+
+		final NodeRef finishedProductNodeRef = inWriteTx(() -> {
+			productService.formulate(compositePackagingNodeRef);
+			FinishedProductData finishedProduct = FinishedProductData.build().withName("Produit fini couche manuelle").withUnit(ProductUnit.P)
+					.withQty(1d).withPackagingList(List.of(PackagingListDataItem.build().withQty(1d).withUnit(ProductUnit.P)
+							.withPkgLevel(PackagingLevel.Primary).withProduct(compositePackagingNodeRef)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
+		});
+
+		inWriteTx(() -> {
+			productService.formulate(finishedProductNodeRef);
+			return null;
+		});
+
+		inWriteTx(() -> {
+			ProductData product = (ProductData) alfrescoRepository.findOne(finishedProductNodeRef);
+			PackMaterialListDataItem aluminium = PackMaterialListDataItem.build().withMaterial(packMaterial4NodeRef).withWeight(1d)
+					.withPkgLevel(PackagingLevel.Primary).withParent(product.getPackMaterialList().get(0));
+			aluminium.setIsManual(true);
+			product.getPackMaterialList().add(aluminium);
+			alfrescoRepository.save(product);
+			productService.formulate(finishedProductNodeRef);
+			return null;
+		});
+
+		inReadTx(() -> {
+			List<PackMaterialListDataItem> packMaterials = ((ProductData) alfrescoRepository.findOne(finishedProductNodeRef)).getPackMaterialList();
+			assertEquals("The composite, its two formulated layers and the manual one", 4, packMaterials.size());
+			assertEquals("1.5 g + 2 g + 1 g", 4.5d, packMaterials.get(0).getPmlWeight(), 0.001d);
+			return null;
+		});
+	}
+
+	/**
+	 * The share of the tare of a composite line is the sum of the shares of its components (see #38305).
+	 */
+	@Test
+	public void testCompositeTareShareIsTheSumOfItsComponents() {
+		final NodeRef compositePackagingNodeRef = inWriteTx(() -> {
+			PackMaterialListDataItem film = PackMaterialListDataItem.build().withMaterial(packMaterial1NodeRef).withPerc(99d)
+					.withPkgLevel(PackagingLevel.Primary);
+			PackagingMaterialData lid = PackagingMaterialData.build().withName("Composite lid by share").withTare(0.004d, TareUnit.kg)
+					.withPackMaterialList(List.of(film,
+							PackMaterialListDataItem.build().withMaterial(packMaterial2NodeRef).withPerc(25d).withPkgLevel(PackagingLevel.Primary)
+									.withParent(film),
+							PackMaterialListDataItem.build().withMaterial(packMaterial3NodeRef).withPerc(50d).withPkgLevel(PackagingLevel.Primary)
+									.withParent(film)));
+
+			return alfrescoRepository.create(getTestFolderNodeRef(), lid).getNodeRef();
+		});
+
+		inWriteTx(() -> {
+			productService.formulate(compositePackagingNodeRef);
+			return null;
+		});
+
+		inReadTx(() -> {
+			PackMaterialListDataItem composite = ((ProductData) alfrescoRepository.findOne(compositePackagingNodeRef)).getPackMaterialList().get(0);
+			assertEquals(75d, composite.getPmlPerc(), 0.001d);
+			assertEquals("75 % of a 4 g tare", 3d, composite.getPmlWeight(), 0.001d);
 			return null;
 		});
 	}
