@@ -17,9 +17,9 @@
 -->
 <webscript>
   <shortname>Get score badge</shortname>
-  <description>Stream the badge image of a score class, 404 when the repository holds none</description>
-  <url>/becpg/score/badge/{code}/{scoreClass}</url>
-  <url>/becpg/score/badge/{code}</url>
+  <description>Stream the badge image of a score class, of the given score version when set, 404 when the repository holds none</description>
+  <url>/becpg/score/badge/{code}/{scoreClass}?version={version?}</url>
+  <url>/becpg/score/badge/{code}?version={version?}</url>
   <authentication>user</authentication>
   <transaction buffersize="0">required</transaction>
   <lifecycle>internal</lifecycle>

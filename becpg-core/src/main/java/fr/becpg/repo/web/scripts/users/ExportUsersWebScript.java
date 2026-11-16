@@ -3,6 +3,7 @@ package fr.becpg.repo.web.scripts.users;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.alfresco.model.ContentModel;
@@ -26,6 +27,7 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.helper.AttachmentHelper;
+import fr.becpg.repo.helper.AuthorityHelper;
 import fr.becpg.repo.helper.ExcelHelper.ExcelCellStyles;
 
 /**
@@ -71,6 +73,8 @@ public class ExportUsersWebScript extends AbstractWebScript {
 	private static final String DISABLE = "disable";
 	/** Constant <code>DELETE="delete"</code> */
 	private static final String DELETE = "delete";
+	/** Separator between two groups, as expected by the user import. */
+	private static final String GROUP_SEPARATOR = "|";
 
 	/** Constant <code>XLSX_COLUMNS</code> */
 	private static final List<String> XLSX_COLUMNS = List.of(
@@ -182,10 +186,9 @@ public class ExportUsersWebScript extends AbstractWebScript {
 					} else if (IS_IDS_USER.equals(column)) {
 						value = getOrEmpty(nodeService.getProperty(userRef, BeCPGModel.PROP_IS_SSO_USER));
 					} else if (DISABLE.equals(column)) {
-						value = getOrEmpty(nodeService.getProperty(userRef, ContentModel.ASPECT_PERSON_DISABLED));
+						value = String.valueOf(!AuthorityHelper.isAccountEnabled(userNode.getUserName()));
 					} else if (GROUPS.equals(column)) {
-						value = getOrEmpty(String.join(",", authorityService.getContainingAuthoritiesInZone(AuthorityType.GROUP,
-								userNode.getUserName(), AuthorityService.ZONE_APP_DEFAULT, null, 1000)));
+						value = formatDirectGroups(userNode.getUserName());
 					}
 					
 					cell.setCellValue(value);
@@ -200,6 +203,25 @@ public class ExportUsersWebScript extends AbstractWebScript {
 			workbook.write(out);
 			out.flush();
 		}
+	}
+
+	/**
+	 * Formats the application groups the user directly belongs to, in the syntax read back by the user import:
+	 * short names separated by {@value #GROUP_SEPARATOR}. Inherited groups are left out, otherwise importing the
+	 * file would make the user a direct member of every parent group.
+	 *
+	 * @param userName the user whose groups are exported
+	 * @return the sorted short names of the direct groups, empty when the user belongs to none
+	 */
+	private String formatDirectGroups(String userName) {
+		List<String> groups = new ArrayList<>();
+		for (String group : authorityService.getContainingAuthorities(AuthorityType.GROUP, userName, true)) {
+			if (authorityService.getAuthorityZones(group).contains(AuthorityService.ZONE_APP_DEFAULT)) {
+				groups.add(authorityService.getShortName(group));
+			}
+		}
+		Collections.sort(groups);
+		return String.join(GROUP_SEPARATOR, groups);
 	}
 
 	/**
