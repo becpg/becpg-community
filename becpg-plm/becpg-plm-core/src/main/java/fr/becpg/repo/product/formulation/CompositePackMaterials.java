@@ -62,13 +62,9 @@ public final class CompositePackMaterials {
 	 * @return its components, empty for a mono-material
 	 */
 	public static List<PackMaterialListDataItem> componentsOf(PackMaterialListDataItem composite, List<PackMaterialListDataItem> packMaterials) {
-		List<PackMaterialListDataItem> components = new ArrayList<>();
-		for (PackMaterialListDataItem packMaterial : packMaterials) {
-			if (isComponent(packMaterial) && isSameLine(packMaterial.getParent(), composite)) {
-				components.add(packMaterial);
-			}
-		}
-		return components;
+		return packMaterials.stream()
+				.filter(packMaterial -> isComponent(packMaterial) && isSameLine(packMaterial.getParent(), composite))
+				.toList();
 	}
 
 	/**

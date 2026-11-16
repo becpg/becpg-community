@@ -56,7 +56,7 @@ public class BeCPGUserAccountService {
 	/** Constant <code>PATH_SEPARATOR="\\/"</code> */
 	private static final String PATH_SEPARATOR = "\\/";
 
-	private static final String PASSWORD_POLICY_VIOLATION_MESSAGE = "Password does not match the security policy (at least 14 characters, one uppercase, one lowercase, one digit and one special character).";
+	private static final String PASSWORD_POLICY_VIOLATION_MESSAGE = "Password does not match the security policy (at least 14 characters, one uppercase, one lowercase, one digit and one special character, no whitespace).";
 
 	@Autowired
 	private TenantAdminService tenantAdminService;

@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.DoubleConsumer;
 import java.util.regex.Matcher;
+import java.util.stream.Collectors;
 
 import javax.annotation.Nonnull;
 
@@ -2255,10 +2256,9 @@ public class LabelingFormulationHandler extends FormulationBaseHandler<ProductDa
 	 * @return the evaporation targets
 	 */
 	private List<LabelingEvaporationTarget> collectEvaporationTargets(CompositeLabeling parent) {
-		List<LabelingEvaporationTarget> targets = new ArrayList<>();
-		for (EvaporatedDataItem evaporatedDataItem : parent.getEvaporatedDataItems()) {
-			targets.add(new LabelingEvaporationTarget(evaporatedDataItem, parent.get(evaporatedDataItem.getProductNodeRef()), List.of()));
-		}
+		List<LabelingEvaporationTarget> targets = parent.getEvaporatedDataItems().stream()
+				.map(evaporatedDataItem -> new LabelingEvaporationTarget(evaporatedDataItem, parent.get(evaporatedDataItem.getProductNodeRef()), List.of()))
+				.collect(Collectors.toCollection(ArrayList::new));
 		for (CompositeLabeling component : parent.getIngList().values()) {
 			collectSubIngredientEvaporationTargets(component, List.of(), targets);
 		}

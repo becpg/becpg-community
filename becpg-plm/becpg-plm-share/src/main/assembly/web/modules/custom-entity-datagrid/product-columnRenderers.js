@@ -2632,6 +2632,44 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
     });
 
+    var REGULATORY_LABEL_SEPARATOR = " :: ",
+        REGULATORY_MODULE_LABELS = ["COSMETIC", "FOOD"],
+        CITATION_WEB_ADDRESS = /^(.*?)\s*<(https?:\/\/[^\s<>]+)>$/i;
+
+    /**
+     * Renders one part of a regulatory text written as "<usage> :: <text>". The module name the regulatory
+     * service writes when it has no usage label is left out; a citation ending with "<http(s) address>"
+     * shows its label as a link to that address.
+     *
+     * @param part {string} the part of the text
+     * @param isCitation {boolean} true for a citation
+     * @return {string} the HTML of the part
+     */
+    var renderRegulatoryTextPart = function(part, isCitation) {
+        var separator = part.indexOf(REGULATORY_LABEL_SEPARATOR),
+            usage = separator < 0 ? "" : part.substring(0, separator),
+            text = separator < 0 ? part : part.substring(separator + REGULATORY_LABEL_SEPARATOR.length),
+            html = isCitation ? renderCitationText(text) : Alfresco.util.encodeHTML(text);
+
+        if (usage === "" || REGULATORY_MODULE_LABELS.indexOf(usage) >= 0) {
+            return html;
+        }
+        return "<b>" + Alfresco.util.encodeHTML(usage) + "</b> : " + html;
+    };
+
+    /**
+     * @param text {string} a citation, possibly ending with its web address between angle brackets
+     * @return {string} the HTML of the citation, its label linked to its http or https address
+     */
+    var renderCitationText = function(text) {
+        var match = CITATION_WEB_ADDRESS.exec(text);
+        if (!match) {
+            return Alfresco.util.encodeHTML(text);
+        }
+        return '<a href="' + Alfresco.util.encodeHTML(match[2]) + '" target="_blank" rel="noopener noreferrer">'
+            + Alfresco.util.encodeHTML(match[1] || match[2]) + '</a>';
+    };
+
     YAHOO.Bubbling.fire("registerDataGridRenderer", {
         propertyName: ["bcpg:irlCitation", "bcpg:irlRestrictionLevels", "bcpg:irlResultIndicator", "bcpg:irlUsages", "bcpg:irlPrecautions"],
         renderer: function(oRecord, data, label, scope) {
@@ -2642,8 +2680,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                 for (var i in parts) {
                     var part = parts[i];
                     if (label != "bcpg:irlUsages") {
-                        var subParts = part.split(" :: ");
-                        part = "<b>" + Alfresco.util.encodeHTML(subParts[0]) + "</b>" + " : " + Alfresco.util.encodeHTML(subParts[1]);
+                        part = renderRegulatoryTextPart(part, label == "bcpg:irlCitation");
                     }
                     displayedData += "- " + part;
                     if (i != parts.length - 1) {

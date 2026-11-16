@@ -226,7 +226,7 @@ public class FormulationPackMaterialIT extends PLMBaseTestCase {
 	 * on their own (see #38305).
 	 */
 	@Test
-	public void testCompositeMaterialCountsAsOneMaterial() throws Exception {
+	public void testCompositeMaterialCountsAsOneMaterial() {
 		final NodeRef compositePackagingNodeRef = inWriteTx(() -> {
 			PackMaterialListDataItem film = PackMaterialListDataItem.build().withMaterial(packMaterial1NodeRef).withPkgLevel(PackagingLevel.Primary);
 			PackagingMaterialData lid = PackagingMaterialData.build().withName("Composite lid").withTare(0.0035d, TareUnit.kg)

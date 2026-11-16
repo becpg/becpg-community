@@ -80,6 +80,11 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 	/** Holds {@code &#9}, which an unescaped HTML mail shows as a tab instead of the three characters. */
 	private static final String HTML_SENSITIVE_PASSWORD = "Ab&#9}cdEFgh12";
 
+	/** Matches every other rule of the policy, so only its space can make the import fail. */
+	private static final String PASSWORD_WITH_SPACE = "Abcdefgh 12345!";
+
+	private static final String PASSWORD_POLICY_VIOLATION = "Password does not match the security policy";
+
 	@Autowired
 	private UserImporterService userImporterService;
 
@@ -302,6 +307,28 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 	}
 
 	@Test
+	public void testImportUserWithSpaceInPasswordShouldFail() {
+		String username = buildUsername("space-pwd");
+		trackUserForCleanup(username);
+
+		String csvContent = createCsvContent(new String[] { "username", "cm:firstName", "cm:lastName", "cm:email", "password" },
+				new String[] { username, "Space", "Password", "space.password@test.com", PASSWORD_WITH_SPACE });
+		NodeRef csv = inWriteTx(() -> createCsvImport(buildFileName("space-pwd", ".csv"), csvContent));
+
+		try {
+			inWriteTx(() -> {
+				userImporterService.importUser(csv);
+				return null;
+			});
+			fail("Import should reject a password containing a space");
+		} catch (RuntimeException e) {
+			assertTrue("Unexpected failure: " + e.getMessage(), hasMessageInCauseChain(e, PASSWORD_POLICY_VIOLATION));
+		}
+
+		assertFalse("No user must be created", inReadTx(() -> personService.personExists(username)));
+	}
+
+	@Test
 	public void testImportUserMailTemplatesShowPasswordUnaltered() {
 		Map<String, String> shownMailByTemplate = inReadTx(() -> {
 			Map<String, String> shownMails = new HashMap<>();
@@ -514,6 +541,15 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 		if (homeFolder != null) {
 			homeFoldersToCleanup.add(homeFolder);
 		}
+	}
+
+	private static boolean hasMessageInCauseChain(Throwable throwable, String expectedMessage) {
+		for (Throwable current = throwable; current != null; current = current.getCause()) {
+			if (current.getMessage() != null && current.getMessage().contains(expectedMessage)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void assertUserProperties(String username, String firstName, String lastName, String email, boolean idsEnabled) {

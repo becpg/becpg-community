@@ -477,6 +477,57 @@ public class NutritionFactsDataBuilderTest {
 	}
 
 	@Test
+	public void testFrenchCanadianPanelWritesItsFiguresWithADecimalComma() {
+
+		NutritionFactsData data = builder.build(supplementedWithVitaminD(), Locale.CANADA_FRENCH, CANADA_SUPPLEMENTED_FORMAT,
+				NutritionFactsOptions.forRegulation(CA_REGULATION_KEY));
+
+		Assert.assertEquals("Health Canada writes 0,6 µg in French", "0,6" + NBSP + "µg", data.supplementalIngredients().get(0).value());
+	}
+
+	@Test
+	public void testEnglishCanadianPanelWritesItsFiguresWithADecimalPoint() {
+
+		NutritionFactsData data = supplementedCanadianPanel(supplementedWithVitaminD());
+
+		Assert.assertEquals("0.6" + NBSP + "µg", data.supplementalIngredients().get(0).value());
+	}
+
+	@Test
+	public void testBilingualCanadianTableWritesItsFiguresTheWayOfItsFirstLanguage() {
+
+		NutritionFactsData data = builder.build(supplementedWithVitaminD(), Locale.CANADA_FRENCH, CANADA_SUPPLEMENTED_FORMAT + "Bilingual",
+				NutritionFactsOptions.forRegulation(CA_REGULATION_KEY).withBothOfficialLanguages());
+
+		Assert.assertEquals("A figure stated once for both languages follows English, the first one", "0.6" + NBSP + "µg",
+				data.supplementalIngredients().get(0).value());
+	}
+
+	@Test
+	public void testFrenchCanadianServingWeightTakesADecimalComma() {
+
+		ProductData product = canadianProduct();
+		product.setServingSize(27.5d);
+		product.setServingSizeUnit(ProductUnit.g);
+
+		Assert.assertEquals("27,5" + NBSP + "g", builder.build(product, Locale.CANADA_FRENCH, CANADA_FORMAT,
+				NutritionFactsOptions.forRegulation(CA_REGULATION_KEY)).serving().servingSize());
+	}
+
+	@Test
+	public void testBilingualCanadianTableStatesOneServingWeight() {
+
+		ProductData product = canadianProduct();
+		product.setServingSize(27.5d);
+		product.setServingSizeUnit(ProductUnit.g);
+
+		NutritionFactsData data = buildBilingualCanadian(product);
+
+		Assert.assertEquals("27.5" + NBSP + "g", data.serving().servingSize());
+		Assert.assertFalse("The French line repeats the same weight, so it is not written twice", data.secondary().hasServingSize());
+	}
+
+	@Test
 	public void testCanadianServingWeightIsSpacedFromItsUnit() {
 
 		ProductData product = canadianProduct();
@@ -568,6 +619,13 @@ public class NutritionFactsDataBuilderTest {
 	private NutritionFactsData buildBilingualCanadian(ProductData product) {
 		return builder.build(product, Locale.CANADA, CANADA_FORMAT,
 				NutritionFactsOptions.forRegulation(CA_REGULATION_KEY).withBothOfficialLanguages());
+	}
+
+	private ProductData supplementedWithVitaminD() {
+		ProductData product = new ProductData();
+		product.setNodeRef(PRODUCT_NODE_REF);
+		product.setNutList(List.of(markedAsSupplemental(withCharactUnit(nutListItem("VITD-", "Vitamin D", 0.6d, 4d, CA_REGULATION_KEY), "µg/100g"))));
+		return product;
 	}
 
 	private ProductData canadianProduct() {
