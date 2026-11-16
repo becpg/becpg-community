@@ -805,11 +805,13 @@
                             this.widgets.columnsListPanel.hide();
 
 
+                            // the list is the same, only its columns change: the filter in place stays
                             setTimeout(function() {
                                 YAHOO.Bubbling.fire("activeDataListChanged",
                                     {
                                         clearCache: true,
-                                        cacheTimeStamp: timeStamp
+                                        cacheTimeStamp: timeStamp,
+                                        keepFilter: true
                                     }
                                 );
                             }, 1000);
