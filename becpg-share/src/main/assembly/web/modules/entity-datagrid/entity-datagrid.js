@@ -4191,34 +4191,16 @@
                         this.currentSortDir = null;
 
                         this.queryExecutionId = null;
-                        this.isFilterFormLoaded = false;
                         this.showingMoreActions = false;
 
-                        if (this.currentFilter != null && this.currentFilter.filterId != "all") {
-                            this.currentFilter =
-                            {
-                                filterId: "all",
-                                filterData: ""
-                            };
-
-                            var objNav = {};
-                            objNav[this.scopeId + "filter"] = "all";
-                            YAHOO.util.History.multiNavigate(objNav);
+                        // A new column selection reloads the same list: its filter still applies
+                        if (obj.keepFilter !== true) {
+                            this._resetFilter();
                         }
-
-
 
                         this.selectedItems = {};
                         this.afterDataGridUpdate = [];
                         this.extraAfterDataGridUpdate = [];
-
-                        if (this.formsFilterRuntime != null) {
-                            this.formsFilterRuntime.reset();
-                            this.formsFilterRuntime = null;
-                        }
-                        if (this.widgets.filterForm != null) {
-                            this.widgets.filterForm.getMenu().hide();
-                        }
 
                         if (obj.list != null && (this.options.list == null || this.options.list.length < 1)) {
                             this.options.list = obj.list;
@@ -4232,6 +4214,36 @@
                         }
                     }
 
+                },
+
+                /**
+                 * Drops the filter in place and its form, so that another list opens unfiltered.
+                 *
+                 * @method _resetFilter
+                 * @private
+                 */
+                _resetFilter: function EntityDataGrid__resetFilter() {
+                    this.isFilterFormLoaded = false;
+
+                    if (this.currentFilter != null && this.currentFilter.filterId != "all") {
+                        this.currentFilter =
+                        {
+                            filterId: "all",
+                            filterData: ""
+                        };
+
+                        var objNav = {};
+                        objNav[this.scopeId + "filter"] = "all";
+                        YAHOO.util.History.multiNavigate(objNav);
+                    }
+
+                    if (this.formsFilterRuntime != null) {
+                        this.formsFilterRuntime.reset();
+                        this.formsFilterRuntime = null;
+                    }
+                    if (this.widgets.filterForm != null) {
+                        this.widgets.filterForm.getMenu().hide();
+                    }
                 },
 
                 onChangeSelectedColumns: function EntityDataGrid_onChangeSelectedColumns(layer, args) {
