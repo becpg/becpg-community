@@ -248,6 +248,12 @@ public class BeCPGAIMSFilter implements Filter
     private static final Duration TOKEN_EXPIRY_REFRESH_MARGIN = Duration.ofSeconds(60);
 
     /**
+     * Duration past which a call to the repository ticket endpoint is reported: the endpoint answers in a few
+     * milliseconds, and a slow answer leaves the user facing a screen that does not react (#38446).
+     */
+    private static final Duration SLOW_TICKET_CALL = Duration.ofSeconds(5);
+
+    /**
      * Identity provider error codes telling the refresh token itself was rejected. Any other failure is treated
      * as transient, so that a temporary problem with the identity provider does not destroy the user session.
      */
@@ -545,11 +551,9 @@ public class BeCPGAIMSFilter implements Filter
             return;
         }
 
-        if (LOGGER.isDebugEnabled())
-        {
-            LOGGER.debug("Repository refused the Alfresco ticket for URI=" + request.getRequestURI()
-                             + ", renewing it on the next request");
-        }
+        LOGGER.warn("Repository refused the Alfresco ticket for URI=" + request.getRequestURI() + " (session "
+                        + (session.isNew() ? "new" : "created at " + Instant.ofEpochMilli(session.getCreationTime()))
+                        + "), renewing it on the next request");
         this.rejectedTicketTracker.markRejected(request);
     }
 
@@ -822,7 +826,26 @@ public class BeCPGAIMSFilter implements Filter
         Connector connector = this.connectorService.getConnector(ALFRESCO_API_ENDPOINT_ID, username, session);
         ConnectorContext c = new ConnectorContext(HttpMethod.GET, null, Collections.singletonMap("Authorization", "Bearer " + accessToken));
         c.setContentType("application/json");
-        return connector.call("/-default-/public/authentication/versions/1/tickets/-me-?noCache=" + UUID.randomUUID().toString(), c);
+        Instant start = Instant.now();
+        Response response = connector.call("/-default-/public/authentication/versions/1/tickets/-me-?noCache=" + UUID.randomUUID().toString(), c);
+        reportSlowTicketCall(username, Duration.between(start, Instant.now()), response);
+        return response;
+    }
+
+    /**
+     * Reports a call to the ticket endpoint slower than {@link #SLOW_TICKET_CALL}, with the status it ended on.
+     *
+     * @param username the user the ticket was asked for
+     * @param elapsed the duration of the call
+     * @param response the answer of the repository
+     */
+    private void reportSlowTicketCall(String username, Duration elapsed, Response response)
+    {
+        if (elapsed.compareTo(SLOW_TICKET_CALL) > 0)
+        {
+            LOGGER.warn("The repository took " + elapsed.toMillis() + " ms to answer the Alfresco ticket request of "
+                            + username + " with status " + response.getStatus().getCode());
+        }
     }
 
     /**
