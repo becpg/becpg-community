@@ -54,6 +54,12 @@
      */
     var SERVER_MARKING_CODES = { ECOVADIS: true, ECOBEAUTYSCORE: true, GREENIMPACTINDEX: true };
 
+    /**
+     * A marking declares its size in points, which the browser reports as CSS pixels (1pt = 4/3px):
+     * scaling back by 3/4 shows one drawing unit per pixel, the scale of the browser drawing.
+     */
+    var MARKING_ON_LOAD = "if(this.naturalHeight){this.style.height=Math.round(this.naturalHeight*0.75)+'px';}";
+
     beCPG.util.score = beCPG.util.score || {};
 
     /**
@@ -245,12 +251,13 @@
      * Emits an image with an inline fallback: when the image errors out, it is replaced by the
      * sibling span carrying the drawing of the browser.
      */
-    function renderImageWithFallback(url, alt, cssClass, fallbackHtml) {
+    function renderImageWithFallback(url, alt, cssClass, fallbackHtml, onLoad) {
         var fallbackId = Alfresco.util.generateDomId(null, "scoreBadgeFallback");
         var onError = "this.style.display='none';"
             + "var f=document.getElementById('" + fallbackId + "');if(f){f.style.display='inline-block';}";
 
-        return '<img class="' + cssClass + '" src="' + url + '" alt="' + beCPG.util.encodeAttr(alt) + '" onerror="' + onError + '" />'
+        return '<img class="' + cssClass + '" src="' + url + '" alt="' + beCPG.util.encodeAttr(alt) + '"'
+            + (onLoad ? ' onload="' + onLoad + '"' : '') + ' onerror="' + onError + '" />'
             + '<span id="' + fallbackId + '" style="display:none;">' + fallbackHtml + '</span>';
     }
 
@@ -266,7 +273,8 @@
      * the node of the line, which a caller rendering a bare detail does not have.
      */
     function renderServerMarking(details, nodeRef, fallbackHtml) {
-        return renderImageWithFallback(markingUrl(nodeRef), details.code || "", "score-badge-marking", fallbackHtml);
+        return renderImageWithFallback(markingUrl(nodeRef), details.code || "", "score-badge-marking", fallbackHtml,
+            MARKING_ON_LOAD);
     }
 
     function isServerDrawn(details, nodeRef) {
