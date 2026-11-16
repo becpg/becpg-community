@@ -471,6 +471,28 @@
 
 /* Footer */
 
+/* The resizer gives the dashlet a height and the body that height minus the space measured around it
+   on load, before the family chips and the page range were filled in: the pagination fell below the frame.
+   As a flex column only the body gives up the missing height and scrolls, the pagination stays inside;
+   at the smallest resizer height the dashlet still grows to keep a short body above it. */
+.product-visual-catalog
+{
+   display: flex;
+   flex-direction: column;
+   min-height: min-content;
+}
+
+.product-visual-catalog > :not(.body)
+{
+   flex-shrink: 0;
+}
+
+.product-visual-catalog > .body
+{
+   flex: 1 1 auto;
+   min-height: 120px;
+}
+
 .product-visual-catalog .pvc-footer
 {
    display: flex;

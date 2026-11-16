@@ -23,6 +23,8 @@
 		var PREF_VIEW_MODE = "org.alfresco.share.project.gantt.mode"
     	var PREF_SHOW_TARGET_DATE =  "org.alfresco.share.project.gantt.showTargetDate";
     	var PREF_CAPTION_TYPE = "org.alfresco.share.project.gantt.captionType";
+    	// YUI opens the caption menu at z-index 1, under the sticky data grid header (2) and the project details panel (3)
+    	var CAPTION_MENU_ZINDEX = 10;
 
 		YAHOO.Bubbling.fire("registerToolbarButtonAction",
 			{
@@ -100,6 +102,8 @@
 							menu: menuItems,
 							container: divEl
 						});
+
+					widget.getMenu().cfg.setProperty("zindex", CAPTION_MENU_ZINDEX);
 
 					widget.getMenu().subscribe("click", function(p_sType, p_aArgs) {
 						var menuItem = p_aArgs[1];

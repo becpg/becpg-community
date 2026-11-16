@@ -678,6 +678,22 @@ div.filterButtonsBar {
     background-image: url(../../components/images/select-rows-none-16.png);
 }
 
+/* The add button of an empty list (entity-datagrid.js), next to the message */
+.datagrid-empty-add {
+    margin-left: 8px;
+    padding: 2px 8px 2px 24px;
+    border: 1px solid #c8c8c8;
+    border-radius: 3px;
+    background: #fff url(../../components/images/add-row-16.png) no-repeat 5px center;
+    cursor: pointer;
+}
+
+.datagrid-empty-add:hover,
+.datagrid-empty-add:focus {
+    border-color: #888;
+    background-color: #f2f2f2;
+}
+
 .datagrid-bar .new-row span.first-child {
     background: url(../../components/images/add-row-16.png) no-repeat 12px
         4px;

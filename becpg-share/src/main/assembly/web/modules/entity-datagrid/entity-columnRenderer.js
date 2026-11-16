@@ -129,6 +129,14 @@
 	 * Ties a cell editor to its grid: how it hides, its button labels and, in Excel mode, its
 	 * layout over the cell.
 	 */
+	/**
+	 * Fills the text box of a number cell editor with the decimal separator of the user locale; the
+	 * validator accepts both separators and the value saved keeps a point.
+	 */
+	var resetDecimalForm = function() {
+		this.textbox.value = YAHOO.lang.isValue(this.value) ? beCPG.util.localizeDecimal(this.value) : "";
+	};
+
 	var bindCellEditor = function(editor, scope) {
 		editor.grid = scope;
 		editor._hide = hideCellEditor;
@@ -1550,6 +1558,7 @@
 							},
 							disableBtns: true
 						});
+						editor.resetForm = resetDecimalForm;
 						break;
 					case "text":
 					case "mltext":

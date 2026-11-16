@@ -15,11 +15,12 @@
    </div>
 </#macro>
 
-<#macro numberKpi label value>
-   <div class="kpi kpi-number">
+<#-- A count that opens its detail panel: the link id is wired in becpg-admin.js -->
+<#macro numberKpi label value id>
+   <a href="#" id="${el}-${id}" class="kpi kpi-number kpi-link">
       <div class="kpi-figure">${value}</div>
       <div class="kpi-label">${label}</div>
-   </div>
+   </a>
 </#macro>
 
 <#-- A licence line: label, used share of the allowance as a bar, used / allowed -->
@@ -68,8 +69,8 @@
 				         <div class="kpi-row">
 				            <@ringKpi label=msg("kpi.memory") percent=memoryPerc detail=usedMem?string("0") + " / " + systemInfo.maxMemory?string("0") + " Mo" />
 				            <@ringKpi label=msg("kpi.disk") percent=diskPerc detail="" />
-				            <@numberKpi label=msg("kpi.connectedUsers") value=systemInfo.connectedUsers />
-				            <@numberKpi label=msg("kpi.batchCounts") value=systemInfo.batchCounts />
+				            <@numberKpi label=msg("kpi.connectedUsers") value=systemInfo.connectedUsers id="connected-users-kpi" />
+				            <@numberKpi label=msg("kpi.batchCounts") value=systemInfo.batchCounts id="batch-counts-kpi" />
 				         </div>
 				         <div class="licences">
 				            <div class="licences-title">${msg("label.licences")}</div>

@@ -189,6 +189,50 @@
         return Alfresco.constants.JS_LOCALE.replace("_", "-");
     };
 
+    var DECIMAL_POINT = ".", DECIMAL_COMMA = ",";
+
+    /**
+     * Returns the decimal separator of the interface locale. Only the comma and the point are
+     * supported: a locale writing its numbers with other digits keeps the point.
+     *
+     * @return {String} "," or "."
+     */
+    beCPG.util.getDecimalSeparator = function getDecimalSeparator() {
+        return (1.5).toLocaleString(beCPG.util.getJSLocale()).indexOf(DECIMAL_COMMA) >= 0 ? DECIMAL_COMMA : DECIMAL_POINT;
+    };
+
+    /**
+     * Writes a decimal number held with a point ("0.09", as the repository sends it) with the
+     * decimal separator of the interface locale ("0,09" in French). Any other text is returned unchanged.
+     *
+     * @param value {String|Number} the value to display
+     * @return {String} the value written with the locale separator
+     */
+    beCPG.util.localizeDecimal = function localizeDecimal(value) {
+        var text = value != null ? String(value) : "";
+        if (/^[-+]?\d*\.\d+(e[-+]?\d+)?$/i.test(text)) {
+            return text.replace(DECIMAL_POINT, beCPG.util.getDecimalSeparator());
+        }
+        return text;
+    };
+
+    /**
+     * Turns a decimal number typed with a comma or a point, and possibly grouped with spaces
+     * ("1 234,5"), into the point notation the repository expects ("1234.5"), whatever the locale.
+     * Any text that is not such a number is returned unchanged, so that validation still rejects it.
+     *
+     * @param value {String} the typed value
+     * @return {String} the value with a point as decimal separator
+     */
+    beCPG.util.normalizeDecimal = function normalizeDecimal(value) {
+        var text = value != null ? String(value) : "",
+            compact = text.replace(/[\s  ]/g, "");
+        if (/^[-+]?\d*[.,]?\d+(e[-+]?\d+)?$/i.test(compact) || /^[-+]?\d+[.,]$/.test(compact)) {
+            return compact.replace(DECIMAL_COMMA, DECIMAL_POINT);
+        }
+        return text;
+    };
+
     /**
      * Returns the locale that names the country of the displayed data: the content language of the
      * user when it carries a country (eg. "fr_CA"), the language of the interface otherwise, so

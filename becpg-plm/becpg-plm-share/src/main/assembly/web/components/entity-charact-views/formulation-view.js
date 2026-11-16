@@ -18,6 +18,10 @@
  ******************************************************************************/
 (function() {
 
+	var SHOW_DYNAMIC_COLUMNS_CLASS = "show-dynamic-columns", DYNAMIC_CHARACT_LIST_PREFIX = "dynamicCharactList-",
+		DYNAMIC_COLUMNS_TOGGLE_SUFFIX = "-dynamicColumns", DYNAMIC_COLUMNS_LABEL = "dashlet.dynamicCharactList.columns",
+		DYNAMIC_COLUMNS_DESCRIPTION = DYNAMIC_COLUMNS_LABEL + ".description";
+
 	/**
 	 * FormulationView constructor.
 	 * 
@@ -120,15 +124,48 @@
 		},
 
 		/**
+		 * Adds the dynamic columns switch to the toolbar of the dynamic characteristics card.
+		 *
+		 * @method createDynamicColumnsToggle
+		 */
+		createDynamicColumnsToggle : function FormulationView_createDynamicColumnsToggle() {
+			this.widgets.dynamicColumnsToggle = new YAHOO.widget.Button({
+				type : "checkbox",
+				label : this.msg(DYNAMIC_COLUMNS_LABEL),
+				title : this.msg(DYNAMIC_COLUMNS_DESCRIPTION),
+				container : this.id + DYNAMIC_COLUMNS_TOGGLE_SUFFIX,
+				checked : false
+			});
+			this.widgets.dynamicColumnsToggle.on("checkedChange", this.onToggleDynamicColumns, this, true);
+		},
+
+		/**
+		 * Shows or hides the dynamic columns of the dynamic characteristics list, as the switch of its
+		 * toolbar asks. The choice is kept as a class of the list card, read by its renderer.
+		 *
+		 * @method onToggleDynamicColumns
+		 * @param event {object} the checkedChange event of the switch
+		 */
+		onToggleDynamicColumns : function FormulationView_onToggleDynamicColumns(event) {
+			var listId = DYNAMIC_CHARACT_LIST_PREFIX + this.id, body = YAHOO.util.Dom.get(listId + "-body");
+			if (body != null) {
+				if (event.newValue) {
+					YAHOO.util.Dom.addClass(body, SHOW_DYNAMIC_COLUMNS_CLASS);
+				} else {
+					YAHOO.util.Dom.removeClass(body, SHOW_DYNAMIC_COLUMNS_CLASS);
+				}
+				YAHOO.Bubbling.fire(listId + "refreshDataGrid");
+			}
+		},
+
+		/**
 		 * Fired by YUI when parent element is available for scripting.
 		 * 
 		 * @method onReady
 		 */
 		onReady : function FormulationView_onReady() {
 			var instance = this;
-			YAHOO.util.Event.addListener("dynamicCharactList-" + this.id + "-colCheckbox", "click", function(e) {
-				YAHOO.Bubbling.fire("dynamicCharactList-" + instance.id + "refreshDataGrid");
-			});
+			this.createDynamicColumnsToggle();
 
 			this.widgets.customList = Alfresco.util.createYUIButton(this, "customLists", this.onCustomListChange, {
 				type : "menu",

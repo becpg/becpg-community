@@ -1,4 +1,5 @@
 <#include "/org/alfresco/components/form/controls/common/utils.inc.ftl" />
+<#include "/org/alfresco/components/form/controls/common/empty-option.inc.ftl" />
 
 <#if field.control.params.optionSeparator??>
    <#assign optionSeparator=field.control.params.optionSeparator>
@@ -68,7 +69,7 @@
                <#if field.disabled  && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true")>disabled="true"</#if>
                >
                	<#if field.control.params.insertBlank??>
-               		 <option value="" selected="selected" ></option>
+               		 <option value="" selected="selected" >${emptyOptionLabel(field)?html}</option>
                	</#if>
                <#list field.control.params.options?split(optionSeparator) as nameValue>
                   <#if nameValue?index_of(labelSeparator) == -1>

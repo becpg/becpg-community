@@ -6,9 +6,15 @@
    <script type="text/javascript">//<![CDATA[
    (function()
    {
-      new Alfresco.NumberRange("${controlId}", "${fieldHtmlId}").setMessages(
+      var numberRange = new Alfresco.NumberRange("${controlId}", "${fieldHtmlId}").setMessages(
          ${messages}
       );
+      // beCPG: a bound typed with the decimal comma of the user locale is searched with a point
+      numberRange._updateCurrentValue = function()
+      {
+         YAHOO.util.Dom.get(this.valueHtmlId).value = beCPG.util.normalizeDecimal(this.currentMinNumber) + "|" +
+               beCPG.util.normalizeDecimal(this.currentMaxNumber);
+      };
    })();
    //]]></script>
    

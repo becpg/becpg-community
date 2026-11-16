@@ -99,7 +99,13 @@
     /**
      * Class of the "Add" button shown in the message of an empty list the user can add rows to
      */
-    var EMPTY_ADD_BUTTON_CLASS = "datagrid-empty-add";
+    var EMPTY_ADD_BUTTON_CLASS = "datagrid-empty-add", BODY_SUFFIX = "-body", GRID_SUFFIX = "-grid";
+
+    /**
+     * Class of the selection cell of a row the user can drag to reorder, and class of the card of a
+     * list that shows such rows, so that a theme can line the header up with the drag handles
+     */
+    var SORT_HANDLE_CLASS = "datagrid-sort-handle", SORTABLE_GRID_CLASS = "datagrid-sortable";
 
     /**
      * Class of the header and cells of numeric property columns, so that a theme can align them
@@ -790,7 +796,7 @@
                         if (scope.options.sortable) {
 
                             if (userAccess.sort) {
-                                YAHOO.util.Dom.addClass(elCell.parentNode, "datagrid-sort-handle");
+                                YAHOO.util.Dom.addClass(elCell.parentNode, SORT_HANDLE_CLASS);
                             }
                         }
                         if (userAccess.select === undefined || userAccess.select === null || userAccess.select) {
@@ -972,7 +978,8 @@
                      }
 
                     Event.on(window, RESIZE_EVENT, this._fitGridToViewport, this, true);
-                    Event.on(this.id + "-grid", "click", this._onEmptyMessageClick, this, true);
+                    // On the card, not on the grid: building the YUI DataTable purges the listeners of its container
+                    Event.on(this.id + BODY_SUFFIX, "click", this._onEmptyMessageClick, this, true);
 
                     // Selected Items menu button
                     this.widgets.selectedItems = Alfresco.util.createYUIButton(this, "selectedItems-button",
@@ -1725,6 +1732,45 @@
                     var grid = Dom.get(this.id + "-grid"), firstCell = this.widgets.dataTable.getFirstTdEl();
                     var offset = firstCell != null && Dom.hasClass(firstCell, STICKY_CELL_CLASS) ? firstCell.offsetWidth : 0;
                     grid.style.setProperty(STICKY_OFFSET_PROPERTY, offset + "px");
+                },
+
+                /**
+                 * Marks the card when its rows show drag handles. A class set once per render
+                 * replaces a ":has()" selector, which restyled the whole grid on every row insertion.
+                 *
+                 * @method _markSortableGrid
+                 */
+                _markSortableGrid: function EntityDataGrid__markSortableGrid() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    toggleClass(this.id + BODY_SUFFIX, SORTABLE_GRID_CLASS, grid != null && grid.querySelector("td." + SORT_HANDLE_CLASS) != null);
+                },
+
+                /**
+                 * Remembers how far the grid is scrolled sideways before it is built again with other
+                 * columns: the table is narrower while it is drawn again, so the browser clamps the
+                 * position and the user loses the columns he was looking at.
+                 * A position already kept is not replaced, the grid may still be building.
+                 *
+                 * @method _keepGridScrollLeft
+                 */
+                _keepGridScrollLeft: function EntityDataGrid__keepGridScrollLeft() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    if (grid != null && this.keptGridScrollLeft == null) {
+                        this.keptGridScrollLeft = grid.scrollLeft;
+                    }
+                },
+
+                /**
+                 * Scrolls the rebuilt grid back to the position kept by _keepGridScrollLeft, once.
+                 *
+                 * @method _restoreGridScrollLeft
+                 */
+                _restoreGridScrollLeft: function EntityDataGrid__restoreGridScrollLeft() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    if (grid != null && this.keptGridScrollLeft != null) {
+                        grid.scrollLeft = this.keptGridScrollLeft;
+                    }
+                    this.keptGridScrollLeft = null;
                 },
 
                 /**
@@ -3248,6 +3294,8 @@
 
                         this._fitGridToViewport();
                         this._offsetStickyColumn();
+                        this._markSortableGrid();
+                        this._restoreGridScrollLeft();
                         // A list shorter than the screen has no end to scroll to
                         this._loadMoreRowsAtListEnd();
                         // The rows were drawn again, their cells may show other items
@@ -4123,6 +4171,10 @@
                         if (obj.clearCache != null && obj.clearCache == true && obj.cacheTimeStamp) {
                             this.cacheTimeStamp = obj.cacheTimeStamp;
                             this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": obj.cacheTimeStamp });
+                            // Same list, new columns (column picker): the grid keeps its sideways position
+                            if (!obj.dataList) {
+                                this._keepGridScrollLeft();
+                            }
                         }
 
                         if (obj.extraDataParams != null) {
@@ -4184,6 +4236,7 @@
 
                 onChangeSelectedColumns: function EntityDataGrid_onChangeSelectedColumns(layer, args) {
                     var obj = args[1];
+                    this._keepGridScrollLeft();
                     var itemType = this.options.itemType != null ? this.options.itemType : this.datalistMeta.itemType;
                     if (!this.services.preferences) {
                         this.services.preferences = new Alfresco.service.Preferences();

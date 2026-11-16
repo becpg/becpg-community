@@ -81,7 +81,9 @@
                     if (step.type === "form" || step.type === "survey") {
                         if (step.form) {
                             validationInProgress = true;
-                            var isValid = me.options.readOnly || step.readOnly ||
+                            // A step shown read-only (no assigned task, validated list) has nothing to
+                            // submit: validating its empty mandatory fields would block the navigation
+                            var isValid = stepReadOnly ||
                                  step.form.validate(Alfresco.forms.Form.NOTIFICATION_LEVEL_CONTAINER);
                             if (isValid && !(stepReadOnly)) {
                                 Dom.get(me.id + "-step-" + step.id + "-form-submit").click();

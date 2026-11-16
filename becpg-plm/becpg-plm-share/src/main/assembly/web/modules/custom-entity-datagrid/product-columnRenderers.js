@@ -29,6 +29,8 @@ if (beCPG.module.EntityDataGridRenderers) {
      */
     var REGULATIONS_WITHOUT_FLAG = ["CTA"];
 
+    var SHOW_DYNAMIC_COLUMNS_CLASS = "show-dynamic-columns", BODY_SUFFIX = "-body";
+
     /**
      * URL of the flag of a regulation key (eg. "EU", "CA").
      */
@@ -1760,7 +1762,8 @@ if (beCPG.module.EntityDataGridRenderers) {
 
             if (column != null && column.length > 0) {
 
-                if (!Dom.get(scope.id + "-colCheckbox").checked) {
+                // Shown only once the switch of the card toolbar asks for them (formulation-view.js)
+                if (!Dom.hasClass(scope.id + BODY_SUFFIX, SHOW_DYNAMIC_COLUMNS_CLASS)) {
                     Dom.addClass(elCell.parentNode.parentNode, "hidden");
                 }
 

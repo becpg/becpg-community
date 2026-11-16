@@ -31,7 +31,7 @@
                                                 {
                                                     id : data[i].nodeRef,
                                                     label : data[i].label,
-                                                    color : data[i].color!=null ? data[i].color.replace('#', '') : "FFBC00"
+                                                    color : this.getLegendColor(data[i])
                                                 };
 
                                                 this.taskLegends.push(taskLegend);

@@ -19,9 +19,8 @@ var g; // gantt var
 
     var VIEW_DATATABLE = "dataTable";
     var FILTER_FORM_ID = "filterform";
-    // Colour of a legend without colour, and of the Gantt bars that follow no legend
+    // Colour of the Gantt bars that follow no legend
     var DEFAULT_COLOR = "FFBC00";
-    var LEGEND_COLOR_PATTERN = /^[0-9a-fA-F]{3,8}$/;
     var LEGEND_ACTIVE_CLASS = "legend-pill-active";
     var TOOLBAR_LEFT_SELECTOR = "div.project-list-toolbar div.header-bar div.left";
     var FILTERS_IN_TOOLBAR_CLASS = "filters-in-toolbar";
@@ -321,11 +320,10 @@ var g; // gantt var
 
                         _toTaskLegend : function PL__toTaskLegend(legend)
                         {
-                            var color = legend.color != null ? legend.color.toString().replace('#', '') : DEFAULT_COLOR;
                             return {
                                 id : legend.nodeRef,
                                 label : legend.label,
-                                color : LEGEND_COLOR_PATTERN.test(color) ? color : DEFAULT_COLOR,
+                                color : this.getLegendColor(legend),
                                 nbProjects : legend.nbProjects
                             };
                         },

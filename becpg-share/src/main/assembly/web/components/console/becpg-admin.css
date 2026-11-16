@@ -197,6 +197,21 @@ a.no-license-user {
 	text-align: center;
 }
 
+.becpg-admin-console a.kpi-link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.becpg-admin-console a.kpi-link:hover,
+.becpg-admin-console a.kpi-link:focus-visible {
+	border-color: #2e9e6b;
+}
+
+.becpg-admin-console a.kpi-link:hover .kpi-label {
+	text-decoration: underline;
+}
+
 .becpg-admin-console .kpi-ring-figure {
 	display: flex;
 	align-items: center;

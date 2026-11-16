@@ -148,7 +148,8 @@
                      actionName : EXCEL_MODE_ACTION,
                      right : false,
                      evaluate : function(asset, entity) {
-                        return asset.name != null && asset.name.indexOf(VIEW_LIST_PREFIX) !== 0;
+                        // Only the data lists of an entity are edited in place: lists across entities (non conformities...) are not
+                        return entity != null && asset.name != null && asset.name.indexOf(VIEW_LIST_PREFIX) !== 0;
                      },
                      createWidget : function(containerDiv, instance) {
                         var divEl = document.createElement("div");

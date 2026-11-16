@@ -466,7 +466,268 @@ img.icon16_11 {
 
 
 .alfresco-share .alfresco-header-SearchBox input.alfresco-header-SearchBox-text {
- 	margin-right: 0px !important;	
+ 	margin-right: 0px !important;
+}
+
+/* --- Header search: field, loupe, clear cross and live results ------------- */
+/* The layout is shared by every theme; a theme only sets the --becpg-search-* colours on
+   #SHARE_HEADER. The defaults draw a light field that reads on any header bar, tinted with the
+   Magoani palette when the theme declares it. The icons are black outlines used as CSS masks, so
+   their colour is the background colour of the element */
+#SHARE_HEADER {
+	--becpg-search-accent: var(--becpg-blue, #006ab0);
+	--becpg-search-background: color-mix(in srgb, var(--becpg-lightGrey, #fff) 60%, #fff);
+	--becpg-search-background-focus: #fff;
+	--becpg-search-border: rgba(0, 0, 0, 0.18);
+	--becpg-search-border-hover: rgba(0, 0, 0, 0.34);
+	--becpg-search-border-focus: var(--becpg-search-accent);
+	--becpg-search-ring: color-mix(in srgb, var(--becpg-search-accent) 25%, transparent);
+	--becpg-search-text: #333;
+	--becpg-search-placeholder: #6b6b6b;
+	--becpg-search-icon: var(--becpg-search-accent);
+	--becpg-search-clear-hover: rgba(0, 0, 0, 0.08);
+	--becpg-search-font-size: 13px;
+	--becpg-search-small-font-size: 12px;
+	--becpg-search-radius: 5px;
+	--becpg-search-popup-background: #fff;
+	--becpg-search-popup-border: #dcdcdc;
+	--becpg-search-popup-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+	--becpg-search-popup-text: #333;
+	--becpg-search-title: #666;
+	--becpg-search-meta: #666;
+	--becpg-search-link: var(--becpg-search-accent);
+	--becpg-search-row-hover: #f2f5f7;
+	--becpg-search-thumb-border: #e3e3e3;
+	--becpg-search-thumb-background: #f7f7f7;
+	--becpg-search-more-border: #dcdcdc;
+	--becpg-search-more-hover-border: var(--becpg-search-accent);
+	--becpg-search-more-hover-background: var(--becpg-search-row-hover);
+	--becpg-search-loupe-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E");
+	--becpg-search-clear-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
+	--becpg-search-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox {
+	box-sizing: border-box;
+	width: 320px !important; /* beats the inline 250px of the Aikau widget */
+	height: 26px;
+	margin: 1px 8px 1px 0;
+	border: 1px solid var(--becpg-search-border);
+	border-radius: 13px;
+	background: var(--becpg-search-background);
+	transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox:hover {
+	border-color: var(--becpg-search-border-hover);
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox:focus-within {
+	border-color: var(--becpg-search-border-focus);
+	background: var(--becpg-search-background-focus);
+	box-shadow: 0 0 0 2px var(--becpg-search-ring);
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-inner {
+	display: flex;
+	align-items: center;
+	height: 24px;
+	border: 0;
+	background: transparent;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox input.alfresco-header-SearchBox-text {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+	height: 22px;
+	padding: 0 4px;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--becpg-search-text);
+	font-size: var(--becpg-search-font-size);
+	line-height: 22px;
+	text-overflow: ellipsis;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox input.alfresco-header-SearchBox-text::placeholder {
+	color: var(--becpg-search-placeholder);
+	opacity: 1;
+}
+
+/* The Aikau bitmap gives way to the outline loupe: an empty image painted through the mask */
+#SHARE_HEADER .alfresco-header-SearchBox img.alf-search-icon {
+	width: 16px;
+	height: 16px;
+	padding: 0 2px 0 8px;
+	content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/%3E");
+	background-color: var(--becpg-search-icon);
+	-webkit-mask: var(--becpg-search-loupe-mask) 0 0 / 16px 16px no-repeat content-box;
+	mask: var(--becpg-search-loupe-mask) 0 0 / 16px 16px no-repeat content-box;
+}
+
+/* The clear cross only shows once something is typed, as a round button */
+#SHARE_HEADER .alfresco-header-SearchBox-clear {
+	position: relative;
+	flex: 0 0 18px;
+	width: 18px;
+	height: 18px;
+	margin-right: 4px;
+	border-radius: 50%;
+	background: none;
+	cursor: pointer;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-clear::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-color: var(--becpg-search-icon);
+	-webkit-mask: var(--becpg-search-clear-mask) no-repeat center / 10px 10px;
+	mask: var(--becpg-search-clear-mask) no-repeat center / 10px 10px;
+	pointer-events: none;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-clear:hover {
+	background-color: var(--becpg-search-clear-hover);
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-text:placeholder-shown ~ .alfresco-header-SearchBox-clear {
+	visibility: hidden;
+}
+
+#SHARE_HEADER .alf-livesearch {
+	margin-top: 6px;
+	padding: 6px 0;
+	border: 1px solid var(--becpg-search-popup-border);
+	border-radius: var(--becpg-search-radius);
+	background: var(--becpg-search-popup-background);
+	box-shadow: var(--becpg-search-popup-shadow);
+	color: var(--becpg-search-popup-text);
+}
+
+#SHARE_HEADER .alf-livesearch-title {
+	margin: 0;
+	padding: 6px 14px 4px;
+	border: 0;
+	background: transparent;
+	color: var(--becpg-search-title);
+	font-size: var(--becpg-search-small-font-size);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+#SHARE_HEADER .alf-livesearch-list > div {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	align-items: center;
+	column-gap: 12px;
+	padding: 8px 14px;
+	border: 0;
+}
+
+#SHARE_HEADER .alf-livesearch-list > div:hover {
+	background: var(--becpg-search-row-hover);
+}
+
+#SHARE_HEADER .alf-livesearch-thumbnail {
+	float: none;
+	width: 40px;
+	height: 40px;
+}
+
+#SHARE_HEADER .alf-livesearch-thumbnail img {
+	box-sizing: border-box;
+	width: 40px;
+	height: 40px;
+	border: 1px solid var(--becpg-search-thumb-border);
+	border-radius: var(--becpg-search-radius);
+	background: var(--becpg-search-thumb-background);
+	object-fit: cover;
+}
+
+/* Name on the first line, size and date on the second: the <br> and the empty size span made entity rows taller than document rows */
+#SHARE_HEADER .alf-livesearch-item {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 8px;
+	row-gap: 2px;
+	min-width: 0;
+	margin: 0;
+	line-height: 16px;
+}
+
+#SHARE_HEADER .alf-livesearch-item,
+#SHARE_HEADER .alf-livesearch-item span,
+#SHARE_HEADER .alf-livesearch-item a {
+	color: var(--becpg-search-meta);
+	font-size: var(--becpg-search-small-font-size);
+}
+
+#SHARE_HEADER .alf-livesearch-item br,
+#SHARE_HEADER .alf-livesearch-item > span:empty {
+	display: none;
+}
+
+#SHARE_HEADER .alf-livesearch-item a.alf-livesearch-item__name {
+	flex: 0 0 100%;
+	overflow: hidden;
+	color: var(--becpg-search-link);
+	font-size: var(--becpg-search-font-size);
+	font-weight: normal;
+	line-height: 18px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#SHARE_HEADER .alf-livesearch-more {
+	margin: 2px 0 4px;
+	padding: 4px 14px;
+	color: var(--becpg-search-link);
+	text-align: left;
+}
+
+#SHARE_HEADER .alf-livesearch-more a {
+	display: inline-block;
+	padding: 3px 10px;
+	border: 1px solid var(--becpg-search-more-border);
+	border-radius: var(--becpg-search-radius);
+	color: var(--becpg-search-link);
+	font-size: var(--becpg-search-small-font-size);
+	font-weight: 600;
+}
+
+#SHARE_HEADER .alf-livesearch-more a:hover {
+	border-color: var(--becpg-search-more-hover-border);
+	background-color: var(--becpg-search-more-hover-background);
+	text-decoration: none;
+}
+
+/* The Aikau bitmap arrow becomes a chevron, right after the label */
+#SHARE_HEADER .alf-livesearch-more span {
+	display: inline-block;
+	position: relative;
+	right: auto; /* the Aikau arrow was pinned 1px from the right edge */
+	height: auto;
+	padding-right: 16px;
+	background: none;
+	text-align: left;
+}
+
+#SHARE_HEADER .alf-livesearch-more span::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 0;
+	width: 12px;
+	height: 12px;
+	margin-top: -6px;
+	background-color: var(--becpg-search-link);
+	-webkit-mask: var(--becpg-search-chevron-mask) no-repeat center / 12px 12px;
+	mask: var(--becpg-search-chevron-mask) no-repeat center / 12px 12px;
 }
 
 

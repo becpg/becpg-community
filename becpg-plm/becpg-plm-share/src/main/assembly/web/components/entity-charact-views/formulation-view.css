@@ -144,29 +144,6 @@ div.constraintsList .scrollableList {
 }
 
 
-.dynamicCharactList-prop-panel {
-	padding: 0;
-	border-radius: 0 0 5px 0;
-	background-color: rgb(238, 238, 238);
-	border: 1px solid #CCCCCC;
-	width: 100%;
-}
-
-
-.yui-skin-becpg  .dynamicCharactList-prop-panel {
-	border-radius: 0;
-	background-color: white;
-	border: none;
-}
-
-
-
-
-.dynamicCharactList-prop-panel span {
-	padding: 5px;
-	display: block;
-}
-
 .datagrid-bar .customListMenu span.first-child {
 	background-color: transparent;
 }
@@ -330,3 +307,12 @@ th.yui-dt-col-assoc_bcpg_packagingListProduct {
    padding-left: 20px;
 }
 
+/* The dynamic columns switch of the dynamic characteristics card: an icon before its label, pressed while on */
+.formulation-view .datagrid-bar .dynamic-columns-toggle .yui-button > .first-child {
+    padding-left: 22px;
+    background: url(../entity-data-lists/images/columns-conf-16.png) no-repeat 4px center;
+}
+
+.formulation-view .datagrid-bar .dynamic-columns-toggle .yui-checkbox-button-checked > .first-child {
+    background-color: #e4e4e4;
+}

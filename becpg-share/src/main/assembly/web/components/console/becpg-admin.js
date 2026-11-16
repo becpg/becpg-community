@@ -72,6 +72,23 @@
 
 					this.widgets.showBatchesButton = Alfresco.util.createYUIButton(this, "show-batches-button",
 						this.onShowBatchesClick);
+
+					this.bindKpiLink("connected-users-kpi", this.onShowUsersClick);
+					this.bindKpiLink("batch-counts-kpi", this.onShowBatchesClick);
+				},
+
+				/**
+				 * Opens a detail panel when its indicator is clicked.
+				 *
+				 * @method bindKpiLink
+				 * @param {string} kpiId id suffix of the indicator link
+				 * @param {function} handler panel opener
+				 */
+				bindKpiLink: function AdminConsole_bindKpiLink(kpiId, handler) {
+					YAHOO.util.Event.addListener(this.id + "-" + kpiId, "click", function(e) {
+						YAHOO.util.Event.preventDefault(e);
+						handler.call(this, e);
+					}, this, true);
 				},
 
 
@@ -209,7 +226,7 @@
 							fn: function(response) {
 								if (response.json) {
 									var containerDiv = document.createElement("div");
-									var panelTitle = this.msg("label.connectedUsers").replace(/:$/, "");
+									var panelTitle = this.msg("kpi.connectedUsers");
 
 									var ret = '<div id="' + this.id + '-show-users-panel" class="connected-users-panel">' +
 									          '<div class="bd">' +
@@ -301,7 +318,7 @@
 
 				createBatchPanelHTML: function() {
 				    var containerDiv = document.createElement("div");
-				    var panelTitle = this.msg("label.batchCounts").replace(/:$/, "");
+				    var panelTitle = this.msg("kpi.batchCounts");
 				    var ret = '<div id="' + this.id + '-show-batches-panel" class="batch-management-panel">' +
 				              '<div class="bd">' +
 				              '<div class="batch-panel-title">' + Alfresco.util.encodeHTML(panelTitle) + '</div>' +

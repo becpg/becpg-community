@@ -12,6 +12,11 @@
    var OVERDUE_LEVEL_AHEAD = "ahead", OVERDUE_LEVEL_OK = "ok", OVERDUE_LEVEL_WARN = "warn", OVERDUE_LEVEL_ALERT = "alert";
    // From this number of days late, the delay pill switches from the hourglass to the alert icon
    var OVERDUE_ALERT_DAYS = 30;
+   var LEGEND_COLOR_PATTERN = /^[0-9a-fA-F]{3,8}$/;
+   // Colours given to the task legends that have none, picked from the legend sort order (or its id when it has none)
+   // so neighbouring legends differ and a legend keeps its colour from one view to the other;
+   // red and grey are left out, the Gantt bars use them for late and finished tasks
+   var LEGEND_FALLBACK_COLORS = [ "00A884", "3B82F6", "F59E0B", "8B5CF6", "EC4899", "0EA5E9", "F97316", "84CC16", "6366F1", "14B8A6" ];
    var PRIORITY_KEYS = {
       "1" : "high",
       "2" : "medium",
@@ -713,6 +718,32 @@
           
           return ret;
        },
+
+      /**
+       * Returns the colour of a task legend: its colour property when it is a valid hexadecimal colour,
+       * otherwise a colour of the fallback palette chosen by the legend sort order, the same one for a given
+       * legend in every view.
+       *
+       * @method getLegendColor
+       * @param legend {Object} legend returned by the project info webscript
+       * @return {String} hexadecimal colour without the leading #
+       */
+      getLegendColor : function PL_getLegendColor(legend) {
+         var color = legend.color != null ? legend.color.toString().replace('#', '') : "";
+         if (LEGEND_COLOR_PATTERN.test(color)) {
+            return color;
+         }
+         var rank = typeof legend.sort === "number" ? Math.abs(Math.round(legend.sort)) : this._hashLegendId(String(legend.nodeRef));
+         return LEGEND_FALLBACK_COLORS[rank % LEGEND_FALLBACK_COLORS.length];
+      },
+
+      _hashLegendId : function PL__hashLegendId(id) {
+         var hash = 0;
+         for (var i = 0; i < id.length; i++) {
+            hash = (hash * 31 + id.charCodeAt(i)) % 2147483647;
+         }
+         return hash;
+      },
 
       getTaskColor : function PL_getTaskColor(task) {
       	if(task["itemData"]["assoc_pjt_tlTaskLegend"][0] != null){
