@@ -59,6 +59,31 @@
 	margin-bottom: 0;
 }
 
+/* The theme pads form labels (16px top, 8px bottom): centre the answer on its radio instead */
+.form-container .decision-tree-control p.form-field input[type="radio"] + label {
+	padding: 0;
+	margin-left: .4em;
+}
+
+/* The theme underlines a focused or invalid input with a 3px border and a 6px margin:
+   on a radio it grows the row on click and moves every answer below, so keep the box fixed
+   and show the state with an outline, which takes no room */
+.form-container .decision-tree-control p.form-field input[type="radio"]:focus,
+.form-container .decision-tree-control p.form-field input[type="radio"].invalid {
+	border: 0 none !important;
+	margin-bottom: 0 !important;
+}
+
+.form-container .decision-tree-control p.form-field input[type="radio"]:focus {
+	outline: 2px solid rgb(0, 157, 204);
+	outline-offset: 1px;
+}
+
+.form-container .decision-tree-control p.form-field input[type="radio"].invalid {
+	outline: 1px solid rgb(244, 67, 54);
+	outline-offset: 1px;
+}
+
 
 .yui-dialog .form-container .decision-tree-control input[type="radio"] ,
 .form-container .decision-tree-control input[type="radio"],
