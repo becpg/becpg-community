@@ -9462,10 +9462,10 @@
 
     <config evaluator="node-type" condition="bcpg:regulatoryScoreList">
         <forms>
-            <!-- Data List pop-up edit form -->
+            <!-- Data List pop-up edit form: the badge and breakdown already show in the grid, the
+                 dialog only edits the score. -->
             <form>
                 <field-visibility>
-                    <show id="bcpg:rslDetails" />
                     <show id="bcpg:rslScoreDef" />
                     <show id="bcpg:rslValue" />
                     <show id="bcpg:rslClass" />
@@ -9489,9 +9489,6 @@
                     <set appearance="bordered-panel" id="advanced" label-id="becpg.forms.set.advanced.label"
                         template="/org/alfresco/components/form/2-column-set.ftl" />
 
-                    <field id="bcpg:rslDetails" read-only="true">
-                        <control template="/org/alfresco/components/form/controls/score-badge.ftl" />
-                    </field>
                     <field id="bcpg:rslScoreDef" set="mainInfo" read-only="true">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
                     </field>
