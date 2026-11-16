@@ -65,9 +65,21 @@
     */
    var SCROLL_END_MARGIN = 200, SCROLL_EVENT = "scroll", SCROLLABLE_BODY_CLASS = "scrollableList";
 
-   var ACTION_ATTRIBUTE = "data-action", ACTION_FAVOURITE = "favourite", ACTION_FAMILY = "family", ACTION_VIEW = "view", ACTION_REMOVE_CRITERION = "remove-criterion", ACTION_CANCEL_CRITERION = "cancel-criterion";
+   var ACTION_ATTRIBUTE = "data-action", ACTION_FAVOURITE = "favourite", ACTION_FAMILY = "family", ACTION_VIEW = "view", ACTION_REMOVE_CRITERION = "remove-criterion", ACTION_CANCEL_CRITERION = "cancel-criterion", ACTION_CLEAR_CRITERIA = "clear-criteria";
 
-   var CLASS_HIDDEN = "hidden", CLASS_SELECTED = "selected", CLASS_ENABLED = "enabled", CLASS_LIST_VIEW = "pvc-list-view", CLASS_MISSING_VISUAL = "pvc-visual-missing";
+   var CLASS_HIDDEN = "hidden", CLASS_SELECTED = "selected", CLASS_ENABLED = "enabled", CLASS_LIST_VIEW = "pvc-list-view", CLASS_MISSING_VISUAL = "pvc-visual-missing", CLASS_ICON_VISUAL = "pvc-visual-icon";
+
+   /**
+    * A product without a picture gets the type icon of the repository icon set as thumbnail
+    * (generic-<type>-<size>.png, see EntityServiceImpl): a square of one of these sizes. It is framed
+    * as an icon instead of being stretched like a photo; a real picture is never matched on size alone.
+    */
+   var ICON_VISUAL_SIZES = [16, 24, 32, 48, 64, 128];
+
+   /**
+    * Count messages have a ".single" variant for one item
+    */
+   var SINGLE_MESSAGE_SUFFIX = ".single";
 
    /**
     * ProductVisualCatalog constructor.
@@ -228,7 +240,7 @@
       },
 
       setMenuLabel : function ProductVisualCatalog_setMenuLabel(menuButton, label) {
-         menuButton.set("label", $html(label) + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+         menuButton.set("label", beCPG.util.withMenuArrow($html(label)));
       },
 
       onTypeChange : function ProductVisualCatalog_onTypeChange(p_sType, p_aArgs) {
@@ -320,6 +332,30 @@
                   .msg("criterion.remove")) + '"></a></span>';
          }
          Dom.get(this.id + "-criteria").innerHTML = html;
+         this.renderCriterionMenuState();
+      },
+
+      /**
+       * Shows on the filter button how many criteria apply, and checks their entries in its menu.
+       *
+       * @method renderCriterionMenuState
+       */
+      renderCriterionMenuState : function ProductVisualCatalog_renderCriterionMenuState() {
+         var count = this.activeCriteria.length, menuItems = this.widgets.addCriterion.getMenu().getItems();
+
+         this.setMenuLabel(this.widgets.addCriterion, count > 0 ? this.msg("criterion.add.count", count) : this.msg("criterion.add"));
+         for (var i = 0; i < menuItems.length; i++) {
+            menuItems[i].cfg.setProperty("checked", this.isCriterionActive(menuItems[i].value));
+         }
+      },
+
+      isCriterionActive : function ProductVisualCatalog_isCriterionActive(criterionId) {
+         for (var i = 0; i < this.activeCriteria.length; i++) {
+            if (this.activeCriteria[i].id === criterionId) {
+               return true;
+            }
+         }
+         return false;
       },
 
       getCriterionText : function ProductVisualCatalog_getCriterionText(activeCriterion) {
@@ -447,6 +483,10 @@
             this.reload();
          } else if (action === ACTION_CANCEL_CRITERION) {
             this.hideCriterionPicker();
+         } else if (action === ACTION_CLEAR_CRITERIA) {
+            this.activeCriteria = [];
+            this.saveCriteria();
+            this.reload();
          }
       },
 
@@ -780,7 +820,7 @@
             }
          }
          if (html.length === 0) {
-            this.showMessage(this.msg("empty.product.title"), this.msg("empty.product.description"));
+            this.showEmptyMessage();
          } else {
             this.replaceCards(html);
             this.watchVisuals();
@@ -788,7 +828,25 @@
       },
 
       showMessage : function ProductVisualCatalog_showMessage(title, description) {
-         this.replaceCards('<div class="pvc-empty"><h3>' + $html(title) + '</h3><span>' + $html(description) + '</span></div>');
+         this.replaceCards(this.renderMessage(title, description, ""));
+      },
+
+      /**
+       * No product to show: when saved criteria apply, they are the likely cause, so the message offers to remove them.
+       *
+       * @method showEmptyMessage
+       */
+      showEmptyMessage : function ProductVisualCatalog_showEmptyMessage() {
+         var action = "";
+
+         if (this.activeCriteria.length > 0) {
+            action = '<button type="button" class="pvc-empty-action" ' + ACTION_ATTRIBUTE + '="' + ACTION_CLEAR_CRITERIA + '">' + $html(this.msg("criteria.clear")) + '</button>';
+         }
+         this.replaceCards(this.renderMessage(this.msg("empty.product.title"), this.msg("empty.product.description"), action));
+      },
+
+      renderMessage : function ProductVisualCatalog_renderMessage(title, description, actionHtml) {
+         return '<div class="pvc-empty"><h3>' + $html(title) + '</h3><span>' + $html(description) + '</span>' + actionHtml + '</div>';
       },
 
       /**
@@ -867,6 +925,21 @@
 
          for (var i = 0; i < images.length; i++) {
             Event.addListener(images[i], "error", this.onVisualError, images[i], this);
+            if (images[i].complete && images[i].naturalWidth > 0) {
+               this.markIconVisual(images[i]);
+            } else {
+               Event.addListener(images[i], "load", this.onVisualLoad, images[i], this);
+            }
+         }
+      },
+
+      onVisualLoad : function ProductVisualCatalog_onVisualLoad(e, image) {
+         this.markIconVisual(image);
+      },
+
+      markIconVisual : function ProductVisualCatalog_markIconVisual(image) {
+         if (image.naturalWidth === image.naturalHeight && beCPG.util.contains(ICON_VISUAL_SIZES, image.naturalWidth)) {
+            Dom.addClass(image.parentNode, CLASS_ICON_VISUAL);
          }
       },
 
@@ -970,16 +1043,31 @@
        */
 
       renderSummary : function ProductVisualCatalog_renderSummary() {
-         var criteriaText = this.getCriteriaText(), countText = this.msg("summary.count", this.totalRecords);
+         var criteriaText = this.getCriteriaText(), countText = this.countMsg("summary.count", this.totalRecords, this.totalRecords);
 
          Dom.get(this.id + "-summary").innerHTML = $html(criteriaText.length > 0 ? this.msg("summary.filtered", criteriaText, countText) : countText);
+      },
+
+      /**
+       * Message whose noun agrees with a count: the ".single" variant is used for one item
+       *
+       * @method countMsg
+       * @param {string} key the message key of the plural form
+       * @param {number} count the number the noun agrees with
+       * @return {string} the message, formatted with the remaining arguments
+       */
+      countMsg : function ProductVisualCatalog_countMsg(key, count) {
+         var args = Array.prototype.slice.call(arguments, 2);
+
+         args.unshift(count === 1 ? key + SINGLE_MESSAGE_SUFFIX : key);
+         return this.msg.apply(this, args);
       },
 
       renderFooter : function ProductVisualCatalog_renderFooter() {
          var range = "";
 
          if (this.items.length > 0) {
-            range = this.msg("footer.range", 1, this.items.length, this.totalRecords);
+            range = this.countMsg("footer.range", this.totalRecords, 1, this.items.length, this.totalRecords);
          }
          Dom.get(this.id + "-range").innerHTML = $html(range);
       }

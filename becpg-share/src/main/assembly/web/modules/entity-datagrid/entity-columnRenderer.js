@@ -79,6 +79,12 @@
 	 */
 	var CELL_TEXT_STYLES = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "textAlign"];
 
+	/**
+	 * Text alignments of a cell whose editor does not start at its text (the text does not start
+	 * on the left), and the largest share of the cell width the indentation of a tree cell may take
+	 */
+	var NOT_LEFT_TEXT_ALIGNS = ["right", "center", "end"], MAX_TEXT_INDENT_RATIO = 0.5;
+
 	var ITEM_DATA_FIELD = "itemData", PERMISSIONS_FIELD = "permissions", DATE_DISPLAY_MSG = "date-format.defaultDateOnly",
 		BOOLEAN_TRUE = "true", BOOLEAN_FALSE = "false", BOOLEAN_TRUE_MSG = "data.boolean.true", BOOLEAN_FALSE_MSG = "data.boolean.false",
 		BOOLEAN_EMPTY_MSG = "data.boolean.empty", NO_VALUE = "";
@@ -447,9 +453,42 @@
 				Dom.setStyle(input, CELL_TEXT_STYLES[i], Dom.getStyle(liner, CELL_TEXT_STYLES[i]));
 			}
 			input.style.height = input.style.minHeight = box.height + "px";
-			input.style.paddingLeft = (linerBox.left - box.left + padding("Left")) + "px";
+			input.style.paddingLeft = CellEditorSupport.getTextIndent(liner, box, linerBox.left - box.left + padding("Left")) + "px";
 			input.style.paddingRight = (box.right - linerBox.right + padding("Right")) + "px";
 			input.style.paddingTop = input.style.paddingBottom = (linerBox.top - box.top + padding("Top")) + "px";
+		},
+
+		/**
+		 * Left offset of the editor text: where the text of the cell starts, so that a tree cell
+		 * keeps the indentation of its level and the room of its type icon, at most half the cell.
+		 *
+		 * @param liner {HTMLElement} the liner of the cell
+		 * @param box {DOMRect} the box of the cell
+		 * @param linerOffset {Number} the left offset of the liner content, used when the text does not start on the left
+		 * @return {Number} the left padding of the editor, in pixels
+		 */
+		getTextIndent: function CellEditorSupport_getTextIndent(liner, box, linerOffset) {
+			var textLeft = beCPG.util.contains(NOT_LEFT_TEXT_ALIGNS, Dom.getStyle(liner, "textAlign")) ? null : CellEditorSupport.getTextLeft(liner);
+			if (textLeft === null) {
+				return linerOffset;
+			}
+			return Math.max(linerOffset, Math.min(textLeft - box.left, box.width * MAX_TEXT_INDENT_RATIO));
+		},
+
+		/**
+		 * @param el {HTMLElement} an element
+		 * @return {Number} the left of the first visible text of the element in the viewport, null when it has no text
+		 */
+		getTextLeft: function CellEditorSupport_getTextLeft(el) {
+			var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false), range, node;
+			while ((node = walker.nextNode()) !== null) {
+				if (YAHOO.lang.trim(node.nodeValue) !== "") {
+					range = document.createRange();
+					range.selectNodeContents(node);
+					return range.getBoundingClientRect().left;
+				}
+			}
+			return null;
 		}
 	};
 

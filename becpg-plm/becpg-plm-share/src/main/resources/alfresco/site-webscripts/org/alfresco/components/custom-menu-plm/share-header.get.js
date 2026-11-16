@@ -126,6 +126,12 @@ if(isExternalUser(user)){
     	
     }
     
+    // Aikau labels the group of the site links 'Useful' (Utile(s) in French): they are shortcuts
+    var sitesMenu = widgetUtils.findObject(model.jsonModel, "id", "HEADER_SITES_MENU");
+    if (sitesMenu && sitesMenu.config) {
+        sitesMenu.config.usefulGroupLabel = "header.becpg.sites.useful.label";
+    }
+
     var siteService = widgetUtils.findObject(model.jsonModel, "id", "SITE_SERVICE");
     if (siteService && siteService.config)
     {

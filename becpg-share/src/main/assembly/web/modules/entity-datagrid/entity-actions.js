@@ -271,9 +271,7 @@
                                                 YAHOO.Bubbling.fire("dirtyDataTable");
 
 
-                                                Alfresco.util.PopupManager.displayMessage({
-                                                    text: me.msg("message.new-row.success")
-                                                });
+                                                beCPG.util.displaySuccessMessage(me.msg("message.new-row.success"));
 
                                                 // recall edit for next item
 
@@ -294,9 +292,7 @@
 
                                     YAHOO.Bubbling.fire("refreshFloatingHeader");
 
-                                    Alfresco.util.PopupManager.displayMessage({
-                                        text: me.msg("message.new-row.success")
-                                    });
+                                    beCPG.util.displaySuccessMessage(me.msg("message.new-row.success"));
 
                                     // recall edit for next item
 

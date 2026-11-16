@@ -614,7 +614,11 @@
             //Show total number of search result
             parent.widgets.pagingDataTable.widgets.dataSource.doBeforeParseData = function PeopleFinder_doBeforeParseData(oRequest, oFullResponse)
             {
-               me._setResultsMessage("message.results", $html(parent.searchTerm), oFullResponse.paging.totalItems);
+               // No result count before the first search: there is no search term to report on yet
+               if (parent.searchTerm)
+               {
+                  me._setResultsMessage("message.results", $html(parent.searchTerm), oFullResponse.paging.totalItems);
+               }
                
                return oFullResponse;
             };

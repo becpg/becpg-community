@@ -60,7 +60,7 @@
 			<div id="toolbar-contribs-${el}" style="display:none;">
 				<@dataGridToolbar  toolbarId=el filter=filter />
 			</div>
-			<@entityDataGrid showToolBar=false  showDataListTitle=false/>
+			<@entityDataGrid showToolBar=false showDataListTitle=true/>
 			<div id="${el}-gantt" class="projects hidden" > </div>
 			
 		</div>

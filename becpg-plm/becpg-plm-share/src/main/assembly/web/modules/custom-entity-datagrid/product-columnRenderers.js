@@ -1434,9 +1434,10 @@ if (beCPG.module.EntityDataGridRenderers) {
                 }
                 var sigFig = 5;
 
-                var unit, qty;
+                var unit, qty, isTotal = oRecord.getData("itemType") == "total";
                 if (data.value == 0) {
-                    return "0";
+                    // The total row keeps its unit, like the other totals of the row
+                    return isTotal ? '<span class="total">0' + UNIT_SEPARATOR + (forceUnit == "ppm" ? "ppm" : "%") + "</span>" : "0";
                 } else if ((Math.abs(data.value) < 0.01 && forceUnit != "perc") || forceUnit == "ppm") {
                     qty = data.value * 10000;
                     unit = UNIT_SEPARATOR + "ppm";
@@ -1445,7 +1446,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                     unit = UNIT_SEPARATOR + "%";
                 }
 
-                if (oRecord.getData("itemType") == "total") {
+                if (isTotal) {
                     return '<span class="total">' + beCPG.util.sigFigs(qty, 7).toLocaleString(beCPG.util.getJSLocale(), { maximumFractionDigits: 20 }) + unit + "</span>";
                 }
 

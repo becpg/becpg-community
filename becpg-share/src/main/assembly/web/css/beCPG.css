@@ -39,6 +39,20 @@
 		url("../../components/images/filetypes/generic-semiFinishedProduct-64.png");
 	--icon-project-64:
 		url("../../components/images/filetypes/generic-project-64.png");
+
+	/* State beads drawn over the type icons, overridable per theme */
+	--icon-state-tovalidate-10:
+		url("../../components/images/states/tovalidate-10.png");
+	--icon-state-valid-10:
+		url("../../components/images/states/valid-10.png");
+	--icon-state-simulation-10:
+		url("../../components/images/states/simulation-10.png");
+	--icon-state-archived-10:
+		url("../../components/images/states/archived-10.png");
+	--icon-state-refused-10:
+		url("../../components/images/states/refused-10.png");
+	--icon-state-stopped-10:
+		url("../../components/images/states/stopped-10.png");
 }
 
 /* Themeable large icons for the dynamic welcome dashlet (overridable per theme) */
@@ -754,189 +768,189 @@ span.client-Stopped
 
 
 span.finishedProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-rawMaterial-16) !important
 }
 span.resourceProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-resourceProduct-16) !important
 }
 span.semiFinishedProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-logisticUnit-16) !important
 }
 span.supplier-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-tovalidate-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-tovalidate-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-valid-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Valid  {
-    background-image: url("../../components/images/states/valid-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-valid-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-simulation-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Simulation  {
-    background-image: url("../../components/images/states/simulation-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-simulation-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-archived-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Archived  {
-    background-image: url("../../components/images/states/archived-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-archived-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Refused  {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Refused   {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Stopped  {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Stopped   {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 /** Characts **/
@@ -1597,4 +1611,15 @@ div.yui-dialog {
 /* Page links of the title bar ("Recherche par cas d'emploi"...) keep their whole label: Aikau caps menu items at 150px */
 .alfresco-share #HEADER_TITLE_BAR .navigation-menu .dijitReset.dijitInline.dijitMenuItemLabel.dijitMenuItem {
 	max-width: none;
+}
+
+/* PDF previewer: pdf.js 5 renders its text layer as spans, while Alfresco PdfJs.css only hides
+   ".textLayer > div"; keep the text invisible above the canvas so that only the selection shows */
+.previewer.PdfJs .textLayer span,
+.previewer.PdfJs .textLayer br {
+  color: transparent;
+}
+
+.previewer.PdfJs .textLayer ::selection {
+  background: rgba(0, 0, 255, 0.3);
 }

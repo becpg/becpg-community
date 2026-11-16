@@ -252,6 +252,21 @@
    object-fit: cover;
 }
 
+/* The type icon thumbnail is a JPEG rendition of a rounded tile: its white corners blend into the visual
+   background and the tile is framed, not stretched to the card edges */
+.product-visual-catalog .pvc-visual-icon img
+{
+   box-sizing: border-box;
+   padding: 12%;
+   object-fit: contain;
+   mix-blend-mode: multiply;
+}
+
+.product-visual-catalog .pvc-list-view .pvc-visual-icon img
+{
+   padding: 0;
+}
+
 .product-visual-catalog .pvc-missing-label,
 .product-visual-catalog .pvc-visual-missing img
 {

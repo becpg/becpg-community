@@ -27,6 +27,8 @@
       <#assign el=args.htmlid?html>
       <div id="${el}-body" class="form-manager start-workflow">
          <div>
+            <h2 class="start-workflow-title">${msg("header")}</h2>
+            <p class="start-workflow-hint">${msg("label.workflowHint")}</p>
             <label for="${el}-workflowDefinitions" class="workflow-definition">${msg("label.workflow")}:</label>
             <#-- Workflow type menu button  -->
             <span class="selected-form-button">

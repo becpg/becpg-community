@@ -86,6 +86,30 @@
    Alfresco.WebPreview.prototype.Plugins.PdfJs.prototype =
    {
       /**
+       * Id of the page footer the previewer must end above
+       *
+       * @property FOOTER_ID
+       * @type string
+       */
+      FOOTER_ID: "alf-ft",
+
+      /**
+       * Space kept between the previewer and the page footer, in pixels
+       *
+       * @property PREVIEW_BOTTOM_MARGIN
+       * @type int
+       */
+      PREVIEW_BOTTOM_MARGIN: 16,
+
+      /**
+       * Smallest previewer height, in pixels, used when the previewer starts low in the page
+       *
+       * @property MIN_PREVIEW_HEIGHT
+       * @type int
+       */
+      MIN_PREVIEW_HEIGHT: 400,
+
+      /**
        * Configuration attributes
        * 
        * @property attributes
@@ -775,13 +799,7 @@
             }
             else
             {
-               var sourceYuiEl = new YAHOO.util.Element(this.wp.getPreviewerElement()),
-                   docHeight = Dom.getDocumentHeight(),
-                   clientHeight = Dom.getClientHeight();
-			      // Take the smaller of the two
-			      var previewHeight = ((docHeight < clientHeight) ? docHeight : clientHeight) - 220;
-			      // Leave space for header etc.
-               Dom.setStyle(this.wp.getPreviewerElement(), "height", previewHeight + "px");
+               Dom.setStyle(this.wp.getPreviewerElement(), "height", this._getAvailablePreviewHeight() + "px");
             }
          }
          else if (this.fullscreen)
@@ -792,6 +810,22 @@
          {
             Dom.setStyle(this.wp.getPreviewerElement(), "height", (window.innerHeight || Dom.getViewportHeight()).toString() + "px");
          }
+      },
+
+      /**
+       * Height left to the previewer between its top edge and the page footer, so that the viewer
+       * ends above the footer whatever the height of the header above it
+       *
+       * @method _getAvailablePreviewHeight
+       * @private
+       * @return {int} The height in pixels, never less than MIN_PREVIEW_HEIGHT
+       */
+      _getAvailablePreviewHeight: function PdfJs_getAvailablePreviewHeight()
+      {
+         var footer = Dom.get(this.FOOTER_ID),
+            footerHeight = footer ? footer.offsetHeight : 0,
+            available = Dom.getClientHeight() - Dom.getY(this.wp.getPreviewerElement()) - footerHeight - this.PREVIEW_BOTTOM_MARGIN;
+         return Math.max(available, this.MIN_PREVIEW_HEIGHT);
       },
 
       /**
@@ -821,13 +855,7 @@
                }
                else
                {
-                  var sourceYuiEl = new YAHOO.util.Element(this.wp.getPreviewerElement()),
-                      docHeight = Dom.getDocumentHeight(),
-                      clientHeight = Dom.getClientHeight();
-   			      // Take the smaller of the two
-   			      var previewHeight = ((docHeight < clientHeight) ? docHeight : clientHeight) - 220;
-   			      // Leave space for header etc.
-                  newHeight = previewHeight - 10 - controlHeight -1; // Allow for bottom border of 1px
+                  newHeight = this._getAvailablePreviewHeight() - 10 - controlHeight -1; // Allow for bottom border of 1px
                }
             }
             else

@@ -97,6 +97,18 @@
         BLANK_ROW_PENDING_CLASS = "datagrid-blank-row-pending";
 
     /**
+     * Class of the "Add" button shown in the message of an empty list the user can add rows to
+     */
+    var EMPTY_ADD_BUTTON_CLASS = "datagrid-empty-add";
+
+    /**
+     * Class of the header and cells of numeric property columns, so that a theme can align them
+     * consistently, and the numeric data types it applies to (with or without the "d:" prefix)
+     */
+    var NUMBER_COLUMN_CLASS = "bcpg-col-number", NUMBER_DATA_TYPES = ["int", "long", "float", "double"],
+        DATA_TYPE_PREFIX = "d:";
+
+    /**
      * Distance to the bottom of the grid, in pixels, under which more blank rows are added,
      * and the gap left between the grid and the bottom of the window in Excel mode
      */
@@ -145,7 +157,7 @@
      * width taken back from the storage, and starting width of the characteristic column
      */
     var COLUMN_WIDTHS_STORAGE_PREFIX = "fr.becpg.entityDataGrid.columnWidths.", COLUMN_RESIZE_EVENT = "columnResizeEvent",
-        MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 280, ASSOCIATION_KEY_PREFIX = "assoc_";
+        MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 220, ASSOCIATION_KEY_PREFIX = "assoc_";
 
     /**
      * Each scroll to the end of the list loads that many times the rows already shown: the list is
@@ -503,6 +515,16 @@
                      * Load data when ready
                      */
                     forceLoad: false,
+
+                    /**
+                     * Excel mode: keeps blank rows under the rows of the list. Off for the side
+                     * grids of a view (formulation, labeling), the main grid holds them.
+                     *
+                     * @property showBlankRows
+                     * @type boolean
+                     * @default true
+                     */
+                    showBlankRows: true,
 
                     /**
                      * Use post method
@@ -950,6 +972,7 @@
                      }
 
                     Event.on(window, RESIZE_EVENT, this._fitGridToViewport, this, true);
+                    Event.on(this.id + "-grid", "click", this._onEmptyMessageClick, this, true);
 
                     // Selected Items menu button
                     this.widgets.selectedItems = Alfresco.util.createYUIButton(this, "selectedItems-button",
@@ -1389,6 +1412,38 @@
                 },
 
                 /**
+                 * Excel mode: opens the editor of a cell the user clicks, or enters with Enter or
+                 * F2, with the caret at the end of its text so that it can be completed. Typing
+                 * over a cell or moving to it with the arrows still selects the whole text.
+                 *
+                 * @method _openCellEditorAtEnd
+                 * @private
+                 * @param elCell {HTMLElement} the cell, or an element inside it
+                 */
+                _openCellEditorAtEnd: function EntityDataGrid__openCellEditorAtEnd(elCell) {
+                    if (this.activateCell(elCell)) {
+                        // Deferred: the editor takes the focus and selects its text in a timeout
+                        YAHOO.lang.later(0, this, this._moveCaretToEnd, this.widgets.dataTable.getCellEditor());
+                    }
+                },
+
+                /**
+                 * Puts the caret after the text of an open cell editor typed into: text, number or
+                 * association (autocomplete) editor.
+                 *
+                 * @method _moveCaretToEnd
+                 * @private
+                 * @param editor {YAHOO.widget.BaseCellEditor} the cell editor
+                 */
+                _moveCaretToEnd: function EntityDataGrid__moveCaretToEnd(editor) {
+                    var input = editor ? (editor.textbox || editor.textarea || null) : null, end;
+                    if (input !== null && editor.isActive && editor === this.widgets.dataTable.getCellEditor()) {
+                        end = input.value.length;
+                        input.setSelectionRange(end, end);
+                    }
+                },
+
+                /**
                  * Excel mode: the grid has one active cell of its own instead of the cell
                  * selection of the DataTable, whose arrow keys move a highlight without editing.
                  *
@@ -1527,7 +1582,7 @@
                         }
                     } else if (event.keyCode === KEY_ENTER || event.keyCode === KEY_F2) {
                         Event.preventDefault(event);
-                        this.activateCell(elTd);
+                        this._openCellEditorAtEnd(elTd);
                     } else if (event.key != null && event.key.length === 1) {
                         this._typeOverCell(elTd);
                     }
@@ -1591,7 +1646,7 @@
                  * Tells whether the page shown takes blank rows: in Excel mode, at the end of a
                  * flat list the user may add items to. A view drawing over the rows (e.g. the
                  * Gantt chart) or showing a thumbnail per row is left alone, it reads every row
-                 * as an item.
+                 * as an item, and so is a side grid (option showBlankRows).
                  *
                  * @method _acceptsBlankRows
                  * @private
@@ -1599,7 +1654,7 @@
                  */
                 _acceptsBlankRows: function EntityDataGrid__acceptsBlankRows() {
                     var readOnly = this.options.readOnly == "true" || this.options.readOnly === true;
-                    return this.widgets.dataTable != null && this.canCreateRows === true && !readOnly && this.options.groupBy == null
+                    return this.widgets.dataTable != null && this.options.showBlankRows !== false && this.canCreateRows === true && !readOnly && this.options.groupBy == null
                         && !this.options.showThumbnails && this._extraUpdatesAcceptBlankRows() && this._getBlankRowDestination() !== null
                         && this._isLastPage() && this.isExcelMode();
                 },
@@ -1866,8 +1921,8 @@
 
                 /**
                  * In Excel mode the grid fills the window down to its bottom, so that the list
-                 * scrolls between its header and its total row. Otherwise the height of the
-                 * stylesheet applies.
+                 * scrolls between its header and its total row. Otherwise, and always for a side
+                 * grid of a view, the height of the stylesheet applies.
                  *
                  * @method _fitGridToViewport
                  * @private
@@ -1877,13 +1932,25 @@
                     if (!grid) {
                         return;
                     }
-                    if (!this.isExcelMode()) {
+                    if (!this.isExcelMode() || this._isSideGrid()) {
                         Dom.setStyle(grid, "height", "");
                         return;
                     }
                     var top = grid.getBoundingClientRect().top + Dom.getDocumentScrollTop();
                     Dom.setStyle(grid, "height", Math.max(Dom.getViewportHeight() - top - VIEWPORT_BOTTOM_MARGIN, 0) + "px");
                     this._repositionCellEditor();
+                },
+
+                /**
+                 * Tells whether the grid is a side grid of a view (formulation, packaging panels),
+                 * set up without blank rows: the main grid of the page holds them.
+                 *
+                 * @method _isSideGrid
+                 * @private
+                 * @return {boolean} true for a side grid
+                 */
+                _isSideGrid: function EntityDataGrid__isSideGrid() {
+                    return this.options.showBlankRows === false;
                 },
 
                 /**
@@ -2887,6 +2954,8 @@
 
                         if (sticky && !hidden) {
                             colDef.className = STICKY_CELL_CLASS;
+                        } else if (me._isNumberColumn(column)) {
+                            colDef.className = NUMBER_COLUMN_CLASS;
                         }
 
 
@@ -3218,7 +3287,7 @@
                             var column = me.widgets.dataTable.getColumn(oArgs.target);
 
                             if (me.isExcelMode() && column.editor != null) {
-                                me.activateCell(oArgs.target);
+                                me._openCellEditorAtEnd(oArgs.target);
                             } else if (me.isExcelMode()) {
                                 me._clearActiveCell();
                             } else if (column.editor != null) {
@@ -4540,8 +4609,67 @@
                  */
                 _setDefaultDataTableErrors: function EntityDataGrid__setDefaultDataTableErrors(dataTable) {
                     var msg = Alfresco.util.message;
-                    dataTable.set("MSG_EMPTY", msg("message.empty", "beCPG.module.EntityDataGrid"));
+                    dataTable.set("MSG_EMPTY", this._getEmptyMessage());
                     dataTable.set("MSG_ERROR", msg("message.error", "beCPG.module.EntityDataGrid"));
+                },
+
+                /**
+                 * Builds the message of an empty list. When the toolbar lets the user add rows, the
+                 * message carries an "Add" button too, so that the first row can be created from there.
+                 *
+                 * @method _getEmptyMessage
+                 * @private
+                 * @return {String} The message HTML
+                 */
+                _getEmptyMessage: function EntityDataGrid__getEmptyMessage() {
+                    var msg = Alfresco.util.message, message = $html(msg("message.empty", "beCPG.module.EntityDataGrid"));
+                    if (this._canAddRowFromEmptyMessage()) {
+                        message += '<button type="button" class="' + EMPTY_ADD_BUTTON_CLASS + '">'
+                            + $html(msg("button.new-row", "beCPG.module.EntityDataGrid")) + '</button>';
+                    }
+                    return message;
+                },
+
+                /**
+                 * Tells whether the toolbar "Add" button is shown and enabled
+                 *
+                 * @method _canAddRowFromEmptyMessage
+                 * @private
+                 * @return {boolean} true when the user can add a row
+                 */
+                _canAddRowFromEmptyMessage: function EntityDataGrid__canAddRowFromEmptyMessage() {
+                    var button = this.widgets.newRowButton;
+                    return button != null && !button.get("disabled") && button.get("element").offsetParent !== null;
+                },
+
+                /**
+                 * Tells whether a column shows a numeric property
+                 *
+                 * @method _isNumberColumn
+                 * @private
+                 * @param column {Object} the column definition sent by the server
+                 * @return {boolean} true for an int, long, float or double property
+                 */
+                _isNumberColumn: function EntityDataGrid__isNumberColumn(column) {
+                    var dataType = column.type == "property" && column.dataType ? String(column.dataType) : "";
+                    if (dataType.indexOf(DATA_TYPE_PREFIX) === 0) {
+                        dataType = dataType.substring(DATA_TYPE_PREFIX.length);
+                    }
+                    return beCPG.util.contains(NUMBER_DATA_TYPES, dataType);
+                },
+
+                /**
+                 * Opens the create dialog when the "Add" button of the empty list message is clicked
+                 *
+                 * @method _onEmptyMessageClick
+                 * @private
+                 * @param event {Object} the click event
+                 */
+                _onEmptyMessageClick: function EntityDataGrid__onEmptyMessageClick(event) {
+                    if (Dom.hasClass(Event.getTarget(event), EMPTY_ADD_BUTTON_CLASS)) {
+                        Event.stopEvent(event);
+                        this.onActionCreate();
+                    }
                 },
 
                 /**

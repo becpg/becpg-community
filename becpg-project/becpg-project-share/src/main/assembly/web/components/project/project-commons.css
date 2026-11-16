@@ -312,7 +312,7 @@
 	
 }
 
-/* Delay pill: icon (on time, late, very late) and number of days */
+/* Delay pill: icon (ahead, on time, late, very late) and number of days */
 .overdue-pill {
 	display: inline-flex;
 	align-items: center;
@@ -337,6 +337,15 @@
 
 .overdue-pill-ok .overdue-pill-icon::before {
 	content: "\2713";
+}
+
+.overdue-pill-ahead {
+	background-color: #e0f2f1;
+	color: #00695c;
+}
+
+.overdue-pill-ahead .overdue-pill-icon::before {
+	content: "\00BB";
 }
 
 .overdue-pill-warn {

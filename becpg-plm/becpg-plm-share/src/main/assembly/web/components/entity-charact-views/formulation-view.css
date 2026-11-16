@@ -214,7 +214,7 @@ div.constraintsList .scrollableList {
 
 /** Full screen form */
 div#full-screen-form {
-	height: 50px;
+	min-height: 50px;
 	margin-top: 6px;
 	padding: 6px;
 	border-radius: 4px;

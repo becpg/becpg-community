@@ -808,10 +808,10 @@
 							this.options.selectedType = this._getSavedSearchSelectedType();
 							this.options.formWidth = SAVED_SEARCH_DIALOG_WIDTH;
 							this.currentSavedSearchNodeRef = this._takeStoredSavedSearch();
-							// A split button, as in the product repository: its arrow stays when the picked search names it
+							// A split button, as in the product repository: the button draws its own arrow, so the label carries none
 							this.widgets.savedSearchPicker = new YAHOO.widget.Button({
 								type : "split",
-								label : this.msg("picker.saved-search.choose") + " " + Alfresco.constants.MENU_ARROW_SYMBOL,
+								label : this.msg("picker.saved-search.choose"),
 								menu : [],
 								container : Dom.get(this.id + "-savedSearchPicker"),
 								lazyloadmenu : false

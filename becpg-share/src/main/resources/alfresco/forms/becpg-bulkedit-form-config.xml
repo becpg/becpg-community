@@ -110,7 +110,10 @@
 						<control
 							template="/org/alfresco/components/form/controls/mimetype.ftl" />
 					</field>
-					<field id="size" set="mainInfo" read-only="true" />
+					<field id="size" set="mainInfo" read-only="true">
+						<control
+							template="/org/alfresco/components/form/controls/size.ftl" />
+					</field>
 
 					<!--documentType -->
 					<field id="bcpg:documentState" set="documentType" />

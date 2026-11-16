@@ -9,7 +9,7 @@
    var COMMENT_EVENTCLASS = Alfresco.util.generateDomId(null, "comment");
    var COMMENT_PROJECTEVENTCLASS = Alfresco.util.generateDomId(null, "commentProject");
 
-   var OVERDUE_LEVEL_OK = "ok", OVERDUE_LEVEL_WARN = "warn", OVERDUE_LEVEL_ALERT = "alert";
+   var OVERDUE_LEVEL_AHEAD = "ahead", OVERDUE_LEVEL_OK = "ok", OVERDUE_LEVEL_WARN = "warn", OVERDUE_LEVEL_ALERT = "alert";
    // From this number of days late, the delay pill switches from the hourglass to the alert icon
    var OVERDUE_ALERT_DAYS = 30;
    var PRIORITY_KEYS = {
@@ -220,18 +220,21 @@
        },
 
        /**
-        * @param days {Number} days late
-        * @return {String} ok, warn or alert
+        * @param days {Number} days late, negative when the project is ahead of schedule
+        * @return {String} ahead, ok, warn or alert
         */
        getOverdueLevel : function ProjectCommons_getOverdueLevel(days) {
-          if (days <= 0) {
+          if (days < 0) {
+             return OVERDUE_LEVEL_AHEAD;
+          }
+          if (days === 0) {
              return OVERDUE_LEVEL_OK;
           }
           return days >= OVERDUE_ALERT_DAYS ? OVERDUE_LEVEL_ALERT : OVERDUE_LEVEL_WARN;
        },
 
        /**
-        * Delay of a project as a pill: icon (on time, late, very late) and number of days.
+        * Delay of a project as a pill: icon (ahead, on time, late, very late) and number of days.
         *
         * @param project {object} project record
         * @return {String} html, empty when the project has no delay information

@@ -17,6 +17,54 @@
  *   If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 (function() {
+	var Dom = YAHOO.util.Dom;
+
+	var FULL_SCREEN_ACTION = "full-screen", FULL_SCREEN_FORM_ELEMENT = "full-screen-form", FULL_SCREEN_TITLE_ELEMENT = "full-screen-title",
+		FULL_SCREEN_ACTIVE_CLASS = "full-screen-active", HIDDEN_CLASS = "hidden", FULL_SCREEN_ENTER_MSG = "button.full-screen.description",
+		FULL_SCREEN_EXIT_MSG = "button.full-screen.exit";
+
+	/**
+	 * Shows the title of the list above the quick add form, created on first use.
+	 *
+	 * @param toolbar the data list toolbar
+	 * @param isOn whether the full screen layout is on
+	 */
+	var showFullScreenTitle = function(toolbar, isOn) {
+		var title = Dom.get(FULL_SCREEN_TITLE_ELEMENT), formContainer = Dom.get(FULL_SCREEN_FORM_ELEMENT);
+		if (title === null && formContainer !== null) {
+			title = document.createElement("h2");
+			title.id = FULL_SCREEN_TITLE_ELEMENT;
+			formContainer.parentNode.insertBefore(title, formContainer);
+		}
+		if (title !== null) {
+			title.innerHTML = Alfresco.util.encodeHTML(toolbar.datalistMeta.title || toolbar.datalistMeta.name || "");
+			if (isOn) {
+				Dom.removeClass(title, HIDDEN_CLASS);
+			} else {
+				Dom.addClass(title, HIDDEN_CLASS);
+			}
+		}
+	};
+
+	/**
+	 * Turns the full screen button into an exit button while the full screen layout is on.
+	 *
+	 * @param toolbar the data list toolbar
+	 * @param isOn whether the full screen layout is on
+	 */
+	var showFullScreenState = function(toolbar, isOn) {
+		var button = toolbar.widgets.actionButtons ? toolbar.widgets.actionButtons[FULL_SCREEN_ACTION] : null;
+		if (button) {
+			button.set("title", toolbar.msg(isOn ? FULL_SCREEN_EXIT_MSG : FULL_SCREEN_ENTER_MSG));
+			if (isOn) {
+				Dom.addClass(button.get("element"), FULL_SCREEN_ACTIVE_CLASS);
+			} else {
+				Dom.removeClass(button.get("element"), FULL_SCREEN_ACTIVE_CLASS);
+			}
+		}
+		showFullScreenTitle(toolbar, isOn);
+	};
+
 	if (beCPG.component.EntityDataListToolbar) {
 
 		YAHOO.Bubbling
@@ -291,6 +339,7 @@
 								me.fullScreen = null;
 							}
 							Dom.addClass("full-screen-form", "hidden");
+							showFullScreenState(me, false);
 
 							YAHOO.Bubbling.fire("refreshFloatingHeader");
 						};
@@ -402,6 +451,7 @@
 								marginLeft: Dom.getStyle("alf-content", "margin-left"),
 								lock: false
 							};
+							showFullScreenState(me, true);
 
 
 							Dom.setStyle("alf-content", "margin-left", null);
