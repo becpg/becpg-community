@@ -21,6 +21,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,6 +38,7 @@ import org.alfresco.service.cmr.repository.ChildAssociationRef;
 import org.alfresco.service.cmr.repository.ContentWriter;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.TemplateService;
+import org.alfresco.service.cmr.security.AuthorityType;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
@@ -51,6 +53,8 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.extensions.webscripts.WebScriptRequest;
+import org.springframework.extensions.webscripts.WebScriptResponse;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import fr.becpg.model.BeCPGModel;
@@ -58,9 +62,11 @@ import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.authentication.BeCPGUserAccount;
 import fr.becpg.repo.authentication.BeCPGUserAccountService;
 import fr.becpg.repo.authentication.provider.IdentityServiceAccountProvider;
+import fr.becpg.repo.helper.AuthorityHelper;
 import fr.becpg.repo.importer.user.UserImporterService;
 import fr.becpg.repo.mail.BeCPGMailService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.web.scripts.users.ExportUsersWebScript;
 import fr.becpg.test.BeCPGPLMTestHelper;
 import fr.becpg.test.PLMBaseTestCase;
 
@@ -410,6 +416,105 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 			assertEquals(user1 + " (1)", nodeService.getProperty(user1HomeFolder, ContentModel.PROP_NAME));
 			return null;
 		});
+	}
+
+	@Test
+	public void testExportThenImportShouldLeaveUsersUnchanged() throws IOException {
+		String searchTerm = buildUsername("rt");
+		String enabledUser = searchTerm + "-enabled";
+		String disabledUser = searchTerm + "-disabled";
+		createExistingUser(enabledUser, "EnabledFirst", "EnabledLast", "enabled@test.com");
+		createExistingUser(disabledUser, "DisabledFirst", "DisabledLast", "disabled@test.com");
+		List<String> groups = createNestedGroupsWithMember(searchTerm, enabledUser);
+		inWriteTx(() -> {
+			AuthorityHelper.disableAccount(disabledUser);
+			return null;
+		});
+
+		try {
+			Map<String, UserSnapshot> before = inReadTx(() -> snapshotUsers(enabledUser, disabledUser));
+			assertFalse("Disabled user should be disabled before export", before.get(disabledUser).enabled());
+
+			byte[] exportedUsers = inReadTx(() -> exportUsers(searchTerm));
+			NodeRef xlsx = inWriteTx(() -> createImportFile(buildFileName("rt", ".xlsx"), XLSX_MIMETYPE,
+					new ByteArrayInputStream(exportedUsers)));
+			inWriteTx(() -> {
+				userImporterService.importUser(xlsx);
+				return null;
+			});
+
+			assertEquals(before, inReadTx(() -> snapshotUsers(enabledUser, disabledUser)));
+		} finally {
+			deleteGroupsCreatedFor(enabledUser, groups);
+		}
+	}
+
+	/**
+	 * State of a user that an export followed by an import of the same file must leave unchanged.
+	 */
+	private record UserSnapshot(boolean enabled, Set<String> directGroups, Map<QName, Serializable> properties) {
+	}
+
+	private Map<String, UserSnapshot> snapshotUsers(String... usernames) {
+		Map<String, UserSnapshot> snapshots = new HashMap<>();
+		for (String username : usernames) {
+			NodeRef personNodeRef = personService.getPerson(username);
+			Map<QName, Serializable> properties = new HashMap<>();
+			for (QName property : List.of(ContentModel.PROP_FIRSTNAME, ContentModel.PROP_LASTNAME, ContentModel.PROP_EMAIL,
+					ContentModel.PROP_TELEPHONE, ContentModel.PROP_ORGANIZATION, BeCPGModel.PROP_IS_SSO_USER)) {
+				properties.put(property, nodeService.getProperty(personNodeRef, property));
+			}
+			snapshots.put(username, new UserSnapshot(AuthorityHelper.isAccountEnabled(username),
+					authorityService.getContainingAuthorities(AuthorityType.GROUP, username, true), properties));
+		}
+		return snapshots;
+	}
+
+	/**
+	 * Creates a parent group holding a child group, plus a sibling group, and puts the user in the child and the sibling.
+	 *
+	 * @return the full names of the created groups
+	 */
+	private List<String> createNestedGroupsWithMember(String prefix, String username) {
+		return inWriteTx(() -> {
+			String parent = authorityService.createAuthority(AuthorityType.GROUP, prefix + "-parent");
+			String child = authorityService.createAuthority(AuthorityType.GROUP, prefix + "-child");
+			String sibling = authorityService.createAuthority(AuthorityType.GROUP, prefix + "-sibling");
+			authorityService.addAuthority(parent, child);
+			authorityService.addAuthority(child, username);
+			authorityService.addAuthority(sibling, username);
+			return List.of(parent, child, sibling);
+		});
+	}
+
+	private void deleteGroupsCreatedFor(String username, List<String> groups) {
+		inWriteTx(() -> {
+			Set<String> toDelete = new LinkedHashSet<>(groups);
+			if (personService.personExists(username)) {
+				toDelete.addAll(authorityService.getContainingAuthorities(AuthorityType.GROUP, username, true));
+			}
+			for (String group : toDelete) {
+				if (authorityService.authorityExists(group)) {
+					authorityService.deleteAuthority(group);
+				}
+			}
+			return null;
+		});
+	}
+
+	private byte[] exportUsers(String searchTerm) throws IOException {
+		ExportUsersWebScript exportUsersWebScript = new ExportUsersWebScript();
+		exportUsersWebScript.setNodeService(nodeService);
+		exportUsersWebScript.setPersonService(personService);
+		exportUsersWebScript.setAuthorityService(authorityService);
+
+		WebScriptRequest req = Mockito.mock(WebScriptRequest.class);
+		WebScriptResponse res = Mockito.mock(WebScriptResponse.class);
+		ByteArrayOutputStream exportedUsers = new ByteArrayOutputStream();
+		Mockito.when(req.getParameter("search")).thenReturn(searchTerm);
+		Mockito.when(res.getOutputStream()).thenReturn(exportedUsers);
+		exportUsersWebScript.execute(req, res);
+		return exportedUsers.toByteArray();
 	}
 
 	private void assertMissingColumnDoesNotEraseValue(String missingColumn, boolean idsEnabled) {
