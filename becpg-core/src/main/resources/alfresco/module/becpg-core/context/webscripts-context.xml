@@ -311,6 +311,15 @@
 		<property name="beCPGTicketService" ref="beCPGTicketService" />
 	</bean>
 
+	<!-- One-click unsubscribe link of the activity emails (RFC 8058): the GET confirms, the POST unsubscribes -->
+	<bean id="webscript.fr.becpg.activity.unsubscribe.get" class="fr.becpg.repo.web.scripts.activity.ActivitiesUnsubscribeWebScript" parent="webscript">
+		<property name="activitiesUnsubscribeService" ref="activitiesUnsubscribeService" />
+	</bean>
+
+	<bean id="webscript.fr.becpg.activity.unsubscribe.post" class="fr.becpg.repo.web.scripts.activity.ActivitiesUnsubscribeWebScript" parent="webscript">
+		<property name="activitiesUnsubscribeService" ref="activitiesUnsubscribeService" />
+	</bean>
+
 	<!--
 	  AI suggestions PROXY (outbound). The four beans above are inbound — becpg-ai calls
 	  them. These three go the other way: a client asks the repository, the repository asks
