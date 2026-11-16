@@ -111,6 +111,8 @@
                             // element
                             this.widgets.panelDiv = document.createElement("div");
 
+                            this.widgets.panelDiv.className = "product-notifications-overlay";
+
                             this.widgets.panelDiv.style.zIndex = "3";
 
                             var html = "<div class=\"notifications-panel\"><div id=\"" + instance.id + "-scoresDiv\" class=\"ctrlSumPreview  \" >";
