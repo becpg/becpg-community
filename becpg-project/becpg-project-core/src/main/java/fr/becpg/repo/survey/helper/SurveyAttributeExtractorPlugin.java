@@ -68,6 +68,20 @@ public class SurveyAttributeExtractorPlugin implements AttributeExtractorPlugin 
 		return localName != null ? localName : "";
 	}
 
+	/**
+	 * Returns the survey question type rather than the label property returned by
+	 * {@link #extractMetadata}, so that activities name the "Survey questions" list.
+	 *
+	 * @param type the type of the node
+	 * @param nodeRef the reference to the node
+	 * @return the local name of the survey question type, usable as a message key
+	 */
+	@Override
+	@Nonnull
+	public String extractMetadataKey(@Nonnull QName type, @Nonnull NodeRef nodeRef) {
+		return SurveyModel.TYPE_SURVEY_QUESTION.getLocalName();
+	}
+
 	/** {@inheritDoc} */
 	@Override
 	public Integer getPriority() {
