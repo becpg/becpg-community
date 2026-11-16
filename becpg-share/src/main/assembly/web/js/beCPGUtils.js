@@ -600,6 +600,60 @@
         "{http://www.bcpg.fr/model/report/1.0}reportTpl": "rptdesign"
     };
 
+    var TINYMCE_REPOSITION_EVENT = "ResizeWindow";
+
+    /**
+     * Keeps a TinyMCE contextual toolbar (e.g. the table toolbar) inside the editing area, so it
+     * never covers the menu bar nor the editor toolbar.
+     *
+     * Used as the TinyMCE inline_toolbar_position_handler setting.
+     *
+     * @param rects {object} elementRect, contentAreaRect and panelRect, as client rectangles
+     * @return {object} the panel rectangle, moved inside the content area when needed
+     */
+    beCPG.util.constrainInlineToolbar = function(rects) {
+        var panelRect = rects.panelRect, contentAreaRect = rects.contentAreaRect;
+        var top = Math.min(panelRect.top, contentAreaRect.bottom - panelRect.height);
+        top = Math.max(top, contentAreaRect.top);
+
+        return {
+            left : panelRect.left,
+            top : top,
+            width : panelRect.width,
+            height : panelRect.height,
+            right : panelRect.right,
+            bottom : top + panelRect.height
+        };
+    };
+
+    /**
+     * Repositions the TinyMCE contextual toolbars when the editor enters or leaves full screen, and
+     * while it is in full screen whenever the page scrolls behind it: TinyMCE positions them in page
+     * coordinates and only follows the scroll of the editing area, so they drift over the menu bar.
+     *
+     * Used as the TinyMCE setup setting.
+     *
+     * @param editor {tinymce.Editor} the editor being set up
+     */
+    beCPG.util.followFullscreenInlineToolbars = function(editor) {
+        var repositionToolbars = function() {
+            editor.fire(TINYMCE_REPOSITION_EVENT);
+        };
+
+        editor.on("FullscreenStateChanged", function(e) {
+            if (e.state) {
+                YAHOO.util.Event.addListener(window, "scroll", repositionToolbars);
+            } else {
+                YAHOO.util.Event.removeListener(window, "scroll", repositionToolbars);
+            }
+            repositionToolbars();
+        });
+
+        editor.on("remove", function() {
+            YAHOO.util.Event.removeListener(window, "scroll", repositionToolbars);
+        });
+    };
+
 })();
 
 Alfresco.util.message = function(p_messageId, p_messageScope)

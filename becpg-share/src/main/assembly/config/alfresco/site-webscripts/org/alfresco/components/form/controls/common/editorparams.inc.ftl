@@ -11,7 +11,9 @@
       theme: 'modern',
       language: "${locale?js_string}",
       branding: false,
-   <#if appearance == "full"> 
+      inline_toolbar_position_handler: beCPG.util.constrainInlineToolbar,
+      setup: beCPG.util.followFullscreenInlineToolbars,
+   <#if appearance == "full">
       toolbar: "bold italic underline strikethrough | fontselect fontsizeselect | link unlink image | justifyleft justifycenter justifyright justifyfull | bullist numlist | undo redo | forecolor backcolor"
    <#elseif appearance == "explorer">
       height: 400,
