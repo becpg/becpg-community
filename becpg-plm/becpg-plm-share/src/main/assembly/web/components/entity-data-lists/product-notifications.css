@@ -105,6 +105,13 @@
 	z-index: 3
 }
 
+/* A closed alerts panel must neither paint nor catch clicks, even when a descendant forces its visibility (#38458) */
+.product-notifications-overlay.yui-overlay-hidden,
+.product-notifications-overlay.yui-overlay-hidden * {
+	visibility: hidden !important;
+	pointer-events: none !important
+}
+
 .ctrlSumPreview .score-1 {
 	background-position: 0 0
 }
