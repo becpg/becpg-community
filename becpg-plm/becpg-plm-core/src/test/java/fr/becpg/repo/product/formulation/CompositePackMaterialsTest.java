@@ -23,6 +23,7 @@ public class CompositePackMaterialsTest {
 	private static final NodeRef FILM = new NodeRef("workspace://SpacesStore/film");
 	private static final NodeRef PET = new NodeRef("workspace://SpacesStore/pet");
 	private static final NodeRef PE = new NodeRef("workspace://SpacesStore/pe");
+	private static final NodeRef ALUMINIUM = new NodeRef("workspace://SpacesStore/aluminium");
 	private static final NodeRef FILM_LINE = new NodeRef("workspace://SpacesStore/filmLine");
 
 	private static final double DELTA = 0.001d;
@@ -54,6 +55,70 @@ public class CompositePackMaterialsTest {
 		CompositePackMaterials.rollUp(lidAndTray());
 
 		assertEquals(30d, film.getPmlBioBasedPercentage(), DELTA);
+	}
+
+	@Test
+	public void compositeTareShareIsTheSumOfItsComponents() {
+		film.setPmlPerc(99d);
+		pet.setPmlPerc(6d);
+		pe.setPmlPerc(8d);
+
+		CompositePackMaterials.rollUp(lidAndTray());
+
+		assertEquals(14d, film.getPmlPerc(), DELTA);
+	}
+
+	@Test
+	public void compositeTareShareCountsOnlyTheComponentsDeclaringOne() {
+		pe.setPmlPerc(8d);
+
+		CompositePackMaterials.rollUp(lidAndTray());
+
+		assertEquals(8d, film.getPmlPerc(), DELTA);
+	}
+
+	@Test
+	public void compositeHasNoTareShareWhenNoComponentDeclaresOne() {
+		film.setPmlPerc(99d);
+
+		CompositePackMaterials.rollUp(lidAndTray());
+
+		assertNull(film.getPmlPerc());
+	}
+
+	@Test
+	public void singleCompositeIsRolledUpFromItsComponents() {
+		CompositePackMaterials.rollUp(film, lidAndTray());
+
+		assertEquals(3.5d, film.getPmlWeight(), DELTA);
+	}
+
+	@Test
+	public void compositeWithAManualComponentIsDescribedByTheUser() {
+		pe.setIsManual(true);
+
+		assertTrue(CompositePackMaterials.hasManualComponent(film, lidAndTray()));
+	}
+
+	@Test
+	public void compositeWithFormulatedComponentsHasNoManualComponent() {
+		assertFalse(CompositePackMaterials.hasManualComponent(film, lidAndTray()));
+	}
+
+	@Test
+	public void newComponentsFollowTheExistingComponentsOfTheirComposite() {
+		List<PackMaterialListDataItem> packMaterials = lidAndTray();
+		packMaterials.add(packMaterials.remove(0));
+		PackMaterialListDataItem aluminium = PackMaterialListDataItem.build().withMaterial(ALUMINIUM).withParent(film);
+
+		CompositePackMaterials.addComponents(packMaterials, film, List.of(aluminium));
+
+		assertEquals(List.of(film, pet, pe, aluminium, tray), packMaterials);
+	}
+
+	@Test
+	public void componentIsOneLevelBelowARootWithoutDepth() {
+		assertEquals(Integer.valueOf(2), pet.getDepthLevel());
 	}
 
 	@Test

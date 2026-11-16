@@ -2548,6 +2548,8 @@
 						from
 							packMaterialList a inner join bcpg_product b on a.entityNodeRef = b.nodeRef
 							left join pack_packMaterial m on a.doc->>"$.pack_pmlMaterial_bcpg_nodeRef[0]" = m.nodeRef
+						where
+							coalesce(a.doc->>"$.bcpg_depthLevel", 'null') in ('null', '1')
 					</SQL>
 		</View>
 

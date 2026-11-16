@@ -3,11 +3,15 @@ package fr.becpg.repo.product.formulation;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
@@ -90,59 +94,19 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 
 					return true;
 				}
-				// CompoList
-				Map<Pair<PackagingLevel, NodeRef>, MaterialContribution> toUpdate = calculateMaterialOfComposition(formulatedProduct);
+				MaterialContributions contributions = calculateMaterialOfComposition(formulatedProduct);
 
-				// PackagingList
 				if (formulatedProduct.getPackagingList(FormulationFilters.EFFECTIVE_VARIANT_PACKAGING) != null) {
 					for (PackagingListDataItem packagingItem : formulatedProduct.getPackagingList(FormulationFilters.EFFECTIVE_VARIANT_PACKAGING)) {
-						calculateTareByMaterialItem(packagingItem, toUpdate, 1);
+						calculateTareByMaterialItem(packagingItem, contributions, 1);
 					}
 				}
 
-				// Create/Update Packaging Material List
 				if (formulatedProduct.getPackMaterialList() == null) {
 					formulatedProduct.setPackMaterialList(new ArrayList<>());
 				}
 
-				List<PackMaterialListDataItem> toRemove = new ArrayList<>();
-				for (PackMaterialListDataItem packmaterial : formulatedProduct.getPackMaterialList()) {
-					if (CompositePackMaterials.isComponent(packmaterial)) {
-						continue;
-					}
-					Pair<PackagingLevel, NodeRef> key = new Pair<>(packmaterial.getPkgLevel(), packmaterial.getPmlMaterial());
-					MaterialContribution contribution = toUpdate.get(key);
-					if (Boolean.TRUE.equals(packmaterial.getIsManual()) || isComposite(formulatedProduct, packmaterial)) {
-						toUpdate.remove(key);
-					} else if ((contribution == null) || (contribution.weight().doubleValue() == 0d)) {
-						toRemove.add(packmaterial);
-					} else {
-						packmaterial.setPmlWeight(contribution.weight().doubleValue());
-						packmaterial.setPmlPerc(calculatePerc(formulatedProduct, key.getFirst(), contribution.weight()));
-						packmaterial.setPmlRecycledPercentage(contribution.recycledPercentage());
-						packmaterial.setPmlBioBasedPercentage(contribution.bioBasedPercentage());
-						packmaterial.setGeoOrigins(contribution.geoOriginList());
-						toUpdate.remove(key);
-					}
-				}
-
-				for (Map.Entry<Pair<PackagingLevel, NodeRef>, MaterialContribution> entry : toUpdate.entrySet()) {
-					MaterialContribution contribution = entry.getValue();
-					if (contribution.weight().doubleValue() != 0d) {
-
-						formulatedProduct.getPackMaterialList()
-								.add(PackMaterialListDataItem.build().withMaterial(entry.getKey().getSecond())
-										.withWeight(contribution.weight().doubleValue())
-										.withPerc(calculatePerc(formulatedProduct, entry.getKey().getFirst(), contribution.weight()))
-										.withRecycledPerc(contribution.recycledPercentage()).withBioBasedPerc(contribution.bioBasedPercentage())
-										.withGeoOrigins(contribution.geoOriginList())
-										.withPkgLevel(entry.getKey().getFirst()));
-					}
-				}
-
-				formulatedProduct.getPackMaterialList().removeAll(toRemove);
-
-				CompositePackMaterials.rollUp(formulatedProduct.getPackMaterialList());
+				updatePackMaterialList(formulatedProduct, contributions);
 
 				// add detailable aspect
 				for (PackMaterialListDataItem packMaterialListDataItem : formulatedProduct.getPackMaterialList()) {
@@ -158,15 +122,163 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 	}
 
 	/**
-	 * Whether the line is a composite material detailed by component lines. Such a line
-	 * is computed from its components, never from the packaging of the product.
+	 * Updates the material lines of the product from the contributions of its composition
+	 * and packaging (see {@link PackMaterialListUpdate}).
 	 *
-	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
-	 * @param packMaterial a material line of the product
-	 * @return {@code true} when the line has components
+	 * @param formulatedProduct the formulated product
+	 * @param contributions what its composition and packaging bring
 	 */
-	private boolean isComposite(ProductData formulatedProduct, PackMaterialListDataItem packMaterial) {
-		return !CompositePackMaterials.componentsOf(packMaterial, formulatedProduct.getPackMaterialList()).isEmpty();
+	private void updatePackMaterialList(ProductData formulatedProduct, MaterialContributions contributions) {
+		new PackMaterialListUpdate(formulatedProduct, contributions).apply();
+	}
+
+	/**
+	 * <p>Update of the material lines of a product from the contributions of its composition and
+	 * packaging. A composite reaching the product keeps its component lines, recomputed the same
+	 * way, so that the detail of its layers is known on the product too (#38305).</p>
+	 * <p>The user keeps the lines entered by hand: a manual line is left as is, and a manual
+	 * component stays next to the formulated ones, its composite being then rolled up from all its
+	 * components.</p>
+	 */
+	private final class PackMaterialListUpdate {
+
+		private final ProductData formulatedProduct;
+
+		private final List<PackMaterialListDataItem> packMaterials;
+
+		private final MaterialContributions contributions;
+
+		private final Set<PackMaterialListDataItem> toRemove = Collections.newSetFromMap(new IdentityHashMap<>());
+
+		private final List<PackMaterialListDataItem> toRollUp = new ArrayList<>();
+
+		private PackMaterialListUpdate(ProductData formulatedProduct, MaterialContributions contributions) {
+			this.formulatedProduct = formulatedProduct;
+			this.packMaterials = formulatedProduct.getPackMaterialList();
+			this.contributions = contributions;
+		}
+
+		/**
+		 * Updates, removes and adds the material lines, then rolls up the composites the user described.
+		 */
+		private void apply() {
+			for (PackMaterialListDataItem packMaterial : CompositePackMaterials.materialsOf(packMaterials)) {
+				updateMaterial(packMaterial);
+			}
+			packMaterials.removeIf(toRemove::contains);
+			addNewMaterials();
+			for (PackMaterialListDataItem composite : toRollUp) {
+				CompositePackMaterials.rollUp(composite, packMaterials);
+			}
+		}
+
+		/**
+		 * Updates a material line, and its components, from what the product brings of its material.
+		 *
+		 * @param packMaterial a material line of the product, not a component
+		 */
+		private void updateMaterial(PackMaterialListDataItem packMaterial) {
+			Pair<PackagingLevel, NodeRef> key = new Pair<>(packMaterial.getPkgLevel(), packMaterial.getPmlMaterial());
+			MaterialContribution contribution = contributions.materials().remove(key);
+			boolean hasManualComponent = CompositePackMaterials.hasManualComponent(packMaterial, packMaterials);
+			if (Boolean.TRUE.equals(packMaterial.getIsManual())) {
+				toRollUp.add(packMaterial);
+			} else if (isEmpty(contribution) && !hasManualComponent) {
+				toRemove.add(packMaterial);
+				toRemove.addAll(CompositePackMaterials.componentsOf(packMaterial, packMaterials));
+			} else {
+				if (!isEmpty(contribution)) {
+					applyContribution(packMaterial, contribution);
+				}
+				updateComponents(packMaterial, contributions.componentsOf(key));
+				if (hasManualComponent) {
+					toRollUp.add(packMaterial);
+				}
+			}
+		}
+
+		/**
+		 * Updates the formulated components of a composite line, removing those no product brings
+		 * any more and adding the new ones. Manual components are left as they are.
+		 *
+		 * @param composite a formulated material line of the product
+		 * @param componentContributions the contributions of its components, by component material
+		 */
+		private void updateComponents(PackMaterialListDataItem composite, Map<NodeRef, MaterialContribution> componentContributions) {
+			Map<NodeRef, MaterialContribution> remaining = new LinkedHashMap<>(componentContributions);
+			for (PackMaterialListDataItem component : CompositePackMaterials.componentsOf(composite, packMaterials)) {
+				MaterialContribution contribution = remaining.remove(component.getPmlMaterial());
+				if (Boolean.TRUE.equals(component.getIsManual())) {
+					continue;
+				}
+				if (isEmpty(contribution)) {
+					toRemove.add(component);
+				} else {
+					applyContribution(component, contribution);
+				}
+			}
+			CompositePackMaterials.addComponents(packMaterials, composite, newComponents(composite, remaining));
+		}
+
+		/**
+		 * Adds a line, followed by its components, for each material no line of the product holds yet.
+		 */
+		private void addNewMaterials() {
+			for (Map.Entry<Pair<PackagingLevel, NodeRef>, MaterialContribution> entry : contributions.materials().entrySet()) {
+				if (!isEmpty(entry.getValue())) {
+					PackMaterialListDataItem packMaterial = PackMaterialListDataItem.build().withMaterial(entry.getKey().getSecond())
+							.withPkgLevel(entry.getKey().getFirst());
+					applyContribution(packMaterial, entry.getValue());
+					packMaterials.add(packMaterial);
+					packMaterials.addAll(newComponents(packMaterial, contributions.componentsOf(entry.getKey())));
+				}
+			}
+		}
+
+		/**
+		 * Builds the component lines of a composite.
+		 *
+		 * @param composite the composite line
+		 * @param componentContributions the contributions of the components to build, by component material
+		 * @return the new component lines
+		 */
+		private List<PackMaterialListDataItem> newComponents(PackMaterialListDataItem composite,
+				Map<NodeRef, MaterialContribution> componentContributions) {
+			List<PackMaterialListDataItem> components = new ArrayList<>();
+			for (Map.Entry<NodeRef, MaterialContribution> entry : componentContributions.entrySet()) {
+				if (!isEmpty(entry.getValue())) {
+					PackMaterialListDataItem component = PackMaterialListDataItem.build().withMaterial(entry.getKey())
+							.withPkgLevel(composite.getPkgLevel()).withParent(composite);
+					applyContribution(component, entry.getValue());
+					components.add(component);
+				}
+			}
+			return components;
+		}
+
+		/**
+		 * Sets the weight, share of the tare, recycled and bio-based shares and origins of a line.
+		 *
+		 * @param packMaterial the line to update
+		 * @param contribution what the product brings of its material
+		 */
+		private void applyContribution(PackMaterialListDataItem packMaterial, MaterialContribution contribution) {
+			packMaterial.setPmlWeight(contribution.weight().doubleValue());
+			packMaterial.setPmlPerc(calculatePerc(formulatedProduct, packMaterial.getPkgLevel(), contribution.weight()));
+			packMaterial.setPmlRecycledPercentage(contribution.recycledPercentage());
+			packMaterial.setPmlBioBasedPercentage(contribution.bioBasedPercentage());
+			packMaterial.setGeoOrigins(contribution.geoOriginList());
+		}
+
+		/**
+		 * Whether a contribution brings no material.
+		 *
+		 * @param contribution a contribution, may be {@code null}
+		 * @return {@code true} when there is no contribution or its weight is zero
+		 */
+		private boolean isEmpty(MaterialContribution contribution) {
+			return (contribution == null) || (contribution.weight().doubleValue() == 0d);
+		}
 	}
 
 	/**
@@ -223,11 +335,11 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 	 * <p>calculateMaterialOfComposition.</p>
 	 *
 	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
-	 * @return a {@link java.util.Map} object
+	 * @return the contributions of the components
 	 */
-	private Map<Pair<PackagingLevel, NodeRef>, MaterialContribution> calculateMaterialOfComposition(ProductData formulatedProduct) {
+	private MaterialContributions calculateMaterialOfComposition(ProductData formulatedProduct) {
 
-		Map<Pair<PackagingLevel, NodeRef>, MaterialContribution> toUpdate = new HashMap<>();
+		MaterialContributions toUpdate = new MaterialContributions();
 		if (!Boolean.TRUE.equals(formulatedProduct.getDropPackagingOfComponents())) {
 
 			if (formulatedProduct.getCompoList(FormulationFilters.EFFECTIVE_VARIANT_COMPO) != null) {
@@ -258,14 +370,13 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 									qtyUsed = FormulationHelper.getQtyInKg(compoList);
 								}
 
+								MaterialSource source = new MaterialSource(compoProduct.getPackMaterialList(),
+										scaleBy(qtyUsed, compoProductQty), PackMaterialListDataItem::getGeoOrigins);
 								for (PackMaterialListDataItem packMateriDataItem : CompositePackMaterials.materialsOf(compoProduct.getPackMaterialList())) {
 									if (packMateriDataItem.getPmlWeight() != null) {
 										if ((compoProductQty != null) && !compoProductQty.isNaN() && !compoProductQty.isInfinite()
 												&& (compoProductQty != 0d)) {
 
-											BigDecimal plmWeight = BigDecimal.valueOf(packMateriDataItem.getPmlWeight())
-													.multiply(BigDecimal.valueOf(qtyUsed))
-													.divide(BigDecimal.valueOf(compoProductQty), MathContext.DECIMAL64);
 											PackagingLevel pkgLevel = packMateriDataItem.getPkgLevel();
 
 											if (pkgLevel == null && compoProduct.isRawMaterial()) {
@@ -274,8 +385,7 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 
 											Pair<PackagingLevel, NodeRef> key = new Pair<>(pkgLevel, packMateriDataItem.getPmlMaterial());
 
-											accumulate(toUpdate, key,
-													MaterialContribution.of(packMateriDataItem, plmWeight, packMateriDataItem.getGeoOrigins()));
+											accumulate(toUpdate, key, packMateriDataItem, source);
 										} else {
 											logger.error("QtyUsed/CompoProductQty is NaN or 0 or infinite:" + qtyUsed + " " + compoProductQty
 													+ " for " + compoList.getProduct());
@@ -300,10 +410,10 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 	 * list of the product as well as to the content of a packaging kit.
 	 *
 	 * @param dataItem a {@link fr.becpg.repo.product.data.productList.PackagingListDataItem} object
-	 * @param toUpdate a {@link java.util.Map} object
+	 * @param toUpdate the contributions accumulated so far
 	 * @param subQty a double
 	 */
-	private void calculateTareByMaterialItem(PackagingListDataItem dataItem, Map<Pair<PackagingLevel, NodeRef>, MaterialContribution> toUpdate,
+	private void calculateTareByMaterialItem(PackagingListDataItem dataItem, MaterialContributions toUpdate,
 			double subQty) {
 
 		if ((dataItem.getProduct() == null) || Boolean.TRUE.equals(dataItem.getIsRecycle())) {
@@ -330,10 +440,10 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 	 * <p>calculateTareByMaterial.</p>
 	 *
 	 * @param dataItem a {@link fr.becpg.repo.product.data.productList.PackagingListDataItem} object
-	 * @param toUpdate a {@link java.util.Map} object
+	 * @param toUpdate the contributions accumulated so far
 	 * @param subQty a double
 	 */
-	private void calculateTareByMaterial(PackagingListDataItem dataItem, Map<Pair<PackagingLevel, NodeRef>, MaterialContribution> toUpdate,
+	private void calculateTareByMaterial(PackagingListDataItem dataItem, MaterialContributions toUpdate,
 			double subQty) {
 
 		// Keep materials of primary packaging (without packaging kit)
@@ -345,19 +455,12 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 
 			if (hasPackMaterialList(packagingProduct)) {
 
+				MaterialSource source = new MaterialSource(packagingProduct.getPackMaterialList(), scaleByTare(tare, packagingProduct),
+						packMaterial -> geoOriginsOf(packMaterial, packagingProduct));
 				for (PackMaterialListDataItem packMateriDataItem : CompositePackMaterials.materialsOf(packagingProduct.getPackMaterialList())) {
 					if (packMateriDataItem.getPmlWeight() != null) {
-
-						BigDecimal plmWeight = BigDecimal.valueOf(packMateriDataItem.getPmlWeight()).multiply(tare);
-
-						BigDecimal productTare = FormulationHelper.getTareInKg(packagingProduct);
-						if (productTare != null && productTare.doubleValue() != 0d) {
-							plmWeight = plmWeight.divide(productTare.multiply(BigDecimal.valueOf(1000d)), MathContext.DECIMAL64);
-						}
 						Pair<PackagingLevel, NodeRef> key = new Pair<>(dataItem.getPkgLevel(), packMateriDataItem.getPmlMaterial());
-
-						accumulate(toUpdate, key,
-								MaterialContribution.of(packMateriDataItem, plmWeight, geoOriginsOf(packMateriDataItem, packagingProduct)));
+						accumulate(toUpdate, key, packMateriDataItem, source);
 					}
 				}
 
@@ -368,23 +471,58 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 
 					Pair<PackagingLevel, NodeRef> key = new Pair<>(dataItem.getPkgLevel(), packagingMaterial);
 
-					accumulate(toUpdate, key, MaterialContribution.ofVirginMaterial(tareByMaterial, packagingProduct.getGeoOrigins()));
+					toUpdate.add(key, MaterialContribution.ofVirginMaterial(tareByMaterial, packagingProduct.getGeoOrigins()));
 				}
 			}
 		}
 	}
 
 	/**
-	 * <p>Adds a contribution to the material already accumulated under that key.</p>
+	 * <p>Adds what a material line brings, and what each of its components brings when it is a
+	 * composite, to the contributions accumulated under that key.</p>
 	 *
-	 * @param toUpdate a {@link java.util.Map} object
-	 * @param key a {@link org.alfresco.util.Pair} object
-	 * @param contribution the contribution to add
+	 * @param toUpdate the contributions accumulated so far
+	 * @param key the packaging level and material the line contributes to
+	 * @param packMaterial a material line of the contributing product, with a weight
+	 * @param source the material list of the contributing product and how it scales
 	 */
-	private void accumulate(Map<Pair<PackagingLevel, NodeRef>, MaterialContribution> toUpdate, Pair<PackagingLevel, NodeRef> key,
-			MaterialContribution contribution) {
-		MaterialContribution accumulated = toUpdate.get(key);
-		toUpdate.put(key, accumulated != null ? accumulated.add(contribution) : contribution);
+	private void accumulate(MaterialContributions toUpdate, Pair<PackagingLevel, NodeRef> key, PackMaterialListDataItem packMaterial,
+			MaterialSource source) {
+		toUpdate.add(key, source.contributionOf(packMaterial));
+		for (PackMaterialListDataItem component : CompositePackMaterials.componentsOf(packMaterial, source.packMaterials())) {
+			if ((component.getPmlWeight() != null) && (component.getPmlMaterial() != null)) {
+				toUpdate.addComponent(key, component.getPmlMaterial(), source.contributionOf(component));
+			}
+		}
+	}
+
+	/**
+	 * Turns a weight of the material list of a component into the weight it brings through a
+	 * composition line. Only applied once the quantities are known to be valid numbers.
+	 *
+	 * @param qtyUsed the quantity of the component used
+	 * @param compoProductQty the quantity the material list of the component is expressed for
+	 * @return the scaling of the weights of its material list
+	 */
+	private static UnaryOperator<BigDecimal> scaleBy(Double qtyUsed, Double compoProductQty) {
+		return weight -> weight.multiply(BigDecimal.valueOf(qtyUsed)).divide(BigDecimal.valueOf(compoProductQty), MathContext.DECIMAL64);
+	}
+
+	/**
+	 * Turns a weight of the material list of a packaging into the weight it brings through a
+	 * packaging line, the list being expressed for the tare of the packaging.
+	 *
+	 * @param tare the weight of the packaging line, in grams
+	 * @param packagingProduct the packaging
+	 * @return the scaling of the weights of its material list
+	 */
+	private static UnaryOperator<BigDecimal> scaleByTare(BigDecimal tare, PackagingMaterialData packagingProduct) {
+		BigDecimal productTare = FormulationHelper.getTareInKg(packagingProduct);
+		if ((productTare == null) || (productTare.doubleValue() == 0d)) {
+			return weight -> weight.multiply(tare);
+		}
+		BigDecimal productTareInGrams = productTare.multiply(BigDecimal.valueOf(1000d));
+		return weight -> weight.multiply(tare).divide(productTareInGrams, MathContext.DECIMAL64);
 	}
 
 	/**
@@ -416,6 +554,74 @@ public class PackagingMaterialFormulationHandler extends FormulationBaseHandler<
 	 */
 	private boolean hasPackMaterialList(PackagingMaterialData packagingProduct) {
 		return (packagingProduct.getPackMaterialList() != null) && !packagingProduct.getPackMaterialList().isEmpty();
+	}
+
+	/**
+	 * <p>The material list of a product contributing to the formulated product, with the factor
+	 * turning its weights into weights of the formulated product and the origins of its lines.</p>
+	 *
+	 * @param packMaterials the material list of the contributing product
+	 * @param scale turns a weight of that list into a weight of the formulated product
+	 * @param geoOrigins gives the geographical origins of a line of that list
+	 */
+	private record MaterialSource(List<PackMaterialListDataItem> packMaterials, UnaryOperator<BigDecimal> scale,
+			Function<PackMaterialListDataItem, List<NodeRef>> geoOrigins) {
+
+		/**
+		 * What a line of the list brings to the formulated product.
+		 *
+		 * @param packMaterial a line of the list, with a weight
+		 * @return its contribution
+		 */
+		MaterialContribution contributionOf(PackMaterialListDataItem packMaterial) {
+			return MaterialContribution.of(packMaterial, scale.apply(BigDecimal.valueOf(packMaterial.getPmlWeight())), geoOrigins.apply(packMaterial));
+		}
+	}
+
+	/**
+	 * <p>The contributions to the formulated product, by packaging level and material, and for
+	 * a composite material by component material as well.</p>
+	 *
+	 * @param materials the contributions by packaging level and material
+	 * @param components the contributions of the components of each composite, by component material
+	 */
+	private record MaterialContributions(Map<Pair<PackagingLevel, NodeRef>, MaterialContribution> materials,
+			Map<Pair<PackagingLevel, NodeRef>, Map<NodeRef, MaterialContribution>> components) {
+
+		MaterialContributions() {
+			this(new LinkedHashMap<>(), new LinkedHashMap<>());
+		}
+
+		/**
+		 * Adds a contribution to the material already accumulated under that key.
+		 *
+		 * @param key the packaging level and material
+		 * @param contribution the contribution to add
+		 */
+		void add(Pair<PackagingLevel, NodeRef> key, MaterialContribution contribution) {
+			materials.merge(key, contribution, MaterialContribution::add);
+		}
+
+		/**
+		 * Adds the contribution of a component to the composite accumulated under that key.
+		 *
+		 * @param key the packaging level and material of the composite
+		 * @param componentMaterial the material of the component
+		 * @param contribution the contribution to add
+		 */
+		void addComponent(Pair<PackagingLevel, NodeRef> key, NodeRef componentMaterial, MaterialContribution contribution) {
+			components.computeIfAbsent(key, k -> new LinkedHashMap<>()).merge(componentMaterial, contribution, MaterialContribution::add);
+		}
+
+		/**
+		 * The contributions of the components of the composite accumulated under that key.
+		 *
+		 * @param key the packaging level and material of the composite
+		 * @return the contributions by component material, empty for a mono-material
+		 */
+		Map<NodeRef, MaterialContribution> componentsOf(Pair<PackagingLevel, NodeRef> key) {
+			return components.getOrDefault(key, Map.of());
+		}
 	}
 
 	/**
