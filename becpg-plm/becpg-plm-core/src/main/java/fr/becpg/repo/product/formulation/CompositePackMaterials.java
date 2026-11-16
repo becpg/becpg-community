@@ -11,9 +11,10 @@ import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 /**
  * Composite packaging materials of a material list. A composite (layers that cannot
  * be separated, such as a PET/PE lidding film) is a line with component lines under
- * it. The composite counts as one material: its weight is the sum of its components
- * and its recycled and bio-based shares are their weight-weighted averages, while
- * the component lines only detail it and must never be counted on their own.
+ * it. The composite counts as one material: its weight and its share of the tare are
+ * the sums of its components, its recycled and bio-based shares are their
+ * weight-weighted averages, while the component lines only detail it and must never
+ * be counted on their own.
  *
  * @author matthieu
  */
@@ -77,14 +78,61 @@ public final class CompositePackMaterials {
 			return;
 		}
 		for (PackMaterialListDataItem packMaterial : packMaterials) {
-			List<PackMaterialListDataItem> components = componentsOf(packMaterial, packMaterials);
-			if (!components.isEmpty()) {
-				rollUp(packMaterial, components);
-			}
+			rollUp(packMaterial, packMaterials);
 		}
 	}
 
-	private static void rollUp(PackMaterialListDataItem composite, List<PackMaterialListDataItem> components) {
+	/**
+	 * Computes a composite line from its components, leaving a mono-material untouched.
+	 *
+	 * @param composite the candidate composite line
+	 * @param packMaterials the material list it belongs to
+	 */
+	public static void rollUp(PackMaterialListDataItem composite, List<PackMaterialListDataItem> packMaterials) {
+		List<PackMaterialListDataItem> components = componentsOf(composite, packMaterials);
+		if (!components.isEmpty()) {
+			rollUpComponents(composite, components);
+		}
+	}
+
+	/**
+	 * Whether one of the components of the line was entered by hand. Such a composite is
+	 * described by the user and is never computed from the packaging of the product.
+	 *
+	 * @param composite the candidate composite line
+	 * @param packMaterials the material list it belongs to
+	 * @return {@code true} when a component is a manual line
+	 */
+	public static boolean hasManualComponent(PackMaterialListDataItem composite, List<PackMaterialListDataItem> packMaterials) {
+		for (PackMaterialListDataItem component : componentsOf(composite, packMaterials)) {
+			if (Boolean.TRUE.equals(component.getIsManual())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Inserts new component lines right after the composite and its existing components, so
+	 * that the list keeps every composite followed by its components.
+	 *
+	 * @param packMaterials the material list holding the composite
+	 * @param composite the composite line
+	 * @param newComponents the component lines to insert
+	 */
+	public static void addComponents(List<PackMaterialListDataItem> packMaterials, PackMaterialListDataItem composite,
+			List<PackMaterialListDataItem> newComponents) {
+		int insertionIndex = packMaterials.size();
+		for (int i = 0; i < packMaterials.size(); i++) {
+			PackMaterialListDataItem packMaterial = packMaterials.get(i);
+			if ((packMaterial == composite) || (isComponent(packMaterial) && isSameLine(packMaterial.getParent(), composite))) {
+				insertionIndex = i + 1;
+			}
+		}
+		packMaterials.addAll(insertionIndex, newComponents);
+	}
+
+	private static void rollUpComponents(PackMaterialListDataItem composite, List<PackMaterialListDataItem> components) {
 		BigDecimal weight = BigDecimal.ZERO;
 		BigDecimal recycledWeight = BigDecimal.ZERO;
 		BigDecimal bioBasedWeight = BigDecimal.ZERO;
@@ -99,8 +147,20 @@ public final class CompositePackMaterials {
 		}
 
 		composite.setPmlWeight(weight.doubleValue());
+		composite.setPmlPerc(tareShareOf(components));
 		composite.setPmlRecycledPercentage(percentageOf(recycledWeight, weight));
 		composite.setPmlBioBasedPercentage(percentageOf(bioBasedWeight, weight));
+	}
+
+	private static Double tareShareOf(List<PackMaterialListDataItem> components) {
+		BigDecimal tareShare = null;
+		for (PackMaterialListDataItem component : components) {
+			if (component.getPmlPerc() != null) {
+				BigDecimal componentShare = BigDecimal.valueOf(component.getPmlPerc());
+				tareShare = tareShare == null ? componentShare : tareShare.add(componentShare);
+			}
+		}
+		return tareShare != null ? tareShare.doubleValue() : null;
 	}
 
 	private static BigDecimal shareOf(BigDecimal weight, Double percentage) {

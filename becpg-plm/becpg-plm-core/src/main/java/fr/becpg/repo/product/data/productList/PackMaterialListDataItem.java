@@ -355,8 +355,12 @@ public class PackMaterialListDataItem extends BeCPGDataObject
 	 */
 	public PackMaterialListDataItem withParent(PackMaterialListDataItem parent) {
 		setParent(parent);
-		setDepthLevel((parent == null) || (parent.getDepthLevel() == null) ? 1 : parent.getDepthLevel() + 1);
+		setDepthLevel(parent == null ? 1 : depthOf(parent) + 1);
 		return this;
+	}
+
+	private static int depthOf(PackMaterialListDataItem packMaterial) {
+		return packMaterial.getDepthLevel() != null ? packMaterial.getDepthLevel() : 1;
 	}
 
 	/**

@@ -121,6 +121,16 @@ public class DataListItemAutoCompletePluginTest {
 	}
 
 	@Test
+	public void testRootOnlyExcludesItemsWithAParent() {
+		Map<String, Serializable> props = props(null);
+		HashMap<String, String> extras = new HashMap<>();
+		extras.put("rootOnly", "true");
+		props.put(AutoCompleteService.EXTRA_PARAM, extras);
+
+		assertEquals(List.of("Flacon", "Bouchon"), names(plugin.suggest(SOURCE_TYPE_PARENT_VALUE, "", 1, 10, props)));
+	}
+
+	@Test
 	public void testSuggestsListItemsNotValueCodes() {
 		AutoCompletePage page = plugin.suggest(SOURCE_TYPE_PARENT_VALUE, "Bou", 1, 10, props(null));
 
@@ -128,7 +138,10 @@ public class DataListItemAutoCompletePluginTest {
 	}
 
 	private List<String> suggestedNames(String query, NodeRef itemId) {
-		AutoCompletePage page = plugin.suggest(SOURCE_TYPE_PARENT_VALUE, query, 1, 10, props(itemId));
+		return names(plugin.suggest(SOURCE_TYPE_PARENT_VALUE, query, 1, 10, props(itemId)));
+	}
+
+	private List<String> names(AutoCompletePage page) {
 		List<String> names = new ArrayList<>();
 		for (AutoCompleteEntry entry : page.getResults()) {
 			names.add(entry.getName());
