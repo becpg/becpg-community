@@ -101,7 +101,11 @@
 				"title": "${row.item.properties["pjt:blItem"]!""}",	
 				<#elseif row.item.properties["bcpg:charactName"]?? >
 				"name": "${row.item.properties["bcpg:charactName"]!""}",
-				"title": "${row.item.properties.title!""}",				
+				"title": "${row.item.properties.title!""}",
+				<#elseif row.item.hasAspect("bcpg:entityTplAspect") && (row.item.properties.title!"")?trim?has_content >
+				<#-- An entity template is shown under its multilingual title, as the autocomplete does -->
+				"name": "${row.item.properties.title}",
+				"title": "${row.item.properties.title}",
 				<#else>
 				"name": "${row.item.properties.name!""}",
 				"title":<#if row.item.properties["lnk:title"]??>"${row.item.properties["lnk:title"]}",
