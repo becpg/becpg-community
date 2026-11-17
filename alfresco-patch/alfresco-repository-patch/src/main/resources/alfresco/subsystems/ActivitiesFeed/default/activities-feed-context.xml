@@ -165,6 +165,8 @@
       <property name="authorityService" ref="authorityService"/>
       <property name="authenticationService" ref="AuthenticationService"/>
       <property name="personService" ref="personService"/>
+      <!-- beCPG: one-click unsubscribe link (RFC 8058), bean of the main context declared by becpg-core -->
+      <property name="unsubscribeUrlProvider" ref="activitiesUnsubscribeService"/>
       <property name="excludedEmailSuffixes">
           <list>
               <value>admin@alfresco.com</value>

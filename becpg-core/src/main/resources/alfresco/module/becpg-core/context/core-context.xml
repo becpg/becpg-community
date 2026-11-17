@@ -61,6 +61,7 @@
 				<value>alfresco/module/${pom.artifactId}/messages/demo</value>
 				<value>alfresco/module/${pom.artifactId}/messages/patch</value>
 				<value>alfresco/module/${pom.artifactId}/messages/batches</value>
+				<value>alfresco/module/${pom.artifactId}/messages/activities-unsubscribe</value>
 			</list>
 		</property>
 	</bean>
