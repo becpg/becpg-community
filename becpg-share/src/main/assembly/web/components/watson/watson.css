@@ -30,7 +30,8 @@
 	-webkit-box-align: center;
 	-webkit-align-items: center;
 	align-items: center;
-	background: var(--becpg-green);
+	/* The classic theme declares no --becpg-green: without a fallback the open chat header was blank */
+	background: var(--becpg-green, #00ffbd);
 	cursor: pointer;
 	display: -webkit-box;
 	display: -webkit-flex;
@@ -98,8 +99,9 @@
 	padding: 0
 }
 
+/* Transparent: a white box showed under the rounded chat window and in its corners */
 #watson-container {
-	background: #fff;
+	background: transparent;
 	bottom: 24px;
 	min-height: 0;
 	min-width: 0;
@@ -114,7 +116,7 @@
 	left: 0;
 	width: 16px;
 	height: 16px;
-	background: var(--becpg-green);
+	background: var(--becpg-green, #00ffbd);
 	cursor: se-resize;
 	display: none;
 	z-index: 1200;
@@ -268,8 +270,9 @@
 	z-index: 1105
 }
 
+/* Dark on the light header colour: the white collapse sign did not show on the mint bar */
 #watson-chatbot-container .icon-close svg {
-	fill: #fff;
+	fill: #24464d;
 	height: 18px;
 	width: 18px
 }
@@ -432,7 +435,7 @@
 }
 
 #watson-chatbot-footer .footer-content p {
-	color: #bdc1c6;
+	color: #70757a;
 	font: 12px Google Sans, Roboto, arial, helvetica, sans-serif;
 	margin: 0 4px 0 0;
 	bottom: 0
@@ -465,3 +468,36 @@
 	animation: animate-bubble .2s 0s 1 forwards
 }
  */
+
+/* Loading state: watson.js marks the frame until the chat page is loaded */
+#watson-chatbot-chat-frame.loading iframe {
+	visibility: hidden;
+}
+
+#watson-chatbot-chat-frame.loading::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 32px;
+	height: 32px;
+	margin: -16px 0 0 -16px;
+	box-sizing: border-box;
+	border: 3px solid rgba(0, 0, 0, 0.1);
+	border-top-color: var(--becpg-green, #00ffbd);
+	border-radius: 50%;
+	animation: becpg-ai-spin 0.8s linear infinite;
+}
+
+@keyframes becpg-ai-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* A docked AI suggestions panel covers the right of the window: the launcher and the chat window
+   move to the left of it (suggestion-service.js sets the width on the body) */
+body.suggestion-panel-docked #watson-container,
+body.suggestion-panel-docked #watson-chatbot-container {
+	right: calc(var(--suggestion-panel-width, 0px) + 25px);
+}

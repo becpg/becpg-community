@@ -25,6 +25,17 @@
 	var DOCKED_DEFAULT_RATIO = 0.45, DOCKED_DEFAULT_MIN_WIDTH = 600, DOCKED_MIN_WIDTH = 400, PAGE_MIN_WIDTH = 320;
 
 	/**
+	 * CSS custom property holding the width of the docked panel on the body, read by the components
+	 * that must stay clear of it (AI chat launcher)
+	 */
+	var DOCKED_WIDTH_PROPERTY = "--suggestion-panel-width";
+
+	/**
+	 * Class set on the iframe container while the suggestions application loads
+	 */
+	var LOADING_CLASS = "loading";
+
+	/**
 	 * AiSuggestion constructor.
 	 *
 	 * @return {beCPG.service.AiSuggestion} The new beCPG.service.AiSuggestion instance
@@ -109,6 +120,7 @@
 					if (me.currentNodeRef !== record.nodeRef || me.currentListId !== (record.listId || null)) {
 						var iframe = me.widgets.overlay.element.getElementsByTagName("iframe")[0];
 						if (iframe) {
+							me._markLoading(me.widgets.overlay.element);
 							iframe.src = iframeUrl;
 							me.currentNodeRef = record.nodeRef;
 							me.currentListId = record.listId || null;
@@ -196,8 +208,35 @@
 				me._initHeaderButtons(overlayEl);
 				me._initCornerResize(overlayEl);
 				me._initEdgeResize(overlayEl);
+				me._initLoadingState(overlayEl);
 
 				me.isIFrameLoaded = true;
+			},
+
+			/**
+			 * Show the loading state until the iframe has loaded, now and on each later load
+			 *
+			 * @method _initLoadingState
+			 * @param overlayEl {HTMLElement} The overlay element
+			 * @private
+			 */
+			_initLoadingState: function(overlayEl) {
+				var container = Dom.getElementsByClassName("suggestion-container", "div", overlayEl)[0];
+				this._markLoading(overlayEl);
+				Event.addListener(overlayEl.getElementsByTagName("iframe")[0], "load", function() {
+					Dom.removeClass(container, LOADING_CLASS);
+				});
+			},
+
+			/**
+			 * Mark the iframe container as loading
+			 *
+			 * @method _markLoading
+			 * @param overlayEl {HTMLElement} The overlay element
+			 * @private
+			 */
+			_markLoading: function(overlayEl) {
+				Dom.addClass(Dom.getElementsByClassName("suggestion-container", "div", overlayEl)[0], LOADING_CLASS);
 			},
 
 			/**
@@ -347,8 +386,10 @@
 					pageEl.style.marginRight = margin;
 					if (width > 0) {
 						Dom.addClass(document.body, "suggestion-panel-docked");
+						document.body.style.setProperty(DOCKED_WIDTH_PROPERTY, margin);
 					} else {
 						Dom.removeClass(document.body, "suggestion-panel-docked");
+						document.body.style.removeProperty(DOCKED_WIDTH_PROPERTY);
 					}
 					this._notifyWindowResize();
 				}
