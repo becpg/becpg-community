@@ -311,6 +311,7 @@
                   Dom.removeClass(templateInstance, "hidden");
                }
 
+               this.exposeToggleState(this.widgets.actionButtons[actionName]);
             }
          }
 
@@ -319,6 +320,27 @@
          for (var i = 0; i < trailingActions.length; i++) {
             containerLeft.appendChild(trailingActions[i]);
          }
+      },
+
+      /**
+       * Tells assistive technologies whether a toolbar switch (a checkbox button showing an icon only)
+       * is on, and keeps it told when the switch changes. Other buttons are left as they are.
+       * 
+       * @method exposeToggleState
+       * @param widget {object} the widget of a toolbar action
+       */
+      exposeToggleState : function EntityDataListToolbar_exposeToggleState(widget) {
+         if (!(widget instanceof YAHOO.widget.Button) || widget.get("type") !== "checkbox") {
+            return;
+         }
+         var button = widget.get("element").getElementsByTagName("button")[0];
+         if (button == null || button.getAttribute("role") != null) {
+            return;
+         }
+         button.setAttribute("aria-pressed", String(widget.get("checked")));
+         widget.on("checkedChange", function(event) {
+            button.setAttribute("aria-pressed", String(event.newValue));
+         });
       },
 
       /**

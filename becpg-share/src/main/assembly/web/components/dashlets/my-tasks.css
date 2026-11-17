@@ -82,18 +82,20 @@
    visibility: visible;
 }
 
+/* The search field carries the same loupe as the product catalog and project list dashlets */
 .my-tasks  div.search-box {
     border: 1px solid #a0a0a0;
     height: 20px;
     float: left;
     position: relative;
-    background-color: white;
+    background: white url("../images/header/search-16-gray.png") no-repeat 3px 2px;
     box-shadow: 1px 1px 3px #CCC inset;
-    padding: 0 2px;
+    padding: 0 2px 0 22px;
     margin-top: 3px;
 }
 
 
+/* A hint longer than the field ends with an ellipsis instead of being cut inside a word */
 .my-tasks  div.search-box input[type="text"]
 {
    border-color: transparent;
@@ -102,6 +104,7 @@
    position: relative;
    outline: none;
    appareance:none;
+   text-overflow: ellipsis;
 }
 
 .my-tasks  div.search-box input.faded

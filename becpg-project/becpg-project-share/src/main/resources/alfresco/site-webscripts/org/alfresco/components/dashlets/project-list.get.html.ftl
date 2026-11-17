@@ -65,7 +65,7 @@
 			               <button type="button" title="${msg("header.search.description")}" tabindex="0"></button>
 			            </span>
 			         </span>
-			         <input id="${el}-searchText" type="text" maxlength="1024" />
+			         <input id="${el}-searchText" type="text" maxlength="1024" aria-label="${msg("label.search-field")}" />
 			      </div>
 			      <div id="${el}-searchmenu_more" class="yuimenu yui-overlay yui-overlay-hidden">
 			         <div class="bd">

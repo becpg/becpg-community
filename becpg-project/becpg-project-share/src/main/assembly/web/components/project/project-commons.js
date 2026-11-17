@@ -737,6 +737,23 @@
          return LEGEND_FALLBACK_COLORS[rank % LEGEND_FALLBACK_COLORS.length];
       },
 
+      /**
+       * Returns the label of a task legend. A legend saved without a title is named after its node id by the
+       * repository: a technical id means nothing to the user, the generic label is shown instead.
+       *
+       * @method getLegendLabel
+       * @param legend {Object} legend returned by the project info webscript
+       * @return {String} label to display, not encoded
+       */
+      getLegendLabel : function PL_getLegendLabel(legend) {
+         var label = legend.label != null ? String(legend.label) : "";
+         var nodeId = legend.nodeRef != null ? String(legend.nodeRef).split("/").pop() : null;
+         if (label.length === 0 || label === nodeId) {
+            return this.msg("legend.unnamed");
+         }
+         return label;
+      },
+
       _hashLegendId : function PL__hashLegendId(id) {
          var hash = 0;
          for (var i = 0; i < id.length; i++) {

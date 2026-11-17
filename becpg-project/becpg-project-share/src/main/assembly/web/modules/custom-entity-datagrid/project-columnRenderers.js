@@ -87,7 +87,8 @@ if (beCPG.module.EntityDataGridRenderers) {
     YAHOO.Bubbling.fire("registerDataGridRenderer", {
         propertyName: ["pjt:tlState", "pjt:dlState"],
         renderer: function(oRecord, data, label, scope) {
-            return '<span class="' + "task-" + data.value.toLowerCase() + '" title="' + data.displayValue + '" />';
+            return '<span class="task-state task-' + Alfresco.util.encodeHTML(data.value.toLowerCase()) + '" title="' + Alfresco.util.encodeHTML(data.displayValue) + '"></span>'
+                + '<span class="task-state-label">' + Alfresco.util.encodeHTML(data.displayValue) + '</span>';
         }
 
     });

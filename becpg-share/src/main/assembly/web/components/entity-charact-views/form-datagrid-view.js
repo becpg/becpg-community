@@ -76,7 +76,15 @@
 					 * @property destination
 					 * @type string
 					 */
-					formId: null
+					formId: null,
+
+					/**
+					 * Ids of the lists whose form the page component found missing for the entity type.
+					 *
+					 * @property formlessListIds
+					 * @type Array
+					 */
+					formlessListIds: []
 				},
 
 				/**
@@ -205,13 +213,15 @@
 				},
 
 				/**
-				 * Tells whether the server already declared the form of the current list missing.
+				 * Tells whether the current list is known to have no form, from the page component or
+				 * from an earlier answer of the server.
 				 *
 				 * @method isFormless
 				 * @return {boolean} true when the current node and form id have no form
 				 */
 				isFormless: function FormDataGrid_isFormless() {
-					return this.formlessLists !== null && this.formlessLists[this.getFormKey()] === true;
+					return Alfresco.util.arrayContains(this.options.formlessListIds, this.options.formId)
+						|| (this.formlessLists !== null && this.formlessLists[this.getFormKey()] === true);
 				},
 
 				/**

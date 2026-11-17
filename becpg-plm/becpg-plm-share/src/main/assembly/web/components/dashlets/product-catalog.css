@@ -90,6 +90,7 @@
    width: 20px;
 }
 
+/* A hint longer than the field ends with an ellipsis instead of being cut inside a word */
 .product-catalog  div.search-box input[type="text"]
 {
    border-color: transparent;
@@ -97,6 +98,7 @@
    padding: 0;
    position: relative;
    top: -1px;
+   text-overflow: ellipsis;
 }
 
 .product-catalog  div.search-box input.faded

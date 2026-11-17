@@ -21,7 +21,7 @@
          <div class="toolbar flat-button">
             <div class="hidden">
                <div class="search-box">
-			       <input id="${id}-searchText" type="text" maxlength="1024" />
+			       <input id="${id}-searchText" type="text" maxlength="1024" aria-label="${msg("label.search-field")}" />
 			   </div>
                <span class="align-left yui-button yui-menu-button" id="${id}-filters">
                   <span class="first-child">
@@ -36,7 +36,7 @@
                <span class="align-right yui-button-align">
                   <span class="first-child">
                      <a href="${url.context}/page/start-workflow" class="theme-color-1">
-                        <img src="${url.context}/res/components/images/workflow-16.png" style="vertical-align: text-bottom" width="16" />
+                        <img src="${url.context}/res/components/images/workflow-16.png" style="vertical-align: text-bottom" width="16" alt="" />
                         ${msg("link.startWorkflow")}</a>
                   </span>
                </span>

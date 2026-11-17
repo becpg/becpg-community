@@ -71,10 +71,12 @@
 
    /**
     * A product without a picture gets the type icon of the repository icon set as thumbnail
-    * (generic-<type>-<size>.png, see EntityServiceImpl): a square of one of these sizes. It is framed
-    * as an icon instead of being stretched like a photo; a real picture is never matched on size alone.
+    * (generic-<type>-<size>.png, see EntityServiceImpl): a square of one of these sizes. The card first
+    * shows the small doclib rendition, a PNG that keeps the transparency of the icon (the larger
+    * imgpreview rendition is a JPEG, which turns it black); only a picture is then replaced by the
+    * larger rendition, and an icon is framed instead of being stretched like a photo.
     */
-   var ICON_VISUAL_SIZES = [16, 24, 32, 48, 64, 128];
+   var ICON_VISUAL_SIZES = [16, 24, 32, 48, 64, 128], PICTURE_ATTRIBUTE = "data-picture", FALLBACK_ATTRIBUTE = "data-fallback";
 
    /**
     * Count messages have a ".single" variant for one item
@@ -910,13 +912,14 @@
       },
 
       renderVisual : function ProductVisualCatalog_renderVisual(item) {
-         return '<a class="pvc-visual" href="' + this.getEntityUrl(item, LIST_PROPERTIES) + '"><img loading="lazy" alt="" src="' + this.getThumbnailUrl(item, this.options.thumbnailName) + '" data-fallback="' + this
-               .getThumbnailUrl(item, this.options.thumbnailFallbackName) + '" /><span class="pvc-missing-label">' + $html(this.msg("card.visual.missing")) + '</span></a>';
+         return '<a class="pvc-visual" href="' + this.getEntityUrl(item, LIST_PROPERTIES) + '" aria-label="' + $html(this.getName(item)) + '"><img loading="lazy" alt="" src="' + this.getThumbnailUrl(item, this.options.thumbnailFallbackName) + '" ' + PICTURE_ATTRIBUTE + '="' + this
+               .getThumbnailUrl(item, this.options.thumbnailName) + '" /><span class="pvc-missing-label">' + $html(this.msg("card.visual.missing")) + '</span></a>';
       },
 
       /**
-       * Image errors do not bubble: each visual is watched to fall back on the smaller rendition,
-       * then on the missing visual placeholder.
+       * Image events do not bubble: each visual is watched to frame a type icon or move a picture to the
+       * larger rendition once the small one is loaded, and to fall back on the small rendition, then on the
+       * missing visual placeholder, on error.
        *
        * @method watchVisuals
        */
@@ -925,29 +928,47 @@
 
          for (var i = 0; i < images.length; i++) {
             Event.addListener(images[i], "error", this.onVisualError, images[i], this);
+            Event.addListener(images[i], "load", this.onVisualLoad, images[i], this);
             if (images[i].complete && images[i].naturalWidth > 0) {
-               this.markIconVisual(images[i]);
-            } else {
-               Event.addListener(images[i], "load", this.onVisualLoad, images[i], this);
+               this.showVisual(images[i]);
             }
          }
       },
 
       onVisualLoad : function ProductVisualCatalog_onVisualLoad(e, image) {
-         this.markIconVisual(image);
+         this.showVisual(image);
       },
 
-      markIconVisual : function ProductVisualCatalog_markIconVisual(image) {
-         if (image.naturalWidth === image.naturalHeight && beCPG.util.contains(ICON_VISUAL_SIZES, image.naturalWidth)) {
+      /**
+       * Runs once, on the small rendition: a type icon is framed, a picture moves to the larger rendition.
+       *
+       * @method showVisual
+       */
+      showVisual : function ProductVisualCatalog_showVisual(image) {
+         var picture = image.getAttribute(PICTURE_ATTRIBUTE);
+
+         if (!picture) {
+            return;
+         }
+         image.removeAttribute(PICTURE_ATTRIBUTE);
+         if (this.isIconVisual(image)) {
             Dom.addClass(image.parentNode, CLASS_ICON_VISUAL);
+         } else {
+            image.setAttribute(FALLBACK_ATTRIBUTE, image.src);
+            image.src = picture;
          }
       },
 
-      onVisualError : function ProductVisualCatalog_onVisualError(e, image) {
-         var fallback = image.getAttribute("data-fallback");
+      isIconVisual : function ProductVisualCatalog_isIconVisual(image) {
+         return image.naturalWidth === image.naturalHeight && beCPG.util.contains(ICON_VISUAL_SIZES, image.naturalWidth);
+      },
 
+      onVisualError : function ProductVisualCatalog_onVisualError(e, image) {
+         var fallback = image.getAttribute(FALLBACK_ATTRIBUTE);
+
+         image.removeAttribute(PICTURE_ATTRIBUTE);
          if (fallback) {
-            image.removeAttribute("data-fallback");
+            image.removeAttribute(FALLBACK_ATTRIBUTE);
             image.src = fallback;
          } else {
             Dom.addClass(image.parentNode, CLASS_MISSING_VISUAL);

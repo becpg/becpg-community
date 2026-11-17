@@ -140,6 +140,11 @@
     var ROW_NEEDS_FORM_MSG = "message.excel-mode.row-needs-form", SAVE_FAILURE_MSG = GridConstants.SAVE_FAILURE_MSG;
 
     /**
+     * Accessible names of the row checkboxes and of the selection menu of the first column
+     */
+    var SELECT_ROW_MSG = "label.select-row", SELECT_MENU_MSG = "menu.select";
+
+    /**
      * Delay after which the values kept for a create dialog are dropped: its form did not load
      */
     var CREATE_DIALOG_PREFILL_TIMEOUT = 10000;
@@ -805,11 +810,50 @@
                             }
                         }
                         if (userAccess.select === undefined || userAccess.select === null || userAccess.select) {
-                            elCell.innerHTML = '<input class="dt-check" id="' + CHECKBOX_ID_PREFIX + oRecord.getId() + '" type="checkbox" name="fileChecked" value="' + oData + '"' + (scope.selectedItems[oData] ? ' checked="checked">'
+                            elCell.innerHTML = '<input class="dt-check" id="' + CHECKBOX_ID_PREFIX + oRecord.getId() + '" type="checkbox" name="fileChecked" value="' + oData + '"'
+                                + ' aria-label="' + $html(scope.msg(SELECT_ROW_MSG, scope._getRowLabel(oRecord))) + '"' + (scope.selectedItems[oData] ? ' checked="checked">'
                                 : '>') +
                                 '<label class="dt-check" for="' + CHECKBOX_ID_PREFIX + oRecord.getId() + '"></label>';
                         }
                     };
+                },
+
+                /**
+                 * Name of a row for assistive technologies: the text of the first column holding a value
+                 * other than a number (a level or a quantity names no row), else of the first column
+                 * holding any value, else the position of the row.
+                 *
+                 * @method _getRowLabel
+                 * @param oRecord {YAHOO.widget.Record} the row
+                 * @return {string} the plain text naming the row
+                 */
+                _getRowLabel: function EntityDataGrid__getRowLabel(oRecord) {
+                    var itemData = oRecord.getData("itemData") || {};
+                    var label = this._findFieldText(itemData, false);
+                    if (label === "") {
+                        label = this._findFieldText(itemData, true);
+                    }
+                    return label !== "" ? label : String(this.widgets.dataTable.getRecordIndex(oRecord) + 1);
+                },
+
+                /**
+                 * Display value of the first column of a row holding one, the first value of a
+                 * multi-valued column.
+                 *
+                 * @method _findFieldText
+                 * @param itemData {object} the fields of the row
+                 * @param acceptNumbers {boolean} true to take a numeric value too
+                 * @return {string} the display value, empty when no column holds one
+                 */
+                _findFieldText: function EntityDataGrid__findFieldText(itemData, acceptNumbers) {
+                    for (var i = 0, ii = this.dataResponseFields.length; i < ii; i++) {
+                        var field = itemData[this.dataResponseFields[i]], value = YAHOO.lang.isArray(field) ? field[0] : field;
+                        if (value != null && value.displayValue != null && value.displayValue !== ""
+                            && (acceptNumbers || typeof value.value !== "number")) {
+                            return String(value.displayValue);
+                        }
+                    }
+                    return "";
                 },
 
                 fnRenderCellThumbnail: function EntityDataGrid_fnRenderCellThumbnail() {
@@ -3324,6 +3368,8 @@
                                     menu: me.timeStampId + "itemSelect-menu",
                                     disabled: false
                                 });
+
+                            this.widgets.itemSelect.set("title", this.msg(SELECT_MENU_MSG));
 
                             // Enable item select menu
                             Dom.removeClass(me.id + "-" + me.timeStampId + "itemSelect-div", "hidden");

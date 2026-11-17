@@ -23,8 +23,8 @@
             <span>${msg("form.control.date-range.from")}:</span>
             <div>
                <#-- from date -->
-               <input id="${controlId}-date-from" name="-" type="text" class="date-entry date-range" <#if field.description??>title="${field.description}"</#if> tabindex="0" />
-               <a id="${controlId}-icon-from"><img src="${url.context}/res/components/form/images/calendar.png" class="datepicker-icon" tabindex="0"/></a>
+               <input id="${controlId}-date-from" name="-" type="text" class="date-entry date-range" aria-label="${field.label?html} - ${msg("form.control.date-range.from")?html}" <#if field.description??>title="${field.description}"</#if> tabindex="0" />
+               <a id="${controlId}-icon-from" class="datepicker-icon-link"><img src="${url.context}/res/components/form/images/calendar.png" class="datepicker-icon" alt="${msg("form.control.date-picker.open")?html}" tabindex="0"/></a>
                <div id="${controlId}-from" class="datepicker"></div>
                
                <div class="format-info">
@@ -36,8 +36,8 @@
             <span>${msg("form.control.date-range.to")}:</span>
             <div>
                <#-- to date -->
-               <input id="${controlId}-date-to" name="-" type="text" class="date-entry date-range" <#if field.description??>title="${field.description}"</#if> tabindex="0" />
-               <a id="${controlId}-icon-to"><img src="${url.context}/res/components/form/images/calendar.png" class="datepicker-icon" tabindex="0"/></a>
+               <input id="${controlId}-date-to" name="-" type="text" class="date-entry date-range" aria-label="${field.label?html} - ${msg("form.control.date-range.to")?html}" <#if field.description??>title="${field.description}"</#if> tabindex="0" />
+               <a id="${controlId}-icon-to" class="datepicker-icon-link"><img src="${url.context}/res/components/form/images/calendar.png" class="datepicker-icon" alt="${msg("form.control.date-picker.open")?html}" tabindex="0"/></a>
                <div id="${controlId}-to" class="datepicker"></div>
                
                <div class="format-info">

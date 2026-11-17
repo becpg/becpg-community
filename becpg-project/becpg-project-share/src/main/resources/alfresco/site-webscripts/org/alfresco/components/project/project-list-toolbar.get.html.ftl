@@ -30,7 +30,7 @@
 		      	 <div class="full-screen">
 		            <span id="${el}-full-screen-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="fullScreen"></button>
+		                  <button name="fullScreen" title="${msg("button.full-screen.description")}"></button>
 		               </span>
 		            </span>
 		         </div>
@@ -53,7 +53,7 @@
 		         <div class="show-planning">
 		            <span id="${el}-show-planning-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="showPlanning"></button>
+		                  <button name="showPlanning" title="${msg("button.show-planning.description")}"></button>
 		               </span>
 		            </span>
 		         </div>
@@ -61,7 +61,7 @@
 		         <div class="show-gantt">
 		            <span id="${el}-show-gantt-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="showGantt"></button>
+		                  <button name="showGantt" title="${msg("button.show-gantt.description")}"></button>
 		               </span>
 		            </span>
 		         </div>
@@ -69,7 +69,7 @@
 		         <div class="show-tasks">
 		            <span id="${el}-show-tasks-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="showTasks"></button>
+		                  <button name="showTasks" title="${msg("button.show-tasks.description")}"></button>
 		               </span>
 		            </span>
 		         </div>
@@ -77,7 +77,7 @@
 		         <div class="show-resources">
 		            <span id="${el}-show-resources-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="showResources"></button>
+		                  <button name="showResources" title="${msg("button.show-resources.description")}"></button>
 		               </span>
 		            </span>
 		         </div>
@@ -85,7 +85,7 @@
 		         <div class="export-csv">
 		            <span id="${el}-export-csv-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="exportCsv"></button>
+		                  <button name="exportCsv" title="${msg("button.export-csv.description")}"></button>
 		               </span>
 		            </span>
 		         </div>

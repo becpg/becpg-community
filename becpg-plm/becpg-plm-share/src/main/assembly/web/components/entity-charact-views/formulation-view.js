@@ -139,7 +139,23 @@
 			});
 			this.widgets.dynamicColumnsToggle.get("element").getElementsByTagName("button")[0]
 				.setAttribute("aria-label", this.msg(DYNAMIC_COLUMNS_LABEL));
+			this.exposeToggleState(this.widgets.dynamicColumnsToggle);
 			this.widgets.dynamicColumnsToggle.on("checkedChange", this.onToggleDynamicColumns, this, true);
+		},
+
+		/**
+		 * Tells assistive technologies whether a switch of the card (a checkbox button showing an icon
+		 * only) is on, and keeps them told when the switch changes.
+		 *
+		 * @method exposeToggleState
+		 * @param widget {YAHOO.widget.Button} the checkbox button
+		 */
+		exposeToggleState : function FormulationView_exposeToggleState(widget) {
+			var button = widget.get("element").getElementsByTagName("button")[0];
+			button.setAttribute("aria-pressed", String(widget.get("checked")));
+			widget.on("checkedChange", function(event) {
+				button.setAttribute("aria-pressed", String(event.newValue));
+			});
 		},
 
 		/**
@@ -189,6 +205,7 @@
 			                container : this.id+"-effectivityCheckbox",
 			                checked : !this.options.effectiveFilterOn
 			            });
+			this.exposeToggleState(this.widgets.effectivityCkeckbox);
 			
 			
 

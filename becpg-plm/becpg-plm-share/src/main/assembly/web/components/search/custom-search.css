@@ -465,6 +465,38 @@ div.selected-items, div.item-select {
 	padding: 0 16px 12px;
 }
 
+/* Filter panel of the search: the tabbed form fills the card, with the same inner margin on both sides */
+.search .yuimenu[id$="-adv-search-panel"] .forms-container {
+	margin: 0;
+}
+
+.search .yuimenu[id$="-adv-search-panel"] .adv-search-tabbed .form-container {
+	padding: 0;
+}
+
+.search .yuimenu[id$="-adv-search-panel"] .adv-search-tabbed .form-container > form > .form-fields {
+	box-sizing: border-box;
+	width: auto;
+	padding: 0;
+	border: 0;
+	box-shadow: none;
+}
+
+.search .yuimenu[id$="-adv-search-panel"] .adv-search-tabbed .set {
+	padding-left: 0;
+}
+
+/* outweighs the YUI "div.yuimenu li.selected" blue: each theme gives the active tab its own colour */
+.search .yuimenu ul.adv-search-tabs li.selected {
+	background-color: transparent;
+}
+
+/* the facet column lines up with the search field instead of touching the window edge; no box-sizing,
+   which would shrink the Ember facet card */
+.search .search-facets {
+	padding-left: 16px;
+}
+
 .search .adv-search-tabs {
 	position: sticky;
 	top: 0;

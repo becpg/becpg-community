@@ -269,7 +269,7 @@
                                     var field, displayName;
                                     //display missing props, if any
                                     if (catalogs[key].missingFields !== undefined) {
-                                        html += "<h3 >" + instance.msg("label.missing_properties") + "</h3>";
+                                        html += "<h3 aria-level=\"2\">" + instance.msg("label.missing_properties") + "</h3>";
                                         html += "<ul class=\"catalog-missing-propList\">";
                                         for (field in catalogs[key].missingFields) {
 
@@ -300,7 +300,7 @@
                                     //Non unique props
 
                                     if (catalogs[key].nonUniqueFields !== undefined) {
-                                        html += "<h3>" + instance.msg("label.non-unique-properties") + "</h3>";
+                                        html += "<h3 aria-level=\"2\">" + instance.msg("label.non-unique-properties") + "</h3>";
 
                                         html += "<ul class=\"catalog-missing-propList\">";
                                         for (field in catalogs[key].nonUniqueFields) {

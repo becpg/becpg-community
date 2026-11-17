@@ -61,7 +61,7 @@
          </#if>
          <div class="search-box-adv">
             <div>
-               <input type="text" class="terms" name="${el}-search-text" id="${el}-search-text" value="" maxlength="1024" />
+               <input type="text" class="terms" name="${el}-search-text" id="${el}-search-text" value="" maxlength="1024" aria-label="${msg('button.search')?html}" />
             </div>
             <div>  
                <#-- component to show list of forms, displays current form -->

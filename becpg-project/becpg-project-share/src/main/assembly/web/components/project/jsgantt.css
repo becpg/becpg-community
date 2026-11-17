@@ -243,10 +243,14 @@ td.ggtaskCheckbox {
 	opacity: 0.5;
 }
 
+/* One line per caption: a wrapped one ran into the rule of the next row */
 .gcaption{
 	font-size:12px;
 	position:absolute; 
 	width:360px;
+	overflow:hidden;
+	white-space:nowrap;
+	text-overflow:ellipsis;
 }
 
 .gday {

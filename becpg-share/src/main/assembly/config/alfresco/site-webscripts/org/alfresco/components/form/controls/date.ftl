@@ -68,13 +68,13 @@
          <input id="${controlId}-date" name="-" type="text" class="date-entry" <#if field.description??>title="${field.description}"</#if> <#if disabled>disabled="true"<#else>tabindex="0"</#if> />
       
          <#if disabled == false>
-            <a id="${controlId}-icon" href="javascript:void(0);"><img src="${url.context}/res/components/form/images/calendar.png" class="datepicker-icon" tabindex="0"/></a>
+            <a id="${controlId}-icon" href="javascript:void(0);" class="datepicker-icon-link" title="${msg("form.control.date-picker.open")?html}"><img src="${url.context}/res/components/form/images/calendar.png" class="datepicker-icon" alt="${msg("form.control.date-picker.open")?html}" tabindex="0"/></a>
          </#if>
       
          <div id="${controlId}" class="datepicker"></div>
       
          <#if showTime>
-            <input id="${controlId}-time" name="-" type="text" class="time-entry" <#if field.description??>title="${field.description}"</#if> <#if disabled>disabled="true"<#else>tabindex="0"</#if> />
+            <input id="${controlId}-time" name="-" type="text" class="time-entry" aria-label="${msg("form.control.date-picker.time", field.label)?html}" <#if field.description??>title="${field.description}"</#if> <#if disabled>disabled="true"<#else>tabindex="0"</#if> />
          </#if>
          
          <@formLib.renderFieldHelp field=field />

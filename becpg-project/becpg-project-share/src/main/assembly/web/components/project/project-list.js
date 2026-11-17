@@ -322,7 +322,7 @@ var g; // gantt var
                         {
                             return {
                                 id : legend.nodeRef,
-                                label : legend.label,
+                                label : this.getLegendLabel(legend),
                                 color : this.getLegendColor(legend),
                                 nbProjects : legend.nbProjects
                             };

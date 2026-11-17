@@ -456,11 +456,12 @@ img.icon16_11 {
     padding:2px;
 }
 
+/* 20px is the natural size of the transparent-20.png that carries the flag: stretched, it failed the image size audits */
 #HEADER_BECPG_LANGUAGE img {
 	background-repeat: no-repeat;
 	background-position-y: 5px;
-	height: 100% !important;
-	width: 100% !important;
+	height: 20px !important;
+	width: 20px !important;
 }
 
 
@@ -1581,10 +1582,14 @@ span.favourite span.ctn-fav {
 	border-color: #cbcbcb;
 }
 
+/* A box of the icon size: as an empty inline span, the 16px icon overflowed the 14px line of a label
+   and overlapped the previous line when the label wrapped */
 span.show-translation {
+	display: inline-block;
+	width: 16px;
+	height: 16px;
 	background: url("../../components/images/translate-16.png") no-repeat;
-	padding-right: 16px;
-	
+	vertical-align: middle;
 }
 
 span a.show-details {
@@ -1877,6 +1882,18 @@ div.yui-dialog {
 	display: none;
 }
 
+/* The bulk checkbox of a dialog footer ("Multiple creation") on the same line as the buttons */
+.yui-dialog .bdft > input[type="checkbox"],
+.yui-dialog .bdft > input[type="checkbox"] + span,
+.yui-dialog .bdft > .yui-button {
+	vertical-align: middle;
+}
+
+/* User delegation: the mandatory fields caption keeps its distance from the profile tabs */
+[id*="user-delegation"] .form-container > .caption {
+	margin-top: 12px;
+}
+
 /* Application console: note of the icon set, on its own row under the select */
 .bcpg-icon-set-note-row {
 	margin-top: -8px;
@@ -1902,4 +1919,70 @@ div.yui-dialog {
 
 .previewer.PdfJs .textLayer ::selection {
   background: rgba(0, 0, 255, 0.3);
+}
+
+/* --- Accessibility: pointer targets of at least 24px (WCAG 2.5.8), all themes --- */
+
+/* Filter button of the list toolbars: the icon is the background of .first-child, padded by 24px, and the
+   <button> only covered the 13px to its right. The padding moves into the button so the icon is clickable.
+   Ember Light already sizes this button (32px icon button) */
+body:not(.yui-skin-ember-light) :is(.toolbar, .datalist-toolbar, .datagrid-bar) .filter-form > .yui-button > .first-child {
+	padding-left: 0;
+}
+
+body:not(.yui-skin-ember-light) :is(.toolbar, .datalist-toolbar, .datagrid-bar) .filter-form > .yui-button > .first-child > button {
+	box-sizing: border-box;
+	min-width: 37px;
+	padding-left: 24px;
+}
+
+/* Date picker icon of the form controls */
+.form-field a.datepicker-icon-link,
+.form-field a[id$="-cntrl-icon"],
+.date-range a[id$="-icon-from"],
+.date-range a[id$="-icon-to"] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 24px;
+	min-height: 24px;
+	vertical-align: middle;
+}
+
+/* Admin console tool links: the vertical padding of the item moves into the link, same rhythm, 24px target */
+ul.toolLink > li {
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+ul.toolLink > li > span > a.tool-link {
+	display: block;
+	box-sizing: border-box;
+	min-height: 24px;
+	padding: 4px 0 3px;
+}
+
+/* Project list: details and comments icons next to the project title (inline tables 16px high). The padding
+   grows the hit area to 24px, the negative margins keep the line height and the icon moves down by the top
+   padding to stay in place (Ember Light centres it with a stronger rule). The icon sits in a left padding of
+   16 to 20px: 8px of content make the link 24px wide. The selector outweighs the background shorthand of
+   project-commons.css */
+.project-list span.project-title > span[class^="node-"] > a {
+	box-sizing: content-box;
+	min-width: 8px;
+	padding-top: 4px;
+	padding-bottom: 4px;
+	margin-top: -4px;
+	margin-bottom: -4px;
+	background-position-y: 4px;
+}
+
+/* --- Accessibility: links inside a text block are underlined (WCAG 1.4.1), search result summary --- */
+.search-main td[class*="col-summary"] .details a {
+	text-decoration: underline;
+}
+
+/* Folder links of the entity header path, classic and Magoani themes (Ember Light draws its own breadcrumb) */
+body:not(.yui-skin-ember-light) .node-info > .node-path > span.folder-link > a {
+	text-decoration: underline;
 }

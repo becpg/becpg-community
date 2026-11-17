@@ -77,8 +77,16 @@
 }
 
 
+/* The completion bar of a catalog: a track that stands out from the grey header, visible at 0 % too */
 .entity-catalog progress {
   height: 16px;
+  border: 1px solid #b8c4c7;
+  border-radius: 3px;
+  background-color: #d5dcdd;
+}
+
+.entity-catalog progress::-webkit-progress-bar {
+  background-color: #d5dcdd;
 }
 
 .entity-catalog ul {

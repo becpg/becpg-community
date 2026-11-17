@@ -61,10 +61,11 @@ define(["dojo/_base/declare",
         "dojo/dom-class",
         "dojo/dom-construct",
         "dojo/date/stamp",
-        "dojo/on"], 
+        "dojo/on",
+        "alfresco/core/FileIconUtils"], 
         function(declare, lang, array, _Widget, _Templated, TemporalUtils, FileSizeMixin, _PublishPayloadMixin,
                  SearchBoxTemplate, LiveSearchTemplate, LiveSearchItemTemplate, AlfCore, CoreXhr, urlTypes, AlfMenuBar, 
-                 urlUtils, AlfConstants, JSON, domAttr, domStyle, domClass, domConstruct, Stamp, on) {
+                 urlUtils, AlfConstants, JSON, domAttr, domStyle, domClass, domConstruct, Stamp, on, FileIconUtils) {
 
    /**
     * LiveSearch widget
@@ -202,18 +203,38 @@ define(["dojo/_base/declare",
    });
    
    /**
-    * A document thumbnail is asked without the placeholder of the repository: a missing rendition fails, and the
-    * image then falls back to the placeholder with the "bc-thumb-missing" class, which a theme may restyle.
+    * A document without doclib rendition (no "lastThumbnailModification" in the live search data) shows the file type
+    * icon of Share, without asking the repository, with the "bc-thumb-missing" class a theme may restyle. An entity
+    * always has a thumbnail, its picture or the icon of its type: once loaded, a square of at most ENTITY_ICON_MAX_SIZE
+    * pixels is that type icon and gets the "bc-thumb-icon" class.
     */
-   var THUMBNAIL_NO_PLACEHOLDER = "ph=false", THUMBNAIL_WITH_PLACEHOLDER = "ph=true", THUMBNAIL_MISSING_CLASS = "bc-thumb-missing";
+   var THUMBNAIL_MISSING_CLASS = "bc-thumb-missing", ENTITY_ICON_CLASS = "bc-thumb-icon", ENTITY_ICON_MAX_SIZE = 64,
+       ENTITY_TYPE_ATTRIBUTE = "data-item-type", FILE_TYPE_ICON_SIZE = 48, FILE_TYPE_ICON_PATH = "components/images/filetypes/";
 
    /**
-    * Error handler of a thumbnail image asked without placeholder: shows the placeholder instead, once.
+    * Marks the thumbnail of an entity when it is the icon of its type rather than a picture.
+    *
+    * @param {object} imageNode The loaded thumbnail image
     */
-   function onThumbnailError() {
-      this.onerror = null;
-      this.className += " " + THUMBNAIL_MISSING_CLASS;
-      this.src = this.src.replace(THUMBNAIL_NO_PLACEHOLDER, THUMBNAIL_WITH_PLACEHOLDER);
+   function markEntityIcon(imageNode) {
+      if (imageNode.naturalWidth > 0 && imageNode.naturalWidth === imageNode.naturalHeight && imageNode.naturalWidth <= ENTITY_ICON_MAX_SIZE) {
+         domClass.add(imageNode, ENTITY_ICON_CLASS);
+      }
+   }
+
+   /**
+    * Builds the thumbnail URL of a live search document or entity: the doclib rendition when the node has one, the file
+    * type icon of Share otherwise, so that no request fails for a missing rendition.
+    *
+    * @param {object} item The live search item
+    * @param {boolean} isEntity True for an entity, which always has a thumbnail
+    * @return {string} The thumbnail URL
+    */
+   function buildThumbnailUrl(item, isEntity) {
+      if (!isEntity && !item.lastThumbnailModification) {
+         return AlfConstants.URL_RESCONTEXT + FILE_TYPE_ICON_PATH + FileIconUtils.getFileIcon(item.name, "cm:content", FILE_TYPE_ICON_SIZE);
+      }
+      return AlfConstants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/content/thumbnails/doclib?c=queue&ph=true&lastModified=" + encodeURIComponent(item.lastThumbnailModification || 1);
    }
 
    /**
@@ -226,7 +247,15 @@ define(["dojo/_base/declare",
        * @type {object}
        */
       searchBox: null,
-      
+
+      /**
+       * The short type of an entity result (e.g. "bcpg:finishedProduct"), set on its thumbnail.
+       *
+       * @instance
+       * @type {string}
+       */
+      entityType: null,
+
       /**
        * @instance
        * @type {string}
@@ -248,10 +277,31 @@ define(["dojo/_base/declare",
          this.linkNode.appendChild(document.createTextNode(this.label));
          this.linkNode.setAttribute("title", this.title);
          this.previewImgNode.setAttribute("alt", this.alt);
-         if (this.icon && this.icon.indexOf(THUMBNAIL_NO_PLACEHOLDER) !== -1) {
-            this.previewImgNode.onerror = onThumbnailError;
-         }
+         this.decorateThumbnail();
          this.previewLinkNode.setAttribute("title", this.label);
+      },
+
+      /**
+       * Flags a document thumbnail without rendition, and an entity thumbnail that is the icon of its type. An entity
+       * thumbnail also carries the entity type, which lets a theme draw its own icon for that type.
+       *
+       * @instance
+       */
+      decorateThumbnail: function alfresco_header_LiveSearchItem__decorateThumbnail() {
+         var imageNode = this.previewImgNode;
+
+         if (this.thumbnailMissing) {
+            domClass.add(imageNode, THUMBNAIL_MISSING_CLASS);
+         } else if (this.isEntity) {
+            domAttr.set(imageNode, ENTITY_TYPE_ATTRIBUTE, this.entityType || "");
+            if (imageNode.complete) {
+               markEntityIcon(imageNode);
+            } else {
+               on.once(imageNode, "load", function() {
+                  markEntityIcon(imageNode);
+               });
+            }
+         }
       },
 
       /**
@@ -941,6 +991,8 @@ define(["dojo/_base/declare",
                         id: this.id + "_DROPDOWN_MENU",
                         showArrow: false,
                         label: "",
+                        title: this.message("search.menu.label"),
+                        iconAltText: this.message("search.menu.label"),
                         iconSrc: require.toUrl("alfresco/header/css/images/search-16-gray.png"),
                         iconClass: "alf-search-icon",
                         widgets: [
@@ -1315,14 +1367,16 @@ define(["dojo/_base/declare",
                link = this.documentPage + "?nodeRef=" + item.nodeRef;
                break;
          }
-         var lastModified = item.lastThumbnailModification || 1;
+         var isEntity = item.container === "entity";
          return this.createLiveSearchDocument({
             searchBox: this,
             cssClass: "alf-livesearch-thumbnail",
             title: desc,
             label: item.name,
             link: urlUtils.convertUrl(site + link, urlTypes.PAGE_RELATIVE),
-            icon: AlfConstants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/content/thumbnails/doclib?c=queue&" + THUMBNAIL_NO_PLACEHOLDER + "&lastModified=" + lastModified,
+            icon: buildThumbnailUrl(item, isEntity),
+            thumbnailMissing: !isEntity && !item.lastThumbnailModification,
+            isEntity: isEntity,
             alt: item.name,
             meta: info,
             meta2: info2,
@@ -1626,14 +1680,15 @@ define(["dojo/_base/declare",
           }
           // build the widget for the item - including the thumbnail url for the document
           var link = "entity-data-lists?list=View-properties&nodeRef=" + item.nodeRef;
-          var lastModified = item.lastThumbnailModification || 1;
           return this.createLiveSearchEntity({
              searchBox: this,
              cssClass: "alf-livesearch-thumbnail",
              title: desc,
              label: item.name,
              link: urlUtils.convertUrl(site + link, urlTypes.PAGE_RELATIVE),
-             icon: AlfConstants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/content/thumbnails/doclib?c=queue&" + THUMBNAIL_NO_PLACEHOLDER + "&lastModified=" + lastModified,
+             icon: buildThumbnailUrl(item, true),
+             isEntity: true,
+             entityType: item.type,
              alt: item.name,
              meta: info,
              meta2: info2,

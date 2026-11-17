@@ -35,11 +35,73 @@ function main()
 	      name : "beCPG.component.FormDataGrid",
 	      options : {
 	          nodeRef : page.url.args.nodeRef,
-	          formId : model.listName
+	          formId : model.listName,
+	          formlessListIds : getFormlessListIds(page.url.args.nodeRef, model.listName)
 	       }
-	  };    
-  
+	  };
+
    model.widgets = [entityDataGrid,formDatagridView];
+}
+
+/**
+ * Lists the known data lists that declare no form for the type of the entity, so that the side
+ * panel does not ask the form component for them: it answers such a request with an HTTP 400.
+ * The lookup is the one the form component does (scoped config of the node).
+ *
+ * @param nodeRef the entity node
+ * @param listName the list displayed first
+ * @return the ids of the lists without a form, empty when the lookup is not possible
+ */
+function getFormlessListIds(nodeRef, listName)
+{
+   var formlessListIds = [];
+   if (nodeRef == null || nodeRef.length < 1)
+   {
+      return formlessListIds;
+   }
+   try
+   {
+      var formsConfig = config.scoped[nodeRef]["forms"], listIds = getKnownListIds(listName);
+      for (var i = 0; i < listIds.length; i++)
+      {
+         if (formsConfig == null || formsConfig.getForm(listIds[i]) == null)
+         {
+            formlessListIds.push(listIds[i]);
+         }
+      }
+   }
+   catch (e)
+   {
+      logger.warn("Unable to read the form config of " + nodeRef + ": " + e);
+      return [];
+   }
+   return formlessListIds;
+}
+
+/**
+ * @param listName the list displayed first
+ * @return the list ids declared in the EntityDataLists config, plus the displayed one
+ */
+function getKnownListIds(listName)
+{
+   var listIds = [], listsConfig = config.scoped["EntityDataLists"]["lists"];
+   if (listName != null && listName.length > 0)
+   {
+      listIds.push(String(listName));
+   }
+   if (listsConfig != null)
+   {
+      var children = listsConfig.getChildren();
+      for (var i = 0; i < children.size(); i++)
+      {
+         var listId = String(children.get(i).attributes["id"]);
+         if (listIds.indexOf(listId) < 0)
+         {
+            listIds.push(listId);
+         }
+      }
+   }
+   return listIds;
 }
 
 

@@ -30,7 +30,7 @@
                                                 var taskLegend =
                                                 {
                                                     id : data[i].nodeRef,
-                                                    label : data[i].label,
+                                                    label : this.getLegendLabel(data[i]),
                                                     color : this.getLegendColor(data[i])
                                                 };
 

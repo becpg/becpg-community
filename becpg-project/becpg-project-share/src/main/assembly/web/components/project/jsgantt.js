@@ -2147,12 +2147,26 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 			return (vTask.getLate() ? ' ' + vPrefix + '-late' : '') + (vTask.getCompVal() >= 100 ? ' ' + vPrefix + '-done' : '');
 		};
 
+		/**
+		 * Title attribute holding the text of a caption, which jsgantt.css cuts with an ellipsis
+		 *
+		 * @method renderCaptionTitle
+		 * @param vCaptionHtml {String} caption markup
+		 * @return {String} the attribute, empty when there is no caption
+		 */
+		this.renderCaptionTitle = function(vCaptionHtml) {
+			if (vCaptionHtml == null || vCaptionHtml.length === 0) {
+				return '';
+			}
+			return ' title="' + String(vCaptionHtml).replace(/<[^>]*>/g, '').replace(/"/g, '&quot;') + '"';
+		};
+
 		this.renderCaption = function(vCaptionStr, vTask, vLeft) {
 			var vCompStr = vTask.getCompStr();
 			if ((vCaptionStr == null || vCaptionStr.length === 0) && vCompStr.length === 0) {
 				return '';
 			}
-			return '<div class="gcaption" style="top:-3px; left:' + vLeft + 'px">'
+			return '<div class="gcaption"' + this.renderCaptionTitle(vCaptionStr) + ' style="top:-3px; left:' + vLeft + 'px">'
 				+ (vCompStr.length > 0 ? '<span class="gcaption-comp">' + vCompStr + '</span>' : '')
 				+ '<span class="gcaption-text">' + (vCaptionStr != null ? vCaptionStr : '') + '</span></div>';
 		};
@@ -2165,7 +2179,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 			return '<div id="bardiv_' + vcurrDivID + '" style="position:absolute; top:3px; left:' + Math
 				.ceil(vTaskLeft * (vDayWidth) + 1) + 'px; height: 16px; width:266px; overflow:hidden;z-index:2;">' + '  <div id="taskbar_' + vcurrDivID + '" title="' + vDateRowStr
 				+ '"  class="milestone ' + (vTask.getCompVal() < 100 ? "" : "completed") + '" style="background-color:#' + vTask.getColor() + ';">&nbsp;</div>'
-				+ ((vCaptionStr != null && vCaptionStr.length > 0) ? '<div class="gcaption" style="top:0px; left:20px">' + vCaptionStr + '</div>' : '') + '</div>';
+				+ ((vCaptionStr != null && vCaptionStr.length > 0) ? '<div class="gcaption"' + this.renderCaptionTitle(vCaptionStr) + ' style="top:0px; left:20px">' + vCaptionStr + '</div>' : '') + '</div>';
 
 		};
 

@@ -252,14 +252,13 @@
    object-fit: cover;
 }
 
-/* The type icon thumbnail is a JPEG rendition of a rounded tile: its white corners blend into the visual
-   background and the tile is framed, not stretched to the card edges */
+/* The type icon thumbnail is the transparent PNG doclib rendition: framed at most at its own size, never
+   stretched to the card edges */
 .product-visual-catalog .pvc-visual-icon img
 {
    box-sizing: border-box;
    padding: 12%;
-   object-fit: contain;
-   mix-blend-mode: multiply;
+   object-fit: scale-down;
 }
 
 .product-visual-catalog .pvc-list-view .pvc-visual-icon img

@@ -637,6 +637,13 @@ div.filterButtonsBar {
     text-align: right;
 }
 
+/* The filter panel never runs past the window: its fields scroll under the Clear / Filter bar */
+.filterform-panel div.filterform {
+    max-height: calc(100vh - 300px);
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
 /* Selected Items Menu */
 .datagrid-bar .selected-items li {
     width: auto;

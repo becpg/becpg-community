@@ -492,8 +492,9 @@
 								Dom.setStyle(elCell, "width", oColumn.width + "px");
 								Dom.setStyle(elCell.parentNode, "width", oColumn.width + "px");
 
+								var rowLabel = me.msg("label.select-row", oRecord.getData("displayName") || oRecord.getData("name") || "");
 								elCell.innerHTML = '<input id="checkbox-' + oRecord.getId() + '" type="checkbox" name="fileChecked" value="' + oData
-										+ '"' + (me.selectedItems[oData] ? ' checked="checked">' : '>');
+										+ '" aria-label="' + $html(rowLabel) + '"' + (me.selectedItems[oData] ? ' checked="checked">' : '>');
 
 							};
 

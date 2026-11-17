@@ -55,7 +55,7 @@
                                                  <#if column.iconClass??>
                                                     <span class="welcome-column-icon ${column.iconClass}"></span>
                                                  <#else>
-                                                    <img src="${url.context}${column.imageUrl}"/>
+                                                    <img src="${url.context}${column.imageUrl}" alt=""/>
                                                  </#if>
                                               </div>
                                               <div class="welcome-details-column-info">
