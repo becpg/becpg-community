@@ -54,7 +54,7 @@ public class ActivitiesUnsubscribeServiceTest {
 
 	private static final String USER = "jdoe";
 
-	private static final String URL_PREFIX = "https://plm.example.com/alfresco/service/becpg/activities/unsubscribe?token=";
+	private static final String URL_PREFIX = "https://plm.example.com/share/proxy/alfresco-noauth/becpg/activities/unsubscribe?token=";
 
 	private static final NodeRef PERSON = new NodeRef("workspace://SpacesStore/jdoe-person");
 
@@ -99,6 +99,10 @@ public class ActivitiesUnsubscribeServiceTest {
 		when(sysAdminParams.getAlfrescoHost()).thenReturn(HOST);
 		when(sysAdminParams.getAlfrescoPort()).thenReturn(443);
 		when(sysAdminParams.getAlfrescoContext()).thenReturn("alfresco");
+		when(sysAdminParams.getShareProtocol()).thenReturn("https");
+		when(sysAdminParams.getShareHost()).thenReturn(HOST);
+		when(sysAdminParams.getSharePort()).thenReturn(443);
+		when(sysAdminParams.getShareContext()).thenReturn("share");
 		when(personService.getPersonOrNull(USER)).thenReturn(PERSON);
 		when(transactionService.getRetryingTransactionHelper()).thenReturn(transactionHelper);
 		when(transactionHelper.doInTransaction(any(), anyBoolean(), anyBoolean()))
@@ -125,7 +129,7 @@ public class ActivitiesUnsubscribeServiceTest {
 	}
 
 	@Test
-	public void buildsTheUnsubscribeUrlOnTheAlfrescoUrl() {
+	public void buildsTheUnsubscribeUrlOnTheShareProxy() {
 		when(attributeService.getAttribute(ActivitiesUnsubscribeService.KEY_ATTRIBUTE)).thenReturn(STORED_KEY);
 
 		String url = service.apply(USER);

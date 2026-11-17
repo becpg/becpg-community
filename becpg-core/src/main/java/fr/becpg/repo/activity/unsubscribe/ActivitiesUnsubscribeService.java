@@ -48,8 +48,11 @@ public class ActivitiesUnsubscribeService implements Function<String, String> {
 	/** Repository attribute holding the Base64 secret key of the instance. */
 	static final String KEY_ATTRIBUTE = "becpg.activities.unsubscribe.key";
 
-	/** Path of the unsubscribe webscript, relative to the Alfresco URL. */
-	static final String UNSUBSCRIBE_PATH = "/service/becpg/activities/unsubscribe?token=";
+	/**
+	 * Path of the unsubscribe webscript through the unauthenticated proxy of Share, relative to the Share URL: Share is
+	 * the URL every user can reach, whereas the repository is often not exposed.
+	 */
+	static final String UNSUBSCRIBE_PATH = "/proxy/alfresco-noauth/becpg/activities/unsubscribe?token=";
 
 	private static final int KEY_LENGTH = 32;
 
@@ -84,7 +87,7 @@ public class ActivitiesUnsubscribeService implements Function<String, String> {
 	@Override
 	public String apply(String userName) {
 		String token = codec(readStoredKey().orElseGet(this::createKey)).createToken(userName);
-		return UrlUtil.getAlfrescoUrl(sysAdminParams) + UNSUBSCRIBE_PATH + token;
+		return UrlUtil.getShareUrl(sysAdminParams) + UNSUBSCRIBE_PATH + token;
 	}
 
 	/**

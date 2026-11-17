@@ -314,10 +314,12 @@
 	<!-- One-click unsubscribe link of the activity emails (RFC 8058): the GET confirms, the POST unsubscribes -->
 	<bean id="webscript.fr.becpg.activity.unsubscribe.get" class="fr.becpg.repo.web.scripts.activity.ActivitiesUnsubscribeWebScript" parent="webscript">
 		<property name="activitiesUnsubscribeService" ref="activitiesUnsubscribeService" />
+		<property name="sysAdminParams" ref="sysAdminParams" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.activity.unsubscribe.post" class="fr.becpg.repo.web.scripts.activity.ActivitiesUnsubscribeWebScript" parent="webscript">
 		<property name="activitiesUnsubscribeService" ref="activitiesUnsubscribeService" />
+		<property name="sysAdminParams" ref="sysAdminParams" />
 	</bean>
 
 	<!--
