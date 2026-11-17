@@ -29,11 +29,13 @@
 		rgba(0, 0, 0, 0.15);
 	color: #fff !important;
 	font-weight: bold !important;
-	left: -11px;
+	/* the count sits beside the top right corner of the 28px ring, not on its arc and percentage */
+	left: -3px;
 	padding: 0 3px;
 	position: relative;
-	top: -16px;
-	
+	top: -14px;
+	font-size: 11px;
+	line-height: 15px;
 }
 
 .datalist-toolbar .product-notifications .score span.first-child button

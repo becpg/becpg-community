@@ -57,6 +57,8 @@
    padding: 2px 6px 2px 24px;
    border: 1px solid var(--pvc-line);
    background: var(--pvc-surface) var(--pvc-icon-search) 5px 50% / 14px 14px no-repeat;
+   /* a hint longer than the field ends with an ellipsis instead of being cut inside a word */
+   text-overflow: ellipsis;
 }
 
 .product-visual-catalog .pvc-criteria

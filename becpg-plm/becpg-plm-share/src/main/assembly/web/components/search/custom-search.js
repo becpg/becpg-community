@@ -630,10 +630,10 @@
 								if (oRecord.getData("modifiedBy")) {
 									desc += ' ' + me.msg("message.modifiedby");
 									desc += ' <a href="' + Alfresco.constants.URL_PAGECONTEXT + 'user/'
-											+ encodeURI(oRecord.getData("modifiedByUser")) + '/profile">' + $html(oRecord.getData("modifiedBy"))
+											+ encodeURI(oRecord.getData("modifiedByUser")) + '/profile">' + $html(YAHOO.lang.trim(oRecord.getData("modifiedBy")))
 											+ '</a>';
 								}
-								desc += ' ' + me.msg("message.modifiedon") + ' <span class="meta">'
+								desc += ' ' + me.msg("message.modifiedon") + '&nbsp;<span class="meta">'
 										+ oRecord.getData("modifiedOn") + '</span>';
 								desc += '</div>';
 

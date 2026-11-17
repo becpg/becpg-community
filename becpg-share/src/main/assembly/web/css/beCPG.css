@@ -1982,7 +1982,43 @@ ul.toolLink > li > span > a.tool-link {
 	text-decoration: underline;
 }
 
+/* Project list: the task name sits in a sentence of progress figures, its colour alone does not mark it as a link */
+.project-list span.task-status a.theme-color-1 {
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+/* Project list: the project link is a 24px target, it sits right next to the details icon */
+.project-list span.project-title > a.theme-color-1 {
+	min-height: 24px;
+	line-height: 24px;
+}
+
 /* Folder links of the entity header path, classic and Magoani themes (Ember Light draws its own breadcrumb) */
 body:not(.yui-skin-ember-light) .node-info > .node-path > span.folder-link > a {
 	text-decoration: underline;
+}
+
+/* Archive and download dialog (Excel export), classic and Magoani themes (Ember Light draws its own): a thin
+   centred track filled with the theme colour. The vendor script slides the fill from -300px to 0, so the
+   track keeps its 300px width */
+body:not(.yui-skin-ember-light) .archive-and-download .aggregate-progress-div {
+	width: 300px;
+	max-width: 100%;
+	height: 8px;
+	margin: 12px auto 20px;
+	border: 0;
+	border-radius: 999px;
+	background-color: #e5ecee;
+}
+
+body:not(.yui-skin-ember-light) .archive-and-download .aggregate-progress-div > span {
+	top: 0;
+	height: 100%;
+	width: 300px;
+	padding: 0;
+	border-radius: 999px;
+	background-color: var(--becpg-blue, #0c79bf);
+	font-size: 0;
+	line-height: 0;
 }

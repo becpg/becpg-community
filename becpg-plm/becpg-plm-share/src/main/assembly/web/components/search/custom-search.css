@@ -124,7 +124,17 @@ div.selected-items, div.item-select {
 }
 
 .search .results div.details{
-	width: 50%;
+	max-width: 900px;
+}
+
+/* the absolute Nutri-Score scale sits at 60% of the summary cell */
+.search .results td:has(div.nutriscore) div.details {
+	max-width: 58%;
+}
+
+/* a result date never breaks between day and month */
+.search .results div.details span.meta {
+	white-space: nowrap;
 }
 
 .search .results div.details {
