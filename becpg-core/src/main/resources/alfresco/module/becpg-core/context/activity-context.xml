@@ -27,6 +27,11 @@
 		<property name="entityActivityService" ref="entityActivityService" />
 	</bean>
 
+	<bean id="dataListStateActivityPolicy" class="fr.becpg.repo.activity.policy.DataListStateActivityPolicy" parent="abstractBeCPGPolicy">
+		<property name="entityActivityService" ref="entityActivityService" />
+		<property name="entityListDAO" ref="entityListDAO" />
+	</bean>
+
 
 	<!-- DataList Extractor -->
 

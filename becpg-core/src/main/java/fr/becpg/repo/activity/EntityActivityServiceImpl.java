@@ -48,6 +48,7 @@ import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.activity.data.ActivityEvent;
 import fr.becpg.repo.activity.data.ActivityListDataItem;
 import fr.becpg.repo.activity.data.ActivityType;
+import fr.becpg.repo.activity.data.DataListStateTransition;
 import fr.becpg.repo.activity.helper.AuditActivityHelper;
 import fr.becpg.repo.audit.model.AuditQuery;
 import fr.becpg.repo.audit.model.AuditScope;
@@ -521,7 +522,60 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 		}
 
 	}
-	
+
+	/** {@inheritDoc} */
+	@Override
+	public void postDataListStateActivity(NodeRef listNodeRef, DataListStateTransition transition) {
+		NodeRef entityNodeRef = entityListDAO.getEntityFromList(listNodeRef);
+		NodeRef activityListNodeRef = getActivityList(entityNodeRef);
+		if ((activityListNodeRef == null) || nodeService.hasAspect(activityListNodeRef, ContentModel.ASPECT_PENDING_DELETE)) {
+			logger.debug(NO_ACTIVITY_MESSAGE);
+			return;
+		}
+		try {
+			policyBehaviourFilter.disableBehaviour(BeCPGModel.TYPE_ENTITYLIST_ITEM);
+			ActivityListDataItem activityListDataItem = new ActivityListDataItem();
+			activityListDataItem.setActivityType(ActivityType.DatalistState);
+			activityListDataItem.setActivityData(buildDataListStateData(listNodeRef, transition).put(PROP_ENTITY_NODEREF, entityNodeRef).toString());
+			activityListDataItem.setParentNodeRef(activityListNodeRef);
+			recordAuditActivity(entityNodeRef, activityListDataItem);
+			notifyListeners(entityNodeRef, activityListDataItem);
+		} catch (JSONException e) {
+			logger.error("Cannot record the state activity of list " + listNodeRef, e);
+		} finally {
+			policyBehaviourFilter.enableBehaviour(BeCPGModel.TYPE_ENTITYLIST_ITEM);
+		}
+	}
+
+	private JSONObject buildDataListStateData(NodeRef listNodeRef, DataListStateTransition transition) throws JSONException {
+		JSONObject data = new JSONObject();
+		data.put(PROP_DATALIST_NODEREF, listNodeRef);
+		data.put(PROP_CLASSNAME, getDataListClassName(listNodeRef));
+		data.put(PROP_TITLE, getDataListTitle(listNodeRef));
+		data.put(PROP_BEFORE_STATE, transition.beforeState());
+		data.put(PROP_AFTER_STATE, transition.afterState());
+		return data;
+	}
+
+	/**
+	 * Returns the title shown in the data lists menu: the list title, or its name when it has none.
+	 */
+	private Serializable getDataListTitle(NodeRef listNodeRef) {
+		Serializable title = nodeService.getProperty(listNodeRef, ContentModel.PROP_TITLE);
+		if ((title == null) || title.toString().isBlank()) {
+			return nodeService.getProperty(listNodeRef, ContentModel.PROP_NAME);
+		}
+		return title;
+	}
+
+	private String getDataListClassName(NodeRef listNodeRef) {
+		String itemType = (String) nodeService.getProperty(listNodeRef, DataListModel.PROP_DATALIST_ITEM_TYPE);
+		if (itemType == null) {
+			return nodeService.getType(listNodeRef).getLocalName();
+		}
+		return QName.createQName(itemType, namespaceService).getLocalName();
+	}
+
 	/** {@inheritDoc} */
 	@Override
 	public boolean postDataListDeleteFromTemplateActivity(NodeRef entityNodeRef, NodeRef templateNodeRef, String listType) {

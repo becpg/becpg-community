@@ -19,11 +19,13 @@ import org.alfresco.service.namespace.QName;
 import org.alfresco.service.namespace.NamespaceService;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.json.JSONException;
 import org.junit.Assert;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.EntityListState;
 import fr.becpg.model.PLMModel;
 import fr.becpg.model.SystemState;
 import fr.becpg.repo.activity.EntityActivityService;
@@ -34,6 +36,7 @@ import fr.becpg.repo.audit.model.AuditQuery;
 import fr.becpg.repo.audit.model.AuditType;
 import fr.becpg.repo.audit.plugin.impl.ActivityAuditPlugin;
 import fr.becpg.repo.audit.service.BeCPGAuditService;
+import fr.becpg.repo.entity.EntityService;
 import fr.becpg.repo.entity.version.EntityVersionService;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.LocalSemiFinishedProductData;
@@ -67,6 +70,27 @@ public class PlmActivityServiceIT extends AbstractFinishedProductTest {
 	
 	@Autowired
 	protected BeCPGAuditService beCPGAuditService;
+
+	@Autowired
+	private EntityService entityService;
+
+	private static final String VALIDATION_TRANSITION = "ToValidate>Valid";
+
+	private static final String REOPENING_TRANSITION = "Valid>ToValidate";
+
+	private static final String TRANSITION_SEPARATOR = ">";
+
+	private static final String BEFORE_STATE = "beforeState";
+
+	private static final String AFTER_STATE = "afterState";
+
+	private static final String TITLE = "title";
+
+	private static final String TITLED_VIEW_NAME = "View-titled";
+
+	private static final String UNTITLED_VIEW_NAME = "View-untitled";
+
+	private static final String VIEW_TITLE = "Reports";
 
 	protected NodeRef getActivityList(NodeRef productNodeRef) {
 		NodeRef listNodeRef = null;
@@ -440,6 +464,115 @@ public class PlmActivityServiceIT extends AbstractFinishedProductTest {
 
 		assertTrue("Entity should exist after restore", nodeService.exists(restoredNodeRef));
 		assertEquals("Restore should record no activity", activityCountAfterDelete, getActivities(restoredNodeRef, null).size());
+	}
+
+
+	/**
+	 * Validating a list makes it read-only in the wizards, so validating it and reopening it are both traced.
+	 */
+	@Test
+	public void checkDataListStateActivity() throws JSONException {
+		AuthenticationUtil.setAdminUserAsFullyAuthenticatedUser();
+		NodeRef productNodeRef = createFinishedProduct();
+		NodeRef compoListNodeRef = getOrCreateCompoList(productNodeRef);
+
+		setDataListState(compoListNodeRef, EntityListState.Valid);
+		setDataListState(compoListNodeRef, EntityListState.ToValidate);
+
+		List<String> transitions = getDataListStateTransitions(productNodeRef);
+		assertEquals("Check list state activities", 2, transitions.size());
+		assertTrue("Check validation activity", transitions.contains(VALIDATION_TRANSITION));
+		assertTrue("Check reopening activity", transitions.contains(REOPENING_TRANSITION));
+	}
+
+	/**
+	 * Views such as Reports or Documents have no translated list label, so the activity shows the title of the list menu.
+	 */
+	@Test
+	public void checkDataListStateActivityShowsListMenuTitle() throws JSONException {
+		AuthenticationUtil.setAdminUserAsFullyAuthenticatedUser();
+		NodeRef productNodeRef = createFinishedProduct();
+		NodeRef titledViewNodeRef = createViewList(productNodeRef, TITLED_VIEW_NAME);
+		NodeRef untitledViewNodeRef = createViewList(productNodeRef, UNTITLED_VIEW_NAME);
+		transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			nodeService.setProperty(titledViewNodeRef, ContentModel.PROP_TITLE, VIEW_TITLE);
+			return null;
+		}, false, true);
+
+		setDataListState(titledViewNodeRef, EntityListState.Valid);
+		setDataListState(untitledViewNodeRef, EntityListState.Valid);
+
+		List<String> titles = getDataListStateTitles(productNodeRef);
+		assertTrue("Check title of a titled list", titles.contains(VIEW_TITLE));
+		assertTrue("Check name of an untitled list", titles.contains(UNTITLED_VIEW_NAME));
+	}
+
+	/**
+	 * A copy resets its lists to be validated: that is a system reset, not a user decision, so it is not traced.
+	 */
+	@Test
+	public void checkCopiedEntityDoesNotRecordDataListStateActivity() throws JSONException {
+		AuthenticationUtil.setAdminUserAsFullyAuthenticatedUser();
+		NodeRef productNodeRef = createFinishedProduct();
+		setDataListState(getOrCreateCompoList(productNodeRef), EntityListState.Valid);
+
+		NodeRef copyNodeRef = transactionService.getRetryingTransactionHelper().doInTransaction(
+				() -> entityService.createOrCopyFrom(productNodeRef, getTestFolderNodeRef(), PLMModel.TYPE_FINISHEDPRODUCT, "finished-product-copy"),
+				false, true);
+
+		assertEquals("Check copied list is reset", EntityListState.ToValidate.toString(), getCompoListState(copyNodeRef));
+		assertTrue("Check no list state activity on copy", getDataListStateTransitions(copyNodeRef).isEmpty());
+	}
+
+	private NodeRef getOrCreateCompoList(NodeRef productNodeRef) {
+		return transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			NodeRef listContainerNodeRef = entityListDAO.getListContainer(productNodeRef);
+			NodeRef listNodeRef = entityListDAO.getList(listContainerNodeRef, PLMModel.TYPE_COMPOLIST);
+			if (listNodeRef == null) {
+				listNodeRef = entityListDAO.createList(listContainerNodeRef, PLMModel.TYPE_COMPOLIST);
+			}
+			return listNodeRef;
+		}, false, true);
+	}
+
+	private void setDataListState(NodeRef listNodeRef, EntityListState state) {
+		transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			nodeService.setProperty(listNodeRef, BeCPGModel.PROP_ENTITYLIST_STATE, state.toString());
+			return null;
+		}, false, true);
+	}
+
+	private Serializable getCompoListState(NodeRef entityNodeRef) {
+		return transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			NodeRef listNodeRef = entityListDAO.getList(entityListDAO.getListContainer(entityNodeRef), PLMModel.TYPE_COMPOLIST);
+			return nodeService.getProperty(listNodeRef, BeCPGModel.PROP_ENTITYLIST_STATE);
+		}, true, false);
+	}
+
+	private NodeRef createViewList(NodeRef productNodeRef, String listName) {
+		return transactionService.getRetryingTransactionHelper().doInTransaction(
+				() -> entityListDAO.createList(entityListDAO.getListContainer(productNodeRef), listName, BeCPGModel.TYPE_ENTITYLIST_ITEM), false, true);
+	}
+
+	private List<String> getDataListStateTitles(NodeRef entityNodeRef) throws JSONException {
+		List<String> titles = new ArrayList<>();
+		for (ActivityListDataItem activity : getActivityListDataItems(entityNodeRef)) {
+			if (ActivityType.DatalistState.equals(activity.getActivityType())) {
+				titles.add(activity.getJSONData().getString(TITLE));
+			}
+		}
+		return titles;
+	}
+
+	private List<String> getDataListStateTransitions(NodeRef entityNodeRef) throws JSONException {
+		List<String> transitions = new ArrayList<>();
+		for (ActivityListDataItem activity : getActivityListDataItems(entityNodeRef)) {
+			if (ActivityType.DatalistState.equals(activity.getActivityType())) {
+				transitions.add(String.join(TRANSITION_SEPARATOR, activity.getJSONData().getString(BEFORE_STATE),
+						activity.getJSONData().getString(AFTER_STATE)));
+			}
+		}
+		return transitions;
 	}
 
 }

@@ -71,5 +71,9 @@ public enum ActivityType {
 	
 	ComplianceCheck,
 	
-	Move
+	Move,
+	/**
+	 * Represents the validation of a data list or its return to be validated.
+	 */
+	DatalistState
 }
