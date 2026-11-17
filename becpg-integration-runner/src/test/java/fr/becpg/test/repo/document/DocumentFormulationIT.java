@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.service.cmr.repository.ChildAssociationRef;
 import org.alfresco.service.cmr.repository.ContentWriter;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.NamespaceService;
@@ -21,10 +22,13 @@ import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.DocumentEffectivityType;
 import fr.becpg.model.PLMModel;
 import fr.becpg.model.SystemState;
+import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.entity.EntityService;
 import fr.becpg.repo.formulation.FormulationService;
+import fr.becpg.repo.helper.TranslateHelper;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
+import fr.becpg.repo.product.data.RawMaterialData;
 import fr.becpg.repo.product.data.document.DocumentTypeItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.sample.CharactTestHelper;
@@ -54,6 +58,12 @@ public class DocumentFormulationIT extends PLMBaseTestCase {
 	private static final String CERT_ORGANIC = "Organic Certification";
 
 	private static final String DOC_TYPE_NAME_FORMAT = "{cm:name} - {doc_bcpg:charactName}.pdf";
+
+	private static final String SUB_FOLDER_DOC_TYPE = "Sub-folder Analysis";
+
+	private static final String SUB_FOLDER_DEST_PATH = "./SupplierDocuments/Analyses/";
+
+	private static final String SUB_FOLDER_NAME = "Analyses";
 
 	@Override
 	public void setUp() throws Exception {
@@ -172,12 +182,54 @@ public class DocumentFormulationIT extends PLMBaseTestCase {
 				.withAutoExpirationDelay(3 * 365); // 3 years
 		getOrCreateDocumentTypeItem(labelCopyDocType);
 
+		getOrCreateDocumentTypeItem(DocumentTypeItem.builder().withCharactName(SUB_FOLDER_DOC_TYPE)
+				.withLinkedTypes(List.of(PLMModel.TYPE_RAWMATERIAL.toPrefixString(namespaceService))).withIsMandatory(false)
+				.withNameFormat(DOC_TYPE_NAME_FORMAT).withDestPath(SUB_FOLDER_DEST_PATH));
+
 		getOrCreateDocumentTypeItem(DocumentTypeItem.builder().withCharactName("QMS Survey analysis results.xlsx")
 				.withLinkedTypes(List.of(PLMModel.TYPE_FINISHEDPRODUCT.toPrefixString(namespaceService)))
 				.withLinkedCharactRefs(List
 						.of(CharactTestHelper.getOrCreateSurveyQuestion(nodeService, "Minor defects - Slight color variation, size within 17-21cm")))
 				.withIsMandatory(true).withDestPath(".").withEffectivityType(DocumentEffectivityType.AUTO).withAutoExpirationDelay(3 * 365));
 
+	}
+
+	/**
+	 * A destination path with a leading ./ and a missing sub-folder files the document in the created sub-folder (#38287).
+	 */
+	@Test
+	public void testDocumentIsFiledInCreatedSubFolder() {
+		NodeRef rawMaterialNodeRef = inWriteTx(() -> {
+			RawMaterialData rawMaterial = new RawMaterialData();
+			rawMaterial.setName("Raw material with a document sub-folder");
+			return alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial).getNodeRef();
+		});
+
+		inWriteTx(() -> formulationService.formulate(rawMaterialNodeRef));
+
+		inReadTx(() -> {
+			NodeRef supplierDocumentsNodeRef = getChildFolder(rawMaterialNodeRef,
+					TranslateHelper.getTranslatedPath(RepoConsts.PATH_SUPPLIER_DOCUMENTS));
+			NodeRef subFolderNodeRef = getChildFolder(supplierDocumentsNodeRef, SUB_FOLDER_NAME);
+			assertTrue("The document must be filed in the created sub-folder", hasChildNamedAfter(subFolderNodeRef, SUB_FOLDER_DOC_TYPE));
+			return null;
+		});
+	}
+
+	private NodeRef getChildFolder(NodeRef parentNodeRef, String folderName) {
+		NodeRef folderNodeRef = nodeService.getChildByName(parentNodeRef, ContentModel.ASSOC_CONTAINS, folderName);
+		assertNotNull("Missing folder " + folderName, folderNodeRef);
+		return folderNodeRef;
+	}
+
+	private boolean hasChildNamedAfter(NodeRef folderNodeRef, String namePart) {
+		for (ChildAssociationRef childAssoc : nodeService.getChildAssocs(folderNodeRef)) {
+			String childName = (String) nodeService.getProperty(childAssoc.getChildRef(), ContentModel.PROP_NAME);
+			if ((childName != null) && childName.contains(namePart)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Test

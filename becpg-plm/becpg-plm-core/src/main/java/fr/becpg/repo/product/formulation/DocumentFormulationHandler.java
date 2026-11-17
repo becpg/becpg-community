@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 
 import org.alfresco.model.ContentModel;
@@ -28,7 +29,6 @@ import org.springframework.extensions.surf.util.I18NUtil;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.SystemState;
-import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.entity.EntityService;
 import fr.becpg.repo.expressions.ExpressionService;
 import fr.becpg.repo.formulation.FormulationBaseHandler;
@@ -358,24 +358,7 @@ public class DocumentFormulationHandler extends FormulationBaseHandler<Repositor
 	 */
 	private NodeRef createDocument(RepositoryEntity productData, DocumentTypeItem docTypeItem) {
 
-		// Determine the destination path
-		String destPath = (docTypeItem.getDestPath() != null) && !docTypeItem.getDestPath().trim().isEmpty() ? docTypeItem.getDestPath()
-				: RepoConsts.PATH_SUPPLIER_DOCUMENTS;
-		
-		NodeRef destFolder = null;
-		if (!".".equals(destPath)) {
-			if (TranslateHelper.getTranslatedPath(destPath) != null) {
-				destFolder = nodeService.getChildByName(productData.getNodeRef(), ContentModel.ASSOC_CONTAINS,
-						TranslateHelper.getTranslatedPath(destPath));
-			}
-			if (destFolder == null) {
-				destFolder = repoService.getFolderByPath(productData.getNodeRef(), destPath);
-			}
-		}
-
-		if (destFolder == null) {
-			destFolder = productData.getNodeRef();
-		}
+		NodeRef destFolder = getOrCreateDestinationFolder(productData.getNodeRef(), DocumentDestinationPath.of(docTypeItem.getDestPath()));
 
 		// Generate document name using the template format
 		String documentName = PropertiesHelper.cleanName(generateDocumentName(productData, docTypeItem));
@@ -405,6 +388,61 @@ public class DocumentFormulationHandler extends FormulationBaseHandler<Repositor
 
 		return docNodeRef;
 
+	}
+
+	/**
+	 * Returns the destination folder of a document, creating the missing folders of its path (#38287).
+	 *
+	 * @param entityNodeRef the entity the document belongs to
+	 * @param destinationPath the destination path of the document type
+	 * @return the destination folder, the entity itself when the path has no segment
+	 */
+	private NodeRef getOrCreateDestinationFolder(NodeRef entityNodeRef, DocumentDestinationPath destinationPath) {
+		NodeRef folderNodeRef = entityNodeRef;
+		for (String segment : destinationPath.segments()) {
+			NodeRef parentNodeRef = folderNodeRef;
+			folderNodeRef = findSubFolder(parentNodeRef, segment).orElseGet(() -> createSubFolder(parentNodeRef, segment));
+		}
+		return folderNodeRef;
+	}
+
+	/**
+	 * Looks for a sub-folder by path key (translated name), then by path QName or folder name.
+	 *
+	 * @param parentNodeRef the folder to look into
+	 * @param segment a path key such as SupplierDocuments, or a folder name
+	 * @return the sub-folder, empty when it does not exist
+	 */
+	private Optional<NodeRef> findSubFolder(NodeRef parentNodeRef, String segment) {
+		String translatedName = TranslateHelper.getTranslatedPath(segment);
+		if (translatedName != null) {
+			NodeRef folderNodeRef = nodeService.getChildByName(parentNodeRef, ContentModel.ASSOC_CONTAINS, translatedName);
+			if (folderNodeRef != null) {
+				return Optional.of(folderNodeRef);
+			}
+		}
+		return Optional.ofNullable(repoService.getFolderByPath(parentNodeRef, segment));
+	}
+
+	/**
+	 * Creates a sub-folder named after the translation of the path key, or after the segment itself.
+	 * The association name follows the entity templates convention, so the folder matches the one of a new entity.
+	 *
+	 * @param parentNodeRef the folder to create the sub-folder in
+	 * @param segment a path key such as SupplierDocuments, or a folder name
+	 * @return the created sub-folder
+	 */
+	private NodeRef createSubFolder(NodeRef parentNodeRef, String segment) {
+		String translatedName = TranslateHelper.getTranslatedPath(segment);
+		String folderName = PropertiesHelper.cleanFolderName(translatedName != null ? translatedName : segment);
+		if (logger.isDebugEnabled()) {
+			logger.debug("Create the document destination folder '" + folderName + "' in " + parentNodeRef);
+		}
+		Map<QName, Serializable> properties = new HashMap<>();
+		properties.put(ContentModel.PROP_NAME, folderName);
+		return nodeService.createNode(parentNodeRef, ContentModel.ASSOC_CONTAINS,
+				QName.createQName(NamespaceService.CONTENT_MODEL_1_0_URI, QName.createValidLocalName(segment)), ContentModel.TYPE_FOLDER, properties)
+				.getChildRef();
 	}
 
 	/**
