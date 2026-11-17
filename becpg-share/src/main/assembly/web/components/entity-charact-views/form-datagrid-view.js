@@ -76,7 +76,15 @@
 					 * @property destination
 					 * @type string
 					 */
-					formId: null
+					formId: null,
+
+					/**
+					 * Ids of the lists whose form the page component found missing for the entity type.
+					 *
+					 * @property formlessListIds
+					 * @type Array
+					 */
+					formlessListIds: []
 				},
 
 				/**
@@ -128,8 +136,24 @@
 					this.loadForm();
 				},
 
-				loadForm: function FormDataGrid_onReady() {
-					// Load the form
+				/**
+				 * Lists, by node and form id, whose form the server declared missing: the panel stays
+				 * hidden for them without asking the server again.
+				 */
+				formlessLists: null,
+
+				/**
+				 * Loads the form of the side panel. Without a node or a form id (where-used page), or for
+				 * a list already known to have no form, the panel stays hidden and the server is not asked:
+				 * it answers such a request with an HTTP 400.
+				 *
+				 * @method loadForm
+				 */
+				loadForm: function FormDataGrid_loadForm() {
+					if (!this.options.nodeRef || !this.options.formId || this.isFormless()) {
+						this.hidePanel();
+						return;
+					}
 					Alfresco.util.Ajax.request(
 						{
 							url: Alfresco.constants.URL_SERVICECONTEXT + "components/form",
@@ -166,11 +190,46 @@
 					Dom.setStyle(this.id + "-body", "width", "74.2%");
 					Dom.setStyle(this.id + "-body", "float", "left");
 				},
-				onFormFailed: function(response) {
+				onFormFailed: function() {
+					if (this.formlessLists === null) {
+						this.formlessLists = {};
+					}
+					this.formlessLists[this.getFormKey()] = true;
+					this.hidePanel();
+				},
+
+				/**
+				 * Hides the side panel and gives its width back to the grid.
+				 *
+				 * @method hidePanel
+				 */
+				hidePanel: function FormDataGrid_hidePanel() {
 					var formEl = Dom.get(this.id + "-formContainer");
-					formEl.innerHTML = response.serverResponse.responseText;
-					Dom.addClass(this.id + "-formDatagridView", "hidden")
+					if (formEl) {
+						formEl.innerHTML = "";
+					}
+					Dom.addClass(this.id + "-formDatagridView", "hidden");
 					Dom.setStyle(this.id + "-body", "width", "100%");
+				},
+
+				/**
+				 * Tells whether the current list is known to have no form, from the page component or
+				 * from an earlier answer of the server.
+				 *
+				 * @method isFormless
+				 * @return {boolean} true when the current node and form id have no form
+				 */
+				isFormless: function FormDataGrid_isFormless() {
+					return Alfresco.util.arrayContains(this.options.formlessListIds, this.options.formId)
+						|| (this.formlessLists !== null && this.formlessLists[this.getFormKey()] === true);
+				},
+
+				/**
+				 * @method getFormKey
+				 * @return {string} the key of the current node and form id
+				 */
+				getFormKey: function FormDataGrid_getFormKey() {
+					return this.options.nodeRef + "|" + this.options.formId;
 				},
 				onActiveDataListChanged: function FormDataGrid_onActiveDataListChanged(layer, args) {
 					var obj = args[1];

@@ -19,6 +19,7 @@
 	             class="number<#if field.control.params.styleClass??> ${field.control.params.styleClass}</#if>"
 	             <#if field.control.params.style??>style="${field.control.params.style}"</#if>	
 	             <#if fieldValue?is_number>value="${fieldValue?c}"<#else>value="${fieldValue?html}"</#if>
+	             <#if field.repeating?? && field.repeating>data-repeating="true"</#if>
 	             <#if field.description??>title="${field.description}"</#if>
 	             <#if field.control.params.maxLength??>maxlength="${field.control.params.maxLength}"</#if> 
 	             <#if field.control.params.size??>size="${field.control.params.size}"</#if> 

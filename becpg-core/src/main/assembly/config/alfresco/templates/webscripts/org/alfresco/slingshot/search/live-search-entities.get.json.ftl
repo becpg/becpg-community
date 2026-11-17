@@ -9,6 +9,7 @@
 		{
 			"nodeRef": "${item.nodeRef}",
 			"name": "${item.name!''}",
+			"type": "${item.type!''}",
 			"title": "${item.title!''}",
 			"description": "${item.description!''}",
 			"modifiedOn": "${xmldate(item.modifiedOn)}",

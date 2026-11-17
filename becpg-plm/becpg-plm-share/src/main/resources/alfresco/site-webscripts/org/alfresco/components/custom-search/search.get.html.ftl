@@ -9,6 +9,7 @@
 	
 	
   <@link href="${url.context}/res/css/beCPG.css" group="search"/>
+  <@link href="${url.context}/res/components/search/savedsearch-picker.css" group="search"/>
   <@link href="${url.context}/res/components/search/custom-search.css" group="search"/>
 </@>
 
@@ -32,6 +33,7 @@
 	<@script src="${url.context}/res/components/search/search-lib.js" group="search"/>
 	<@script src="${url.context}/res/components/search/search.js" group="search"/>
 
+    <@script src="${url.context}/res/components/search/savedsearch-picker.js"  group="search" />
     <@script src="${url.context}/res/components/search/custom-search.js"  group="search" />
   
    <@script src="${url.context}/res/components/search/advsearch.js" group="search"/>
@@ -59,7 +61,7 @@
          </#if>
          <div class="search-box-adv">
             <div>
-               <input type="text" class="terms" name="${el}-search-text" id="${el}-search-text" value="" maxlength="1024" />
+               <input type="text" class="terms" name="${el}-search-text" id="${el}-search-text" value="" maxlength="1024" aria-label="${msg('button.search')?html}" />
             </div>
             <div>  
                <#-- component to show list of forms, displays current form -->
@@ -117,6 +119,7 @@
                   </span>
                </span>
             </div>
+            <div id="${el}-savedSearchPicker" class="savedSearchPicker"></div>
 
          </div>
         
@@ -182,11 +185,17 @@
 				 <div class="yui-ge">
 			      <div class="yui-u first align-center">
 	               <div id="${el}-search-info" class="search-info">${msg("search.info.searching")}</div>
-	               <div id="${el}-paginator-top" class="paginator hidden"></div>
                	  </div>
                 </div>
             </div>
             <div class="yui-u align-right">
+               <span id="${el}-view-toggle" class="search-view-toggle">
+                  <a href="#" class="search-view search-view-list" data-view="list" title="${msg("button.view.list")?html}"></a><a href="#" class="search-view search-view-sheet" data-view="sheet" title="${msg("button.view.sheet")?html}"></a><a href="#" class="search-view search-view-grid" data-view="grid" title="${msg("button.view.grid")?html}"></a>
+               </span>
+               <span id="${el}-sheet-columns" class="search-sheet-columns">
+                  <a href="#" class="search-view search-sheet-columns-button" title="${msg("button.columns")?html}"></a>
+                  <div class="search-sheet-columns-menu hidden"></div>
+               </span>
                <span class="yui-button yui-push-button" id="${el}-sort-menubutton">
                   <span class="first-child"><button></button></span>
                </span>
@@ -237,14 +246,30 @@
             </div>
          </div>
          
-         <div id="${el}-results" class="results"></div>
-         
-         <div id="${el}-search-bar-bottom" class="yui-gc search-bar search-bar-bottom theme-bg-color-3 hidden">
-            <div class="yui-u first">
-               <div class="search-info">&nbsp;</div>
-               <div id="${args.htmlid}-paginator-bottom" class="paginator paginator-bottom"></div>
+         <div class="search-body">
+            <div id="${el}-facets" class="search-facets hidden"></div>
+            <div class="search-main">
+               <div id="${el}-results" class="results"></div>
+
+               <div id="${el}-search-bar-bottom" class="yui-gc search-bar search-bar-bottom theme-bg-color-3 hidden">
+                  <div class="show-more">
+                     <span id="${el}-show-more" class="yui-button yui-push-button">
+                        <span class="first-child">
+                           <button type="button">${msg("button.show-more")}</button>
+                        </span>
+                     </span>
+                  </div>
+               </div>
             </div>
          </div>
+      </div>
+      <#-- button the saved search picker clones -->
+      <div id="custom-toolBar-template-button" class="hidden">
+         <span class="yui-button yui-push-button">
+            <span class="first-child">
+               <button type="button"></button>
+            </span>
+         </span>
       </div>
    </@>
 </@>

@@ -150,8 +150,8 @@ public class WUsedExtractor extends MultiLevelExtractor {
 		props.put(PROP_REVERSE_ASSOC, assocName);
 		props.put(PROP_DISABLE_TREE, true);
 
-		int pageSize = dataListFilter.getPagination().getPageSize();
-		int startIndex = (dataListFilter.getPagination().getPage() - 1) * dataListFilter.getPagination().getPageSize();
+		int pageSize = dataListFilter.getPagination().getWindowSize();
+		int startIndex = dataListFilter.getPagination().getWindowStart();
 
 		MultiLevelListData wUsedData = paginatedSearchCache.getSearchMultiLevelResults(dataListFilter.getPagination().getQueryExecutionId());
 

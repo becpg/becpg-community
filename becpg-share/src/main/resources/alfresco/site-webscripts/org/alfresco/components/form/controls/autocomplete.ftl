@@ -43,6 +43,7 @@
 			 			<span id="${fieldHtmlId}-basket" class="viewmode-value current-values"></span>
 			 		</#if>
 			 		<input id="${fieldHtmlId}" type="text" name="-" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" tabindex="0"
+	                placeholder="${msg("form.control.autocomplete.placeholder")?html}"
 	                <#if field.description?exists>title="${field.description}"</#if>
 	                <#if field.control.params.maxLength?exists>maxlength="${field.control.params.maxLength}"</#if> 
 	                <#if field.control.params.size?exists>size="${field.control.params.size}"</#if> 
@@ -50,6 +51,7 @@
 	                 class="yui-ac-input multi-assoc hidden"  />										
 				<#else>
 		        	<input id="${fieldHtmlId}" type="text" name="${field.name}" tabindex="0"
+		            placeholder="${msg("form.control.autocomplete.placeholder")?html}"
 		            <#if field.value?is_number>value="${field.value?c}"<#else>value="${field.value?html}"</#if>
 		            <#if field.description?exists>title="${field.description}"</#if>
 		            <#if field.control.params.maxLength?exists>maxlength="${field.control.params.maxLength}"</#if> 

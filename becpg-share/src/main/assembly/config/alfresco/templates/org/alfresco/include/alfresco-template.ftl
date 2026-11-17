@@ -88,7 +88,10 @@
    Pulls in main template body.
 -->
 <#macro templateBody type="">
-<body id="Share" class="yui-skin-${theme} alfresco-share ${type} claro">
+<#-- beCPG: icon set chosen in Admin Tools > Application, read from the site configuration like the theme.
+     The default set (food) adds no class; see /res/css/beCPG-iconsets.css -->
+<#assign bcpgIconSet=(sitedata.siteConfiguration.properties["iconSet"])!"" />
+<body id="Share" class="yui-skin-${theme} alfresco-share ${type} claro<#if ["cereals", "aromas", "cosmetic"]?seq_contains(bcpgIconSet)> bcpg-iconset-${bcpgIconSet}</#if>">
    <div class="sticky-wrapper">
       <div id="doc3">
 <#-- Template-specific body markup -->

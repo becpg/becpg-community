@@ -55,10 +55,11 @@ function main()
           model.systemInfo = obj.systemInfo;
           model.diskPerc = Math.round((obj.systemInfo.diskTotalSpace-obj.systemInfo.diskFreeSpace)/obj.systemInfo.diskTotalSpace*100);
           model.freeMem = model.systemInfo.maxMemory - (model.systemInfo.totalMemory) + model.systemInfo.freeMemory;
+          model.usedMem = model.systemInfo.totalMemory - model.systemInfo.freeMemory;
+          model.memoryPerc = Math.round(model.usedMem / model.systemInfo.maxMemory * 100);
           var adminConsole = {
                 id : "AdminConsole", 
-                name : "beCPG.component.AdminConsole",
-                options : { memory :Math.round((model.systemInfo.totalMemory-model.systemInfo.freeMemory)/model.systemInfo.maxMemory*100)}
+                name : "beCPG.component.AdminConsole"
              };
           
           model.widgets = [adminConsole];

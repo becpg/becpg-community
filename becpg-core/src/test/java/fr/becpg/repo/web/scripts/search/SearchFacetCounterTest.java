@@ -1,0 +1,92 @@
+package fr.becpg.repo.web.scripts.search;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.repository.StoreRef;
+import org.alfresco.service.namespace.QName;
+import org.junit.Test;
+
+/**
+ * Unit tests of {@link SearchFacetCounter}.
+ */
+public class SearchFacetCounterTest {
+
+	private static final String NAMESPACE = "http://www.bcpg.fr/model/becpg/1.0";
+	private static final QName STATE = QName.createQName(NAMESPACE, "productState");
+	private static final QName CLIENTS = QName.createQName(NAMESPACE, "clients");
+	private static final QName MODIFIED = QName.createQName(NAMESPACE, "modified");
+	private static final String VALID = "Valid";
+	private static final String SIMULATION = "Simulation";
+	private static final String VALID_LABEL = "Validé";
+
+	private final Map<NodeRef, Map<QName, Serializable>> properties = new HashMap<>();
+
+	private NodeRef node(QName field, Serializable value) {
+		NodeRef nodeRef = new NodeRef(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE, "node-" + properties.size());
+		Map<QName, Serializable> values = new HashMap<>();
+		values.put(field, value);
+		properties.put(nodeRef, values);
+		return nodeRef;
+	}
+
+	private SearchFacetCounter counter(int maxValues) {
+		return new SearchFacetCounter((nodeRef, field) -> properties.get(nodeRef).get(field),
+				(field, value) -> VALID.equals(value) ? VALID_LABEL : null, maxValues);
+	}
+
+	@Test
+	public void testCountsValuesMostFrequentFirst() {
+		List<NodeRef> nodes = List.of(node(STATE, SIMULATION), node(STATE, VALID), node(STATE, VALID));
+
+		List<SearchFacetCounter.FacetValue> values = counter(10).count(nodes, List.of(STATE)).get(0).values();
+
+		assertEquals(VALID, values.get(0).value());
+		assertEquals(2, values.get(0).count());
+		assertEquals(SIMULATION, values.get(1).value());
+	}
+
+	@Test
+	public void testUsesTheLabelAndFallsBackOnTheValue() {
+		List<NodeRef> nodes = List.of(node(STATE, VALID), node(STATE, VALID), node(STATE, SIMULATION));
+
+		List<SearchFacetCounter.FacetValue> values = counter(10).count(nodes, List.of(STATE)).get(0).values();
+
+		assertEquals(VALID_LABEL, values.get(0).label());
+		assertEquals(SIMULATION, values.get(1).label());
+	}
+
+	@Test
+	public void testCountsEachElementOfAMultipleValue() {
+		ArrayList<String> clients = new ArrayList<>(List.of("A", "B"));
+		List<NodeRef> nodes = List.of(node(CLIENTS, clients), node(CLIENTS, new ArrayList<>(List.of("A"))));
+
+		List<SearchFacetCounter.FacetValue> values = counter(10).count(nodes, List.of(CLIENTS)).get(0).values();
+
+		assertEquals(2, values.size());
+		assertEquals("A", values.get(0).value());
+		assertEquals(2, values.get(0).count());
+	}
+
+	@Test
+	public void testLeavesOutDatesEmptyValuesAndEmptyFacets() {
+		List<NodeRef> nodes = List.of(node(MODIFIED, new Date()), node(STATE, ""), node(STATE, null));
+
+		assertTrue(counter(10).count(nodes, List.of(MODIFIED, STATE)).isEmpty());
+	}
+
+	@Test
+	public void testKeepsAtMostTheGivenNumberOfValues() {
+		List<NodeRef> nodes = List.of(node(STATE, "a"), node(STATE, "b"), node(STATE, "c"));
+
+		assertEquals(2, counter(2).count(nodes, List.of(STATE)).get(0).values().size());
+	}
+}

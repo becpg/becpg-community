@@ -83,6 +83,10 @@
 					<sourcePackageRoot>org.alfresco.components.custom-preview
 					</sourcePackageRoot>
 				</customization>
+				<customization>
+					<targetPackageRoot>org.alfresco.components.console</targetPackageRoot>
+					<sourcePackageRoot>org.alfresco.components.custom-application-console</sourcePackageRoot>
+				</customization>
 			</customizations>
 		</module>
 	</modules>

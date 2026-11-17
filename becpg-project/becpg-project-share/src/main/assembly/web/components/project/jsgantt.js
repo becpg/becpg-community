@@ -29,6 +29,10 @@ if (!JSGantt) {
 }
 
 JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
+JSGantt.FORMATS = ["minute", "hour", "day", "week", "month", "quarter"];
+JSGantt.MINUTE_MS = 60 * 1000;
+JSGantt.HOUR_MS = 60 * JSGantt.MINUTE_MS;
+JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 
 (function() {
 
@@ -259,6 +263,33 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 		 * appears several times in the chart (e.g. resources view)
 		 */
 		var vRowId = null;
+
+		/**
+		 * Late flag, set by the caller that knows the planned dates or the delay of the task
+		 */
+		var vLate = false;
+
+		/**
+		 * Tells if the task is late
+		 *
+		 * @method getLate
+		 * @return {Boolean}
+		 */
+		this.getLate = function() {
+			return vLate;
+		};
+
+		/**
+		 * Flags the task as late, its bar gets the gtask-late class
+		 *
+		 * @method setLate
+		 * @param pLate
+		 *            {Boolean}
+		 * @return {void}
+		 */
+		this.setLate = function(pLate) {
+			vLate = pLate === true;
+		};
 
 		/**
 		 * Returns task ID
@@ -827,6 +858,24 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 		 * @private
 		 */
 		var vShowRes = 0;
+
+		/**
+		 * Element the format switch is drawn in, the header of the list when null
+		 *
+		 * @property vFormatSelectorHost
+		 * @type HTMLElement
+		 * @default null
+		 */
+		var vFormatSelectorHost = null;
+
+		/**
+		 * Header of the name column, the "jsgantt.name" message when null
+		 *
+		 * @property vNameLabel
+		 * @type String
+		 * @default null
+		 */
+		var vNameLabel = null;
 		/**
 		 * Show duration column
 		 * 
@@ -1312,7 +1361,9 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 		 */
 		this.drawDependency = function(x1, y1, x2, y2) {
 
-			var isThemeBecpg = Dom.hasClass("Share", "yui-skin-becpg") || Dom.hasClass("Share", "yui-skin-magoani");
+			var shareBody = Dom.get("Share");
+			var isThemeBecpg = Dom.hasClass(shareBody, "yui-skin-becpg") || Dom.hasClass(shareBody, "yui-skin-ember-light")
+				|| (shareBody !== null && /(^|\s)yui-skin-magoani(-alt\d+)?(\s|$)/.test(shareBody.className));
 			var spacerSize = isThemeBecpg ? 16 : 12;
 
 			if (x1 + spacerSize < x2) {
@@ -1476,6 +1527,11 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 					vColUnit = 90;
 				}
 
+				// The period runs on until the chart fills the pane it is drawn in, counted from today when the
+				// chart opens scrolled to today, otherwise the dates stop short of the right edge
+				JSGantt.extendMaxDate(vMaxDate, vFormat, vMinDate, JSGantt.getDaysToToday(vMinDate, vMaxDate)
+					+ vDiv.offsetWidth * JSGantt.CHART_PANE_SHARE * vColUnit / vColWidth);
+
 				vNumDays = (vMaxDate.getTime() - vMinDate.getTime()) / (24 * 60 * 60 * 1000);
 				vNumUnits = vNumDays / vColUnit;
 
@@ -1509,57 +1565,13 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 				vLeftTable += '</colgroup><thead><tr class="gheader">';
 
 
-				vLeftTable += '<th  colspan="' + colNumber + '">' + JSGantt.msg("jsgantt.format") + ':&nbsp;';
-
-
-				if (vFormatArr.join().indexOf("minute") != -1) {
-					if (vFormat == 'minute')
-						vLeftTable += '<input type="radio" name="radFormat" value="minute" checked>' + JSGantt.msg("jsgantt.minute");
-					else
-						vLeftTable += '<input type="radio" name="radFormat" onclick="JSGantt.changeFormat(\'minute\',' + vGanttVar + ');" value="minute">' + JSGantt.msg("jsgantt.minute");
-				}
-
-				if (vFormatArr.join().indexOf("hour") != -1) {
-					if (vFormat == 'hour')
-						vLeftTable += '<input type="radio" name="radFormat" value="hour" checked>' + JSGantt.msg("jsgantt.hour");
-					else
-						vLeftTable += '<input type="radio" name="radFormat" onclick="JSGantt.changeFormat(\'hour\',' + vGanttVar + ');" value="hour">' + JSGantt.msg("jsgantt.hour");
-				}
-
-				if (vFormatArr.join().indexOf("day") != -1) {
-					if (vFormat == 'day')
-						vLeftTable += '<input type="radio" name="radFormat" value="day" checked>' + JSGantt.msg("jsgantt.day");
-					else
-						vLeftTable += '<input type="radio" name="radFormat" onclick="JSGantt.changeFormat(\'day\',' + vGanttVar + ');" value="day">' + JSGantt.msg("jsgantt.day");
-				}
-
-				if (vFormatArr.join().indexOf("week") != -1) {
-					if (vFormat == 'week')
-						vLeftTable += '<input type="radio" name="radFormat" value="week" checked>' + JSGantt.msg("jsgantt.week");
-					else
-						vLeftTable += '<input type="radio" name="radFormat" onclick="JSGantt.changeFormat(\'week\',' + vGanttVar + ');" value="week">' + JSGantt.msg("jsgantt.week");
-				}
-
-				if (vFormatArr.join().indexOf("month") != -1) {
-					if (vFormat == 'month')
-						vLeftTable += '<input type="radio" name="radFormat" value="month" checked>' + JSGantt.msg("jsgantt.month");
-					else
-						vLeftTable += '<input type="radio" name="radFormat" onclick="JSGantt.changeFormat(\'month\',' + vGanttVar + ');" value="month">' + JSGantt.msg("jsgantt.month");
-				}
-
-				if (vFormatArr.join().indexOf("quarter") != -1) {
-					if (vFormat == 'quarter')
-						vLeftTable += '<input type="radio" name="radFormat" value="quarter" checked>' + JSGantt.msg("jsgantt.quarter");
-					else
-						vLeftTable += '<input type="radio" name="radFormat" onclick="JSGantt.changeFormat(\'quarter\',' + vGanttVar + ');" value="quarter">' + JSGantt.msg("jsgantt.quarter");
-				}
-
-				// vLeftTable += '<input type="radio" name="other" value="other"
-				// style="display:none"> .';
+				// The format switch sits in the header of the list unless the page gave it a place of its own
+				vLeftTable += '<th  colspan="' + colNumber + '">' + (vFormatSelectorHost ? '' : this.renderFormatSelector());
 
 				vLeftTable += '</th></tr>';
 
-				vLeftTable += '<tr class="gheader">' + ' <th colspan="2"><nobr></nobr></th>';
+				vLeftTable += '<tr class="gheader">' + ' <th colspan="2" class="gname-head"><nobr>'
+					+ (vNameLabel !== null ? vNameLabel : JSGantt.msg("jsgantt.name")) + '</nobr></th>';
 
 
 
@@ -1994,9 +2006,12 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 				}
 
 
-				vMainTable += vRightTable + '</div></div>';
+				vMainTable += vRightTable + this.renderToday(vMinDate, vMaxDate, vDayWidth) + '</div></div>';
 
 				vDiv.innerHTML = vMainTable;
+				if (vFormatSelectorHost) {
+					vFormatSelectorHost.innerHTML = this.renderFormatSelector();
+				}
 
 			}
 
@@ -2054,6 +2069,108 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 			}
 		};
 
+		/**
+		 * Gives the format switch a place outside the chart, a toolbar for instance
+		 *
+		 * @method setFormatSelectorHost
+		 * @param pHost
+		 *            {HTMLElement} - Element the switch is drawn in
+		 */
+		this.setFormatSelectorHost = function(pHost) {
+			vFormatSelectorHost = pHost;
+		};
+
+		/**
+		 * Sets the header of the name column, "Name" by default
+		 *
+		 * @method setNameLabel
+		 * @param pLabel
+		 *            {String} - Header text
+		 */
+		this.setNameLabel = function(pLabel) {
+			vNameLabel = pLabel;
+		};
+
+		/**
+		 * Format switch (day, week, month, quarter...) of the chart header
+		 *
+		 * @method renderFormatSelector
+		 * @return {String} html
+		 */
+		this.renderFormatSelector = function() {
+			var vEnabledFormats = vFormatArr.join();
+			var vHtml = '<span class="gformat-title">' + JSGantt.msg("jsgantt.format") + ':&nbsp;</span><span class="gformats">';
+
+			for (var i = 0; i < JSGantt.FORMATS.length; i++) {
+				var vName = JSGantt.FORMATS[i];
+				if (vEnabledFormats.indexOf(vName) != -1) {
+					var vChecked = vFormat == vName;
+					vHtml += '<label class="gformat' + (vChecked ? ' gformat-selected' : '') + '"><input type="radio" name="radFormat" value="' + vName + '"'
+						+ (vChecked ? ' checked' : ' onclick="JSGantt.changeFormat(\'' + vName + '\',' + vGanttVar + ');"') + '>'
+						+ '<span>' + JSGantt.msg("jsgantt." + vName) + '</span></label>';
+				}
+			}
+
+			return vHtml + '</span>';
+		};
+
+		/**
+		 * Vertical marker of the current date, empty when today is outside the chart
+		 *
+		 * @method renderToday
+		 * @return {String} html
+		 */
+		this.renderToday = function(vMinDate, vMaxDate, vDayWidth) {
+			var vToday = new Date();
+			if (vToday.getTime() < vMinDate.getTime() || vToday.getTime() > vMaxDate.getTime()) {
+				return '';
+			}
+
+			var vTimeFactor = JSGantt.DAY_MS;
+			if (vFormat == 'minute') {
+				vTimeFactor = JSGantt.MINUTE_MS;
+			} else if (vFormat == 'hour') {
+				vTimeFactor = JSGantt.HOUR_MS;
+			}
+
+			var vLeft = Math.ceil((vToday.getTime() - vMinDate.getTime()) / vTimeFactor * vDayWidth);
+			return '<div class="gtoday" style="left:' + vLeft + 'px"><span class="gtoday-label">' + JSGantt.msg("jsgantt.today") + '</span></div>';
+		};
+
+		/**
+		 * CSS classes telling the state of a bar: late and/or done
+		 *
+		 * @method getBarStateClass
+		 * @return {String} classes, each one prefixed by a space
+		 */
+		this.getBarStateClass = function(vTask, vPrefix) {
+			return (vTask.getLate() ? ' ' + vPrefix + '-late' : '') + (vTask.getCompVal() >= 100 ? ' ' + vPrefix + '-done' : '');
+		};
+
+		/**
+		 * Title attribute holding the text of a caption, which jsgantt.css cuts with an ellipsis
+		 *
+		 * @method renderCaptionTitle
+		 * @param vCaptionHtml {String} caption markup
+		 * @return {String} the attribute, empty when there is no caption
+		 */
+		this.renderCaptionTitle = function(vCaptionHtml) {
+			if (vCaptionHtml == null || vCaptionHtml.length === 0) {
+				return '';
+			}
+			return ' title="' + String(vCaptionHtml).replace(/<[^>]*>/g, '').replace(/"/g, '&quot;') + '"';
+		};
+
+		this.renderCaption = function(vCaptionStr, vTask, vLeft) {
+			var vCompStr = vTask.getCompStr();
+			if ((vCaptionStr == null || vCaptionStr.length === 0) && vCompStr.length === 0) {
+				return '';
+			}
+			return '<div class="gcaption"' + this.renderCaptionTitle(vCaptionStr) + ' style="top:-3px; left:' + vLeft + 'px">'
+				+ (vCompStr.length > 0 ? '<span class="gcaption-comp">' + vCompStr + '</span>' : '')
+				+ '<span class="gcaption-text">' + (vCaptionStr != null ? vCaptionStr : '') + '</span></div>';
+		};
+
 		this.renderMile = function(vcurrDivID, vTaskLeft, vDayWidth, vDateRowStr, vCaptionStr, vTask) {
 			if (vDayWidth < 6) {
 				vTaskLeft = vTaskLeft - Math.ceil(6 / vDayWidth);
@@ -2062,7 +2179,7 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 			return '<div id="bardiv_' + vcurrDivID + '" style="position:absolute; top:3px; left:' + Math
 				.ceil(vTaskLeft * (vDayWidth) + 1) + 'px; height: 16px; width:266px; overflow:hidden;z-index:2;">' + '  <div id="taskbar_' + vcurrDivID + '" title="' + vDateRowStr
 				+ '"  class="milestone ' + (vTask.getCompVal() < 100 ? "" : "completed") + '" style="background-color:#' + vTask.getColor() + ';">&nbsp;</div>'
-				+ ((vCaptionStr != null && vCaptionStr.length > 0) ? '<div class="gcaption" style="top:0px; left:20px">' + vCaptionStr + '</div>' : '') + '</div>';
+				+ ((vCaptionStr != null && vCaptionStr.length > 0) ? '<div class="gcaption"' + this.renderCaptionTitle(vCaptionStr) + ' style="top:0px; left:20px">' + vCaptionStr + '</div>' : '') + '</div>';
 
 		};
 
@@ -2070,10 +2187,9 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 			return '<div id="bardiv_' + vcurrDivID + '" class="gtaskdiv" style="position:absolute; left:'
 				+ Math.ceil(vTaskLeft * (vDayWidth) - 1) + 'px; height:18px;z-index:2; width:'
 				+ Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px">' + '<div id="taskbar_' + vcurrDivID + '" title="' + vDateRowStr
-				+ '" class="gtask' + (vTask.getIsCritical() ? ' critical' : '') + '" style="background-color:#' + vTask.getColor() + '; width:' + Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px;"  >'
+				+ '" class="gtask' + (vTask.getIsCritical() ? ' critical' : '') + this.getBarStateClass(vTask, 'gtask') + '" style="background-color:#' + vTask.getColor() + '; --gtask-legend-color:#' + vTask.getColor() + '; width:' + Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px;"  >'
 				+ '<div class="gcomplete" style="width:' + vTask.getCompStr() + ';">' + '</div>' + '</div>'
-				+ ((vCaptionStr != null && vCaptionStr.length > 0) ? '<div class="gcaption" style="top:-3px; left:'
-					+ (Math.ceil((vTaskRight) * (vDayWidth) - 1) + 6) + 'px">' + vCaptionStr + '</div>' : '') + '</div>';
+				+ this.renderCaption(vCaptionStr, vTask, Math.ceil((vTaskRight) * (vDayWidth) - 1) + 6) + '</div>';
 
 		};
 
@@ -2088,13 +2204,12 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 		};
 
 		this.renderGroup = function(vcurrDivID, vTaskLeft, vTaskRight, vDayWidth, vDateRowStr, vCaptionStr, vTask) {
-			return '<div id="bardiv_' + vcurrDivID + '" style="position:absolute; top:8px; left:'
+			return '<div id="bardiv_' + vcurrDivID + '" class="ggtaskdiv" style="position:absolute; top:8px; left:'
 				+ Math.ceil(vTaskLeft * (vDayWidth) - 1) + 'px; height: 7px; width:'
-				+ Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px">' + '<div id="taskbar_' + vcurrDivID + '" title="' + vDateRowStr + '" class="ggtask" style="width:'
+				+ Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px">' + '<div id="taskbar_' + vcurrDivID + '" title="' + vDateRowStr + '" class="ggtask' + this.getBarStateClass(vTask, 'ggtask') + '" style="width:'
 				+ Math.ceil((vTaskRight) * (vDayWidth) - 1) + 'px;">'
 				+ '<div class="ggcomplete" style="width:' + vTask.getCompStr() + '" ></div></div>'
-				+ ((vCaptionStr != null && vCaptionStr.length > 0) ? '<div class="gcaption" style="top:-3px; left:'
-					+ (Math.ceil((vTaskRight) * (vDayWidth) - 1) + 6) + 'px">' + vCaptionStr + '</div>' : '') + '</div>';
+				+ this.renderCaption(vCaptionStr, vTask, Math.ceil((vTaskRight) * (vDayWidth) - 1) + 6) + '</div>';
 		};
 
 
@@ -2380,6 +2495,54 @@ JSGantt.PREF_GANTT_FORMAT = "fr.becpg.gantt.format";
 
 		return (vDate);
 
+	};
+
+	/**
+	 * Share of the width of the Gantt taken by the chart, next to the list of tasks
+	 */
+	JSGantt.CHART_PANE_SHARE = 0.66;
+
+	/**
+	 * Days from the first date of the chart to today, 0 when today is outside the chart
+	 *
+	 * @method getDaysToToday
+	 * @param pMinDate
+	 *            {Date} - First date of the chart
+	 * @param pMaxDate
+	 *            {Date} - Last date of the chart
+	 * @return {Number} days
+	 */
+	JSGantt.getDaysToToday = function(pMinDate, pMaxDate) {
+		var vNow = new Date().getTime();
+		if (vNow <= pMinDate.getTime() || vNow > pMaxDate.getTime()) {
+			return 0;
+		}
+		return (vNow - pMinDate.getTime()) / JSGantt.DAY_MS;
+	};
+
+	/**
+	 * Pushes the last date of the chart forward, by whole weeks or whole quarters so that it
+	 * stays on a boundary of the format, until the chart spans a number of days.
+	 *
+	 * @method extendMaxDate
+	 * @param pMaxDate
+	 *            {Date} - Last date of the chart, moved in place
+	 * @param pFormat
+	 *            {String} - Current format (minute,hour,day...)
+	 * @param pMinDate
+	 *            {Date} - First date of the chart
+	 * @param pDays
+	 *            {Number} - Days the chart has to span
+	 */
+	JSGantt.extendMaxDate = function(pMaxDate, pFormat, pMinDate, pDays) {
+		var vDayTime = 24 * 60 * 60 * 1000, vMaxSteps = 1000;
+		for (var i = 0; i < vMaxSteps && (pMaxDate.getTime() - pMinDate.getTime()) / vDayTime < pDays; i++) {
+			if (pFormat == 'quarter') {
+				pMaxDate.setFullYear(pMaxDate.getFullYear(), pMaxDate.getMonth() + 4, 0);
+			} else {
+				pMaxDate.setDate(pMaxDate.getDate() + 7);
+			}
+		}
 	};
 
 	/**

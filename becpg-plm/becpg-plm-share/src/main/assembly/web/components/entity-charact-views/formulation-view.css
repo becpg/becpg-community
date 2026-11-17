@@ -144,36 +144,55 @@ div.constraintsList .scrollableList {
 }
 
 
-.dynamicCharactList-prop-panel {
-	padding: 0;
-	border-radius: 0 0 5px 0;
-	background-color: rgb(238, 238, 238);
-	border: 1px solid #CCCCCC;
-	width: 100%;
-}
-
-
-.yui-skin-becpg  .dynamicCharactList-prop-panel {
-	border-radius: 0;
-	background-color: white;
-	border: none;
-}
-
-
-
-
-.dynamicCharactList-prop-panel span {
-	padding: 5px;
-	display: block;
-}
-
 .datagrid-bar .customListMenu span.first-child {
 	background-color: transparent;
 }
 
 
-.formulation-view  .customList .datagrid .scrollableList {
-	 min-height: 355px;
+/* The view fills the window height that dashlet-view-layout.js gives it: the upper list keeps the height of its
+   resize handle, the lower row takes the rest and its lists scroll inside their cards down to the footer */
+.formulation-view {
+	display: flex;
+	flex-direction: column;
+}
+
+.formulation-view > div {
+	flex: none;
+}
+
+.formulation-view > .yui-gd {
+	display: flex;
+	flex: 1 1 0;
+	min-height: 200px;
+	justify-content: space-between;
+}
+
+.formulation-view > .yui-gd::after {
+	display: none;
+}
+
+.formulation-view > .yui-gd > .yui-u,
+.formulation-view > .yui-gd > .yui-u > div,
+.formulation-view > .yui-gd > .yui-u > .customList > div,
+.formulation-view > .yui-gd .dashlet.datagrid,
+.formulation-view > .yui-gd .dashlet.datagrid > .scrollableList {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.formulation-view > .yui-gd > .yui-u > div,
+.formulation-view > .yui-gd > .yui-u > .customList > div,
+.formulation-view > .yui-gd .dashlet.datagrid {
+	flex: 1 1 auto;
+}
+
+.formulation-view > .yui-gd .dashlet.datagrid > .scrollableList,
+.formulation-view > .yui-gd .dashlet.datagrid > .scrollableList > .grid {
+	flex: 1 1 0;
+	height: auto;
+	min-height: 0;
+	max-height: none;
 }
 
 /* 
@@ -214,7 +233,7 @@ div.constraintsList .scrollableList {
 
 /** Full screen form */
 div#full-screen-form {
-	height: 50px;
+	min-height: 50px;
 	margin-top: 6px;
 	padding: 6px;
 	border-radius: 4px;
@@ -330,3 +349,17 @@ th.yui-dt-col-assoc_bcpg_packagingListProduct {
    padding-left: 20px;
 }
 
+/* The dynamic columns switch of the dynamic characteristics card: an icon-only button, pressed while on */
+.formulation-view .datagrid-bar .dynamic-columns-toggle .yui-button > .first-child {
+    padding-left: 24px;
+    background: url(../entity-data-lists/images/columns-conf-16.png) no-repeat 4px center;
+}
+
+.formulation-view .datagrid-bar .dynamic-columns-toggle .yui-button > .first-child > button {
+    min-width: 0;
+    padding: 0;
+}
+
+.formulation-view .datagrid-bar .dynamic-columns-toggle .yui-checkbox-button-checked > .first-child {
+    background-color: #e4e4e4;
+}

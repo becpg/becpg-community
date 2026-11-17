@@ -39,6 +39,20 @@
 		url("../../components/images/filetypes/generic-semiFinishedProduct-64.png");
 	--icon-project-64:
 		url("../../components/images/filetypes/generic-project-64.png");
+
+	/* State beads drawn over the type icons, overridable per theme */
+	--icon-state-tovalidate-10:
+		url("../../components/images/states/tovalidate-10.png");
+	--icon-state-valid-10:
+		url("../../components/images/states/valid-10.png");
+	--icon-state-simulation-10:
+		url("../../components/images/states/simulation-10.png");
+	--icon-state-archived-10:
+		url("../../components/images/states/archived-10.png");
+	--icon-state-refused-10:
+		url("../../components/images/states/refused-10.png");
+	--icon-state-stopped-10:
+		url("../../components/images/states/stopped-10.png");
 }
 
 /* Themeable large icons for the dynamic welcome dashlet (overridable per theme) */
@@ -442,17 +456,285 @@ img.icon16_11 {
     padding:2px;
 }
 
+/* 20px is the natural size of the transparent-20.png that carries the flag: stretched, it failed the image size audits */
 #HEADER_BECPG_LANGUAGE img {
 	background-repeat: no-repeat;
 	background-position-y: 5px;
-	height: 100% !important;
-	width: 100% !important;
+	height: 20px !important;
+	width: 20px !important;
 }
 
 
 
 .alfresco-share .alfresco-header-SearchBox input.alfresco-header-SearchBox-text {
- 	margin-right: 0px !important;	
+ 	margin-right: 0px !important;
+}
+
+/* --- Header search: field, loupe, clear cross and live results ------------- */
+/* The layout is shared by every theme; a theme only sets the --becpg-search-* colours on
+   #SHARE_HEADER. The defaults draw a light field that reads on any header bar, tinted with the
+   Magoani palette when the theme declares it. The icons are black outlines used as CSS masks, so
+   their colour is the background colour of the element */
+#SHARE_HEADER {
+	--becpg-search-accent: var(--becpg-blue, #006ab0);
+	--becpg-search-background: color-mix(in srgb, var(--becpg-lightGrey, #fff) 60%, #fff);
+	--becpg-search-background-focus: #fff;
+	--becpg-search-border: rgba(0, 0, 0, 0.18);
+	--becpg-search-border-hover: rgba(0, 0, 0, 0.34);
+	--becpg-search-border-focus: var(--becpg-search-accent);
+	--becpg-search-ring: color-mix(in srgb, var(--becpg-search-accent) 25%, transparent);
+	--becpg-search-text: #333;
+	--becpg-search-placeholder: #6b6b6b;
+	--becpg-search-icon: var(--becpg-search-accent);
+	--becpg-search-clear-hover: rgba(0, 0, 0, 0.08);
+	--becpg-search-font-size: 13px;
+	--becpg-search-small-font-size: 12px;
+	--becpg-search-radius: 5px;
+	--becpg-search-popup-background: #fff;
+	--becpg-search-popup-border: #dcdcdc;
+	--becpg-search-popup-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+	--becpg-search-popup-text: #333;
+	--becpg-search-title: #666;
+	--becpg-search-meta: #666;
+	--becpg-search-link: var(--becpg-search-accent);
+	--becpg-search-row-hover: #f2f5f7;
+	--becpg-search-thumb-border: #e3e3e3;
+	--becpg-search-thumb-background: #f7f7f7;
+	--becpg-search-more-border: #dcdcdc;
+	--becpg-search-more-hover-border: var(--becpg-search-accent);
+	--becpg-search-more-hover-background: var(--becpg-search-row-hover);
+	--becpg-search-loupe-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E");
+	--becpg-search-clear-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
+	--becpg-search-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox {
+	box-sizing: border-box;
+	width: 320px !important; /* beats the inline 250px of the Aikau widget */
+	height: 24px;
+	margin: 2px 8px 2px 0;
+	padding: 0 0 0 4px;
+	border: 1px solid var(--becpg-search-border);
+	border-radius: 12px;
+	background: var(--becpg-search-background);
+	transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox:hover {
+	border-color: var(--becpg-search-border-hover);
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox:focus-within {
+	border-color: var(--becpg-search-border-focus);
+	background: var(--becpg-search-background-focus);
+	box-shadow: 0 0 0 2px var(--becpg-search-ring);
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-inner {
+	display: flex;
+	align-items: center;
+	height: 22px;
+	border: 0;
+	background: transparent;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox input.alfresco-header-SearchBox-text {
+	flex: 1 1 auto;
+	width: auto;
+	position: static; /* Aikau shifts the field 2px down with "position: relative; top: 2px" */
+	min-width: 0;
+	height: 22px;
+	margin-top: 0;
+	margin-bottom: 0;
+	padding: 0 4px;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--becpg-search-text);
+	font-size: var(--becpg-search-font-size);
+	line-height: 22px;
+	text-overflow: ellipsis;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox input.alfresco-header-SearchBox-text::placeholder {
+	color: var(--becpg-search-placeholder);
+	opacity: 1;
+}
+
+/* The Aikau bitmap gives way to the outline loupe: an empty image painted through the mask */
+#SHARE_HEADER .alfresco-header-SearchBox img.alf-search-icon {
+	position: relative;
+	top: -1px; /* the menu bar that holds the loupe sits 1px low: back on the axis of the text */
+	width: 16px;
+	height: 16px;
+	padding: 0 2px 0 8px;
+	content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/%3E");
+	background-color: var(--becpg-search-icon);
+	-webkit-mask: var(--becpg-search-loupe-mask) 0 0 / 16px 16px no-repeat content-box;
+	mask: var(--becpg-search-loupe-mask) 0 0 / 16px 16px no-repeat content-box;
+}
+
+/* The clear cross only shows once something is typed, as a round button */
+#SHARE_HEADER .alfresco-header-SearchBox-clear {
+	position: relative;
+	flex: 0 0 18px;
+	width: 18px;
+	height: 18px;
+	margin-right: 4px;
+	border-radius: 50%;
+	background: none;
+	cursor: pointer;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-clear::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-color: var(--becpg-search-icon);
+	-webkit-mask: var(--becpg-search-clear-mask) no-repeat center / 10px 10px;
+	mask: var(--becpg-search-clear-mask) no-repeat center / 10px 10px;
+	pointer-events: none;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-clear:hover {
+	background-color: var(--becpg-search-clear-hover);
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox-text:placeholder-shown ~ .alfresco-header-SearchBox-clear {
+	visibility: hidden;
+}
+
+#SHARE_HEADER .alf-livesearch {
+	margin-top: 6px;
+	padding: 6px 0;
+	border: 1px solid var(--becpg-search-popup-border);
+	border-radius: var(--becpg-search-radius);
+	background: var(--becpg-search-popup-background);
+	box-shadow: var(--becpg-search-popup-shadow);
+	color: var(--becpg-search-popup-text);
+}
+
+#SHARE_HEADER .alf-livesearch-title {
+	margin: 0;
+	padding: 6px 14px 4px;
+	border: 0;
+	background: transparent;
+	color: var(--becpg-search-title);
+	font-size: var(--becpg-search-small-font-size);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+#SHARE_HEADER .alf-livesearch-list > div {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	align-items: center;
+	column-gap: 12px;
+	padding: 8px 14px;
+	border: 0;
+}
+
+#SHARE_HEADER .alf-livesearch-list > div:hover {
+	background: var(--becpg-search-row-hover);
+}
+
+#SHARE_HEADER .alf-livesearch-thumbnail {
+	float: none;
+	width: 40px;
+	height: 40px;
+}
+
+#SHARE_HEADER .alf-livesearch-thumbnail img {
+	box-sizing: border-box;
+	width: 40px;
+	height: 40px;
+	border: 1px solid var(--becpg-search-thumb-border);
+	border-radius: var(--becpg-search-radius);
+	background: var(--becpg-search-thumb-background);
+	object-fit: cover;
+}
+
+/* Name on the first line, size and date on the second: the <br> and the empty size span made entity rows taller than document rows */
+#SHARE_HEADER .alf-livesearch-item {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 8px;
+	row-gap: 2px;
+	min-width: 0;
+	margin: 0;
+	line-height: 16px;
+}
+
+#SHARE_HEADER .alf-livesearch-item,
+#SHARE_HEADER .alf-livesearch-item span,
+#SHARE_HEADER .alf-livesearch-item a {
+	color: var(--becpg-search-meta);
+	font-size: var(--becpg-search-small-font-size);
+}
+
+#SHARE_HEADER .alf-livesearch-item br,
+#SHARE_HEADER .alf-livesearch-item > span:empty {
+	display: none;
+}
+
+#SHARE_HEADER .alf-livesearch-item a.alf-livesearch-item__name {
+	flex: 0 0 100%;
+	overflow: hidden;
+	color: var(--becpg-search-link);
+	font-size: var(--becpg-search-font-size);
+	font-weight: normal;
+	line-height: 18px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#SHARE_HEADER .alf-livesearch-more {
+	margin: 2px 0 4px;
+	padding: 4px 14px;
+	color: var(--becpg-search-link);
+	text-align: left;
+}
+
+#SHARE_HEADER .alf-livesearch-more a {
+	display: inline-block;
+	padding: 3px 10px;
+	border: 1px solid var(--becpg-search-more-border);
+	border-radius: var(--becpg-search-radius);
+	color: var(--becpg-search-link);
+	font-size: var(--becpg-search-small-font-size);
+	font-weight: 600;
+}
+
+#SHARE_HEADER .alf-livesearch-more a:hover {
+	border-color: var(--becpg-search-more-hover-border);
+	background-color: var(--becpg-search-more-hover-background);
+	text-decoration: none;
+}
+
+/* The Aikau bitmap arrow becomes a chevron, right after the label */
+#SHARE_HEADER .alf-livesearch-more span {
+	display: inline-block;
+	position: relative;
+	right: auto; /* the Aikau arrow was pinned 1px from the right edge */
+	height: auto;
+	padding-right: 16px;
+	background: none;
+	text-align: left;
+}
+
+#SHARE_HEADER .alf-livesearch-more span::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 0;
+	width: 12px;
+	height: 12px;
+	margin-top: -6px;
+	background-color: var(--becpg-search-link);
+	-webkit-mask: var(--becpg-search-chevron-mask) no-repeat center / 12px 12px;
+	mask: var(--becpg-search-chevron-mask) no-repeat center / 12px 12px;
 }
 
 
@@ -754,189 +1036,189 @@ span.client-Stopped
 
 
 span.finishedProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-rawMaterial-16) !important
 }
 span.resourceProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-resourceProduct-16) !important
 }
 span.semiFinishedProduct-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-tovalidate-10) , var(--icon-logisticUnit-16) !important
 }
 span.supplier-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-tovalidate-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-ToValidate {
-    background-image: url("../../components/images/states/tovalidate-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-tovalidate-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-valid-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Valid {
-    background-image: url("../../components/images/states/valid-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-valid-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Valid  {
-    background-image: url("../../components/images/states/valid-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-valid-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-simulation-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Simulation {
-    background-image: url("../../components/images/states/simulation-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-simulation-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Simulation  {
-    background-image: url("../../components/images/states/simulation-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-simulation-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-archived-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Archived {
-    background-image: url("../../components/images/states/archived-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-archived-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Archived  {
-    background-image: url("../../components/images/states/archived-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-archived-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Refused {
-    background-image: url("../../components/images/states/refused-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-refused-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Refused  {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Refused   {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 span.finishedProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-finishedProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-finishedProduct-16) !important
 }
 span.localSemiFinishedProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-localSemiFinishedProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-localSemiFinishedProduct-16) !important
 }
 span.packagingKit-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-packagingKit-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-packagingKit-16) !important
 }
 span.packagingMaterial-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-packagingMaterial-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-packagingMaterial-16) !important
 }
 span.rawMaterial-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-rawMaterial-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-rawMaterial-16) !important
 }
 span.semiFinishedProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-semiFinishedProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-semiFinishedProduct-16) !important
 }
 span.logisticUnit-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-logisticUnit-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-logisticUnit-16) !important
 }
 span.resourceProduct-Stopped {
-    background-image: url("../../components/images/states/stopped-10.png") , var(--icon-resourceProduct-16) !important
+    background-image: var(--icon-state-stopped-10) , var(--icon-resourceProduct-16) !important
 }
 span.supplier-Stopped  {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-supplier-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-supplier-16.png") !important
 }
 span.client-Stopped   {
-    background-image: url("../../components/images/states/refused-10.png") , url("../../components/images/filetypes/generic-client-16.png") !important
+    background-image: var(--icon-state-refused-10) , url("../../components/images/filetypes/generic-client-16.png") !important
 }
 
 /** Characts **/
@@ -1300,10 +1582,14 @@ span.favourite span.ctn-fav {
 	border-color: #cbcbcb;
 }
 
+/* A box of the icon size: as an empty inline span, the 16px icon overflowed the 14px line of a label
+   and overlapped the previous line when the label wrapped */
 span.show-translation {
+	display: inline-block;
+	width: 16px;
+	height: 16px;
 	background: url("../../components/images/translate-16.png") no-repeat;
-	padding-right: 16px;
-	
+	vertical-align: middle;
 }
 
 span a.show-details {
@@ -1321,6 +1607,19 @@ span a.show-details {
 
 div.yui-dialog {
 	padding-bottom: 250px !important;
+}
+
+/** Application console: the theme and icon set lists take the width of their longest entry **/
+
+.application form .flat-button > select:where(#console-options-theme-menu, #console-options-iconset-menu) {
+	width: auto;
+	min-width: 16em;
+}
+
+/** Site finder: "Create site" is a secondary action, on the right of the search bar **/
+
+.site-finder .search-bar .create-site-button {
+	float: right;
 }
 
 /** Keep rich text lists indentation in form view mode **/
@@ -1352,4 +1651,374 @@ div.yui-dialog {
 
 [dir="auto"] {
 	text-align: start;
+}
+
+/* Translations dialog: languages on the left, reference text and editor on the right */
+.yui-panel-container:has(> .multilingual-form) {
+	width: 48em !important;
+	max-width: 96vw;
+	height: auto !important;
+}
+
+.yui-panel-container > .multilingual-form {
+	width: 100% !important;
+}
+
+.multilingual-form .hd .ml-subtitle {
+	display: block;
+	font-size: 0.8em;
+	font-weight: normal;
+	opacity: 0.85;
+}
+
+.multilingual-form .bd .form-container {
+	padding: 0;
+}
+
+.multilingual-form .ml-body {
+	display: flex;
+	min-height: 17em;
+}
+
+.multilingual-form .ml-langs {
+	flex: 0 0 14em;
+	display: flex;
+	flex-direction: column;
+	border-right: 1px solid var(--becpg-ml-border, #e3e0d8);
+	background: var(--becpg-ml-list-background, #fbfaf7);
+}
+
+.multilingual-form .ml-lang-list {
+	flex: 1 1 auto;
+	margin: 0;
+	padding: 0.4em 0;
+	list-style: none;
+	max-height: 24em;
+	overflow-y: auto;
+}
+
+.multilingual-form .ml-lang {
+	display: flex;
+	align-items: center;
+	padding: 0.5em 0.8em;
+	border-left: 3px solid transparent;
+	cursor: pointer;
+}
+
+.multilingual-form .ml-lang-ref {
+	cursor: default;
+}
+
+.multilingual-form .ml-lang-removed {
+	display: none;
+}
+
+.multilingual-form .ml-lang:hover,
+.multilingual-form .ml-lang-selected {
+	background: var(--becpg-ml-selected-background, #e3f6f0);
+}
+
+.multilingual-form .ml-lang-ref:hover {
+	background: transparent;
+}
+
+.multilingual-form .ml-lang-selected {
+	border-left-color: var(--becpg-ml-accent, #00c99a);
+}
+
+.multilingual-form .ml-lang-selected .ml-lang-name {
+	font-weight: bold;
+}
+
+.multilingual-form .ml-lang img.icon16_11 {
+	flex: 0 0 auto;
+	margin-right: 0.7em;
+}
+
+.multilingual-form .ml-lang-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.multilingual-form .ml-lang-name,
+.multilingual-form .ml-lang-status {
+	display: block;
+}
+
+.multilingual-form .ml-lang-status {
+	font-size: 0.85em;
+	color: var(--becpg-ml-muted, #8a9a9c);
+}
+
+.multilingual-form .ml-lang-done .ml-lang-status {
+	color: var(--becpg-ml-done, #2b7d4f);
+}
+
+.multilingual-form a.ml-lang-remove {
+	flex: 0 0 auto;
+	padding: 0 0.3em;
+	font-size: 1.3em;
+	line-height: 1;
+	color: var(--becpg-ml-muted, #8a9a9c);
+	text-decoration: none;
+}
+
+.multilingual-form a.ml-lang-remove:hover {
+	color: var(--becpg-ml-danger, #b42318);
+}
+
+.multilingual-form .ml-add {
+	padding: 0.7em 0.8em;
+}
+
+.multilingual-form .ml-add select {
+	width: 100%;
+	padding: 0.45em;
+	border: 1px dashed var(--becpg-ml-muted, #8a9a9c);
+	border-radius: 4px;
+	background: transparent;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+.multilingual-form .ml-editor {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 1em 1.2em;
+}
+
+.multilingual-form .ml-reference {
+	margin-bottom: 1em;
+	padding: 0.7em 0.9em;
+	border-radius: 4px;
+	background: var(--becpg-ml-reference-background, #f6f4ef);
+}
+
+.multilingual-form .ml-reference-title {
+	margin-bottom: 0.4em;
+	font-size: 0.85em;
+	font-weight: bold;
+}
+
+.multilingual-form .ml-reference-value {
+	max-height: 9em;
+	overflow-y: auto;
+	white-space: pre-wrap;
+}
+
+.multilingual-form .ml-panel.form-field {
+	margin: 0;
+	padding: 0;
+}
+
+.multilingual-form .ml-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 0.6em;
+}
+
+.multilingual-form .ml-panel-head label {
+	margin: 0;
+	font-weight: bold;
+}
+
+.multilingual-form button.ml-translate {
+	padding: 0.4em 0.9em 0.4em 2.2em;
+	border: 1px solid var(--becpg-ml-border, #cfd8d8);
+	border-radius: 4px;
+	background: #fff url("../../components/images/translate-16.png") no-repeat 0.7em center;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+.multilingual-form button.ml-translate:hover {
+	background-color: var(--becpg-ml-selected-background, #e3f6f0);
+}
+
+.multilingual-form .ml-panel input[type="text"],
+.multilingual-form .ml-panel textarea {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	padding: 0.6em 0.8em;
+	border: 1px solid var(--becpg-ml-border, #cfd8d8);
+	border-radius: 4px;
+}
+
+.multilingual-form .ml-panel-head label {
+	white-space: nowrap;
+}
+
+.multilingual-form button.ml-translate {
+	white-space: nowrap;
+}
+
+.multilingual-form .ml-readonly-value {
+	min-height: 4em;
+	white-space: pre-wrap;
+}
+
+.multilingual-form .ml-empty {
+	padding: 2em 0;
+	color: var(--becpg-ml-muted, #8a9a9c);
+	text-align: center;
+}
+
+.multilingual-form .bdft {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+}
+
+.multilingual-form .bdft .ml-count {
+	flex: 1 1 auto;
+	text-align: left;
+	color: var(--becpg-ml-muted, #5a6b6e);
+}
+
+/* Data list item dialog (bcpg-edit-dialog): the footer copy of the mandatory caption is a theme hook, off by default */
+.bcpg-edit-dialog .bdft .bcpg-required-caption {
+	display: none;
+}
+
+/* The bulk checkbox of a dialog footer ("Multiple creation") on the same line as the buttons */
+.yui-dialog .bdft > input[type="checkbox"],
+.yui-dialog .bdft > input[type="checkbox"] + span,
+.yui-dialog .bdft > .yui-button {
+	vertical-align: middle;
+}
+
+/* User delegation: the mandatory fields caption keeps its distance from the profile tabs */
+[id*="user-delegation"] .form-container > .caption {
+	margin-top: 12px;
+}
+
+/* Application console: note of the icon set, on its own row under the select */
+.bcpg-icon-set-note-row {
+	margin-top: -8px;
+}
+
+.bcpg-icon-set-note {
+	float: left;
+	color: #6b7b7e;
+	font-size: 11px;
+}
+
+/* Page links of the title bar ("Recherche par cas d'emploi"...) keep their whole label: Aikau caps menu items at 150px */
+.alfresco-share #HEADER_TITLE_BAR .navigation-menu .dijitReset.dijitInline.dijitMenuItemLabel.dijitMenuItem {
+	max-width: none;
+}
+
+/* PDF previewer: pdf.js 5 renders its text layer as spans, while Alfresco PdfJs.css only hides
+   ".textLayer > div"; keep the text invisible above the canvas so that only the selection shows */
+.previewer.PdfJs .textLayer span,
+.previewer.PdfJs .textLayer br {
+  color: transparent;
+}
+
+.previewer.PdfJs .textLayer ::selection {
+  background: rgba(0, 0, 255, 0.3);
+}
+
+/* --- Accessibility: pointer targets of at least 24px (WCAG 2.5.8), all themes --- */
+
+/* Filter button of the list toolbars: the icon is the background of .first-child, padded by 24px, and the
+   <button> only covered the 13px to its right. The padding moves into the button so the icon is clickable.
+   Ember Light already sizes this button (32px icon button) */
+body:not(.yui-skin-ember-light) :is(.toolbar, .datalist-toolbar, .datagrid-bar) .filter-form > .yui-button > .first-child {
+	padding-left: 0;
+}
+
+body:not(.yui-skin-ember-light) :is(.toolbar, .datalist-toolbar, .datagrid-bar) .filter-form > .yui-button > .first-child > button {
+	box-sizing: border-box;
+	min-width: 37px;
+	padding-left: 24px;
+}
+
+/* Date picker icon of the form controls */
+.form-field a.datepicker-icon-link,
+.form-field a[id$="-cntrl-icon"],
+.date-range a[id$="-icon-from"],
+.date-range a[id$="-icon-to"] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 24px;
+	min-height: 24px;
+	vertical-align: middle;
+}
+
+/* Admin console tool links: the vertical padding of the item moves into the link, same rhythm, 24px target */
+ul.toolLink > li {
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+ul.toolLink > li > span > a.tool-link {
+	display: block;
+	box-sizing: border-box;
+	min-height: 24px;
+	padding: 4px 0 3px;
+}
+
+/* Project list: details and comments icons next to the project title (inline tables 16px high). The padding
+   grows the hit area to 24px, the negative margins keep the line height and the icon moves down by the top
+   padding to stay in place (Ember Light centres it with a stronger rule). The icon sits in a left padding of
+   16 to 20px: 8px of content make the link 24px wide. The selector outweighs the background shorthand of
+   project-commons.css */
+.project-list span.project-title > span[class^="node-"] > a {
+	box-sizing: content-box;
+	min-width: 8px;
+	padding-top: 4px;
+	padding-bottom: 4px;
+	margin-top: -4px;
+	margin-bottom: -4px;
+	background-position-y: 4px;
+}
+
+/* --- Accessibility: links inside a text block are underlined (WCAG 1.4.1), search result summary --- */
+.search-main td[class*="col-summary"] .details a {
+	text-decoration: underline;
+}
+
+/* Project list: the task name sits in a sentence of progress figures, its colour alone does not mark it as a link */
+.project-list span.task-status a.theme-color-1 {
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+/* Project list: the project link is a 24px target, it sits right next to the details icon */
+.project-list span.project-title > a.theme-color-1 {
+	min-height: 24px;
+	line-height: 24px;
+}
+
+/* Folder links of the entity header path, classic and Magoani themes (Ember Light draws its own breadcrumb) */
+body:not(.yui-skin-ember-light) .node-info > .node-path > span.folder-link > a {
+	text-decoration: underline;
+}
+
+/* Archive and download dialog (Excel export), classic and Magoani themes (Ember Light draws its own): a thin
+   centred track filled with the theme colour. The vendor script slides the fill from -300px to 0, so the
+   track keeps its 300px width */
+body:not(.yui-skin-ember-light) .archive-and-download .aggregate-progress-div {
+	width: 300px;
+	max-width: 100%;
+	height: 8px;
+	margin: 12px auto 20px;
+	border: 0;
+	border-radius: 999px;
+	background-color: #e5ecee;
+}
+
+body:not(.yui-skin-ember-light) .archive-and-download .aggregate-progress-div > span {
+	top: 0;
+	height: 100%;
+	width: 300px;
+	padding: 0;
+	border-radius: 999px;
+	background-color: var(--becpg-blue, #0c79bf);
+	font-size: 0;
+	line-height: 0;
 }

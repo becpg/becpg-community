@@ -129,7 +129,7 @@
 /* Cell Renderers */
 .task-list .tasks {
 	color: #333333;
-	margin: 0 -10px 0 -8px;
+	margin: 0 0 0 -8px;
 }
 
 .task-list .tasks .yui-dt-col-id .yui-dt-liner {

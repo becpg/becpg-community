@@ -18,6 +18,8 @@
  ******************************************************************************/
 (function() {
 
+	var VIEW_ID_PREFIX = "main-view-";
+
 	/**
 	 * LabelingView constructor.
 	 * 
@@ -103,6 +105,15 @@
 			 * @default ""
 			 */
 			entityNodeRef : ""
+		},
+
+		/**
+		 * Fired by YUI when parent element is available for scripting: the view fills the window height.
+		 *
+		 * @method onReady
+		 */
+		onReady : function LabelingView_onReady() {
+			this.widgets.layout = new beCPG.component.DashletViewLayout(VIEW_ID_PREFIX + this.id);
 		},
 
 		formulate : function LabelingView_formulate() {

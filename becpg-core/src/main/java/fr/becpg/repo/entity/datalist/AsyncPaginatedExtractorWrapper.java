@@ -35,6 +35,9 @@ public class AsyncPaginatedExtractorWrapper extends PaginatedExtractedItems  {
 		this.extractor = extractor;
 		this.dataListFilter = dataListFilter;
 		this.metadataFields = metadataFields;
+		// The wrapper walks the list page by page: an explicit window would override every page
+		dataListFilter.getPagination().setStartIndex(null);
+		dataListFilter.getPagination().setMaxItems(null);
 		getNextWork();
 	}
 

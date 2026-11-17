@@ -66,7 +66,7 @@
                      });
 
                      // Select the preferred type in the ui
-                     this.widgets.type.set("label", this.msg("type." + this.options.catalogType)+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                     this.widgets.type.set("label", beCPG.util.withMenuArrow(this.msg("type." + this.options.catalogType)));
                      this.widgets.type.value = this.options.catalogType;
 
                      // Detailed/Simple List button
@@ -225,7 +225,7 @@
                   onFilterChange : function BeCPGCatalog_onFilterChange(p_sType, p_aArgs) {
                      var menuItem = p_aArgs[1];
                      if (menuItem) {
-                        this.widgets.filter.set("label", menuItem.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                        this.widgets.filter.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
                         this.widgets.filter.value = menuItem.value;
                         
                         this.services.preferences.set(this.substitute(PREFERENCES_BECPGCATALOG_DASHLET_FILTER),
@@ -251,7 +251,7 @@
 	
 						this.updateFilterMenu(menuItem.value);
 							
-                        this.widgets.type.set("label", menuItem.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                        this.widgets.type.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
                         this.widgets.type.value = menuItem.value;
 						
                         this.services.preferences.set(this.substitute(PREFERENCES_BECPGCATALOG_DASHLET_TYPE),
@@ -309,7 +309,7 @@
 					// Select the preferred filter in the ui
                      var filter = this.options.filter;
                      filter = Alfresco.util.arrayContains(validFilters, filter) ? filter : validFilters[0];
-                     this.widgets.filter.set("label", this.msg("filter." + filter)+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                     this.widgets.filter.set("label", beCPG.util.withMenuArrow(this.msg("filter." + filter)));
                      this.widgets.filter.value = filter;
 
 					this.services.preferences.set(this.substitute(PREFERENCES_BECPGCATALOG_DASHLET_FILTER), filter);
@@ -423,8 +423,8 @@
                         return "";
                      }
 
-                     return ' <span class="product-state entity-' + $html(record.entityState) + '">[' + $html(this
-                           .getStateLabel(record.entityState)) + ']</span>';
+                     return ' <span class="product-state entity-' + $html(record.entityState) + '"><span class="state-bracket">[</span>' + $html(this
+                           .getStateLabel(record.entityState)) + '<span class="state-bracket">]</span></span>';
                   },
 
                   /**

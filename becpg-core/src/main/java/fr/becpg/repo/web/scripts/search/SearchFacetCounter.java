@@ -1,0 +1,132 @@
+package fr.becpg.repo.web.scripts.search;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
+
+import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.QName;
+
+/**
+ * Counts, over the nodes a search found, how many carry each value of a few properties. The counts
+ * are made on the result list itself rather than asked to the index, so they hold whatever served
+ * the search (database, index, or a filter applied afterwards).
+ *
+ * Dates are left out: one value per day makes no useful filter.
+ *
+ * @author matthieu
+ */
+public final class SearchFacetCounter {
+
+	/**
+	 * One value of a facet.
+	 *
+	 * @param value the value, as the search criteria expect it
+	 * @param label the value as shown to the user
+	 * @param count the number of nodes carrying it
+	 */
+	public record FacetValue(String value, String label, int count) {
+	}
+
+	/**
+	 * The values found for one property, the most frequent first.
+	 *
+	 * @param field the property
+	 * @param values its values
+	 */
+	public record Facet(QName field, List<FacetValue> values) {
+	}
+
+	private final BiFunction<NodeRef, QName, Serializable> valueReader;
+
+	private final BiFunction<QName, Serializable, String> labelResolver;
+
+	private final int maxValues;
+
+	/**
+	 * <p>Constructor for SearchFacetCounter.</p>
+	 *
+	 * @param valueReader reads the value of a property on a node
+	 * @param labelResolver gives the label of a value of a property
+	 * @param maxValues the most values kept per facet
+	 */
+	public SearchFacetCounter(BiFunction<NodeRef, QName, Serializable> valueReader, BiFunction<QName, Serializable, String> labelResolver,
+			int maxValues) {
+		this.valueReader = valueReader;
+		this.labelResolver = labelResolver;
+		this.maxValues = maxValues;
+	}
+
+	/**
+	 * Counts the values of the given properties over the nodes.
+	 *
+	 * @param nodes the nodes found by the search
+	 * @param fields the properties to count
+	 * @return one facet per property having at least one value
+	 */
+	public List<Facet> count(List<NodeRef> nodes, List<QName> fields) {
+		List<Facet> facets = new ArrayList<>(fields.size());
+		for (QName field : fields) {
+			List<FacetValue> values = countField(nodes, field);
+			if (!values.isEmpty()) {
+				facets.add(new Facet(field, values));
+			}
+		}
+		return facets;
+	}
+
+	private List<FacetValue> countField(List<NodeRef> nodes, QName field) {
+		Map<String, Integer> counts = new LinkedHashMap<>();
+		Map<String, Serializable> rawValues = new LinkedHashMap<>();
+		for (NodeRef node : nodes) {
+			for (Serializable value : valuesOf(valueReader.apply(node, field))) {
+				String key = value.toString();
+				counts.merge(key, 1, Integer::sum);
+				rawValues.putIfAbsent(key, value);
+			}
+		}
+		return toFacetValues(field, counts, rawValues);
+	}
+
+	private List<FacetValue> toFacetValues(QName field, Map<String, Integer> counts, Map<String, Serializable> rawValues) {
+		List<FacetValue> values = new ArrayList<>(counts.size());
+		for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+			values.add(new FacetValue(entry.getKey(), labelOf(field, rawValues.get(entry.getKey())), entry.getValue()));
+		}
+		values.sort(Comparator.comparingInt(FacetValue::count).reversed().thenComparing(FacetValue::label, String.CASE_INSENSITIVE_ORDER));
+		return values.size() > maxValues ? new ArrayList<>(values.subList(0, maxValues)) : values;
+	}
+
+	private String labelOf(QName field, Serializable value) {
+		String label = labelResolver.apply(field, value);
+		return label != null && !label.isBlank() ? label : value.toString();
+	}
+
+	/**
+	 * Flattens a property value into the values to count: each element of a multiple value, none
+	 * for an empty value or a date.
+	 */
+	private static List<Serializable> valuesOf(Serializable value) {
+		List<Serializable> values = new ArrayList<>();
+		if (value instanceof Collection<?> collection) {
+			for (Object element : collection) {
+				addCountable(values, element);
+			}
+		} else {
+			addCountable(values, value);
+		}
+		return values;
+	}
+
+	private static void addCountable(List<Serializable> values, Object value) {
+		if (value instanceof Serializable serializable && !(value instanceof Date) && !value.toString().isBlank()) {
+			values.add(serializable);
+		}
+	}
+}

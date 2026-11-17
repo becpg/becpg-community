@@ -5,6 +5,10 @@
 </@>
 
 <@markup id="customSearch-js" target="js" action="replace">
+   <#-- The advanced search form is now a panel of the search page: old addresses land there -->
+   <script type="text/javascript">//<![CDATA[
+      window.location.replace("${searchPageUrl?js_string}");
+   //]]></script>
    <#-- JavaScript Dependencies -->
    <#include "../form/form.js.ftl"/>
    <@script src="${url.context}/res/components/form/date-range.js" group="search"/>

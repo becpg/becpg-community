@@ -91,6 +91,7 @@
    width: 20px;
 }
 
+/* A hint longer than the field ends with an ellipsis instead of being cut inside a word */
 .project-list  div.search-box input[type="text"]
 {
    border-color: transparent;
@@ -100,6 +101,7 @@
    top: -1px;
    outline: none;
    appareance:none;
+   text-overflow: ellipsis;
 }
 
 .project-list  div.search-box input.faded

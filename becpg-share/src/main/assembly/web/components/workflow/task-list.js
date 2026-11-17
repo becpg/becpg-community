@@ -38,6 +38,27 @@
    var $html = Alfresco.util.encodeHTML,
       $siteURL = Alfresco.util.siteURL;
 
+   /**
+    * Message holding the date mask of the task list, and the Alfresco mask used when it is missing
+    */
+   var TASK_DATE_FORMAT_MSG = "date-format.task-list", DEFAULT_DATE_FORMAT = "mediumDate";
+
+   /**
+    * Formats a due, start or completion date of the task list
+    *
+    * @param date {Date} The date, null when the task has none
+    * @return {String} The formatted date, empty without a date
+    */
+   var formatTaskDate = function(date)
+   {
+      var mask = Alfresco.util.message(TASK_DATE_FORMAT_MSG);
+      if (date === null)
+      {
+         return "";
+      }
+      return Alfresco.util.formatDate(date, mask !== TASK_DATE_FORMAT_MSG ? mask : DEFAULT_DATE_FORMAT);
+   };
+
    
    /**
     * DocumentList constructor.
@@ -257,7 +278,8 @@
                 url: url,
                 defaultFilter:
                 {
-                   filterId: "workflows.active"
+                   filterId: "workflows",
+                   filterData: "active"
                 },
                 filterResolver: this.bind(function(filter)
                 {
@@ -430,7 +452,7 @@
 	   {
 			var record = oRecord.getData();
 			var date = Alfresco.util.fromISO8601(record.properties["bpm_dueDate"]);
-			elCell.innerHTML = ( date !== null ? Alfresco.util.formatDate(date, "mediumDate") : "" );
+			elCell.innerHTML = formatTaskDate(date);
 		},
 		
 		renderInitiatorCell: function(elCell, oRecord, oColumn, oData) {
@@ -446,7 +468,7 @@
 		 {
 			var record = oRecord.getData();
 			var date = Alfresco.util.fromISO8601(record.properties["bpm_completionDate"]);
-			elCell.innerHTML = ( date !== null ? Alfresco.util.formatDate(date, "mediumDate") : "" );
+			elCell.innerHTML = formatTaskDate(date);
 	   },
 			
 		
@@ -455,7 +477,7 @@
 		   var workflowInstance = oRecord.getData("workflowInstance");
 		   var record = oRecord.getData();
 		   var date = Alfresco.util.fromISO8601(workflowInstance.startDate) ;
-				elCell.innerHTML = ( date !== null ? Alfresco.util.formatDate(date, "mediumDate") : "" );
+				elCell.innerHTML = formatTaskDate(date);
 		},
 		
 		renderTitleCell: function(elCell, oRecord, oColumn, oData)

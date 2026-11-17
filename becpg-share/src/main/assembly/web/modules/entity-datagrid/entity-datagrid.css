@@ -284,6 +284,12 @@ div.multi-level-warning {
     position: relative;
 }
 
+/* No list chosen: the empty grid takes no room, so that the message sits at the top of the panel */
+.datagrid div.grid:empty:has(~ .select-list-message:not(.hidden)) {
+    min-height: 0;
+    height: auto;
+}
+
 /* #29203 - While a create/edit dialog is open, Chrome routes the mouse wheel over the dialog
    to the scrollable list behind it; freezing the list scroll keeps the wheel on the form. */
 .datagrid div.grid.dialog-opened {
@@ -338,6 +344,12 @@ div.multi-level-warning {
   left: 0;
   z-index: 0;
   background-color : inherit;
+}
+
+/* The sticky data column stays right after the selection column, whose width the grid measures */
+.datagrid .yui-dt thead th.sticky:not(.yui-dt-first),
+.datagrid .yui-dt td.sticky:not(.yui-dt-first) {
+  left: var(--datagrid-sticky-offset, 0px);
 }
 
 .datagrid *:focus {
@@ -625,6 +637,13 @@ div.filterButtonsBar {
     text-align: right;
 }
 
+/* The filter panel never runs past the window: its fields scroll under the Clear / Filter bar */
+.filterform-panel div.filterform {
+    max-height: calc(100vh - 300px);
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
 /* Selected Items Menu */
 .datagrid-bar .selected-items li {
     width: auto;
@@ -670,6 +689,29 @@ div.filterButtonsBar {
 
 .datagrid-bar .onActionDeselectAll {
     background-image: url(../../components/images/select-rows-none-16.png);
+}
+
+/* The add button of an empty list (entity-datagrid.js), next to the message */
+.datagrid-empty-add {
+    margin-left: 8px;
+    padding: 2px 8px 2px 24px;
+    border: 1px solid #c8c8c8;
+    border-radius: 3px;
+    background: #fff url(../../components/images/add-row-16.png) no-repeat 5px center;
+    cursor: pointer;
+}
+
+.datagrid-empty-add:hover,
+.datagrid-empty-add:focus {
+    border-color: #888;
+    background-color: #f2f2f2;
+}
+
+/* An edit dialog of a list item never runs past the window (effectivity fields, rich text editor): its
+   fields scroll, so that the Save and Cancel buttons under them stay in view */
+.yui-panel.bcpg-edit-dialog .bd .form-container .form-fields {
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
 }
 
 .datagrid-bar .new-row span.first-child {
@@ -1016,4 +1058,320 @@ div.dt-tooltip span.dt-tooltip-content::after {
 .datagrid tr.material-source td {
    color: #607d8b;
    font-style: italic;
+}
+
+
+/* Excel mode: every editable cell is edited in place */
+.datagrid .excel-mode .yui-dt-data td
+{
+   border-right: 1px solid #e3e3e3;
+}
+
+.datagrid .excel-mode .yui-dt-data td.yui-dt-editable
+{
+   cursor: cell;
+}
+
+.datagrid .excel-mode .yui-dt-data td.yui-dt-editable:hover
+{
+   box-shadow: inset 0 0 0 1px #b9c4bd;
+}
+
+/* Excel mode: the one cell the keyboard acts on. Its editor, when open, is laid exactly over it */
+.datagrid .excel-mode .yui-dt-data td.excel-active-cell,
+.datagrid .excel-mode .yui-dt-data td.excel-active-cell:hover
+{
+   box-shadow: inset 0 0 0 2px var(--becpg-green, #2e9e6b);
+}
+
+div.yui-dt-editor.excel-cell-editor
+{
+   box-sizing: border-box;
+   margin: 0;
+   padding: 0;
+   border: 0;
+   background: #fff;
+   box-shadow: none;
+   outline: 2px solid var(--becpg-green, #2e9e6b);
+   outline-offset: -2px;
+}
+
+div.yui-dt-editor.excel-cell-editor input[type="text"],
+div.yui-dt-editor.excel-cell-editor textarea
+{
+   display: block;
+   box-sizing: border-box;
+   width: 100%;
+   margin: 0;
+   border: 0;
+   border-radius: 0;
+   outline: 0;
+   background: transparent;
+   box-shadow: none;
+   resize: none;
+   overflow: hidden;
+}
+
+/* Editors with no text to type (calendar, radio buttons) open as a panel from the corner of the cell */
+div.yui-dt-editor.excel-cell-editor.excel-cell-editor-panel
+{
+   padding: 6px;
+   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+div.yui-dt-editor.excel-cell-editor .ac-cell-basket:empty
+{
+   display: none;
+}
+
+div.yui-dt-editor.excel-cell-editor .ac-cell-basket
+{
+   padding: 4px 4px 0;
+}
+
+div.yui-dt-editor.excel-cell-editor .ac-cell-results
+{
+   left: 0;
+}
+
+.yui-dt-editor.yui-dt-editor-autocomplete
+{
+   padding: 3px;
+   border: 2px solid #1f7a4d;
+   background: #fff;
+   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field
+{
+   position: relative;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field input.yui-ac-input
+{
+   position: static;
+   box-sizing: border-box;
+   padding: 4px 22px 4px 6px;
+   border: 0;
+   outline: 0;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results
+{
+   position: absolute;
+   top: 100%;
+   left: -5px;
+   z-index: 10;
+   min-width: 100%;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results .yui-ac-content
+{
+   position: static;
+   width: auto;
+   min-width: 22em;
+   max-height: 22em;
+   overflow-y: auto;
+   border: 1px solid #c5d6e2;
+   background: #fff;
+   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li
+{
+   padding: 4px 8px;
+   cursor: pointer;
+   list-style: none;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-highlight,
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-prehighlight
+{
+   background: #e3f6f0;
+   color: inherit;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-highlight span,
+.yui-dt-editor-autocomplete .ac-cell-results li.yui-ac-prehighlight span
+{
+   color: #004254;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li span
+{
+   display: block;
+   min-height: 16px;
+   background-repeat: no-repeat;
+   background-position: 0 center;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-results li span[class]:not([class=""])
+{
+   padding-left: 22px;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-chip
+{
+   display: inline-block;
+   margin: 0 4px 4px 0;
+   padding: 1px 4px 1px 8px;
+   border-radius: 10px;
+   background: #e4eeef;
+   font-weight: bold;
+}
+
+.yui-dt-editor-autocomplete a.ac-cell-chip-remove
+{
+   margin-left: 4px;
+   padding: 0 3px;
+   text-decoration: none;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field.ac-cell-loading::after
+{
+   content: "";
+   position: absolute;
+   top: 50%;
+   right: 6px;
+   width: 12px;
+   height: 12px;
+   margin-top: -8px;
+   border: 2px solid #c5d6e2;
+   border-top-color: #1f7a4d;
+   border-radius: 50%;
+   animation: ac-cell-spin 0.7s linear infinite;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field.ac-cell-loading input.yui-ac-input
+{
+   padding-right: 26px;
+}
+
+@keyframes ac-cell-spin
+{
+   to { transform: rotate(360deg); }
+}
+
+/* Excel mode, list of values: the editor is the cell itself, its values drop right under it */
+.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-field input.yui-ac-input
+{
+   cursor: pointer;
+}
+
+/* Arrow of the field: tells that values can be listed, and lists them on a click */
+.yui-dt-editor-autocomplete .ac-cell-field a.ac-cell-toggle
+{
+   position: absolute;
+   top: 0;
+   right: 0;
+   bottom: 0;
+   width: 22px;
+   cursor: pointer;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field a.ac-cell-toggle::before
+{
+   content: "";
+   position: absolute;
+   top: 50%;
+   left: 50%;
+   margin: -2px 0 0 -4px;
+   border: 4px solid transparent;
+   border-top-color: #6b6b6b;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field a.ac-cell-toggle:hover::before
+{
+   border-top-color: #1f7a4d;
+}
+
+.yui-dt-editor-autocomplete .ac-cell-field.ac-cell-loading a.ac-cell-toggle
+{
+   display: none;
+}
+
+.yui-dt-editor-autocomplete.ac-cell-list .ac-cell-results .yui-ac-content
+{
+   min-width: 0;
+}
+
+/* Excel mode: the grid scrolls between its header and the total row, which stays at the bottom */
+.datagrid .excel-mode .yui-dt-data tr.datagrid-total-row td
+{
+   position: -webkit-sticky; /* for Safari */
+   position: sticky;
+   bottom: 0;
+   z-index: 1;
+   background-color: #f7f7f7;
+   box-shadow: inset 0 1px 0 #d0d0d0;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-total-row td.sticky
+{
+   z-index: 2;
+}
+
+/* Excel mode: blank rows under the list, the first value typed in one of them creates the item */
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td .yui-dt-liner
+{
+   min-height: 1.5em;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row.datagrid-blank-row-saving td
+{
+   background-color: #f3f8f5;
+   cursor: progress;
+}
+
+/* Excel mode: a blank row holding values but not yet every mandatory one stays red until it is saved, and the cells
+   it still waits for are framed */
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row.datagrid-blank-row-pending td
+{
+   background-color: #fdecee;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row.datagrid-blank-row-pending td:first-child
+{
+   box-shadow: inset 3px 0 0 #d92d20;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td.excel-missing-mandatory
+{
+   background-color: #fbd5d9;
+   box-shadow: inset 0 0 0 1px #d92d20;
+}
+
+.datagrid .excel-mode .yui-dt-data tr.datagrid-blank-row td.excel-missing-mandatory.excel-active-cell
+{
+   box-shadow: inset 0 0 0 2px var(--becpg-green, #2e9e6b);
+}
+
+/* A flat list has no expander to line up with: its rows drop the room kept for one */
+.datagrid .yui-dt-data:not(:has(> tr.mtl-expanded, > tr.mtl-collapsed)) > tr.mtl-leaf > td span[style*="margin-left:25px"]
+{
+   margin-left: 0 !important;
+}
+
+/* The characteristic column (ingredient, allergen, cost...) stays on screen at the width the grid gives it:
+   a long name is cut instead of wrapping, and the other columns scroll sideways under it */
+.datagrid .yui-dt th.sticky[class*="yui-dt-col-assoc_"] .yui-dt-liner,
+.datagrid .yui-dt td.sticky[class*="yui-dt-col-assoc_"] .yui-dt-liner
+{
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.datagrid .yui-dt td.sticky[class*="yui-dt-col-assoc_"] .yui-dt-liner .mtl-label
+{
+   overflow: hidden;
+   text-overflow: ellipsis;
+}
+
+.datagrid-bar .onActionIndent {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 5H11'/%3E%3Cpath d='M21 12H11'/%3E%3Cpath d='M21 19H11'/%3E%3Cpath d='m3 8 4 4-4 4'/%3E%3C/svg%3E");
+}
+
+.datagrid-bar .onActionOutdent {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 5H11'/%3E%3Cpath d='M21 12H11'/%3E%3Cpath d='M21 19H11'/%3E%3Cpath d='m7 8-4 4 4 4'/%3E%3C/svg%3E");
 }

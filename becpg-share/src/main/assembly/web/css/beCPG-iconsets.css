@@ -1,0 +1,92 @@
+/*
+ * beCPG icon sets - generated, do not edit by hand.
+ *
+ * Product type icons per icon set (sector). The set is chosen in Admin Tools > Application, stored in the
+ * site configuration and exposed as a "bcpg-iconset-<set>" class on <body id="Share">
+ * (see alfresco-template.ftl). The default set (food) has no class and no rule here.
+ *
+ * Icons are Lucide outlines (ISC licence, https://lucide.dev) inlined as SVG data URIs.
+ *
+ * The variables are set with a deliberately weak selector, html body:where(...) * (0,0,2): it wins over
+ * the defaults of beCPG.css (*) and over the themes (html *), and loses to the repository icon sheet
+ * (/becpg/entity/icons.css, .entity.<type> / span.<type> / img[src]) so that icons uploaded by the
+ * customer in System/Icons always have the last word.
+ */
+
+/* cereals: wheat / cone / package-open */
+html body:where(.bcpg-iconset-cereals) * {
+	--icon-rawMaterial-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b3261e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 22 16 8'/%3E%3Cpath d='M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z'/%3E%3Cpath d='M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z'/%3E%3Cpath d='M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z'/%3E%3Cpath d='M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z'/%3E%3Cpath d='M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z'/%3E%3Cpath d='M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z'/%3E%3Cpath d='M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z'/%3E%3C/svg%3E");
+	--icon-rawMaterial-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbe2e0'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%23b3261e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 22 16 8'/%3E%3Cpath d='M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z'/%3E%3Cpath d='M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z'/%3E%3Cpath d='M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z'/%3E%3Cpath d='M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z'/%3E%3Cpath d='M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z'/%3E%3Cpath d='M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z'/%3E%3Cpath d='M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-semiFinishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239a5b00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m20.9 18.55-8-15.98a1 1 0 0 0-1.8 0l-8 15.98'/%3E%3Cellipse cx='12' cy='19' rx='9' ry='3'/%3E%3C/svg%3E");
+	--icon-semiFinishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbeed3'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%239a5b00' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m20.9 18.55-8-15.98a1 1 0 0 0-1.8 0l-8 15.98'/%3E%3Cellipse cx='12' cy='19' rx='9' ry='3'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-localSemiFinishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239a5b00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m20.9 18.55-8-15.98a1 1 0 0 0-1.8 0l-8 15.98'/%3E%3Cellipse cx='12' cy='19' rx='9' ry='3'/%3E%3C/svg%3E");
+	--icon-localSemiFinishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbeed3'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%239a5b00' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m20.9 18.55-8-15.98a1 1 0 0 0-1.8 0l-8 15.98'/%3E%3Cellipse cx='12' cy='19' rx='9' ry='3'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-finishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231d4f91' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22v-9'/%3E%3Cpath d='M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z'/%3E%3Cpath d='M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13'/%3E%3Cpath d='M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z'/%3E%3C/svg%3E");
+	--icon-finishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23e1e9f5'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%231d4f91' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22v-9'/%3E%3Cpath d='M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z'/%3E%3Cpath d='M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13'/%3E%3Cpath d='M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* aromas: droplet / flask-conical / spray-can */
+html body:where(.bcpg-iconset-aromas) * {
+	--icon-rawMaterial-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b3261e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z'/%3E%3C/svg%3E");
+	--icon-rawMaterial-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbe2e0'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%23b3261e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-semiFinishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239a5b00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2'/%3E%3Cpath d='M6.453 15h11.094'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/svg%3E");
+	--icon-semiFinishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbeed3'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%239a5b00' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2'/%3E%3Cpath d='M6.453 15h11.094'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-localSemiFinishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239a5b00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2'/%3E%3Cpath d='M6.453 15h11.094'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/svg%3E");
+	--icon-localSemiFinishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbeed3'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%239a5b00' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2'/%3E%3Cpath d='M6.453 15h11.094'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-finishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231d4f91' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 5h.01'/%3E%3Cpath d='M7 9h.01'/%3E%3Crect width='4' height='4' x='15' y='5'/%3E%3Cpath d='m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2'/%3E%3Cpath d='m13 14 8-2'/%3E%3Cpath d='m13 19 8-2'/%3E%3C/svg%3E");
+	--icon-finishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23e1e9f5'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%231d4f91' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3h.01'/%3E%3Cpath d='M7 5h.01'/%3E%3Cpath d='M11 7h.01'/%3E%3Cpath d='M3 7h.01'/%3E%3Cpath d='M7 9h.01'/%3E%3Cpath d='M3 11h.01'/%3E%3Crect width='4' height='4' x='15' y='5'/%3E%3Cpath d='m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2'/%3E%3Cpath d='m13 14 8-2'/%3E%3Cpath d='m13 19 8-2'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* cosmetic: pipette / flask-round / soap-dispenser-droplet */
+html body:where(.bcpg-iconset-cosmetic) * {
+	--icon-rawMaterial-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b3261e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 9-8.414 8.414A2 2 0 0 0 3 18.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 3.828 21h1.344a2 2 0 0 0 1.414-.586L15 12'/%3E%3Cpath d='m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z'/%3E%3Cpath d='m2 22 .414-.414'/%3E%3C/svg%3E");
+	--icon-rawMaterial-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbe2e0'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%23b3261e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 9-8.414 8.414A2 2 0 0 0 3 18.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 3.828 21h1.344a2 2 0 0 0 1.414-.586L15 12'/%3E%3Cpath d='m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z'/%3E%3Cpath d='m2 22 .414-.414'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-semiFinishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239a5b00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2v6.292a7 7 0 1 0 4 0V2'/%3E%3Cpath d='M5 15h14'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/svg%3E");
+	--icon-semiFinishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbeed3'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%239a5b00' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2v6.292a7 7 0 1 0 4 0V2'/%3E%3Cpath d='M5 15h14'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-localSemiFinishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239a5b00' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2v6.292a7 7 0 1 0 4 0V2'/%3E%3Cpath d='M5 15h14'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/svg%3E");
+	--icon-localSemiFinishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23fbeed3'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%239a5b00' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2v6.292a7 7 0 1 0 4 0V2'/%3E%3Cpath d='M5 15h14'/%3E%3Cpath d='M8.5 2h7'/%3E%3C/g%3E%3C/svg%3E");
+	--icon-finishedProduct-16: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231d4f91' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2v4'/%3E%3Cpath d='M14 2H7a2 2 0 0 0-2 2'/%3E%3Cpath d='M19.29 14.76A6.67 6.67 0 0 1 17 11a6.6 6.6 0 0 1-2.29 3.76c-1.15.92-1.71 2.04-1.71 3.19 0 2.22 1.8 4.05 4 4.05s4-1.83 4-4.05c0-1.16-.57-2.26-1.71-3.19'/%3E%3Cpath d='M9.607 21H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h7V7a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3'/%3E%3C/svg%3E");
+	--icon-finishedProduct-64: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23e1e9f5'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%231d4f91' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2v4'/%3E%3Cpath d='M14 2H7a2 2 0 0 0-2 2'/%3E%3Cpath d='M19.29 14.76A6.67 6.67 0 0 1 17 11a6.6 6.6 0 0 1-2.29 3.76c-1.15.92-1.71 2.04-1.71 3.19 0 2.22 1.8 4.05 4 4.05s4-1.83 4-4.05c0-1.16-.57-2.26-1.71-3.19'/%3E%3Cpath d='M9.607 21H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h7V7a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Create menu of the document library */
+#Share[class*="bcpg-iconset-"] [id$="-createContent-menu"] span.rawMaterial-file { background-image: var(--icon-rawMaterial-16) !important; }
+#Share[class*="bcpg-iconset-"] [id$="-createContent-menu"] span.semiFinishedProduct-file { background-image: var(--icon-semiFinishedProduct-16) !important; }
+#Share[class*="bcpg-iconset-"] [id$="-createContent-menu"] span.localSemiFinishedProduct-file { background-image: var(--icon-localSemiFinishedProduct-16) !important; }
+#Share[class*="bcpg-iconset-"] [id$="-createContent-menu"] span.finishedProduct-file { background-image: var(--icon-finishedProduct-16) !important; }
+
+/* File type images (<img src=".../generic-<type>-<size>.png">): the picture is replaced, its box is kept */
+#Share[class*="bcpg-iconset-"] img[src*="-rawMaterial-16.png"] { content: var(--icon-rawMaterial-16); }
+#Share[class*="bcpg-iconset-"] img[src*="-rawMaterial-32.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-rawMaterial-48.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-rawMaterial-64.png"] { content: var(--icon-rawMaterial-64); }
+#Share[class*="bcpg-iconset-"] img[src*="-semiFinishedProduct-16.png"] { content: var(--icon-semiFinishedProduct-16); }
+#Share[class*="bcpg-iconset-"] img[src*="-semiFinishedProduct-32.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-semiFinishedProduct-48.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-semiFinishedProduct-64.png"] { content: var(--icon-semiFinishedProduct-64); }
+#Share[class*="bcpg-iconset-"] img[src*="-localSemiFinishedProduct-16.png"] { content: var(--icon-localSemiFinishedProduct-16); }
+#Share[class*="bcpg-iconset-"] img[src*="-localSemiFinishedProduct-32.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-localSemiFinishedProduct-48.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-localSemiFinishedProduct-64.png"] { content: var(--icon-localSemiFinishedProduct-64); }
+#Share[class*="bcpg-iconset-"] img[src*="-finishedProduct-16.png"] { content: var(--icon-finishedProduct-16); }
+#Share[class*="bcpg-iconset-"] img[src*="-finishedProduct-32.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-finishedProduct-48.png"],
+#Share[class*="bcpg-iconset-"] img[src*="-finishedProduct-64.png"] { content: var(--icon-finishedProduct-64); }
+
+/* :where() keeps the sizes at a low specificity so that any explicit size still applies */
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-rawMaterial-16.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-semiFinishedProduct-16.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-localSemiFinishedProduct-16.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-finishedProduct-16.png"] { width: 16px; height: 16px; }
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-rawMaterial-32.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-semiFinishedProduct-32.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-localSemiFinishedProduct-32.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-finishedProduct-32.png"] { width: 32px; height: 32px; }
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-rawMaterial-48.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-semiFinishedProduct-48.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-localSemiFinishedProduct-48.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-finishedProduct-48.png"] { width: 48px; height: 48px; }
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-rawMaterial-64.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-semiFinishedProduct-64.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-localSemiFinishedProduct-64.png"],
+:where(#Share[class*="bcpg-iconset-"]) img[src*="-finishedProduct-64.png"] { width: 64px; height: 64px; }

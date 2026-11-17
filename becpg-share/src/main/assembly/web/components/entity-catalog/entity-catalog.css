@@ -24,6 +24,8 @@
 .entity-catalog .catalog {
 	margin-top: 1em;
 	border: 1px solid #eee;
+	/* opaque, so that a theme watermark does not show through the list of missing properties */
+	background-color: #fff;
 }
 
 .entity-catalog .catalog progress, .entity-catalog .catalog .progress-bar, .entity-catalog .catalog .score-info {
@@ -62,7 +64,8 @@
 .entity-catalog .score-info {
 	margin-left: 1em;
 	margin-right: 1em;
-	color: #777;
+	/* 5.3:1 on white, as the faded texts of the dashlets */
+	color: #6b6b6b;
     font-size: 11px;
   	padding-left: 8px;
 }
@@ -77,8 +80,16 @@
 }
 
 
+/* The completion bar of a catalog: a track that stands out from the grey header, visible at 0 % too */
 .entity-catalog progress {
   height: 16px;
+  border: 1px solid #b8c4c7;
+  border-radius: 3px;
+  background-color: #d5dcdd;
+}
+
+.entity-catalog progress::-webkit-progress-bar {
+  background-color: #d5dcdd;
 }
 
 .entity-catalog ul {

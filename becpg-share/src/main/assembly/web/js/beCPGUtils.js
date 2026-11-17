@@ -38,6 +38,42 @@
         return lockCount;
     };
 
+    /**
+     * Browser storage key prefix of the Excel mode of the data grids, followed by the user name
+     */
+    var EXCEL_MODE_STORAGE_PREFIX = "fr.becpg.entityDataGrid.excelMode.", EXCEL_MODE_ON = "true", EXCEL_MODE_OFF = "false";
+
+    var getExcelModeStorageKey = function() {
+        return EXCEL_MODE_STORAGE_PREFIX + Alfresco.constants.USERNAME;
+    };
+
+    /**
+     * Tells whether the user switched the data grids to Excel mode. The choice is plain
+     * interface state: it stays in the browser, per user.
+     *
+     * @return {boolean} true when the Excel mode is on, false when it is off or cannot be read
+     */
+    beCPG.util.isExcelModeStored = function() {
+        try {
+            return window.localStorage.getItem(getExcelModeStorageKey()) === EXCEL_MODE_ON;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    /**
+     * Remembers the Excel mode of the data grids for the user, in the browser.
+     *
+     * @param enabled {boolean} true to switch the Excel mode on
+     */
+    beCPG.util.storeExcelMode = function(enabled) {
+        try {
+            window.localStorage.setItem(getExcelModeStorageKey(), enabled ? EXCEL_MODE_ON : EXCEL_MODE_OFF);
+        } catch (e) {
+            Alfresco.logger.warn("Excel mode cannot be stored in this browser");
+        }
+    };
+
 
     beCPG.util.entityURL = function(siteId, pNodeRef, type, context, list) {
 
@@ -151,6 +187,50 @@
 
     beCPG.util.getJSLocale = function getJSLocale() {
         return Alfresco.constants.JS_LOCALE.replace("_", "-");
+    };
+
+    var DECIMAL_POINT = ".", DECIMAL_COMMA = ",";
+
+    /**
+     * Returns the decimal separator of the interface locale. Only the comma and the point are
+     * supported: a locale writing its numbers with other digits keeps the point.
+     *
+     * @return {String} "," or "."
+     */
+    beCPG.util.getDecimalSeparator = function getDecimalSeparator() {
+        return (1.5).toLocaleString(beCPG.util.getJSLocale()).indexOf(DECIMAL_COMMA) >= 0 ? DECIMAL_COMMA : DECIMAL_POINT;
+    };
+
+    /**
+     * Writes a decimal number held with a point ("0.09", as the repository sends it) with the
+     * decimal separator of the interface locale ("0,09" in French). Any other text is returned unchanged.
+     *
+     * @param value {String|Number} the value to display
+     * @return {String} the value written with the locale separator
+     */
+    beCPG.util.localizeDecimal = function localizeDecimal(value) {
+        var text = value != null ? String(value) : "";
+        if (/^[-+]?\d*\.\d+(e[-+]?\d+)?$/i.test(text)) {
+            return text.replace(DECIMAL_POINT, beCPG.util.getDecimalSeparator());
+        }
+        return text;
+    };
+
+    /**
+     * Turns a decimal number typed with a comma or a point, and possibly grouped with spaces
+     * ("1 234,5"), into the point notation the repository expects ("1234.5"), whatever the locale.
+     * Any text that is not such a number is returned unchanged, so that validation still rejects it.
+     *
+     * @param value {String} the typed value
+     * @return {String} the value with a point as decimal separator
+     */
+    beCPG.util.normalizeDecimal = function normalizeDecimal(value) {
+        var text = value != null ? String(value) : "",
+            compact = text.replace(/[\s  ]/g, "");
+        if (/^[-+]?\d*[.,]?\d+(e[-+]?\d+)?$/i.test(compact) || /^[-+]?\d+[.,]$/.test(compact)) {
+            return compact.replace(DECIMAL_COMMA, DECIMAL_POINT);
+        }
+        return text;
     };
 
     /**

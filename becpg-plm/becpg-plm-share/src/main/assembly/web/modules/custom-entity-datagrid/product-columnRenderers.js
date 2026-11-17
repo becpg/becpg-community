@@ -20,12 +20,16 @@ if (beCPG.module.EntityDataGridRenderers) {
 
 
     var NUMBER_FORMAT = { "maximumFractionDigits": 4 };
+    /** Non-breaking space: a value never wraps away from its unit */
+    var UNIT_SEPARATOR = "\u00A0";
     var NUTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "nutDetails");
 
     /**
      * Regulations without a flag image: their details link keeps the information icon.
      */
     var REGULATIONS_WITHOUT_FLAG = ["CTA"];
+
+    var SHOW_DYNAMIC_COLUMNS_CLASS = "show-dynamic-columns", BODY_SUFFIX = "-body";
 
     /**
      * URL of the flag of a regulation key (eg. "EU", "CA").
@@ -1136,7 +1140,7 @@ if (beCPG.module.EntityDataGridRenderers) {
 
             if (data.value != null) {
                 if (unit != null && unit.length > 0) {
-                    ret += data.value.toLocaleString(beCPG.util.getJSLocale()) + " " + unit;
+                    ret += data.value.toLocaleString(beCPG.util.getJSLocale()) + UNIT_SEPARATOR + unit;
                 } else {
                     ret += data.value.toLocaleString(beCPG.util.getJSLocale());
                 }
@@ -1150,7 +1154,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                     ret += '&nbsp;&nbsp;(' + beCPG.util.exp(formulatedValue.value) + ')';
                 } else {
                     if (unit != null && unit.length > 0) {
-                        ret += beCPG.util.exp(formulatedValue.value) + " " + unit;
+                        ret += beCPG.util.exp(formulatedValue.value) + UNIT_SEPARATOR + unit;
                     } else {
                         ret += beCPG.util.exp(formulatedValue.value);
                     }
@@ -1432,18 +1436,19 @@ if (beCPG.module.EntityDataGridRenderers) {
                 }
                 var sigFig = 5;
 
-                var unit, qty;
+                var unit, qty, isTotal = oRecord.getData("itemType") == "total";
                 if (data.value == 0) {
-                    return "0";
+                    // The total row keeps its unit, like the other totals of the row
+                    return isTotal ? '<span class="total">0' + UNIT_SEPARATOR + (forceUnit == "ppm" ? "ppm" : "%") + "</span>" : "0";
                 } else if ((Math.abs(data.value) < 0.01 && forceUnit != "perc") || forceUnit == "ppm") {
                     qty = data.value * 10000;
-                    unit = " ppm";
+                    unit = UNIT_SEPARATOR + "ppm";
                 } else {
                     qty = data.value;
-                    unit = " %";
+                    unit = UNIT_SEPARATOR + "%";
                 }
 
-                if (oRecord.getData("itemType") == "total") {
+                if (isTotal) {
                     return '<span class="total">' + beCPG.util.sigFigs(qty, 7).toLocaleString(beCPG.util.getJSLocale(), { maximumFractionDigits: 20 }) + unit + "</span>";
                 }
 
@@ -1494,7 +1499,7 @@ if (beCPG.module.EntityDataGridRenderers) {
 
             var text = data.displayValue != null ? data.displayValue.toString() : "" + data.value;
             if (!isNaN(num) && text.indexOf("%") < 0) {
-                text += " %";
+                text += UNIT_SEPARATOR + "%";
             }
 
             if (isNaN(num)) {
@@ -1757,7 +1762,8 @@ if (beCPG.module.EntityDataGridRenderers) {
 
             if (column != null && column.length > 0) {
 
-                if (!Dom.get(scope.id + "-colCheckbox").checked) {
+                // Shown only once the switch of the card toolbar asks for them (formulation-view.js)
+                if (!Dom.hasClass(scope.id + BODY_SUFFIX, SHOW_DYNAMIC_COLUMNS_CLASS)) {
                     Dom.addClass(elCell.parentNode.parentNode, "hidden");
                 }
 
@@ -2319,28 +2325,28 @@ if (beCPG.module.EntityDataGridRenderers) {
                     if ((absValue < 1 && compoUnit != "lb")
                         || compoUnit == "oz") {
                         qty = data.value * 35.27396195;
-                        unit = " oz";
+                        unit = UNIT_SEPARATOR + "oz";
                     } else {
                         qty = data.value * 2.204622622;
-                        unit = " lb";
+                        unit = UNIT_SEPARATOR + "lb";
                     }
                 } else {
                     var absValue = Math.abs(data.value);
                     if (absValue < 0.0000001) {
                         qty = data.value * 1000000000;
-                        unit = " µg";
+                        unit = UNIT_SEPARATOR + "µg";
                     } else if (absValue < 0.0001) {
                         qty = data.value * 1000000;
-                        unit = " mg";
+                        unit = UNIT_SEPARATOR + "mg";
                     } else if (absValue < 1) {
                         qty = data.value * 1000;
-                        unit = " g";
+                        unit = UNIT_SEPARATOR + "g";
                     } else if (absValue > 1000) {
                         qty = data.value / 1000;
-                        unit = " t";
+                        unit = UNIT_SEPARATOR + "t";
                     } else {
                         qty = data.value;
-                        unit = " kg";
+                        unit = UNIT_SEPARATOR + "kg";
                     }
                 }
 
@@ -2494,10 +2500,10 @@ if (beCPG.module.EntityDataGridRenderers) {
                 var unit = "";
                 if (data.value < 1) {
                     qty = data.value * 1000;
-                    unit = " mL";
+                    unit = UNIT_SEPARATOR + "mL";
                 } else {
                     qty = data.value;
-                    unit = " L";
+                    unit = UNIT_SEPARATOR + "L";
                 }
 
                 qty = beCPG.util.sigFigs(qty, 4).toLocaleString(beCPG.util.getJSLocale()) + unit;
@@ -2776,10 +2782,10 @@ if (beCPG.module.EntityDataGridRenderers) {
             } else if (percentValue !== null && percentValue > 0) {
 
                 if (oColumn.numberFormat) {
-                    return beCPG.util.formatNumber(oColumn.numberFormat, percentValue) + " %";
+                    return beCPG.util.formatNumber(oColumn.numberFormat, percentValue) + UNIT_SEPARATOR + "%";
                 }
 
-                return Alfresco.util.encodeHTML(beCPG.util.sigFigs(percentValue, 1).toLocaleString(beCPG.util.getJSLocale()) + " %");
+                return Alfresco.util.encodeHTML(beCPG.util.sigFigs(percentValue, 1).toLocaleString(beCPG.util.getJSLocale()) + UNIT_SEPARATOR + "%");
             } else {
                 return "";
             }
@@ -2839,7 +2845,7 @@ if (beCPG.module.EntityDataGridRenderers) {
     });
 
     YAHOO.Bubbling.on("dirtyDataTable", function(event, args) {
-        if (args && args.length > 1) {
+        if (args && args.length > 1 && args[1].column) {
             var field = args[1].column.field;
             if (field == "prop_bcpg_contactListEmail") {
                 YAHOO.Bubbling.fire("refreshDataGrids", { updateOnly: true });

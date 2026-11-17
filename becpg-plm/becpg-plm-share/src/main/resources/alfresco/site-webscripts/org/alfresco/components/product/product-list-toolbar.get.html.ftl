@@ -48,14 +48,14 @@
 		         <div class="export-csv">
 		            <span id="${el}-export-csv-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="exportCsv"></button>
+		                  <button name="exportCsv" title="${msg("button.export-csv.description")}"></button>
 		               </span>
 		            </span>
 		         </div>
 		         <div class="show-thumbnails"> 
                     <span id="${el}-show-thumbnails" class="yui-button yui-checkbox-button">
                           <span class="first-child">
-                              <button type="button" ></button>
+                              <button type="button" title="${msg("button.show-thumbnails")}"></button>
                           </span>
                       </span>
                   </div>

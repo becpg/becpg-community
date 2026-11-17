@@ -124,12 +124,16 @@ function getOrCreateBeCPGMenu() {
 			   }
 		   }
 		   
+		   // The flag alone shows the language: the label names the menu for tooltips and assistive technologies
+		   var LANGUAGE_MENU_LABEL = "header.menu.becpg.language.label";
 		   languageMenu = {
 				   id : "HEADER_BECPG_LANGUAGE",
 				   name : "alfresco/menus/AlfMenuBarItem",
 				   config : {
 					   id : "HEADER_BECPG_LANGUAGE",
 					   label : "",
+					   title : LANGUAGE_MENU_LABEL,
+					   iconAltText : LANGUAGE_MENU_LABEL,
 					   iconImage: url.context + "/res/components/images/flags/" + flag + ".png",
 					   targetUrl : "user-language?nodeRef="+ getUserNodeRef(user)
 				   }

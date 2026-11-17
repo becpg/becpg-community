@@ -45,6 +45,7 @@
    var K_MAX_SCALE = 5.0;
    var K_MIN_PREVIEWER_HEIGHT = 300;
    var K_STICKY_FOOTER_CLASS = "sticky-footer";
+   var K_PDFJS_LIBRARY_PATH = "res/components/preview/pdfjs/pdf.js";
 
    /**
     * YUI aliases
@@ -433,6 +434,12 @@
        */
       onComponentsLoaded: function PdfJs_onComponentsLoaded()
       {
+         if (typeof pdfjsLib === "undefined")
+         {
+            this._loadPdfJsLibrary();
+            return;
+         }
+
          // Share ships pdf.worker.js only: there is no minified worker to switch to outside debug mode
          this.workerSrc = Alfresco.constants.URL_CONTEXT + 'res/components/preview/pdfjs/pdf.worker.js';
          // Base URL for the pdf.js WASM assets (JPEG 2000 / ICC colour decoding)
@@ -484,6 +491,30 @@
 
          // Window unload behaviour
          Event.addListener(window, "beforeunload", this.onWindowUnload, this, true);
+      },
+
+      /**
+       * Loads pdf.js on demand, then resumes the viewer set-up. Pages that list
+       * pdf.js among their own dependencies never reach this step, while the
+       * document library does not pay for the library until a PDF is previewed.
+       *
+       * @method _loadPdfJsLibrary
+       * @private
+       */
+      _loadPdfJsLibrary: function PdfJs__loadPdfJsLibrary()
+      {
+         YAHOO.util.Get.script(Alfresco.constants.URL_CONTEXT + K_PDFJS_LIBRARY_PATH,
+         {
+            onSuccess: this.onComponentsLoaded,
+            onFailure: function PdfJs__onPdfJsLibraryFailure()
+            {
+               Alfresco.util.PopupManager.displayMessage(
+               {
+                  text: this.wp.msg("error.viewerload")
+               });
+            },
+            scope: this
+         });
       },
 
       /**
@@ -807,13 +838,7 @@
                }
                else
                {
-                  var sourceYuiEl = new YAHOO.util.Element(this.wp.getPreviewerElement()),
-                      docHeight = Dom.getDocumentHeight(),
-                      clientHeight = Dom.getClientHeight();
-   			      // Take the smaller of the two
-   			      var previewHeight = ((docHeight < clientHeight) ? docHeight : clientHeight) - 220;
-   			      // Leave space for header etc.
-                  newHeight = previewHeight - 10 - controlHeight -1; // Allow for bottom border of 1px
+                  newHeight = this._getAvailablePreviewerHeight() - 10 - controlHeight -1; // Allow for bottom border of 1px
                }
             }
             else

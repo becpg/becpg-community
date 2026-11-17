@@ -1,5 +1,45 @@
 <#assign el=args.htmlid?html>
 
+<#-- Level of a used percentage: ok below 70, warning below 85, critical above -->
+<#function usageLevel percent>
+   <#if percent gte 85><#return "critical"></#if>
+   <#if percent gte 70><#return "warning"></#if>
+   <#return "ok">
+</#function>
+
+<#macro ringKpi label percent detail>
+   <div class="kpi kpi-ring kpi-${usageLevel(percent)}">
+      <div class="kpi-ring-figure" style="--kpi-value: ${percent?string("0")};"><span>${percent?string("0")} %</span></div>
+      <div class="kpi-label">${label}</div>
+      <#if detail?length &gt; 0><div class="kpi-detail">${detail}</div></#if>
+   </div>
+</#macro>
+
+<#-- A count that opens its detail panel: the link id is wired in becpg-admin.js -->
+<#macro numberKpi label value id>
+   <a href="#" id="${el}-${id}" class="kpi kpi-number kpi-link">
+      <div class="kpi-figure">${value}</div>
+      <div class="kpi-label">${label}</div>
+   </a>
+</#macro>
+
+<#-- A licence line: label, used share of the allowance as a bar, used / allowed -->
+<#macro licence label used allowed>
+   <#if allowed &gt; 0>
+      <#assign share = used * 100 / allowed>
+      <#if share &gt; 100><#assign share = 100></#if>
+   <#elseif used &gt; 0>
+      <#assign share = 100>
+   <#else>
+      <#assign share = 0>
+   </#if>
+   <div class="licence<#if used gt allowed> licence-exceeded</#if>">
+      <span class="licence-label">${label?replace(":", "")}</span>
+      <span class="licence-bar"><span style="width: ${share?string("0")}%;"></span></span>
+      <span class="licence-count">${used} / ${allowed}</span>
+   </div>
+</#macro>
+
 <@markup id="css" >
    <#-- CSS Dependencies -->
  <@link rel="stylesheet" type="text/css" href="${url.context}/res/components/console/becpg-admin.css" group="becpg-admin" />
@@ -26,90 +66,37 @@
 				         <div class="title">${msg("label.informations")}</div>
 				      </div>      
 				      <div class="section">
-					      <table>
-					      <tr><td>
-					 			 <div class="yui-u first" >
-					 			 	<div id="${el}-gauge-wrapper" class="gauge-wrapper">
-										<svg class="gauge-meter">
-										    <circle id="${el}-outline_curves" class="circle outline"  cx="50%" cy="50%">
-										    </circle>
-										    <circle id="${el}-low" class="circle range" cx="50%" cy="50%" stroke="#109618">
-										    </circle>
-										    <circle id="${el}-avg" class="circle range" cx="50%" cy="50%" stroke="#ff9900">
-										    </circle>
-										    <circle id="${el}-high" class="circle range" cx="50%" cy="50%" stroke="#dc3912">
-										    </circle>
-										</svg>
-										<img id="${el}-gauge-meter_needle" class="gauge-meter_needle"  src="${url.context}/res/components/images/gauge-needle.svg" alt="">
-										<label id="gauge-percentage" for=""></label>
-									</div>
-					 			 </div>
-					 			</td>
-					 			<td>
-					 			<div class="infos">
-					 				<label>${msg("label.freeMemory")}</label>
-									<span class="info">${freeMem?string("0")} Mo</span><br/>
-									<label>${msg("label.totalMemory")}</label>
-									<span class="info">${systemInfo.totalMemory?string("0")} Mo</span><br/>
-									<label>${msg("label.maxMemory")}</label>
-									<span class="info">${systemInfo.maxMemory?string("0")} Mo</span><br/>
-									<label>${msg("label.diskPerc")}</label>
-									<meter min="0"
-											low="10"
-											high="70"
-											optimum="50"
-											value="${diskPerc?string("0")}"
-											max="100"
-											title="${diskPerc?string("0")} %"></meter><br/>
-									<label>${msg("label.becpgSchema")}</label>
-									<#if versionDate??>
-										<span class="info">${version?string} - ${versionDate?datetime}</span><br/>
-									<#else>
-										<span class="info">${systemInfo.becpgSchema}</span><br/>
-									</#if>
-									<#if systemInfo.withoutLicenseUsers?? &&  systemInfo.withoutLicenseUsers &gt; 0>
-									  <label>${msg("label.withoutLicenseUsers")}</label>
-									  <span class="error">${systemInfo.withoutLicenseUsers?string("0")}</span><br/>
-									</#if>
-									<label>${msg("label.connectedUsers")}</label>
-									<span class="info">${systemInfo.connectedUsers}</span><br/>
-									<label>${msg("label.namedReadUsers")}</label>
-									<#if systemInfo.namedReadUsers gt systemInfo.license.allowedNamedRead>
-										<span class="error">${systemInfo.namedReadUsers} / ${systemInfo.license.allowedNamedRead}</span><br/>
-									<#else>
-										<span class="info">${systemInfo.namedReadUsers} / ${systemInfo.license.allowedNamedRead}</span><br/>
-									</#if>
-									<label>${msg("label.namedWriteUsers")}</label>
-									<#if systemInfo.namedWriteUsers gt systemInfo.license.allowedNamedWrite>
-										<span class="error">${systemInfo.namedWriteUsers} / ${systemInfo.license.allowedNamedWrite}</span><br/>
-									<#else>
-										<span class="info">${systemInfo.namedWriteUsers} / ${systemInfo.license.allowedNamedWrite}</span><br/>
-									</#if>
-									<label>${msg("label.concurrentReadUsers")}</label>
-									<#if systemInfo.concurrentReadUsers gt systemInfo.license.allowedConcurrentRead>
-										<span class="error">${systemInfo.concurrentReadUsers} / ${systemInfo.license.allowedConcurrentRead}</span><br/>
-									<#else>
-										<span class="info">${systemInfo.concurrentReadUsers} / ${systemInfo.license.allowedConcurrentRead}</span><br/>
-									</#if>
-									<label>${msg("label.concurrentWriteUsers")}</label>
-									<#if systemInfo.concurrentWriteUsers gt systemInfo.license.allowedConcurrentWrite>
-										<span class="error">${systemInfo.concurrentWriteUsers} / ${systemInfo.license.allowedConcurrentWrite}</span><br/>
-									<#else>
-										<span class="info">${systemInfo.concurrentWriteUsers} / ${systemInfo.license.allowedConcurrentWrite}</span><br/>
-									</#if>
-									<label>${msg("label.concurrentSupplierUsers")}</label>
-									<#if systemInfo.concurrentSupplierUsers gt systemInfo.license.allowedConcurrentSupplier>
-										<span class="error">${systemInfo.concurrentSupplierUsers} / ${systemInfo.license.allowedConcurrentSupplier}</span><br/>
-									<#else>
-										<span class="info">${systemInfo.concurrentSupplierUsers} / ${systemInfo.license.allowedConcurrentSupplier}</span><br/>
-									</#if>
-									<label>${msg("label.batchCounts")}</label>
-									<span class="info">${systemInfo.batchCounts}</span><br/>
-					 			</div>
-					 			 </td>
-					 			</tr>
-							</table>
-						</div>
+				         <div class="kpi-row">
+				            <@ringKpi label=msg("kpi.memory") percent=memoryPerc detail=usedMem?string("0") + " / " + systemInfo.maxMemory?string("0") + " Mo" />
+				            <@ringKpi label=msg("kpi.disk") percent=diskPerc detail="" />
+				            <@numberKpi label=msg("kpi.connectedUsers") value=systemInfo.connectedUsers id="connected-users-kpi" />
+				            <@numberKpi label=msg("kpi.batchCounts") value=systemInfo.batchCounts id="batch-counts-kpi" />
+				         </div>
+				         <div class="licences">
+				            <div class="licences-title">${msg("label.licences")}</div>
+				            <@licence label=msg("label.namedReadUsers") used=systemInfo.namedReadUsers allowed=systemInfo.license.allowedNamedRead />
+				            <@licence label=msg("label.namedWriteUsers") used=systemInfo.namedWriteUsers allowed=systemInfo.license.allowedNamedWrite />
+				            <@licence label=msg("label.concurrentReadUsers") used=systemInfo.concurrentReadUsers allowed=systemInfo.license.allowedConcurrentRead />
+				            <@licence label=msg("label.concurrentWriteUsers") used=systemInfo.concurrentWriteUsers allowed=systemInfo.license.allowedConcurrentWrite />
+				            <@licence label=msg("label.concurrentSupplierUsers") used=systemInfo.concurrentSupplierUsers allowed=systemInfo.license.allowedConcurrentSupplier />
+				         </div>
+				         <div class="infos">
+				            <label>${msg("label.becpgSchema")}</label>
+				            <#if versionDate??>
+				               <span class="info">${version?string} - ${versionDate?datetime}</span><br/>
+				            <#else>
+				               <span class="info">${systemInfo.becpgSchema}</span><br/>
+				            </#if>
+				            <label>${msg("label.totalMemory")}</label>
+				            <span class="info">${systemInfo.totalMemory?string("0")} Mo</span><br/>
+				            <label>${msg("label.freeMemory")}</label>
+				            <span class="info">${freeMem?string("0")} Mo</span><br/>
+				            <#if systemInfo.withoutLicenseUsers?? && systemInfo.withoutLicenseUsers &gt; 0>
+				               <label>${msg("label.withoutLicenseUsers")}</label>
+				               <span class="error">${systemInfo.withoutLicenseUsers?string("0")}</span><br/>
+				            </#if>
+				         </div>
+				      </div>
 					</div>
 					<div class="yui-u system-action-container">
 				     	<div class="header-bar">

@@ -35,6 +35,22 @@
 	var $html = Alfresco.util.encodeHTML, $combine = Alfresco.util.combinePaths;
 
 	/**
+	 * Theme token giving the colour of the flash on a list whose state changed
+	 */
+	var HIGHLIGHT_COLOR_TOKEN = "--bc-mint-pale";
+
+	/**
+	 * Options of the flash on a list whose state changed: the colour of the theme token when the theme
+	 * defines one, the Alfresco default colour otherwise
+	 *
+	 * @return {Object} the options of Alfresco.util.Anim.pulse
+	 */
+	var getHighlightOptions = function() {
+		var color = window.getComputedStyle ? YAHOO.lang.trim(window.getComputedStyle(document.body).getPropertyValue(HIGHLIGHT_COLOR_TOKEN)) : "";
+		return color !== "" ? { inColor: color } : {};
+	};
+
+	/**
 	 * EntityDataLists constructor.
 	 * 
 	 * @param htmlId
@@ -453,9 +469,7 @@
                                                    list.state = "Valid" == list.state ? "ToValidate"
                                                            : "Valid";
                                                    
-                                                  Alfresco.util.PopupManager.displayMessage({
-                                                     text : me.msg("message.entitylist.state.change.success")
-                                                  });
+                                                  beCPG.util.displaySuccessMessage(me.msg("message.entitylist.state.change.success"));
                                                   Bubbling.fire("dataListDetailsUpdated", {dataList: list});
                                                },
                                              scope : this
@@ -622,14 +636,34 @@
 									}
 
 									if (elHighlight) {
-										Alfresco.util.Anim.pulse(elHighlight);
+										Alfresco.util.Anim.pulse(elHighlight, getHighlightOptions());
 									}
 								}
 							} catch (e) {
 								listsContainer.innerHTML = '<span class="error">' + this.msg("message.error-unknown") + '</span>';
 							}
 
+							this.scrollToSelectedList(listsContainer);
 							this.refreshScrollHints();
+						},
+
+						/**
+						 * Scrolls the lists panel so that the current list is visible, centred when possible,
+						 * as the panel keeps its scroll position at the top after each page load
+						 *
+						 * @method scrollToSelectedList
+						 * @param listsContainer
+						 *            {HTMLElement} The scrollable lists container
+						 */
+						scrollToSelectedList : function DataLists_scrollToSelectedList(listsContainer) {
+							var selected = Dom.getElementsByClassName("selected", "li", listsContainer)[0];
+							if (!selected) {
+								return;
+							}
+							var selectedBox = selected.getBoundingClientRect(), containerBox = listsContainer.getBoundingClientRect();
+							if (selectedBox.top < containerBox.top || selectedBox.bottom > containerBox.top + listsContainer.clientHeight) {
+								listsContainer.scrollTop += selectedBox.top - containerBox.top - (listsContainer.clientHeight - selectedBox.height) / 2;
+							}
 						},
 
 						/**

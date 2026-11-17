@@ -945,7 +945,7 @@
 			elCell.innerHTML = '<span class="folder-small">' + (isExternalLink ? '<span class="link"></span>' : '')
 					+ (scope.dragAndDropEnabled ? '<span class="droppable"></span>' : '')
 					+ Alfresco.DocumentList.generateFileFolderLinkMarkup(scope, record) + '<img id="' + imgId + '" src="'
-					+ this.getFolderIcon(record.node) + '" /></a>';
+					+ this.getFolderIcon(record.node) + '" alt="' + $html(name) + '" /></a>';
 			containerTarget = new YAHOO.util.DDTarget(imgId); // Make the
 																// folder a
 																// target
@@ -1014,7 +1014,7 @@
 			elCell.innerHTML = '<span class="folder">' + (isLink ? '<span class="link"></span>' : '')
 					+ (scope.dragAndDropEnabled ? '<span class="droppable"></span>' : '')
 					+ Alfresco.DocumentList.generateFileFolderLinkMarkup(scope, record) + '<img id="' + imgId + '" src="'
-					+ this.getFolderIcon(record.node) + '" /></a>';
+					+ this.getFolderIcon(record.node) + '" alt="' + $html(name) + '" /></a>';
 			containerTarget = new YAHOO.util.DDTarget(imgId); // Make the
 																// folder a
 																// target

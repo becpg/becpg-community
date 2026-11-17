@@ -12,7 +12,7 @@ function createEditorControl(locale)
    return {
       params: {
          editorAppearance: "custom",
-         editorWidth: 750,
+         editorWidth: "'100%'",
          branding: false,
          editorParameters: model.defaultEditorParameters + ", directionality: beCPG.util.getTextDirection(\"" + safeLocale + "\")"
       }

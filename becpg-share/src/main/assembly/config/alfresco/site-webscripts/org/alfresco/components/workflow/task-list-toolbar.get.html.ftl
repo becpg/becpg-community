@@ -20,7 +20,7 @@
            <div class="hideable hidden">
            	    <div class="left">
 	           	      <div class="search-box">
-						  <input id="${el}-searchText" type="text" maxlength="1024" />
+						  <input id="${el}-searchText" type="text" maxlength="1024" aria-label="${msg("label.search-field")}" />
 					</div>
 				</div>
 			     <div class="left">

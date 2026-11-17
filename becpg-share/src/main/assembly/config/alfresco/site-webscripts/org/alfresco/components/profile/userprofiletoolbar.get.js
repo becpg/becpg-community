@@ -96,7 +96,7 @@ function addLink(id, href, msgId, msgArgs)
    {
       id: id,
       href: href,
-      cssClass: (model.activePage == href) ? "theme-color-4" : null,
+      cssClass: (model.activePage == href.split("?")[0]) ? "theme-color-4" : null,
       label: msg.get(msgId, msgArgs ? msgArgs : null)
    });
 }

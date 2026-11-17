@@ -16,3 +16,18 @@
 	width:50em;
 	max-width:50em;
 }
+
+/* Prompt shown until the first search: on the left edge of the form, in a secondary colour */
+.wused-empty-search {
+	padding: 8px 13px 16px;
+	color: #666;
+}
+
+.wused-empty-search.hidden {
+	display: none;
+}
+
+/* The list of the page is the search result: the prompt above replaces the "no list selected" message */
+#alfresco-wused-list .datagrid .select-list-message {
+	display: none;
+}
