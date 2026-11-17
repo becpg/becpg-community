@@ -74,10 +74,11 @@
 }
 
 
+/* A long project name breaks between words, and inside a word only when the word alone is too long */
 .project-list  span.project-title a {
     cursor: pointer;
     display: inline-block;
-    word-break: break-all;
+    overflow-wrap: anywhere;
     vertical-align: middle;
     max-height: none;
 }

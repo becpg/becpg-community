@@ -75,6 +75,13 @@ td.ghead.current {
 	text-overflow: ellipsis;
 }
 
+/* The name parts flow as text: an inline block too wide for the cell was replaced by the ellipsis as a whole */
+#leftside td.ggTaskTitle span.task-title,
+#leftside td.ggTaskTitle span.task-status,
+#leftside td.ggTaskTitle span.task-title a {
+	display: inline;
+}
+
 col.ggtaskCheckbox{
 	width : 30px;
 }
