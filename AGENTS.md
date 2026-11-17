@@ -159,7 +159,7 @@ All code written in this project must adhere to Robert C. Martin's **Clean Code*
 Follow this **strict format** for all commits:
 
 ```
-[InProgress #ticket - |Fix #ticket - ][Type] Description
+[Optional: InProgress/Fix #ticket] - [Type] Description
 ```
 
 ### Commit Types
@@ -180,7 +180,6 @@ Fix #1234 - [Security] Patch authentication vulnerability
 ```
 
 ### Rules
-- **No dash between `[Type]` and the description**
 - **One line only** - no multi-line commit messages
 - **English descriptions** - clear and concise
 - Include ticket references when applicable
