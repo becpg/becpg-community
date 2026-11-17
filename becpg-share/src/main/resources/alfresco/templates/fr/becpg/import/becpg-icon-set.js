@@ -1,8 +1,10 @@
 /**
- * Icon set (sector) of the product type icons, chosen instance wide next to the theme.
+ * Icon set (sector) of the product type icons, chosen instance wide next to the theme, and per site next
+ * to the site theme.
  *
- * The value lives in the Surf site configuration, like the theme and the logo, so that every page
- * reads it without any extra call to the repository.
+ * The instance value lives in the Surf site configuration, like the theme and the logo, and the site value
+ * on the site dashboard page, like the site theme, so that every page reads them without any extra call to
+ * the repository.
  */
 var BECPG_ICON_SET_PROPERTY = "iconSet";
 var BECPG_ICON_SET_DEFAULT = "food";
@@ -36,4 +38,23 @@ function toBeCPGIconSet(value) {
 function getBeCPGIconSet() {
     var siteConfiguration = context.getSiteConfiguration();
     return toBeCPGIconSet(siteConfiguration != null ? siteConfiguration.getProperty(BECPG_ICON_SET_PROPERTY) : null);
+}
+
+/**
+ * @param siteId {string} short name of the site
+ * @return {object} the dashboard page of the site, where Share keeps the site theme, or null
+ */
+function getSiteDashboardPage(siteId) {
+    return siteId ? sitedata.getPage("site/" + siteId + "/dashboard") : null;
+}
+
+/**
+ * @param siteId {string} short name of the site
+ * @return {string} the icon set chosen for the site, or "" when the site follows the instance icon set
+ */
+function getSiteIconSet(siteId) {
+    var dashboardPage = getSiteDashboardPage(siteId);
+    var value = dashboardPage != null ? dashboardPage.properties[BECPG_ICON_SET_PROPERTY] : null;
+    var candidate = value != null ? String(value) : "";
+    return isBeCPGIconSet(candidate) ? candidate : "";
 }

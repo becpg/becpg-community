@@ -1905,6 +1905,16 @@ div.yui-dialog {
 	font-size: 11px;
 }
 
+/* Customize Site: icon set of the site, under the site theme, its note right under the select */
+.bcpg-site-icon-set select {
+	min-width: 260px;
+}
+
+.bcpg-site-icon-set .bcpg-icon-set-note {
+	float: none;
+	margin-top: 4px;
+}
+
 /* Page links of the title bar ("Recherche par cas d'emploi"...) keep their whole label: Aikau caps menu items at 150px */
 .alfresco-share #HEADER_TITLE_BAR .navigation-menu .dijitReset.dijitInline.dijitMenuItemLabel.dijitMenuItem {
 	max-width: none;
