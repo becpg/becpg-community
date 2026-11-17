@@ -252,6 +252,10 @@ public class ProductServiceIT extends PLMBaseTestCase {
 					TranslateHelper.getTranslatedPath(RepoConsts.PATH_IMAGES));
 			assertNotNull(imagesFolder);
 
+			NodeRef artworkFolder = nodeService.getChildByName(finishedProductNodeRef, ContentModel.ASSOC_CONTAINS,
+					TranslateHelper.getTranslatedPath(RepoConsts.PATH_ARTWORK));
+			assertNotNull("Finished product must have the artwork folder of its template", artworkFolder);
+
 			assertNotNull("Image product must be not null", entityService.getEntityDefaultImage(finishedProductNodeRef));
 			return null;
 
