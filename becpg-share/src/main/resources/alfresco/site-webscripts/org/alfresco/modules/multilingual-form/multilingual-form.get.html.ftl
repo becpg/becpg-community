@@ -59,7 +59,7 @@
                         <option value="-">+ ${msg("locale.add")}</option>
                         <#list langs?sort_by(["label"]) as language>
                            <#if currentLocale != language.key || args.allowCurrentLocale??>
-                              <option value="${language.key}">${language.label}</option>
+                              <option value="${language.key?html}">${language.label?html}</option>
                            </#if>
                         </#list>
                      </select>
@@ -85,17 +85,17 @@
                               </#if>
                            </div>
                            <#if readOnly>
-                              <div class="ml-readonly-value" title="${(mlField.description!"")?html}" name="${mlField.locale}" id="${mlFieldHtmlId}">${stringUtils.stripUnsafeHTML(mlField.value!"")}</div>
+                              <div class="ml-readonly-value" title="${(mlField.description!"")?html}" name="${mlField.locale?html}" id="${mlFieldHtmlId}">${stringUtils.stripUnsafeHTML(mlField.value!"")}</div>
                            <#elseif !args.htmlEditor??>
                               <#if args.textarea??>
-                                 <textarea rows="5" cols="${columnWidth}" title="${(mlField.description!"")?html}" tabindex="0"
-                                     name="${mlField.locale}" id="${mlFieldHtmlId}"
-                                     <#if args.maxLength??> maxLength="${args.maxLength}" </#if>
-                                     >${mlField.value!""}</textarea>
+                                 <textarea rows="5" cols="${columnWidth?html}" title="${(mlField.description!"")?html}" tabindex="0"
+                                     name="${mlField.locale?html}" id="${mlFieldHtmlId}"
+                                     <#if args.maxLength??> maxLength="${args.maxLength?html}" </#if>
+                                     >${(mlField.value!"")?html}</textarea>
                               <#else>
                                  <input type="text" title="${(mlField.description!"")?html}" tabindex="0"
-                                     name="${mlField.locale}" id="${mlFieldHtmlId}" value="${mlField.value!""}"
-                                     <#if args.maxLength??> maxLength="${args.maxLength}" </#if>
+                                     name="${mlField.locale?html}" id="${mlFieldHtmlId}" value="${(mlField.value!"")?html}"
+                                     <#if args.maxLength??> maxLength="${args.maxLength?html}" </#if>
                                      ></input>
                               </#if>
                            <#else>
@@ -112,10 +112,10 @@
                                  this.editors["${mlFieldHtmlId}"] = editor;
                               })();
                               //]]></script>
-                              <textarea rows="5" columns="${columnWidth}" title="${(mlField.description!"")?html}" tabindex="0"
-                                  id="${mlFieldHtmlId}" name="${mlField.locale}"
-                                  <#if args.maxLength??> maxLength="${args.maxLength}" </#if>
-                                  >${mlField.value!""}</textarea>
+                              <textarea rows="5" columns="${columnWidth?html}" title="${(mlField.description!"")?html}" tabindex="0"
+                                  id="${mlFieldHtmlId}" name="${mlField.locale?html}"
+                                  <#if args.maxLength??> maxLength="${args.maxLength?html}" </#if>
+                                  >${(mlField.value!"")?html}</textarea>
                            </#if>
                         </div>
                      </#if>
@@ -254,7 +254,7 @@
    var suggestTranslate = function(locale) {
       Alfresco.util.Ajax.request({
          method : Alfresco.util.Ajax.GET,
-         url : Alfresco.constants.PROXY_URI + "becpg/form/multilingual/field/${field}?suggest=true&nodeRef=${nodeRef}&target=" + encodeURIComponent(locale),
+         url : Alfresco.constants.PROXY_URI + "becpg/form/multilingual/field/${field?js_string}?suggest=true&nodeRef=${nodeRef?js_string}&target=" + encodeURIComponent(locale),
          successCallback : {
             fn : function(resp) {
                if (resp.json && resp.json.translatedText) {
@@ -292,9 +292,9 @@
          <@editorParameters addedField />
       }).setMessages(${messages});
          </#if>
-      html += "<textarea rows=\"5\" cols=\"${columnWidth}\" title=\"${description?js_string}\" tabindex=\"0\" name=\"" + locale + "\" id=\"" + fieldId + "\"" <#if args.maxLength??>+ " maxLength=\"${args.maxLength}\""</#if> + "></textarea>";
+      html += "<textarea rows=\"5\" cols=\"${columnWidth?html?js_string}\" title=\"${description?html?js_string}\" tabindex=\"0\" name=\"" + locale + "\" id=\"" + fieldId + "\"" <#if args.maxLength??>+ " maxLength=\"${args.maxLength?html?js_string}\""</#if> + "></textarea>";
       <#else>
-      html += "<input type=\"text\" title=\"${description?js_string}\" tabindex=\"0\" name=\"" + locale + "\" id=\"" + fieldId + "\"" <#if args.maxLength??>+ " maxLength=\"${args.maxLength}\""</#if> + "></input>";
+      html += "<input type=\"text\" title=\"${description?html?js_string}\" tabindex=\"0\" name=\"" + locale + "\" id=\"" + fieldId + "\"" <#if args.maxLength??>+ " maxLength=\"${args.maxLength?html?js_string}\""</#if> + "></input>";
       </#if>
       var panel = document.createElement("div");
       panel.className = "ml-panel form-field";
