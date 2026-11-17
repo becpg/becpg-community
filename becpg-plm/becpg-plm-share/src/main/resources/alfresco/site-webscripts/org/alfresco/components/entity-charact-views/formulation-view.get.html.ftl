@@ -25,6 +25,7 @@
    <@script src="${url.context}/res/modules/custom-entity-datagrid/product-entity-toolbar.js" group="entity-datalists"/>
   
    <@script src="${url.context}/res/components/entity-charact-views/dashlet-resizer.js" group="entity-datalists"/>
+   <@script src="${url.context}/res/components/entity-charact-views/dashlet-view-layout.js" group="entity-datalists"/>
    <@script src="${url.context}/res/components/entity-charact-views/formulation-view.js" group="entity-datalists"/>
 
 

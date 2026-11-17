@@ -1361,8 +1361,9 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 		 */
 		this.drawDependency = function(x1, y1, x2, y2) {
 
-			var isThemeBecpg = Dom.hasClass("Share", "yui-skin-becpg") || Dom.hasClass("Share", "yui-skin-magoani")
-				|| Dom.hasClass("Share", "yui-skin-ember-light");
+			var shareBody = Dom.get("Share");
+			var isThemeBecpg = Dom.hasClass(shareBody, "yui-skin-becpg") || Dom.hasClass(shareBody, "yui-skin-ember-light")
+				|| (shareBody !== null && /(^|\s)yui-skin-magoani(-alt\d+)?(\s|$)/.test(shareBody.className));
 			var spacerSize = isThemeBecpg ? 16 : 12;
 
 			if (x1 + spacerSize < x2) {
@@ -1526,8 +1527,10 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 					vColUnit = 90;
 				}
 
-				// The period runs on until the chart fills the pane it is drawn in
-				JSGantt.extendMaxDate(vMaxDate, vFormat, vMinDate, vDiv.offsetWidth * JSGantt.CHART_PANE_SHARE * vColUnit / vColWidth);
+				// The period runs on until the chart fills the pane it is drawn in, counted from today when the
+				// chart opens scrolled to today, otherwise the dates stop short of the right edge
+				JSGantt.extendMaxDate(vMaxDate, vFormat, vMinDate, JSGantt.getDaysToToday(vMinDate, vMaxDate)
+					+ vDiv.offsetWidth * JSGantt.CHART_PANE_SHARE * vColUnit / vColWidth);
 
 				vNumDays = (vMaxDate.getTime() - vMinDate.getTime()) / (24 * 60 * 60 * 1000);
 				vNumUnits = vNumDays / vColUnit;
@@ -2484,6 +2487,24 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 	 * Share of the width of the Gantt taken by the chart, next to the list of tasks
 	 */
 	JSGantt.CHART_PANE_SHARE = 0.66;
+
+	/**
+	 * Days from the first date of the chart to today, 0 when today is outside the chart
+	 *
+	 * @method getDaysToToday
+	 * @param pMinDate
+	 *            {Date} - First date of the chart
+	 * @param pMaxDate
+	 *            {Date} - Last date of the chart
+	 * @return {Number} days
+	 */
+	JSGantt.getDaysToToday = function(pMinDate, pMaxDate) {
+		var vNow = new Date().getTime();
+		if (vNow <= pMinDate.getTime() || vNow > pMaxDate.getTime()) {
+			return 0;
+		}
+		return (vNow - pMinDate.getTime()) / JSGantt.DAY_MS;
+	};
 
 	/**
 	 * Pushes the last date of the chart forward, by whole weeks or whole quarters so that it

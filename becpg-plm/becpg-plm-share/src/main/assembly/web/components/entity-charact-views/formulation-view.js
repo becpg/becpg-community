@@ -20,7 +20,7 @@
 
 	var SHOW_DYNAMIC_COLUMNS_CLASS = "show-dynamic-columns", DYNAMIC_CHARACT_LIST_PREFIX = "dynamicCharactList-",
 		DYNAMIC_COLUMNS_TOGGLE_SUFFIX = "-dynamicColumns", DYNAMIC_COLUMNS_LABEL = "dashlet.dynamicCharactList.columns",
-		DYNAMIC_COLUMNS_DESCRIPTION = DYNAMIC_COLUMNS_LABEL + ".description";
+		DYNAMIC_COLUMNS_DESCRIPTION = DYNAMIC_COLUMNS_LABEL + ".description", VIEW_ID_PREFIX = "main-view-";
 
 	/**
 	 * FormulationView constructor.
@@ -124,18 +124,21 @@
 		},
 
 		/**
-		 * Adds the dynamic columns switch to the toolbar of the dynamic characteristics card.
+		 * Adds the dynamic columns switch to the toolbar of the dynamic characteristics card. Like the other
+		 * toolbar buttons it shows an icon only: its name goes to the tooltip and to assistive technologies.
 		 *
 		 * @method createDynamicColumnsToggle
 		 */
 		createDynamicColumnsToggle : function FormulationView_createDynamicColumnsToggle() {
 			this.widgets.dynamicColumnsToggle = new YAHOO.widget.Button({
 				type : "checkbox",
-				label : this.msg(DYNAMIC_COLUMNS_LABEL),
+				label : "",
 				title : this.msg(DYNAMIC_COLUMNS_DESCRIPTION),
 				container : this.id + DYNAMIC_COLUMNS_TOGGLE_SUFFIX,
 				checked : false
 			});
+			this.widgets.dynamicColumnsToggle.get("element").getElementsByTagName("button")[0]
+				.setAttribute("aria-label", this.msg(DYNAMIC_COLUMNS_LABEL));
 			this.widgets.dynamicColumnsToggle.on("checkedChange", this.onToggleDynamicColumns, this, true);
 		},
 
@@ -165,6 +168,7 @@
 		 */
 		onReady : function FormulationView_onReady() {
 			var instance = this;
+			this.widgets.layout = new beCPG.component.DashletViewLayout(VIEW_ID_PREFIX + this.id);
 			this.createDynamicColumnsToggle();
 
 			this.widgets.customList = Alfresco.util.createYUIButton(this, "customLists", this.onCustomListChange, {

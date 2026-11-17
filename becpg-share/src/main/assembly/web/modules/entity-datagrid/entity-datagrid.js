@@ -121,6 +121,11 @@
     var SCROLL_END_MARGIN = 60, VIEWPORT_BOTTOM_MARGIN = 16;
 
     /**
+     * Class of the card of a view holding a grid, which sets the height of that grid
+     */
+    var DASHLET_CLASS = "dashlet";
+
+    /**
      * Form service calls creating a list item and updating it, the ones the create and edit dialogs submit to
      */
     var TYPE_FORM_URL = "api/type/{itemType}/formprocessor", NODE_FORM_URL = GridConstants.NODE_FORM_URL,
@@ -1920,6 +1925,8 @@
                     var missing = Math.min(minimum || BLANK_ROW_COUNT, MAX_BLANK_ROWS) - this._countBlankRows();
                     if (missing > 0) {
                         this.widgets.dataTable.addRows(this._newBlankRows(missing), this._getBlankRowIndex());
+                        // Drawing the blank rows can change the layout around the grid, as a window resize does
+                        this._fitGridToViewport();
                     }
                 },
 
@@ -1968,7 +1975,7 @@
                 /**
                  * In Excel mode the grid fills the window down to its bottom, so that the list
                  * scrolls between its header and its total row. Otherwise, and always for a side
-                 * grid of a view, the height of the stylesheet applies.
+                 * grid of a view or a grid held in a card, the height of the stylesheet applies.
                  *
                  * @method _fitGridToViewport
                  * @private
@@ -1978,13 +1985,61 @@
                     if (!grid) {
                         return;
                     }
-                    if (!this.isExcelMode() || this._isSideGrid()) {
+                    if (!this.isExcelMode() || this._isSideGrid() || this._isCardGrid(grid)) {
                         Dom.setStyle(grid, "height", "");
                         return;
                     }
-                    var top = grid.getBoundingClientRect().top + Dom.getDocumentScrollTop();
-                    Dom.setStyle(grid, "height", Math.max(Dom.getViewportHeight() - top - VIEWPORT_BOTTOM_MARGIN, 0) + "px");
+                    var top = grid.getBoundingClientRect().top + Dom.getDocumentScrollTop(),
+                        height = Math.max(Dom.getViewportHeight() - top - VIEWPORT_BOTTOM_MARGIN, 0);
+                    Dom.setStyle(grid, "height", height + "px");
+                    this._keepPageInViewport(grid, height);
                     this._repositionCellEditor();
+                },
+
+                /**
+                 * Takes back from the grid the height of what the page holds under it (footer,
+                 * margins), so that the page does not scroll. Both heights are set before the
+                 * browser paints: the grid does not jump.
+                 *
+                 * @method _keepPageInViewport
+                 * @private
+                 * @param grid {HTMLElement} the grid element
+                 * @param height {number} the height the grid was given, in pixels
+                 */
+                _keepPageInViewport: function EntityDataGrid__keepPageInViewport(grid, height) {
+                    var overflow = this._getPageOverflow();
+                    if (overflow <= 0) {
+                        return;
+                    }
+                    Dom.setStyle(grid, "height", Math.max(height - overflow, 0) + "px");
+                    // The page is taller for another reason than the grid: the grid keeps the window height
+                    if (this._getPageOverflow() >= overflow) {
+                        Dom.setStyle(grid, "height", height + "px");
+                    }
+                },
+
+                /**
+                 * Tells how far the page runs under the bottom of the window.
+                 *
+                 * @method _getPageOverflow
+                 * @private
+                 * @return {number} the height of the page hidden under the window, in pixels
+                 */
+                _getPageOverflow: function EntityDataGrid__getPageOverflow() {
+                    return Dom.getDocumentHeight() - Dom.getViewportHeight();
+                },
+
+                /**
+                 * Tells whether the grid is held in a card of a view (composition card of the
+                 * formulation view): the card sets the height of its grid.
+                 *
+                 * @method _isCardGrid
+                 * @private
+                 * @param grid {HTMLElement} the grid element
+                 * @return {boolean} true for a grid held in a card
+                 */
+                _isCardGrid: function EntityDataGrid__isCardGrid(grid) {
+                    return Dom.getAncestorByClassName(grid, DASHLET_CLASS) !== null;
                 },
 
                 /**

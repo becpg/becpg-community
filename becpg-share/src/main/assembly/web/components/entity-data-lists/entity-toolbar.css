@@ -302,7 +302,9 @@
    min-width: 24px;
 }
 
-.datalist-toolbar div.flat-button .excel-mode span.yui-checkbox-button.yui-checkbox-button-checked
+/* The classic themes paint the inner first-child of every YUI button white, so the active state goes on it;
+   Ember Light draws its own active state on the outer span, below */
+body:not(.yui-skin-ember-light) .datalist-toolbar div.flat-button .excel-mode span.yui-checkbox-button.yui-checkbox-button-checked > .first-child
 {
    border-radius: 4px;
    background-color: #d9efe2;

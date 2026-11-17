@@ -34,6 +34,13 @@
        $msg = Alfresco.util.message;
 
    /**
+    * A document thumbnail is asked without the placeholder of the repository: a missing rendition fails, and the
+    * image then falls back to the placeholder with the "bc-thumb-missing" class, which a theme may restyle.
+    */
+   var THUMBNAIL_NO_PLACEHOLDER = "ph=false",
+       THUMBNAIL_FALLBACK_HANDLER = "this.onerror=null;this.className+=' bc-thumb-missing';this.src=this.src.replace('ph=false','ph=true');";
+
+   /**
     * Alfresco.component.SearchBase constructor.
     *
     * @param {String} htmlId The HTML id of the parent element
@@ -247,7 +254,7 @@
             case "document":
             case "entity":
                imageUrl = Alfresco.constants.PROXY_URI_RELATIVE + "api/node/" + nodeRef.replace(":/", "");
-               imageUrl += "/content/thumbnails/doclib?c=queue&ph=true&lastModified=" + encodeURIComponent(Alfresco.util.encodeHTML(modifiedOn));
+               imageUrl += "/content/thumbnails/doclib?c=queue&" + THUMBNAIL_NO_PLACEHOLDER + "&lastModified=" + encodeURIComponent(Alfresco.util.encodeHTML(modifiedOn));
                break;
    
             case "folder":
@@ -353,7 +360,7 @@
          var imageUrl = this.buildThumbnailUrl(config.type, config.nodeRef, config.modifiedOn),
              htmlName = $html(config.displayName);
          
-         var html = '<span><a href="' + url + '"' + (isImage ? ' onclick="Alfresco.Lightbox.show(this);return false;"' : "") + '><img src="' + imageUrl + '" alt="' + htmlName + '" title="' + htmlName + '"' + (config.width ? ' width="' + config.width + '"' : "") + (config.height ? ' height="' + config.height + '"' : "") + '/></a></span>';
+         var html = '<span><a href="' + url + '"' + (isImage ? ' onclick="Alfresco.Lightbox.show(this);return false;"' : "") + '><img src="' + imageUrl + '"' + (imageUrl.indexOf(THUMBNAIL_NO_PLACEHOLDER) !== -1 ? ' onerror="' + THUMBNAIL_FALLBACK_HANDLER + '"' : "") + ' alt="' + htmlName + '" title="' + htmlName + '"' + (config.width ? ' width="' + config.width + '"' : "") + (config.height ? ' height="' + config.height + '"' : "") + '/></a></span>';
          
          return html;
       }

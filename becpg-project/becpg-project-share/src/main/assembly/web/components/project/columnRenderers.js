@@ -136,16 +136,17 @@
                     if (alData != null && alData.title) {
                         html += '<div class="project-activity-details">';
                         html += '   <div class="icon" title="' + $html(user.displayValue) + '">' + Alfresco.Share.userAvatar(user.value, 32) + '</div>';
-                        html += '   <div class="details">';
+                        // An activity without content gets no bubble, the avatar alone says who acted
                         if (alData.content) {
+                            html += '   <div class="details">';
                             html += '      <div class="activity-author">' + $html(user.displayValue) + '</div>';
                             if (oColumn.tooltip) {
                                 html += '      <div class="activity-content" >' + beCPG.util.createTextTooltip(alData.content, oColumn.tooltip) + '</div>';
                             } else {
                                 html += '      <div class="activity-content">' + (alData.content) + '</div>';
                             }
+                            html += '   </div>';
                         }
-                        html += '   </div>';
                         html += '   <div class="clear"></div>';
                         html += '</div>';
                     }

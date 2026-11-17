@@ -112,6 +112,14 @@
 	pointer-events: none !important
 }
 
+/* A closed alerts panel keeps its place right of the score button: it takes no room while hidden, or it
+   widens the page */
+.product-notifications-overlay.yui-overlay-hidden {
+	width: 0;
+	height: 0;
+	overflow: hidden;
+}
+
 .ctrlSumPreview .score-1 {
 	background-position: 0 0
 }

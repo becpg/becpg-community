@@ -510,10 +510,11 @@ img.icon16_11 {
 #SHARE_HEADER .alfresco-header-SearchBox {
 	box-sizing: border-box;
 	width: 320px !important; /* beats the inline 250px of the Aikau widget */
-	height: 26px;
-	margin: 1px 8px 1px 0;
+	height: 24px;
+	margin: 2px 8px 2px 0;
+	padding: 0 0 0 4px;
 	border: 1px solid var(--becpg-search-border);
-	border-radius: 13px;
+	border-radius: 12px;
 	background: var(--becpg-search-background);
 	transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
@@ -531,7 +532,7 @@ img.icon16_11 {
 #SHARE_HEADER .alfresco-header-SearchBox-inner {
 	display: flex;
 	align-items: center;
-	height: 24px;
+	height: 22px;
 	border: 0;
 	background: transparent;
 }
@@ -539,8 +540,11 @@ img.icon16_11 {
 #SHARE_HEADER .alfresco-header-SearchBox input.alfresco-header-SearchBox-text {
 	flex: 1 1 auto;
 	width: auto;
+	position: static; /* Aikau shifts the field 2px down with "position: relative; top: 2px" */
 	min-width: 0;
 	height: 22px;
+	margin-top: 0;
+	margin-bottom: 0;
 	padding: 0 4px;
 	border: 0;
 	outline: 0;
@@ -559,6 +563,8 @@ img.icon16_11 {
 
 /* The Aikau bitmap gives way to the outline loupe: an empty image painted through the mask */
 #SHARE_HEADER .alfresco-header-SearchBox img.alf-search-icon {
+	position: relative;
+	top: -1px; /* the menu bar that holds the loupe sits 1px low: back on the axis of the text */
 	width: 16px;
 	height: 16px;
 	padding: 0 2px 0 8px;
@@ -1596,6 +1602,19 @@ span a.show-details {
 
 div.yui-dialog {
 	padding-bottom: 250px !important;
+}
+
+/** Application console: the theme and icon set lists take the width of their longest entry **/
+
+.application form .flat-button > select:where(#console-options-theme-menu, #console-options-iconset-menu) {
+	width: auto;
+	min-width: 16em;
+}
+
+/** Site finder: "Create site" is a secondary action, on the right of the search bar **/
+
+.site-finder .search-bar .create-site-button {
+	float: right;
 }
 
 /** Keep rich text lists indentation in form view mode **/

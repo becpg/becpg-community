@@ -122,7 +122,9 @@
 
 
 
-.project-list .projects.gantt .yui-dt-data td {
+/* Resources too: a padded day cell is wider than its header and the bars, the grid drifts off the dates */
+.project-list .projects.gantt .yui-dt-data td,
+.project-list .projects.resources .yui-dt-data td {
     padding: 0px;
 }
 

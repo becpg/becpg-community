@@ -202,6 +202,21 @@ define(["dojo/_base/declare",
    });
    
    /**
+    * A document thumbnail is asked without the placeholder of the repository: a missing rendition fails, and the
+    * image then falls back to the placeholder with the "bc-thumb-missing" class, which a theme may restyle.
+    */
+   var THUMBNAIL_NO_PLACEHOLDER = "ph=false", THUMBNAIL_WITH_PLACEHOLDER = "ph=true", THUMBNAIL_MISSING_CLASS = "bc-thumb-missing";
+
+   /**
+    * Error handler of a thumbnail image asked without placeholder: shows the placeholder instead, once.
+    */
+   function onThumbnailError() {
+      this.onerror = null;
+      this.className += " " + THUMBNAIL_MISSING_CLASS;
+      this.src = this.src.replace(THUMBNAIL_NO_PLACEHOLDER, THUMBNAIL_WITH_PLACEHOLDER);
+   }
+
+   /**
     * LiveSearchItem widget
     */
    var LiveSearchItem = declare([_Widget, _Templated, AlfCore, _PublishPayloadMixin], {
@@ -233,6 +248,9 @@ define(["dojo/_base/declare",
          this.linkNode.appendChild(document.createTextNode(this.label));
          this.linkNode.setAttribute("title", this.title);
          this.previewImgNode.setAttribute("alt", this.alt);
+         if (this.icon && this.icon.indexOf(THUMBNAIL_NO_PLACEHOLDER) !== -1) {
+            this.previewImgNode.onerror = onThumbnailError;
+         }
          this.previewLinkNode.setAttribute("title", this.label);
       },
 
@@ -1304,7 +1322,7 @@ define(["dojo/_base/declare",
             title: desc,
             label: item.name,
             link: urlUtils.convertUrl(site + link, urlTypes.PAGE_RELATIVE),
-            icon: AlfConstants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/content/thumbnails/doclib?c=queue&ph=true&lastModified=" + lastModified,
+            icon: AlfConstants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/content/thumbnails/doclib?c=queue&" + THUMBNAIL_NO_PLACEHOLDER + "&lastModified=" + lastModified,
             alt: item.name,
             meta: info,
             meta2: info2,
@@ -1615,7 +1633,7 @@ define(["dojo/_base/declare",
              title: desc,
              label: item.name,
              link: urlUtils.convertUrl(site + link, urlTypes.PAGE_RELATIVE),
-             icon: AlfConstants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/content/thumbnails/doclib?c=queue&ph=true&lastModified=" + lastModified,
+             icon: AlfConstants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/content/thumbnails/doclib?c=queue&" + THUMBNAIL_NO_PLACEHOLDER + "&lastModified=" + lastModified,
              alt: item.name,
              meta: info,
              meta2: info2,

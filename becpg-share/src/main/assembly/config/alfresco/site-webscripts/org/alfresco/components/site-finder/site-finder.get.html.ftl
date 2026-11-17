@@ -13,9 +13,19 @@
 <@markup id="widgets">
    <@createWidgets group="site-finder"/>
    <@inlineScript group="site-finder">
-      YAHOO.util.Event.addListener("${args.htmlid?js_string}-createSite", "click", function()
+      // The inline scripts run in the page head, before the button markup exists
+      YAHOO.util.Event.onAvailable("${args.htmlid?js_string}-createSite", function()
       {
-         Alfresco.module.getCreateSiteInstance().show();
+         new YAHOO.widget.Button("${args.htmlid?js_string}-createSite",
+         {
+            onclick:
+            {
+               fn: function()
+               {
+                  Alfresco.module.getCreateSiteInstance().show();
+               }
+            }
+         });
       });
    </@>
 </@>

@@ -284,6 +284,12 @@ div.multi-level-warning {
     position: relative;
 }
 
+/* No list chosen: the empty grid takes no room, so that the message sits at the top of the panel */
+.datagrid div.grid:empty:has(~ .select-list-message:not(.hidden)) {
+    min-height: 0;
+    height: auto;
+}
+
 /* #29203 - While a create/edit dialog is open, Chrome routes the mouse wheel over the dialog
    to the scrollable list behind it; freezing the list scroll keeps the wheel on the form. */
 .datagrid div.grid.dialog-opened {
@@ -692,6 +698,13 @@ div.filterButtonsBar {
 .datagrid-empty-add:focus {
     border-color: #888;
     background-color: #f2f2f2;
+}
+
+/* An edit dialog of a list item never runs past the window (effectivity fields, rich text editor): its
+   fields scroll, so that the Save and Cancel buttons under them stay in view */
+.yui-panel.bcpg-edit-dialog .bd .form-container .form-fields {
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
 }
 
 .datagrid-bar .new-row span.first-child {

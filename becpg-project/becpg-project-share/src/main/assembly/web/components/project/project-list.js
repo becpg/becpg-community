@@ -660,7 +660,9 @@ var g; // gantt var
                             }
 
                             var taskNameField = itemData["prop_pjt_tlTaskName"], originalTaskName = taskNameField.displayValue;
-                            taskNameField.displayValue = project["prop_bcpg_code"].displayValue + " - " + originalTaskName;
+                            var projectCode = project["prop_bcpg_code"] ? project["prop_bcpg_code"].displayValue : null;
+                            // Supplier referencing projects have no code: the task name stands alone
+                            taskNameField.displayValue = projectCode ? projectCode + " - " + originalTaskName : originalTaskName;
                             var taskTitle = this.getTaskTitle(task, null);
                             taskNameField.displayValue = originalTaskName;
 

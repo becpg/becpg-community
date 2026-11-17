@@ -444,3 +444,8 @@ div.wizard-content {
     display: inline-block !important;
     visibility: visible !important;
 }
+/* A read-only step keeps each value on the right of its label, as on the properties view: the share-form
+   wrapper of the wizard page turns the value into a block under the label in the classic theme */
+.share-form .wizard .properties-view .form-container span.viewmode-value {
+	display: inline-table;
+}
