@@ -216,6 +216,8 @@ public abstract class AbstractDataListExtractor implements DataListExtractor {
 	public static final String PROP_SHORTNAME = "shortName";
 	/** Constant <code>PROP_MODIFIED="modifiedOn"</code> */
 	public static final String PROP_MODIFIED = "modifiedOn";
+	/** Exact modification time in milliseconds, a cache key for the item thumbnail: <code>modifiedOn</code> is a display date. */
+	public static final String PROP_MODIFIED_TIME = "modifiedTime";
 	/** Constant <code>PROP_CREATED="createdOn"</code> */
 	public static final String PROP_CREATED = "createdOn";
 	/** Constant <code>PROP_PATH="path"</code> */
@@ -305,6 +307,9 @@ public abstract class AbstractDataListExtractor implements DataListExtractor {
 			ret.put(PROP_CREATED, convertDateValue(properties.get(ContentModel.PROP_CREATED), FormatMode.JSON));
 			ret.put(PROP_CREATOR_DISPLAY, extractPerson((String) properties.get(ContentModel.PROP_CREATOR)));
 			ret.put(PROP_MODIFIED, convertDateValue(properties.get(ContentModel.PROP_MODIFIED), FormatMode.JSON));
+			if (properties.get(ContentModel.PROP_MODIFIED) instanceof Date modified) {
+				ret.put(PROP_MODIFIED_TIME, modified.getTime());
+			}
 			ret.put(PROP_MODIFIER_DISPLAY, extractPerson((String) properties.get(ContentModel.PROP_MODIFIER)));
 
 			if (properties.get(BeCPGModel.PROP_COLOR) != null) {

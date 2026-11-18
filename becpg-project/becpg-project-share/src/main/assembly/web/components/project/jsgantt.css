@@ -61,6 +61,20 @@ td.ghead.current {
 	background-color: #F5FAFF !important;
 }
 
+/* Task rows hold one cell: weekends and today are painted behind the bars (jsgantt paintGrid) */
+:root {
+	--gantt-weekend: #cfcfcf;
+	--gantt-today: #F5FAFF;
+}
+
+td.ggridrow {
+	background-image: var(--gantt-grid-image, none) !important;
+	background-size: var(--gantt-grid-size, auto) !important;
+	background-position: var(--gantt-grid-position, 0 0) !important;
+	background-repeat: var(--gantt-grid-repeat, no-repeat) !important;
+	background-origin: border-box !important;
+}
+
 
 
 #leftside > table {

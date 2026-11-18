@@ -1472,7 +1472,6 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 			var vLeftTable = "";
 			var vRightTable = "";
 			var vDateRowStr = "";
-			var vItemRowStr = "";
 			var vColWidth = 0;
 			var vColUnit = 0;
 			var vChartWidth = 0;
@@ -1847,7 +1846,6 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 					}
 
 					vDateRowStr += this.renderDateHeaderCell(cssClass, vColWidth, vHeader);
-					vItemRowStr += this.renderDateCell(cssClass, vColWidth);
 					vNumCols++;
 
 				}
@@ -1931,7 +1929,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 						+ '<tr id="childrow_' + vcurrDivID + '" ' + vLineColorStyle + ' class="g' + vClass + '" onMouseover="g.mouseOver(this,\''
 						+ vcurrDivID + '\',\'right\',\'' + vClass + '\')" onMouseout="g.mouseOut(this,\''
 						+ vcurrDivID + '\',\'right\',\'' + vClass + '\')">'
-						+ vItemRowStr + '</tr></tbody></table></div>';
+						+ this.renderGridCell(vChartWidth) + '</tr></tbody></table></div>';
 
 
 					if (vTaskList[i].getMile()) {
@@ -2009,6 +2007,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 				vMainTable += vRightTable + this.renderToday(vMinDate, vMaxDate, vDayWidth) + '</div></div>';
 
 				vDiv.innerHTML = vMainTable;
+				this.paintGrid(vDiv, vFormat);
 				if (vFormatSelectorHost) {
 					vFormatSelectorHost.innerHTML = this.renderFormatSelector();
 				}
@@ -2217,9 +2216,62 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 			return '<th class="' + cssClass + '"  ><div style="width: ' + vColWidth + 'px">' + vHeader + '</div></th>';
 		};
 
-		this.renderDateCell = function(cssClass, vColWidth) {
-			return '<td class="' + cssClass + '"  ><div style="width: ' + vColWidth + 'px">&nbsp;&nbsp;</div></td>';
+		/**
+		 * Single cell of a task row. The day columns are not repeated in every row: weekends and
+		 * today are painted behind the bars by paintGrid, a chart over several years would
+		 * otherwise build hundreds of thousands of cells.
+		 *
+		 * @method renderGridCell
+		 * @param pChartWidth
+		 *            {Number} - Estimated width of the chart, used until paintGrid measures it
+		 * @return {String} the cell markup
+		 */
+		this.renderGridCell = function(pChartWidth) {
+			return '<td class="ghead ggridrow"><div style="width: var(--gantt-grid-width, ' + pChartWidth + 'px)">&nbsp;&nbsp;</div></td>';
+		};
 
+		/**
+		 * Paints the weekends and today behind every task row, from the positions of the date
+		 * header cells, through CSS variables set on the chart container.
+		 *
+		 * @method paintGrid
+		 * @param pDiv
+		 *            {HTMLElement} - Chart container
+		 * @param pFormat
+		 *            {String} - Current format (minute,hour,day...)
+		 * @return {Void}
+		 */
+		this.paintGrid = function(pDiv, pFormat) {
+			var vHeaderRows = YAHOO.util.Dom.getElementsByClassName("gheader", "tr", pDiv);
+			if (vHeaderRows.length === 0 || vHeaderRows[vHeaderRows.length - 1].cells.length < 2) {
+				return;
+			}
+			var vCells = vHeaderRows[vHeaderRows.length - 1].cells, vOrigin = vCells[0].offsetLeft, vPitch = vCells[1].offsetLeft - vOrigin;
+			var vImages = [], vSizes = [], vPositions = [], vRepeats = [];
+			var vToday = JSGantt.findGridCell(vCells, function(pIndex) {
+				return YAHOO.util.Dom.hasClass(vCells[pIndex], "current");
+			});
+			if (vToday >= 0) {
+				vImages.push("linear-gradient(var(--gantt-today), var(--gantt-today))");
+				vSizes.push(vPitch + "px 100%");
+				vPositions.push((vCells[vToday].offsetLeft - vOrigin) + "px 0");
+				vRepeats.push("no-repeat");
+			}
+			var vSaturday = pFormat == "day" ? JSGantt.findGridCell(vCells, function(pIndex) {
+				return pIndex + 1 < vCells.length && YAHOO.util.Dom.hasClass(vCells[pIndex], "gheadwkend")
+					&& YAHOO.util.Dom.hasClass(vCells[pIndex + 1], "gheadwkend");
+			}) : -1;
+			if (vSaturday >= 0) {
+				vImages.push("linear-gradient(to right, var(--gantt-weekend) " + (2 * vPitch) + "px, transparent " + (2 * vPitch) + "px)");
+				vSizes.push((7 * vPitch) + "px 100%");
+				vPositions.push(((vCells[vSaturday].offsetLeft - vOrigin) % (7 * vPitch)) + "px 0");
+				vRepeats.push("repeat-x");
+			}
+			pDiv.style.setProperty("--gantt-grid-width", YAHOO.util.Dom.getAncestorByTagName(vCells[0], "table").offsetWidth + "px");
+			pDiv.style.setProperty("--gantt-grid-image", vImages.length > 0 ? vImages.join(", ") : "none");
+			pDiv.style.setProperty("--gantt-grid-size", vSizes.join(", ") || "auto");
+			pDiv.style.setProperty("--gantt-grid-position", vPositions.join(", ") || "0 0");
+			pDiv.style.setProperty("--gantt-grid-repeat", vRepeats.join(", ") || "no-repeat");
 		};
 
 		/**
@@ -2501,6 +2553,25 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 	 * Share of the width of the Gantt taken by the chart, next to the list of tasks
 	 */
 	JSGantt.CHART_PANE_SHARE = 0.66;
+
+	/**
+	 * Index of the first header cell that matches a test.
+	 *
+	 * @method findGridCell
+	 * @param pCells
+	 *            {HTMLCollection} - Date header cells
+	 * @param pTest
+	 *            {Function} - Test on a cell index
+	 * @return {Number} the index, -1 when no cell matches
+	 */
+	JSGantt.findGridCell = function(pCells, pTest) {
+		for (var i = 0; i < pCells.length; i++) {
+			if (pTest(i)) {
+				return i;
+			}
+		}
+		return -1;
+	};
 
 	/**
 	 * Days from the first date of the chart to today, 0 when today is outside the chart
