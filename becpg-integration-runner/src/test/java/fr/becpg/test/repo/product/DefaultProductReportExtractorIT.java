@@ -29,6 +29,7 @@ import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ProductSpecificationData;
 import fr.becpg.repo.product.data.SemiFinishedProductData;
+import fr.becpg.repo.product.data.constraints.CostType;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
@@ -81,6 +82,13 @@ public class DefaultProductReportExtractorIT extends AbstractFinishedProductTest
 	private static final String RAW_MATERIAL_LINE_WITH_COST_XPATH = RAW_MATERIAL_LINE_XPATH + "[dataLists/costLists/costList]";
 
 	private static final String COMPONENT_LISTS_XPATH = COMPONENT_XPATH + "/dataLists/*";
+
+	private static final String SEMI_FINISHED_LINE_XPATH = COMPOSITION_LINE_XPATH + "[compoListProduct/semiFinishedProduct]";
+
+	private static final String CURRENT_COST_ATTRIBUTE = "currentCost";
+
+	private static final List<String> LINE_COST_ATTRIBUTES = List.of(CURRENT_COST_ATTRIBUTE, "previousCost", "futureCost", "futureCost2", "futureCost3",
+			"futureCost4");
 
 	@Autowired
 	@Qualifier("productReportExtractor")
@@ -276,6 +284,32 @@ public class DefaultProductReportExtractorIT extends AbstractFinishedProductTest
 		});
 	}
 
+	/**
+	 * #38241: a composition line carries the cost of its component as the cost sheet reads it, for every cost
+	 * column: a semi-finished product shows the sum of its costs instead of the first row of its cost list.
+	 */
+	@Test
+	public void testCostSheetLineCarriesTheCostsOfItsComponent() {
+		inWriteTx(() -> {
+			nodeService.setProperty(cost1, PLMModel.PROP_COSTTYPE, CostType.Composition.toString());
+			nodeService.setProperty(cost2, PLMModel.PROP_COSTTYPE, CostType.Composition.toString());
+			NodeRef finishedProductNodeRef = createThreeLevelFinishedProduct();
+
+			Element costSheet = defaultProductReportExtractor.extract(finishedProductNodeRef, preferences(PLMInitRepoVisitor.COST_REPORT_PARAMETERS))
+					.getXmlDataSource();
+
+			for (Object line : costSheet.selectNodes(COMPOSITION_LINE_XPATH)) {
+				for (String costAttribute : LINE_COST_ATTRIBUTES) {
+					Assert.assertNotNull("every line carries " + costAttribute, ((Element) line).attributeValue(costAttribute));
+				}
+			}
+			Element semiFinishedLine = (Element) costSheet.selectSingleNode(SEMI_FINISHED_LINE_XPATH);
+			Assert.assertTrue("the semi-finished line carries the cost of its raw materials",
+					Double.parseDouble(semiFinishedLine.attributeValue(CURRENT_COST_ATTRIBUTE)) > 0d);
+			return null;
+		});
+	}
+
 	private NodeRef createThreeLevelFinishedProduct() {
 		NodeRef innerNodeRef = createFormulatedSemiFinishedProduct("Cost sheet inner SF", rawMaterial1NodeRef);
 		NodeRef outerNodeRef = createFormulatedSemiFinishedProduct("Cost sheet outer SF", innerNodeRef, rawMaterial2NodeRef);
@@ -300,6 +334,8 @@ public class DefaultProductReportExtractorIT extends AbstractFinishedProductTest
 					.withProduct(component));
 		}
 		semiFinishedProduct.getCompoListView().setCompoList(compoList);
+		semiFinishedProduct.setCostList(new ArrayList<>(List.of(new CostListDataItem(null, null, null, null, cost1, false),
+				new CostListDataItem(null, null, null, null, cost2, false))));
 		NodeRef semiFinishedNodeRef = alfrescoRepository.create(getTestFolderNodeRef(), semiFinishedProduct).getNodeRef();
 		productService.formulate(semiFinishedNodeRef);
 		return semiFinishedNodeRef;
