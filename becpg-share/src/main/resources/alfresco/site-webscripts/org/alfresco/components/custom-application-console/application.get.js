@@ -18,7 +18,7 @@ function addIconSets() {
  * Themes offered by the Application console tool. The stock Alfresco themes and the Magoani colour
  * variants stay installed for the instances that use them, but are no longer offered.
  */
-var OFFERED_THEMES = ["ember-light", "becpg", "magoani"];
+var OFFERED_THEMES = ["ember-light", "magoani-cosmechic", "cosmechic-violet", "becpg", "magoani"];
 
 /**
  * Keeps the offered themes and the current one in the theme list of the Application console tool.

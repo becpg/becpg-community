@@ -627,7 +627,7 @@ div.selected-items, div.item-select {
 	border: 1px solid var(--bc-line);
 	border-radius: var(--bc-radius);
 	background: var(--bc-card);
-	box-shadow: 0 8px 24px rgba(0, 66, 84, 0.16);
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--bc-teal) 16%, transparent);
 }
 
 .yui-skin-ember-light .search .adv-search-tabs {
