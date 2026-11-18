@@ -19,6 +19,8 @@ package fr.becpg.test.repo.security;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -71,6 +73,8 @@ import fr.becpg.repo.security.data.dataList.ACLEntryDataItem;
 import fr.becpg.repo.system.SystemConfigurationService;
 import fr.becpg.test.BeCPGTestHelper;
 import fr.becpg.test.repo.product.AbstractFinishedProductTest;
+import fr.becpg.test.utils.TestWebscriptExecuters;
+import fr.becpg.test.utils.TestWebscriptExecuters.GetRequest;
 
 public class SecurityServiceIT extends AbstractFinishedProductTest {
 
@@ -84,6 +88,9 @@ public class SecurityServiceIT extends AbstractFinishedProductTest {
 	protected static final String RM_LOCAL_ACL = "Rm Local Acl";
 
 	private static final String ERP_CODE_37820 = "ERP-37820";
+	private static final String AI_SEARCH_URL = "/becpg/remote/ai/search?fields=bcpg:erpCode&query=";
+
+	private static final String TEST_USER_PASSWORD = "PWD";
 
 	private static final String HIDDEN_SUPPLIER_37820 = "Hidden supplier 37820";
 
@@ -956,6 +963,18 @@ public class SecurityServiceIT extends AbstractFinishedProductTest {
 
 			// USER_TWO is in the allowed group
 			assertTrue(exportEntity(products.get(RM_GLOBAL_ACL), true, USER_TWO).contains(ERP_CODE_37820));
+
+			// The AI search behind Chef AI and the MCP server applies the same rule
+			waitForSolr();
+			String hiddenForUserOne = searchForAi(RM_GLOBAL_ACL, USER_ONE);
+			assertTrue(hiddenForUserOne.contains(products.get(RM_GLOBAL_ACL).toString()));
+			assertFalse(hiddenForUserOne.contains(ERP_CODE_37820));
+			assertTrue(searchForAi(RM_GLOBAL_ACL, USER_TWO).contains(ERP_CODE_37820));
+
+			// A search filtered on the hidden field must not tell its value by returning the entity
+			String globalAclNodeRef = products.get(RM_GLOBAL_ACL).toString();
+			assertFalse(searchForAiByErpCode(USER_ONE).contains(globalAclNodeRef));
+			assertTrue(searchForAiByErpCode(USER_TWO).contains(globalAclNodeRef));
 		} finally {
 			inWriteTx(() -> {
 				nodeService.deleteNode(globalAclGroupNodeRef);
@@ -1008,6 +1027,22 @@ public class SecurityServiceIT extends AbstractFinishedProductTest {
 			DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
 		} catch (Exception e) {
 			throw new AssertionError(format + " export is not well-formed: " + e.getMessage(), e);
+		}
+	}
+
+	private String searchForAiByErpCode(String userName) {
+		return sendAiSearch(URLEncoder.encode("=bcpg:erpCode:\"" + ERP_CODE_37820 + "\"", StandardCharsets.UTF_8), userName);
+	}
+
+	private String searchForAi(String productName, String userName) {
+		return sendAiSearch(URLEncoder.encode("=cm:name:\"" + productName + "\"", StandardCharsets.UTF_8), userName);
+	}
+
+	private String sendAiSearch(String query, String userName) {
+		try {
+			return TestWebscriptExecuters.sendRequest(new GetRequest(AI_SEARCH_URL + query), 200, userName, TEST_USER_PASSWORD).getContentAsString();
+		} catch (IOException e) {
+			throw new AssertionError("AI search failed: " + e.getMessage(), e);
 		}
 	}
 
