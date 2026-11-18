@@ -116,8 +116,7 @@
                      });
                      this.widgets.previewTooltip.contextTriggerEvent
                            .subscribe(function(type, args) {
-                              var context = args[0], record = me.widgets.alfrescoDataTable.getData(context.id), thumbnailUrl = Alfresco.constants.PROXY_URI + "api/node/" + record.nodeRef
-                                    .replace(":/", "") + "/content/thumbnails/doclib?c=queue&ph=true";
+                              var context = args[0], record = me.widgets.alfrescoDataTable.getData(context.id), thumbnailUrl = beCPG.util.thumbnailURL(record.nodeRef, record.modifiedTime);
 
                               this.cfg.setProperty("text", '<img src="' + thumbnailUrl + '" />');
                            });
@@ -468,8 +467,7 @@
                         record.jsNode.type = record.itemType;
 
                         var thumbName = record.itemData["prop_cm_name"].value, recordSiteName = record.site != null ? record.site.shortName
-                              : null, extn = record.itemType.substring(record.itemType.lastIndexOf(":")+1), nodeRef = new Alfresco.util.NodeRef(
-                              record.nodeRef), docDetailsUrl = beCPG.util.entityURL(recordSiteName,
+                              : null, extn = record.itemType.substring(record.itemType.lastIndexOf(":")+1), docDetailsUrl = beCPG.util.entityURL(recordSiteName,
                               record.nodeRef, record.itemType);
 
                         if (this.options.simpleView) {
@@ -494,7 +492,7 @@
                             * Detailed View
                             */
                            columnWidth = 100;
-                           desc = '<span class="thumbnail"><a href="' + docDetailsUrl + '"><img src="' + Alfresco.constants.PROXY_URI + 'api/node/' + nodeRef.uri + '/content/thumbnails/doclib?c=queue&ph=true" alt="' + extn + '" title="' + $html(thumbName) + '" /></a></span>';
+                           desc = '<span class="thumbnail"><a href="' + docDetailsUrl + '"><img src="' + beCPG.util.thumbnailURL(record.nodeRef, record.modifiedTime) + '" alt="' + extn + '" title="' + $html(thumbName) + '" /></a></span>';
                         }
 
                      }

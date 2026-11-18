@@ -74,6 +74,21 @@
         }
     };
 
+    /**
+     * Builds the doclib thumbnail URL of a node. The thumbnail web script lets the browser cache
+     * the image only when the URL carries lastModified, so pass the node modification date whenever
+     * the caller has it.
+     *
+     * @param pNodeRef {string} node reference
+     * @param lastModified {string|number} modification date or time of the node, optional
+     * @return {string} the thumbnail URL
+     */
+    beCPG.util.thumbnailURL = function(pNodeRef, lastModified) {
+        return Alfresco.constants.PROXY_URI + "api/node/" + new Alfresco.util.NodeRef(pNodeRef).uri
+            + "/content/thumbnails/doclib?c=queue&ph=true"
+            + (lastModified ? "&lastModified=" + encodeURIComponent(lastModified) : "");
+    };
+
 
     beCPG.util.entityURL = function(siteId, pNodeRef, type, context, list) {
 

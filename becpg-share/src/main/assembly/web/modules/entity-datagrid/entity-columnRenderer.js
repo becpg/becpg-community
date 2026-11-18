@@ -1001,16 +1001,14 @@
 			});
 
 			this.registerRenderer(["content_cm:content"], function(oRecord, data, label, scope, z, zz, elCell, oColumn) {
-				var nodeRef = new Alfresco.util.NodeRef(oRecord.getData("nodeRef"));
-
 				oColumn.width = 100;
 
 				YAHOO.util.Dom.setStyle(elCell, "width", oColumn.width + "px");
 				YAHOO.util.Dom.setStyle(elCell.parentNode, "width", oColumn.width + "px");
 
-
-				return '<span class="thumbnail"><img src="' + Alfresco.constants.PROXY_URI + 'api/node/' + nodeRef.uri
-					+ '/content/thumbnails/doclib?c=queue&ph=true&timestamp=' + (new Date()).getTime() + '"  /></span>';
+				// A new content updates modifiedTime, which is enough to refresh the cached thumbnail
+				return '<span class="thumbnail"><img src="' + beCPG.util.thumbnailURL(oRecord.getData("nodeRef"),
+					oRecord.getData("modifiedTime") || (new Date()).getTime()) + '"  /></span>';
 
 			});
 
