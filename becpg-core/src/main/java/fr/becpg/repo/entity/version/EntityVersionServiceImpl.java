@@ -81,6 +81,7 @@ import fr.becpg.repo.activity.EntityActivityService;
 import fr.becpg.repo.audit.helper.StopWatchSupport;
 import fr.becpg.repo.batch.BatchPriority;
 import fr.becpg.repo.cache.BeCPGCacheService;
+import fr.becpg.repo.comment.CommentThreadService;
 import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.entity.EntityFormatService;
 import fr.becpg.repo.entity.EntityListDAO;
@@ -164,6 +165,9 @@ public class EntityVersionServiceImpl implements EntityVersionService {
 
 	@Autowired
 	private CommentService commentService;
+
+	@Autowired
+	private CommentThreadService commentThreadService;
 
 	@Autowired
 	private ContentService contentService;
@@ -1701,11 +1705,15 @@ public class EntityVersionServiceImpl implements EntityVersionService {
 
 
 	private record CommentData(String title, String content, Date created, String creator, Date modified, NodeRef nodeRef,
-			boolean branchComment) {
+			boolean branchComment, boolean restricted, NodeRef replyTo) {
 	}
 
 	/**
 	 * <p>mergeComments.</p>
+	 *
+	 * Recreates the branch comments, and the destination comments written after them, in chronological order
+	 * on the destination. A root comment is always older than its replies, so it is recreated first and the
+	 * reply links can be remapped onto the new nodes.
 	 *
 	 * @param branchNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
 	 * @param destinationNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
@@ -1718,39 +1726,57 @@ public class EntityVersionServiceImpl implements EntityVersionService {
 			return;
 		}
 		allComments.sort(Comparator.comparing(c -> c.created() != null ? c.created() : new Date(0)));
+		Map<NodeRef, NodeRef> mergedComments = new HashMap<>();
 		boolean insertedBranchComment = false;
 		for (CommentData commentData : allComments) {
 			if (!insertedBranchComment && !commentData.branchComment()) {
 				// Destination comments before the first branch comment already exist,
 				// so they do not need to be recreated.
+				mergedComments.put(commentData.nodeRef(), commentData.nodeRef());
 				continue;
 			}
-			NodeRef newComment = null;
-			boolean mlAware = MLPropertyInterceptor.setMLAware(false);
-			try {
-				MLPropertyInterceptor.setMLAware(false);
-				commentService.deleteComment(commentData.nodeRef());
-				newComment = commentService.createComment(destinationNodeRef, commentData.title(), commentData.content(), false);
-				
-				policyBehaviourFilter.disableBehaviour(newComment, ContentModel.ASPECT_AUDITABLE);
-				if (commentData.created() != null) {
-					nodeService.setProperty(newComment, ContentModel.PROP_CREATED, commentData.created());
-				}
-				if (commentData.creator() != null) {
-					nodeService.setProperty(newComment, ContentModel.PROP_CREATOR, commentData.creator());
-				}
-				if (commentData.modified() != null) {
-					nodeService.setProperty(newComment, ContentModel.PROP_MODIFIED, commentData.modified());
-				}
-				if (commentData.branchComment()) {
-					insertedBranchComment = true;
-				}
-			} finally {
-				MLPropertyInterceptor.setMLAware(mlAware);
-				if (newComment != null) {
-					policyBehaviourFilter.enableBehaviour(newComment, ContentModel.ASPECT_AUDITABLE);
-				}
+			mergedComments.put(commentData.nodeRef(), recreateComment(destinationNodeRef, commentData, mergedComments));
+			insertedBranchComment |= commentData.branchComment();
+		}
+	}
+
+	private NodeRef recreateComment(NodeRef destinationNodeRef, CommentData commentData, Map<NodeRef, NodeRef> mergedComments) {
+		NodeRef newComment = null;
+		boolean mlAware = MLPropertyInterceptor.setMLAware(false);
+		try {
+			commentService.deleteComment(commentData.nodeRef());
+			newComment = commentService.createComment(destinationNodeRef, commentData.title(), commentData.content(), false);
+			policyBehaviourFilter.disableBehaviour(newComment, ContentModel.ASPECT_AUDITABLE);
+			copyAuditProperties(newComment, commentData);
+			copyThreadProperties(newComment, commentData, mergedComments);
+			return newComment;
+		} finally {
+			MLPropertyInterceptor.setMLAware(mlAware);
+			if (newComment != null) {
+				policyBehaviourFilter.enableBehaviour(newComment, ContentModel.ASPECT_AUDITABLE);
 			}
+		}
+	}
+
+	private void copyAuditProperties(NodeRef newComment, CommentData commentData) {
+		if (commentData.created() != null) {
+			nodeService.setProperty(newComment, ContentModel.PROP_CREATED, commentData.created());
+		}
+		if (commentData.creator() != null) {
+			nodeService.setProperty(newComment, ContentModel.PROP_CREATOR, commentData.creator());
+		}
+		if (commentData.modified() != null) {
+			nodeService.setProperty(newComment, ContentModel.PROP_MODIFIED, commentData.modified());
+		}
+	}
+
+	private void copyThreadProperties(NodeRef newComment, CommentData commentData, Map<NodeRef, NodeRef> mergedComments) {
+		if (commentData.restricted()) {
+			nodeService.setProperty(newComment, BeCPGModel.PROP_RESTRICTED_ACCESS, true);
+		}
+		NodeRef mergedRoot = commentData.replyTo() != null ? mergedComments.get(commentData.replyTo()) : null;
+		if (mergedRoot != null) {
+			nodeService.createAssociation(newComment, mergedRoot, BeCPGModel.ASSOC_COMMENT_REPLY_TO);
 		}
 	}
 
@@ -1765,21 +1791,26 @@ public class EntityVersionServiceImpl implements EntityVersionService {
 		PagingResults<NodeRef> sourceComments = commentService.listComments(nodeRef, new PagingRequest(5000, null));
 		if (sourceComments != null && !sourceComments.getPage().isEmpty()) {
 			for (NodeRef commentNodeRef : sourceComments.getPage()) {
-				boolean mlAware = MLPropertyInterceptor.setMLAware(false);
-				try {
-					MLPropertyInterceptor.setMLAware(false);
-					ContentReader reader = contentService.getReader(commentNodeRef, ContentModel.PROP_CONTENT);
-					String content = reader != null ? reader.getContentString() : "";
-					String title = (String) nodeService.getProperty(commentNodeRef, ContentModel.PROP_TITLE);
-					Date created = (Date) nodeService.getProperty(commentNodeRef, ContentModel.PROP_CREATED);
-					String creator = (String) nodeService.getProperty(commentNodeRef, ContentModel.PROP_CREATOR);
-					Date modified = (Date) nodeService.getProperty(commentNodeRef, ContentModel.PROP_MODIFIED);
-					
-					allComments.add(new CommentData(title, content, created, creator, modified, commentNodeRef, branchComment));
-				} finally {
-					MLPropertyInterceptor.setMLAware(mlAware);
-				}
+				allComments.add(readCommentData(commentNodeRef, branchComment));
 			}
+		}
+	}
+
+	private CommentData readCommentData(NodeRef commentNodeRef, boolean branchComment) {
+		boolean mlAware = MLPropertyInterceptor.setMLAware(false);
+		try {
+			ContentReader reader = contentService.getReader(commentNodeRef, ContentModel.PROP_CONTENT);
+			String content = reader != null ? reader.getContentString() : "";
+			String title = (String) nodeService.getProperty(commentNodeRef, ContentModel.PROP_TITLE);
+			Date created = (Date) nodeService.getProperty(commentNodeRef, ContentModel.PROP_CREATED);
+			String creator = (String) nodeService.getProperty(commentNodeRef, ContentModel.PROP_CREATOR);
+			Date modified = (Date) nodeService.getProperty(commentNodeRef, ContentModel.PROP_MODIFIED);
+			boolean restricted = Boolean.TRUE.equals(nodeService.getProperty(commentNodeRef, BeCPGModel.PROP_RESTRICTED_ACCESS));
+			NodeRef replyTo = commentThreadService.getThreadRoot(commentNodeRef);
+			return new CommentData(title, content, created, creator, modified, commentNodeRef, branchComment, restricted,
+					commentNodeRef.equals(replyTo) ? null : replyTo);
+		} finally {
+			MLPropertyInterceptor.setMLAware(mlAware);
 		}
 	}
 

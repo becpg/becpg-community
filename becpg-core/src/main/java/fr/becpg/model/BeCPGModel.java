@@ -455,5 +455,10 @@ public final class BeCPGModel {
 
 	public static final QName ASPECT_RESTRICTED_ACCESS = QName.createQName(BECPG_URI, "restrictedAccessAspect");
 	public static final QName PROP_RESTRICTED_ACCESS = QName.createQName(BECPG_URI, "restrictedAccess");
+
+	/** Constant <code>ASPECT_COMMENT_REPLY</code> */
+	public static final QName ASPECT_COMMENT_REPLY = QName.createQName(BECPG_URI, "commentReplyAspect");
+	/** Constant <code>ASSOC_COMMENT_REPLY_TO</code> */
+	public static final QName ASSOC_COMMENT_REPLY_TO = QName.createQName(BECPG_URI, "commentReplyTo");
 	
 }

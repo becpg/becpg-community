@@ -27,6 +27,9 @@
    "title": "${item.node.properties.title!''}",
    "content": "${stringUtils.stripUnsafeHTML(item.node.content)}",
    "restricted": ${(item.node.properties["bcpg:restrictedAccess"]!false)?string},
+   <#if item.node.assocs["bcpg:commentReplyTo"]??>
+   "replyTo": "${item.node.assocs["bcpg:commentReplyTo"][0].nodeRef}",
+   </#if>
    "isExternalUser": ${isExternalUser?string},
    <#if item.author??>
    <@renderPerson person=item.author fieldName="author" />
@@ -51,6 +54,14 @@
       "delete": ${(item.node.hasPermission("Delete") && canModifyComment)?string}
    </#if>
    }
+   <#if item.replies??>,
+   "replies":
+   [
+   <#list item.replies as reply>
+      <@commentJSON item=reply parent=parent /><#if reply_has_next>,</#if>
+   </#list>
+   ]
+   </#if>
 }
 </#escape>
 </#macro>
