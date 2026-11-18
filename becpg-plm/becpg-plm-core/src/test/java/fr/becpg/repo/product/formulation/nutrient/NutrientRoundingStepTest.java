@@ -109,6 +109,44 @@ public class NutrientRoundingStepTest {
 	}
 
 	@Test
+	public void wholeNumberStepGivenAsAnIntegerIsApplied() {
+		FinishedProductData product = product();
+		product.setNutrientRoundingSteps(Map.of(NutrientCode.Salt, 1));
+
+		assertEquals(2d, euValue(roundedSalt(product, 1.6d)), DELTA);
+	}
+
+	@Test
+	public void zeroStepGivenAsAnIntegerFallsBackOnTheRegulation() {
+		FinishedProductData product = product();
+		product.setNutrientRoundingSteps(Map.of(NutrientCode.Salt, 0));
+
+		NutListDataItem salt = saltLine(1.0204d);
+		RegulationFormulationHelper.extractRoundedValue(product, NutrientCode.Salt, salt);
+
+		assertEquals(1d, euValue(new JSONObject(salt.getRoundedValue())), DELTA);
+		assertFalse(RegulationFormulationHelper.hasCustomRounding(salt.getRoundedValue(), EU));
+	}
+
+	@Test
+	public void negativeStepFallsBackOnTheRegulation() {
+		FinishedProductData product = product();
+		product.setNutrientRoundingSteps(Map.of(NutrientCode.Salt, -0.01d));
+
+		assertEquals(1d, euValue(roundedSalt(product, 1.0204d)), DELTA);
+	}
+
+	@Test
+	public void valueRoundedWithAStepKeepsItsTrailingZeros() {
+		NutListDataItem salt = saltLine(1.0204d);
+		RegulationFormulationHelper.extractRoundedValue(productWithSaltStep(), NutrientCode.Salt, salt);
+
+		RegulatedNutrient displayed = RegulationFormulationHelper.extractRegulatedNutrient(salt, NutrientCode.Salt, Locale.FRENCH, EU);
+
+		assertEquals("1,020", displayed.displayValue());
+	}
+
+	@Test
 	public void missingValueStaysEmpty() {
 		NutListDataItem salt = NutListDataItem.build().withUnit(GRAMS_PER_100G);
 

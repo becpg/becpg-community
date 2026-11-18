@@ -207,7 +207,7 @@ public class ProductData extends AbstractScorableEntity
 	private String nutrientProfileCategory;
 	private String nutrientProfileVersion;
 	private Boolean useUnroundedNutrients;
-	private Map<String, Double> nutrientRoundingSteps = new HashMap<>();
+	private Map<String, Number> nutrientRoundingSteps = new HashMap<>();
 
 
 	/*
@@ -2990,9 +2990,12 @@ public class ProductData extends AbstractScorableEntity
 	 * therefore for the scores computed from it. Not persisted: it is set by a formula of
 	 * the product or of its template, eg. {@code nutrientRoundingSteps = {NACL: 0.001}}.
 	 *
+	 * A formula gives whole numbers as integers ({@code {NACL: 1}}), so the steps are kept
+	 * as any {@link Number}.
+	 *
 	 * @return the steps by nutrient code, never {@code null}
 	 */
-	public Map<String, Double> getNutrientRoundingSteps() {
+	public Map<String, Number> getNutrientRoundingSteps() {
 		return nutrientRoundingSteps;
 	}
 
@@ -3001,7 +3004,7 @@ public class ProductData extends AbstractScorableEntity
 	 *
 	 * @param nutrientRoundingSteps the steps by nutrient code, {@code null} to clear them
 	 */
-	public void setNutrientRoundingSteps(Map<String, Double> nutrientRoundingSteps) {
+	public void setNutrientRoundingSteps(Map<String, ? extends Number> nutrientRoundingSteps) {
 		this.nutrientRoundingSteps = nutrientRoundingSteps != null ? new HashMap<>(nutrientRoundingSteps) : new HashMap<>();
 	}
 
