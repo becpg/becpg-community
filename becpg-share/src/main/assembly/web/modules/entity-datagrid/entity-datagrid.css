@@ -1368,6 +1368,14 @@ div.yui-dt-editor.excel-cell-editor .ac-cell-results
    text-overflow: ellipsis;
 }
 
+/* The label is a flex row, whose ellipsis does not reach its items: the name item carries its own */
+.datagrid .yui-dt td.sticky[class*="yui-dt-col-assoc_"] .yui-dt-liner .mtl-label > :not(.onCollapsedAndExpanded)
+{
+   min-width: 0;
+   overflow: hidden;
+   text-overflow: ellipsis;
+}
+
 .datagrid-bar .onActionIndent {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555555' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 5H11'/%3E%3Cpath d='M21 12H11'/%3E%3Cpath d='M21 19H11'/%3E%3Cpath d='m3 8 4 4-4 4'/%3E%3C/svg%3E");
 }

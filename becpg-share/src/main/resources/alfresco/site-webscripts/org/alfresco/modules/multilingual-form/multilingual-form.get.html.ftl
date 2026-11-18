@@ -36,8 +36,8 @@
 
 <div id="${el}-dialog" class="multilingual-form<#if readOnly> multilingual-form-readonly</#if>">
    <div id="${el}-dialogTitle" class="hd">
-      <#if !readOnly>${msg("title")}<#elseif args.title??>${args.title?html}<#else>${msg("title.read")}</#if>
-      <#if fieldLabel?has_content><span class="ml-subtitle">${fieldLabel?html}</span></#if>
+      ${msg("title")}
+      <#if args.title?has_content><span class="ml-subtitle">${args.title?html}</span><#elseif fieldLabel?has_content><span class="ml-subtitle">${fieldLabel?html}</span></#if>
    </div>
    <div class="bd">
       <form id="${el}-form" action="" method="post" class="form-container">

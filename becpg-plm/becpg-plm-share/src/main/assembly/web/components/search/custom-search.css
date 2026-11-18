@@ -378,6 +378,13 @@ div.selected-items, div.item-select {
 
 .search .results.search-grid-view td.yui-dt-col-summary .details {
 	overflow-wrap: anywhere;
+	max-width: none;
+}
+
+/* A card is too narrow for the scale hung at 60% of the list row: it covered the name, it goes under it */
+.search .results.search-grid-view td.yui-dt-col-summary div.nutriscore {
+	position: static;
+	margin: 4px 0 0;
 }
 
 /* A card keeps the name and the codes: the site, path and author lines belong to the list view */
