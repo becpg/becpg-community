@@ -25,6 +25,9 @@ var PREFS_SCOPE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 var datagridPrefsRoot = DATAGRID_PREFS;
 
+/** Control parameter of a form field offered in the column chooser but unticked by default. */
+var HIDDEN_BY_DEFAULT_PARAM = "hiddenByDefault";
+
 /**
  * Scopes the column preferences, ignoring any scope that is not a plain preference segment.
  */
@@ -676,7 +679,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 								if(existInPref(preferences)){
 									columns[j].checked = isChecked(preferences);
 								} else {
-									if(formConfig.isFieldForced(fieldId) || isDefault(fieldId, loadDefaultColumns())) {
+									if((formConfig.isFieldForced(fieldId) || isDefault(fieldId, loadDefaultColumns())) && !isHiddenByDefault(formConfig.fields[fieldId])) {
 										columns[j].checked = true;
 									} else {
 										columns[j].checked = false;
@@ -685,7 +688,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 								}
 								
 							} else {
-								if (mode != "bulk-edit"  && existInPref(preferences) && !isChecked(preferences)) {
+								if (mode != "bulk-edit" && !isShown(preferences, formConfig.fields[fieldId])) {
 									columns[j].label = "datasource";
 								}
 							}
@@ -1003,6 +1006,35 @@ function isChecked(preferences) {
 	}
 
 	return false;
+}
+
+/**
+ * Whether the form offers the field in the column chooser but unticked, until the user ticks it:
+ * <control><control-param name="hiddenByDefault">true</control-param></control> (#38056).
+ *
+ * @method isHiddenByDefault
+ * @param field a form configuration field, or null
+ * @return boolean
+ */
+function isHiddenByDefault(field) {
+	var control = readControl(field);
+	return control != null && control.params[HIDDEN_BY_DEFAULT_PARAM] === "true";
+}
+
+/**
+ * Whether a column is shown in the grid: the user's choice when there is one, otherwise the
+ * default of the form.
+ *
+ * @method isShown
+ * @param preferences the column preference of the user, or undefined
+ * @param field a form configuration field, or null
+ * @return boolean
+ */
+function isShown(preferences, field) {
+	if (existInPref(preferences)) {
+		return isChecked(preferences);
+	}
+	return !isHiddenByDefault(field);
 }
 
 function existInPref(preferences) {
