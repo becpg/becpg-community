@@ -970,6 +970,11 @@ public class SecurityServiceIT extends AbstractFinishedProductTest {
 			assertTrue(hiddenForUserOne.contains(products.get(RM_GLOBAL_ACL).toString()));
 			assertFalse(hiddenForUserOne.contains(ERP_CODE_37820));
 			assertTrue(searchForAi(RM_GLOBAL_ACL, USER_TWO).contains(ERP_CODE_37820));
+
+			// A search filtered on the hidden field must not tell its value by returning the entity
+			String globalAclNodeRef = products.get(RM_GLOBAL_ACL).toString();
+			assertFalse(searchForAiByErpCode(USER_ONE).contains(globalAclNodeRef));
+			assertTrue(searchForAiByErpCode(USER_TWO).contains(globalAclNodeRef));
 		} finally {
 			inWriteTx(() -> {
 				nodeService.deleteNode(globalAclGroupNodeRef);
@@ -1025,8 +1030,15 @@ public class SecurityServiceIT extends AbstractFinishedProductTest {
 		}
 	}
 
+	private String searchForAiByErpCode(String userName) {
+		return sendAiSearch(URLEncoder.encode("=bcpg:erpCode:\"" + ERP_CODE_37820 + "\"", StandardCharsets.UTF_8), userName);
+	}
+
 	private String searchForAi(String productName, String userName) {
-		String query = URLEncoder.encode("=cm:name:\"" + productName + "\"", StandardCharsets.UTF_8);
+		return sendAiSearch(URLEncoder.encode("=cm:name:\"" + productName + "\"", StandardCharsets.UTF_8), userName);
+	}
+
+	private String sendAiSearch(String query, String userName) {
 		try {
 			return TestWebscriptExecuters.sendRequest(new GetRequest(AI_SEARCH_URL + query), 200, userName, TEST_USER_PASSWORD).getContentAsString();
 		} catch (IOException e) {
