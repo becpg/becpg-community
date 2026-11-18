@@ -1,8 +1,9 @@
-<#assign fieldValue = field.value>
+<#assign fieldValue = (field.value)!"">
 <div class="form-field">
    <div class="viewmode-field">
       <span class="viewmode-label">${field.label?html}:</span>
-      <#if fieldValue != "" && fieldValue?eval??>
+      <#-- Only eval a JSON object: "?eval" on anything else throws -->
+      <#if fieldValue?trim?starts_with("{") && fieldValue?trim?ends_with("}") && fieldValue?eval??>
 		<#assign nutrientDetails = fieldValue?eval>
 	      <span class="viewmode-value nutrient-class">
 	      <#assign class = nutrientDetails.nutrientClass>

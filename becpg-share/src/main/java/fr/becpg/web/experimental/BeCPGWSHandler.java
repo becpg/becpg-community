@@ -44,17 +44,11 @@ public class BeCPGWSHandler {
 		session.getUserProperties().put("user", user);
 		BeCPGWSHandler.userSessions.put(session.getId(), session);
 
-		try {
-
-			for (Session s : BeCPGWSHandler.userSessions.values()) {
-				if (s.isOpen() && room.equals(s.getUserProperties().get("room")) && !s.getId().equals(session.getId())) {
-					session.getBasicRemote().sendText("{\"type\":\"JOINING\",\"user\":\"" + s.getUserProperties().get("user") + "\"}");
-					s.getBasicRemote().sendText("{\"type\":\"JOINING\",\"user\":\"" + user + "\"}");
-				}
+		for (Session s : BeCPGWSHandler.userSessions.values()) {
+			if (isPeer(session, s, room)) {
+				send(session, "{\"type\":\"JOINING\",\"user\":\"" + s.getUserProperties().get("user") + "\"}");
+				send(s, "{\"type\":\"JOINING\",\"user\":\"" + user + "\"}");
 			}
-
-		} catch (IOException e) {
-			logger.error("onMessage failed", e);
 		}
 	}
 
@@ -69,15 +63,10 @@ public class BeCPGWSHandler {
 
 		logger.debug("Receiving ... " + session.getId());
 		String room = (String) session.getUserProperties().get("room");
-		try {
-			for (Session s : BeCPGWSHandler.userSessions.values()) {
-				if (s.isOpen() && room.equals(s.getUserProperties().get("room")) && !s.getId().equals(session.getId())) {
-					s.getBasicRemote().sendText(message);
-				}
+		for (Session s : BeCPGWSHandler.userSessions.values()) {
+			if (isPeer(session, s, room)) {
+				send(s, message);
 			}
-		} catch (IOException e) {
-			logger.warn(e.getMessage());
-			logger.debug("onMessage failed", e);
 		}
 
 	}
@@ -92,19 +81,34 @@ public class BeCPGWSHandler {
 	public void onClose(Session session, CloseReason closeReason) {
 		logger.debug(String.format("Session %s closed because of %s", session.getId(), closeReason));
 		BeCPGWSHandler.userSessions.remove(session.getId());
-		try {
-			String room = (String) session.getUserProperties().get("room");
-			String user = (String) session.getUserProperties().get("user");
+		String room = (String) session.getUserProperties().get("room");
+		String user = (String) session.getUserProperties().get("user");
 
-			for (Session s : BeCPGWSHandler.userSessions.values()) {
-				if (s.isOpen() && room.equals(s.getUserProperties().get("room")) && !s.getId().equals(session.getId())) {
-					s.getBasicRemote().sendText("{\"type\":\"LEAVING\",\"user\":\"" + user + "\"}");
-				}
+		for (Session s : BeCPGWSHandler.userSessions.values()) {
+			if (isPeer(session, s, room)) {
+				send(s, "{\"type\":\"LEAVING\",\"user\":\"" + user + "\"}");
 			}
+		}
+	}
 
-		} catch (IOException e) {
-			logger.warn(e.getMessage());
-			logger.debug("onClose failed", e);
+	private static boolean isPeer(Session session, Session other, String room) {
+		return other.isOpen() && room != null && room.equals(other.getUserProperties().get("room")) && !other.getId().equals(session.getId());
+	}
+
+	/**
+	 * Sends a text frame to one peer. Tomcat refuses two concurrent sends on the same session
+	 * (TEXT_FULL_WRITING) and any send on a session closed meanwhile: the sends are serialized per
+	 * session, and a peer that left is skipped without stopping the broadcast to the others.
+	 */
+	static void send(Session session, String text) {
+		synchronized (session) {
+			try {
+				if (session.isOpen()) {
+					session.getBasicRemote().sendText(text);
+				}
+			} catch (IOException | IllegalStateException e) {
+				logger.debug("Cannot send to websocket session " + session.getId() + ": " + e.getMessage());
+			}
 		}
 	}
 
