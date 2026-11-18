@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.Objects;
 import java.util.Set;
 
 import org.alfresco.model.ContentModel;
@@ -1668,113 +1667,28 @@ public class ECOServiceImpl implements ECOService {
 	}
 
 	/**
-	 * <p>calculateUnitFactor.</p>
+	 * Sums the quantity of the source lines taken over by the replacing line, read
+	 * from the entity the where used line was raised on.
 	 *
-	 * @param unit1 a {@link fr.becpg.repo.product.data.constraints.ProductUnit} object
-	 * @param unit2 a {@link fr.becpg.repo.product.data.constraints.ProductUnit} object
-	 * @return a {@link java.lang.Double} object
+	 * @param item the line being replaced
+	 * @param sources the source components of the replacement
+	 * @param wUsed the where used line of the replaced line
+	 * @param target the target component of the replacement
+	 * @return the quantity and its unit, or <code>null</code> when the entity or the type of line is unknown
 	 */
-	private Double calculateUnitFactor(ProductUnit unit1, ProductUnit unit2) {
-		if (Objects.equals(unit1, unit2)) {
-			return 1d;
-		} else if ((unit1 == null) || (unit2 == null)) {
+	private Pair<Double, ProductUnit> sumReplacedQuantity(CompositionDataItem item, List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target) {
+		ProductData wUsedEntity = resolveWUsedEntity(wUsed);
+
+		if (wUsedEntity == null) {
 			return null;
-		} else if (ProductUnit.kg.equals(unit1) && ProductUnit.g.equals(unit2)) {
-			return 0.001d;
-		} else if (ProductUnit.g.equals(unit1) && ProductUnit.kg.equals(unit2)) {
-			return 1000d;
 		}
-		
+		if (item instanceof CompoListDataItem compoListDataItem) {
+			return ReplacementQuantityCalculator.sumCompo(sources, compoListDataItem, wUsedEntity.getCompoList(), target);
+		}
+		if (item instanceof PackagingListDataItem packagingListDataItem) {
+			return ReplacementQuantityCalculator.sumPackaging(sources, packagingListDataItem, wUsedEntity.getPackagingList());
+		}
 		return null;
-	}
-	
-	/**
-	 * <p>getQtySumCompo.</p>
-	 *
-	 * @param sources a {@link java.util.List} object
-	 * @param wUsed a {@link fr.becpg.repo.ecm.data.dataList.WUsedListDataItem} object
-	 * @param target a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @return a {@link org.alfresco.util.Pair} object
-	 */
-	private Pair<Double, ProductUnit> getQtySumCompo(List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target) {
-	    double qty = 0;
-	    double densityFactor = 1;
-	    ProductUnit targetUnit = ProductUnit.kg;
-	    ProductData wUsedEntity = resolveWUsedEntity(wUsed);
-
-	    if (wUsedEntity == null) {
-	        return null;
-	    }
-	    
-        for (NodeRef source : sources) {
-            for (CompositionDataItem compoItem : wUsedEntity.getCompoList()) {
-                if (compoItem.getComponent().equals(source)) {
-                    if (compoItem instanceof CompoListDataItem compoListDataItem) {
-                        Double itemQty = compoListDataItem.getQty();
-                        Double itemQtySubFormula = compoListDataItem.getQtySubFormula();
-
-                        if (itemQty != null) {
-                            qty += itemQty;
-                        }
-
-                        if (compoItem.getComponent().equals(target)) {
-                        	if ((itemQty != null) && (itemQty != 0d) && (itemQtySubFormula != null)) {
-                        		densityFactor = itemQtySubFormula / itemQty;
-                        	}
-                        	
-                        	targetUnit = compoListDataItem.getCompoListUnit();
-                        }
-                    }
-                }
-            }
-        }
-
-	    return new Pair<>(qty * densityFactor, targetUnit);
-	}
-	
-	/**
-	 * <p>getQtySumPackaging.</p>
-	 *
-	 * @param sources a {@link java.util.List} object
-	 * @param wUsed a {@link fr.becpg.repo.ecm.data.dataList.WUsedListDataItem} object
-	 * @param target a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param currentUnit a {@link fr.becpg.repo.product.data.constraints.ProductUnit} object
-	 * @return a {@link org.alfresco.util.Pair} object
-	 */
-	private Pair<Double, ProductUnit> getQtySumPackaging(List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target, ProductUnit currentUnit) {
-	    double qty = 0;
-	    
-	    ProductUnit targetUnit = ProductUnit.kg;
-	    
-	    ProductData wUsedEntity = resolveWUsedEntity(wUsed);
-
-	    if (wUsedEntity == null) {
-	        return null;
-	    }
-
-        for (NodeRef source : sources) {
-            for (CompositionDataItem compoItem : wUsedEntity.getPackagingList()) {
-                if (compoItem.getComponent().equals(source)) {
-                	if (compoItem instanceof PackagingListDataItem packagingListDataItem) {
-                		ProductUnit packagingListUnit = packagingListDataItem.getPackagingListUnit();
-                		Double unitFactor = calculateUnitFactor(currentUnit, packagingListUnit);
-                		if ((unitFactor != null) && (packagingListDataItem.getQty() != null)) {
-                			qty += (packagingListDataItem.getQty() * unitFactor);
-                			
-                			targetUnit = packagingListUnit;
-                		} else if (unitFactor != null) {
-                			logger.warn("Packaging line without quantity, left out of the replacement quantity: "
-                					+ packagingListDataItem.getNodeRef());
-                		} else {
-                			logger.warn("Cannot convert a packaging quantity from " + packagingListUnit + " to " + currentUnit
-                					+ ", the line is left out of the replacement quantity: " + packagingListDataItem.getNodeRef());
-                		}
-                	}
-                }
-            }
-        }
-
-	    return new Pair<>(qty, targetUnit);
 	}
 
 
@@ -1797,20 +1711,8 @@ public class ECOServiceImpl implements ECOService {
 		Double newQuantity = wUsedData.getQty();
 		ProductUnit newUnit = null;
 		
-		ProductUnit currentUnit = null;
-		if (item instanceof CompoListDataItem compoListDataItem) {
-			currentUnit = compoListDataItem.getCompoListUnit();
-		} else if (item instanceof PackagingListDataItem packagingListDataItem) {
-			currentUnit = packagingListDataItem.getPackagingListUnit();
-		}
-		
 		if (newQuantity == null) {
-            Pair<Double, ProductUnit> itemQty = null;
-            if (item instanceof CompoListDataItem) {
-            	itemQty = getQtySumCompo(replacement.getSourceItems(), wUsedData, target);
-            } else if (item instanceof PackagingListDataItem) {
-            	itemQty = getQtySumPackaging(replacement.getSourceItems(), wUsedData, target, currentUnit);
-            }
+            Pair<Double, ProductUnit> itemQty = sumReplacedQuantity(item, replacement.getSourceItems(), wUsedData, target);
             
             if (itemQty != null && (replacement.getQtyPerc() != null)) {
                 newQuantity = (replacement.getQtyPerc() / 100d) * itemQty.getFirst();
