@@ -28,6 +28,9 @@
 	 */
 	var $html = Alfresco.util.encodeHTML, $siteURL = Alfresco.util.siteURL;
 
+	/** Aspect of the entities the "Compare..." action of the selection menu compares */
+	var PRODUCT_ASPECT = "bcpg:productAspect";
+
 	// Define constructor...
 	beCPG.custom.DocListToolbar = function CustomDocListToolbar_constructor(htmlId) {
 		beCPG.custom.DocListToolbar.superclass.constructor.call(this, htmlId);
@@ -310,6 +313,34 @@
 							// Preferences service
 							this.services.preferences = new Alfresco.service.Preferences();
 
+						},
+
+						/**
+						 * Selection menu: on top of the stock rules, "Compare..." needs at least two
+						 * selected products.
+						 */
+						onSelectedFilesChanged : function CustomDLTB_onSelectedFilesChanged(layer, args) {
+							beCPG.custom.DocListToolbar.superclass.onSelectedFilesChanged.call(this, layer, args);
+							if (this.modules.docList && this.widgets.selectedItems != null) {
+								beCPG.util.updateCompareMenuItem(this.widgets.selectedItems.getMenu(), this._getSelectedProductNodeRefs().length);
+							}
+						},
+
+						/**
+						 * Compares the selected products, the first of the list being the reference.
+						 */
+						onActionCompareEntities : function CustomDLTB_onActionCompareEntities() {
+							beCPG.util.compareEntities(this, this._getSelectedProductNodeRefs());
+						},
+
+						_getSelectedProductNodeRefs : function CustomDLTB__getSelectedProductNodeRefs() {
+							var files = this.modules.docList.getSelectedFiles(), nodeRefs = [];
+							for (var i = 0; i < files.length; i++) {
+								if (Alfresco.util.arrayContains(files[i].node.aspects, PRODUCT_ASPECT)) {
+									nodeRefs.push(files[i].nodeRef);
+								}
+							}
+							return nodeRefs;
 						},
 
 						onBulkEdit : function CustomDLTB_onBulkEdit(sType, aArgs, p_obj) {

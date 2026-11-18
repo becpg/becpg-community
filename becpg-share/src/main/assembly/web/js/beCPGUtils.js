@@ -734,6 +734,100 @@
         });
     };
 
+    /**
+     * Comparison of entities: the "Compare..." action of the selection menus (search results,
+     * document library, product repository) and the "Compare with..." action of an entity share the
+     * same dialog. A selection compares between 2 and 10 entities, the first one being the reference.
+     */
+    var COMPARE_ENTITIES_ACTION = "onActionCompareEntities", COMPARE_MIN_ENTITIES = 2, COMPARE_MAX_ENTITIES = 10;
+
+    /**
+     * Opens the compare dialog of an entity, the entities to compare it with already picked.
+     *
+     * @param component {object} the component opening the dialog, its id prefixes the dialog
+     * @param referenceNodeRef {string} the entity the others are compared with
+     * @param otherNodeRefs {Array} the entities picked in the dialog, may be empty
+     */
+    beCPG.util.showEntityCompareDialog = function(component, referenceNodeRef, otherNodeRefs) {
+        var dialogId = component.id + "-entityCompare",
+            actionUrl = Alfresco.constants.PROXY_URI + "becpg/entity/compare/" + referenceNodeRef.replace(":/", "") + "/",
+            templateUrl = Alfresco.constants.URL_SERVICECONTEXT + "modules/entity-compare/entity-compare?entityNodeRef=" + referenceNodeRef
+                + (otherNodeRefs.length > 0 ? "&entities=" + encodeURIComponent(otherNodeRefs.join(",")) : "");
+
+        var dialog = new Alfresco.module.SimpleDialog(dialogId).setOptions({
+            width: "33em",
+            templateUrl: templateUrl,
+            actionUrl: actionUrl,
+            validateOnSubmit: false,
+            firstFocus: dialogId + "-entities-field",
+            doBeforeFormSubmit: {
+                fn: function() {
+                    dialog.form.setAJAXSubmit(false);
+                    dialog.hide();
+                    var reportSelect = YAHOO.util.Dom.get(dialogId + "-reportTemplate"),
+                        fileName = reportSelect.options[reportSelect.selectedIndex].getAttribute("fileName"),
+                        picked = [ YAHOO.util.Dom.get(dialogId + "-entities-added").value, YAHOO.util.Dom.get(dialogId + "-versions-added").value ];
+
+                    window.location.href = actionUrl + fileName + "?entities=" + beCPG.util.joinNonEmpty(picked) + "&tplNodeRef=" + reportSelect.value
+                        + "&noCache=" + new Date().getTime();
+                },
+                scope: component
+            }
+        });
+
+        dialog.show();
+    };
+
+    /**
+     * Joins the non empty values with a comma.
+     *
+     * @param values {Array} the values
+     * @return {string} the joined values
+     */
+    beCPG.util.joinNonEmpty = function(values) {
+        var kept = [];
+        for (var i = 0; i < values.length; i++) {
+            if (values[i] != null && values[i] !== "") {
+                kept.push(values[i]);
+            }
+        }
+        return kept.join(",");
+    };
+
+    /**
+     * Compares the selected entities: the first one is the reference, the others are picked in the
+     * compare dialog. Tells the user when the selection holds too few or too many entities.
+     *
+     * @param component {object} the component holding the selection
+     * @param nodeRefs {Array} the selected entities, in the order of the list
+     */
+    beCPG.util.compareEntities = function(component, nodeRefs) {
+        if (nodeRefs.length < COMPARE_MIN_ENTITIES || nodeRefs.length > COMPARE_MAX_ENTITIES) {
+            Alfresco.util.PopupManager.displayMessage({
+                text: Alfresco.util.message("message.compare-entities.selection-size", null, COMPARE_MIN_ENTITIES, COMPARE_MAX_ENTITIES)
+            });
+            return;
+        }
+        beCPG.util.showEntityCompareDialog(component, nodeRefs[0], nodeRefs.slice(1));
+    };
+
+    /**
+     * Disables the "Compare..." entry of a selection menu while the selection holds fewer than two
+     * entities that can be compared. An entry the permissions already disabled stays disabled.
+     *
+     * @param menu {YAHOO.widget.Menu} the selection menu
+     * @param comparableCount {number} the number of selected entities that can be compared
+     */
+    beCPG.util.updateCompareMenuItem = function(menu, comparableCount) {
+        var menuItems = menu.getItems();
+        for (var i = 0; i < menuItems.length; i++) {
+            var link = menuItems[i].element.firstChild, action = link ? link.firstChild : null;
+            if (action != null && action.className === COMPARE_ENTITIES_ACTION && comparableCount < COMPARE_MIN_ENTITIES) {
+                menuItems[i].cfg.setProperty("disabled", true);
+            }
+        }
+    };
+
 })();
 
 Alfresco.util.message = function(p_messageId, p_messageScope)

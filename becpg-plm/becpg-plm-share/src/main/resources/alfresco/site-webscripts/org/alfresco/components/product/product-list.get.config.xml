@@ -3,6 +3,8 @@
       <!--  <action type="action-link" id="onActionDuplicate" permission="create" label="menu.selected-items.duplicate" />  -->
 		<action type="action-link" id="onActionDelete" permission="delete" label="menu.selected-items.delete" />
 		<action type="action-link" id="onActionBulkEdit" permission="edit,allPages" label="actions.bulk-edit" />
+		<action type="action-link" id="onActionCompareEntities" label="menu.selected-items.compare"
+			list="product,finishedProduct,semiFinishedProduct,rawMaterial,packagingMaterial,packagingKit,resourceProduct,logisticUnit" />
 	</actionSetToolbar>
 	<actionSetDataGrid>
 		<action type="action-link" id="onActionEdit" permission="edit" label="actions.edit" />

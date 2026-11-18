@@ -46,6 +46,11 @@
    background-image: url(../images/basket-action-16.png);
 }
 
+.toolbar .onActionCompareEntities
+{
+   background-image: url(actions/compare-16.png);
+}
+
 /*
  * Only the content types scroll: the "from template" entries stay visible under them, and their
  * submenus are not clipped by a scrolling ancestor. The height keeps the menu above the page footer.

@@ -1,5 +1,29 @@
 /* beCPG : Get the compare report templates */
 
+/** A node reference, the only shape accepted for the preselected entities. */
+var NODE_REF_PATTERN = /^[a-z]+:\/\/[A-Za-z0-9]+\/[A-Za-z0-9-]+$/;
+
+/**
+ * Gives the entities picked before opening the dialog (selection menus), null when none is given
+ * or when one of them is not a node reference.
+ */
+function getPreselectedEntities()
+{
+    if (!args.entities)
+    {
+        return null;
+    }
+    var nodeRefs = args.entities.split(",");
+    for (var i = 0; i < nodeRefs.length; i++)
+    {
+        if (!NODE_REF_PATTERN.test(nodeRefs[i]))
+        {
+            return null;
+        }
+    }
+    return nodeRefs.join(",");
+}
+
 function main()
 {
 
@@ -21,6 +45,12 @@ function main()
     }
     catch (e)
     {
+    }
+
+    var preselectedEntities = getPreselectedEntities();
+    if (preselectedEntities !== null)
+    {
+        model.entities = preselectedEntities;
     }
 
 }
