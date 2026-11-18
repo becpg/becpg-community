@@ -75,6 +75,47 @@
 
 					this.bindKpiLink("connected-users-kpi", this.onShowUsersClick);
 					this.bindKpiLink("batch-counts-kpi", this.onShowBatchesClick);
+
+					YAHOO.util.Event.addListener(document, "keydown", this.onDocumentKeyDown, this, true);
+				},
+
+				/**
+				 * Opens a modal detail panel that closes with its cross, the Escape key or a click on the veil.
+				 *
+				 * @method openDetailPanel
+				 * @param {HTMLElement} panelDiv panel markup
+				 * @param {object} config YUI panel configuration
+				 * @return {YAHOO.widget.Panel} the shown panel
+				 */
+				openDetailPanel: function AdminConsole_openDetailPanel(panelDiv, config) {
+					var panel = Alfresco.util.createYUIPanel(panelDiv, config);
+					Dom.addClass(panel.element, "becpg-panel");
+					panel.show();
+					if (panel.mask) {
+						YAHOO.util.Event.addListener(panel.mask, "click", function() {
+							panel.hide();
+						});
+					}
+					return panel;
+				},
+
+				/**
+				 * Closes the topmost open detail panel when Escape is pressed.
+				 *
+				 * @method onDocumentKeyDown
+				 * @param {object} e DomEvent
+				 */
+				onDocumentKeyDown: function AdminConsole_onDocumentKeyDown(e) {
+					if (e.keyCode !== YAHOO.util.KeyListener.KEY.ESCAPE) {
+						return;
+					}
+					var panels = [this.widgets.errorsPanel, this.widgets.panel];
+					for (var i = 0; i < panels.length; i++) {
+						if (panels[i] && panels[i].cfg && panels[i].cfg.getProperty("visible")) {
+							panels[i].hide();
+							return;
+						}
+					}
 				},
 
 				/**
@@ -262,11 +303,7 @@
 									containerDiv.innerHTML = ret;
 
 									var panelDiv = Dom.getFirstChild(containerDiv);
-									this.widgets.panel = Alfresco.util.createYUIPanel(panelDiv, { draggable: false, width: "55em" });
-
-									Dom.addClass(this.widgets.panel.element, "becpg-panel");
-
-									this.widgets.panel.show();
+									this.widgets.panel = this.openDetailPanel(panelDiv, { draggable: false, width: "55em" });
 
 								}
 							},
@@ -282,15 +319,11 @@
 				    var panelDiv = this.createBatchPanelHTML();
 
 				    // Initialize YUI Panel
-				    this.widgets.panel = Alfresco.util.createYUIPanel(panelDiv, {
+				    this.widgets.panel = this.openDetailPanel(panelDiv, {
 				        draggable: false,
 				        fixedcenter: true,
 				        width: "55em"
 				    });
-
-				    Dom.addClass(this.widgets.panel.element, "becpg-panel");
-
-				    this.widgets.panel.show();
 				    this.widgets.panel.center();
 
 				    // Get references to list containers
@@ -801,14 +834,11 @@
 				        self.widgets.errorsPanel.destroy();
 				    }
 
-				    self.widgets.errorsPanel = Alfresco.util.createYUIPanel(panelDiv, {
+				    self.widgets.errorsPanel = self.openDetailPanel(panelDiv, {
 				        draggable: false,
 				        fixedcenter: true,
 				        width: "60em"
 				    });
-
-				    Dom.addClass(self.widgets.errorsPanel.element, "becpg-panel");
-				    self.widgets.errorsPanel.show();
 				    self.widgets.errorsPanel.center();
 
 				    var retryAllBtn = panelDiv.querySelector('.batch-errors-retry-all-btn');
