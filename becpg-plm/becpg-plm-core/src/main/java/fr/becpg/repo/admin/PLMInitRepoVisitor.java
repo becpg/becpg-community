@@ -1418,7 +1418,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 		entityTplService.createView(entityTplNodeRef, BeCPGModel.TYPE_ENTITYLIST_ITEM, RepoConsts.VIEW_PROPERTIES);
 		entityTplService.createView(entityTplNodeRef, BeCPGModel.TYPE_ENTITYLIST_ITEM, RepoConsts.VIEW_DOCUMENTS);
 		entityTplService.createView(entityTplNodeRef, BeCPGModel.TYPE_ENTITYLIST_ITEM, RepoConsts.VIEW_REPORTS);
-		
+		entityTplService.createWUsedList(entityTplNodeRef, PLMModel.TYPE_PRODUCT, PLMModel.ASSOC_SUPPLIERS);
+
 		entityTplService.createOrUpdateList(entityTplNodeRef, BeCPGModel.TYPE_ACTIVITY_LIST);
 
 		

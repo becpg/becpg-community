@@ -394,7 +394,7 @@
 					hideLabel: true,
 					evaluate: function(asset, entity) {
 						return asset.name != null &&
-							(asset.name != "regulatoryList" && asset.name != "ingRegulatoryList" && asset.name != "View-documents" && asset.name != "View-reports" && asset.name != "activityList" && asset.name != "WUsed")
+							(asset.name != "regulatoryList" && asset.name != "ingRegulatoryList" && asset.name != "View-documents" && asset.name != "View-reports" && asset.name != "activityList" && asset.name.indexOf("WUsed") !== 0)
 							&& entity != null && (beCPG.util.contains(entity.aspects,
 								"bcpg:productAspect") || entity.type == "bcpg:productSpecification" || entity.type == "qa:batch" || entity.type == "pjt:project" 
 								|| entity.type == "bcpg:productCollection" || entity.type == "bcpg:supplier" || entity.type == "bcpg:client") 

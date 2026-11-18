@@ -104,6 +104,22 @@
                     </field>
                 </appearance>
             </form>
+
+            <!-- Where-used list of products, e.g. WUsed-bcpg_suppliers on suppliers -->
+            <form id="datagridWUsed">
+                <field-visibility>
+                    <show id="cm:name" />
+                    <show id="bcpg:code" force="true" />
+                    <show id="bcpg:erpCode" force="true" />
+                    <show id="bcpg:productState" />
+                    <show id="bcpg:entityTplRef" force="true" />
+                    <show id="cm:modified" force="true" />
+                </field-visibility>
+                <appearance>
+                    <field id="cm:name" label-id="becpg.forms.field.product" />
+                    <field id="bcpg:productState" label-id="becpg.forms.field.productState" />
+                </appearance>
+            </form>
         </forms>
     </config>
 
