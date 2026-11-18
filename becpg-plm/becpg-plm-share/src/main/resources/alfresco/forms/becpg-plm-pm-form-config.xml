@@ -85,6 +85,7 @@
 					<show force="false" id="bcpg:autoMergeVersionType" />
 					<show force="false" id="bcpg:autoMergeComments" />
 					<show force="false" id="bcpg:autoMergeImpactWUsed" />
+					<show force="false" id="bcpg:autoMergeImpactWUsedAssocs" />
 					
 					<!--template -->
 					<show id="bcpg:entityTplEnabled" force="false" />
@@ -349,6 +350,11 @@
 						<control template="/org/alfresco/components/form/controls/textarea.ftl" />
 					</field>
 					<field id="bcpg:autoMergeImpactWUsed" mandatory="false" read-only="false" set="branch" />
+					<field id="bcpg:autoMergeImpactWUsedAssocs" mandatory="false" read-only="false" set="branch" help-id="becpg.forms.help.wUsedAssocs">
+						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+							<control-param name="ds">becpg/autocomplete/wUsedAssocs</control-param>
+						</control>
+					</field>
 					<field id="pjt:projectScore" mandatory="false" read-only="true" set="mainInfo" />
 					
 				</appearance>

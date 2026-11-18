@@ -806,12 +806,14 @@ public class EntityVersionServiceImpl implements EntityVersionService {
 		if (description == null) {
 			description = "";
 		}
+		@SuppressWarnings("unchecked")
+		List<String> wUsedAssocs = (List<String>) nodeService.getProperty(branchNodeRef, BeCPGModel.PROP_AUTO_MERGE_IMPACTWUSED_ASSOCS);
 
 		NodeRef newEntityNodeRef = internalMergeBranch(branchNodeRef, null, VersionType.valueOf(versionType), description, impactWused, false,
 				newEffectivity);
 
 		if (impactWused) {
-			impactWUsed(newEntityNodeRef, VersionType.valueOf(versionType), description, newEffectivity);
+			impactWUsed(new WUsedImpact(newEntityNodeRef, VersionType.valueOf(versionType), description, newEffectivity, wUsedAssocs));
 		}
 
 		return newEntityNodeRef;
@@ -1950,12 +1952,17 @@ public class EntityVersionServiceImpl implements EntityVersionService {
 	/** {@inheritDoc} */
 	@Override
 	public void impactWUsed(NodeRef entityNodeRef, VersionType versionType, String description, Date effectiveDate) {
+		impactWUsed(new WUsedImpact(entityNodeRef, versionType, description, effectiveDate));
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void impactWUsed(WUsedImpact impact) {
 		if (entityVersionPlugins != null) {
 			for (EntityVersionPlugin entityVersionPlugin : entityVersionPlugins) {
-				entityVersionPlugin.impactWUsed(entityNodeRef, versionType, description, effectiveDate);
+				entityVersionPlugin.impactWUsed(impact);
 			}
 		}
-
 	}
 
 	/** {@inheritDoc} */

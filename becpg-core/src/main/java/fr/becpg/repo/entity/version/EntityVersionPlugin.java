@@ -49,4 +49,14 @@ public interface EntityVersionPlugin {
 	 * @param effectiveDate a {@link java.util.Date} object
 	 */
 	void impactWUsed(NodeRef entityNodeRef, VersionType versionType, String description, Date effectiveDate);
+
+	/**
+	 * Gives a new version to the entities using an entity, propagated through the associations of the impact. A
+	 * plugin that ignores the associations keeps the default behaviour.
+	 *
+	 * @param impact the entity, its version and the associations to propagate through
+	 */
+	default void impactWUsed(WUsedImpact impact) {
+		impactWUsed(impact.entityNodeRef(), impact.versionType(), impact.description(), impact.effectiveDate());
+	}
 }

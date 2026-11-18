@@ -159,6 +159,13 @@ public interface EntityVersionService {
 	 */
 	void impactWUsed(NodeRef newEntityNodeRef, VersionType versionType, String description, Date effectiveDate);
 
+	/**
+	 * Gives a new version to the entities using an entity, propagated through the associations of the impact.
+	 *
+	 * @param impact the entity, its version and the associations to propagate through
+	 */
+	void impactWUsed(WUsedImpact impact);
+
 
 	/**
 	 * <p>mergeBranch.</p>

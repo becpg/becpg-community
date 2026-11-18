@@ -6604,6 +6604,11 @@
 						<facetable>true</facetable>
 					</index>
 				</property>
+				<property name="bcpg:autoMergeImpactWUsedAssocs">
+					<type>d:text</type>
+					<multiple>true</multiple>
+					<index enabled="false"/>
+				</property>
 				<property name="bcpg:manualVersionLabel">
 					<type>d:text</type>
 				</property>

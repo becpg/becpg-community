@@ -17,3 +17,9 @@
 .new-version div.ac-body {
 	width: 20em;
 }
+
+.new-version .help-text {
+	width: 20em;
+	font-size: 85%;
+	color: #777;
+}

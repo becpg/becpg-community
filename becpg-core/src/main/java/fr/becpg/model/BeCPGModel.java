@@ -276,6 +276,8 @@ public final class BeCPGModel {
 	public static final QName PROP_AUTO_MERGE_COMMENTS = QName.createQName(BECPG_URI, "autoMergeComments");
 	/** Constant <code>PROP_AUTO_MERGE_IMPACTWUSED</code> */
 	public static final QName PROP_AUTO_MERGE_IMPACTWUSED = QName.createQName(BECPG_URI, "autoMergeImpactWUsed");
+	/** Associations the where used impact of an automatic merge is also propagated through */
+	public static final QName PROP_AUTO_MERGE_IMPACTWUSED_ASSOCS = QName.createQName(BECPG_URI, "autoMergeImpactWUsedAssocs");
 
 	/** Constant <code>PROP_AUTO_MERGE_DATE</code> */
 	public static final QName PROP_AUTO_MERGE_DATE = QName.createQName(BECPG_URI, "autoMergeDate");

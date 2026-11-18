@@ -24,12 +24,16 @@ import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.ECMModel;
 import fr.becpg.repo.entity.EntityFormatService;
 import fr.becpg.repo.entity.version.EntityVersionService;
+import fr.becpg.repo.entity.version.WUsedImpact;
 import fr.becpg.repo.product.data.FinishedProductData;
+import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.RawMaterialData;
 import fr.becpg.repo.product.data.SemiFinishedProductData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
+import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
+import fr.becpg.repo.product.data.productList.PackagingListDataItem;
 import fr.becpg.test.PLMBaseTestCase;
 
 public class ImpactedVersionProductIT extends PLMBaseTestCase {
@@ -47,6 +51,8 @@ public class ImpactedVersionProductIT extends PLMBaseTestCase {
 	private LockService lockService;
 	
 	private static final Log logger = LogFactory.getLog(ImpactedVersionProductIT.class);
+
+	private static final String COMPO_LIST_PRODUCT = "bcpg:compoListProduct";
 	
 	@Test
 	public void testInitialVersionLabels() throws InterruptedException {
@@ -303,4 +309,81 @@ public class ImpactedVersionProductIT extends PLMBaseTestCase {
 		});
 	}
 	
+
+	/**
+	 * Merging a packaging with impact on its where used, propagated through the composition: the finished product
+	 * using the semi finished product packed with it gets a new version (#33403).
+	 */
+	@Test
+	public void testMergeImpactPropagatedThroughSelectedList() throws InterruptedException {
+		PackagingUsage usage = createPackagingUsage("manual");
+
+		inWriteTx(() -> {
+			NodeRef destNodeRef = nodeService.getPrimaryParent(usage.packaging()).getParentRef();
+			NodeRef branchNodeRef = entityVersionService.createBranch(usage.packaging(), destNodeRef);
+			entityVersionService.mergeBranch(branchNodeRef, usage.packaging(), VersionType.MAJOR, "test merge", true, false);
+			entityVersionService.impactWUsed(new WUsedImpact(usage.packaging(), VersionType.MAJOR, "test merge", null, List.of(COMPO_LIST_PRODUCT)));
+			return null;
+		});
+
+		checkVersion(usage.finishedProduct(), "1.0", usage.semiFinishedProduct(), "1.0");
+	}
+
+	/**
+	 * Same propagation for an automatic merge, whose propagation lists are read on the branch before it is merged and
+	 * deleted (#33403).
+	 */
+	@Test
+	public void testAutoMergeImpactPropagatedThroughSelectedList() throws InterruptedException {
+		PackagingUsage usage = createPackagingUsage("auto");
+
+		inWriteTx(() -> {
+			NodeRef destNodeRef = nodeService.getPrimaryParent(usage.packaging()).getParentRef();
+			NodeRef branchNodeRef = entityVersionService.createBranch(usage.packaging(), destNodeRef);
+			nodeService.setAssociations(branchNodeRef, BeCPGModel.ASSOC_AUTO_MERGE_TO, List.of(usage.packaging()));
+			nodeService.setProperty(branchNodeRef, BeCPGModel.PROP_AUTO_MERGE_VERSIONTYPE, VersionType.MAJOR.toString());
+			nodeService.setProperty(branchNodeRef, BeCPGModel.PROP_AUTO_MERGE_IMPACTWUSED, true);
+			nodeService.setProperty(branchNodeRef, BeCPGModel.PROP_AUTO_MERGE_IMPACTWUSED_ASSOCS, new ArrayList<>(List.of(COMPO_LIST_PRODUCT)));
+			entityVersionService.mergeBranch(branchNodeRef, null);
+			return null;
+		});
+
+		checkVersion(usage.finishedProduct(), "1.0", usage.semiFinishedProduct(), "1.0");
+	}
+
+	private record PackagingUsage(NodeRef packaging, NodeRef semiFinishedProduct, NodeRef finishedProduct) {
+	}
+
+	private PackagingUsage createPackagingUsage(String suffix) {
+		final NodeRef packaging = inWriteTx(() -> {
+			PackagingMaterialData packagingMaterial = new PackagingMaterialData();
+			packagingMaterial.setName("PM propagation test " + suffix);
+			packagingMaterial.setParentNodeRef(getTestFolderNodeRef());
+			return alfrescoRepository.save(packagingMaterial).getNodeRef();
+		});
+
+		final NodeRef semiFinishedProduct = inWriteTx(() -> {
+			SemiFinishedProductData semiFinished = new SemiFinishedProductData();
+			semiFinished.setName("SF propagation test " + suffix);
+			semiFinished.setParentNodeRef(getTestFolderNodeRef());
+			List<PackagingListDataItem> packagingList = new ArrayList<>();
+			packagingList.add(PackagingListDataItem.build().withQty(1d).withUnit(ProductUnit.P).withPkgLevel(PackagingLevel.Primary)
+					.withProduct(packaging));
+			semiFinished.getPackagingListView().setPackagingList(packagingList);
+			return alfrescoRepository.save(semiFinished).getNodeRef();
+		});
+
+		final NodeRef finishedProduct = inWriteTx(() -> {
+			FinishedProductData finished = new FinishedProductData();
+			finished.setName("FP propagation test " + suffix);
+			finished.setParentNodeRef(getTestFolderNodeRef());
+			List<CompoListDataItem> compoList = new ArrayList<>();
+			compoList.add(CompoListDataItem.build().withParent(null).withQty(3d).withQtyUsed(0d).withUnit(ProductUnit.kg).withLossPerc(0d)
+					.withDeclarationType(DeclarationType.Omit).withProduct(semiFinishedProduct));
+			finished.getCompoListView().setCompoList(compoList);
+			return alfrescoRepository.save(finished).getNodeRef();
+		});
+
+		return new PackagingUsage(packaging, semiFinishedProduct, finishedProduct);
+	}
 }
