@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -53,6 +54,8 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 
 	private static final String MATERIAL_SOURCES_PARAMETER = "MaterialSources";
 
+	private static final String MATERIAL_SOURCE_LEAVES_PARAMETER = "MaterialSourceLeaves";
+
 	private static final String PARAMETER_ROW_MARKER = "TYPE";
 
 	/** Columns of the sheet, the marker of the row being the first one. */
@@ -60,9 +63,20 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 
 	private static final int SOURCE_WEIGHT_COLUMN = 10;
 
+	/** Columns of the sheet listing the final components, the marker of the row being the first one. */
+	private static final int LEAF_PACKAGING_CODE_COLUMN = 7;
+
+	private static final int LEAF_WEIGHT_COLUMN = 38;
+
+	private static final int LEAF_LEVEL_COLUMN = 39;
+
+	private static final int LEAF_PARENT_CODE_COLUMN = 42;
+
 	private static final double ROUNDING = 1000d;
 
 	private static final String PLASTIC = "Plastic";
+
+	private static final String GLASS = "Glass";
 
 	@Autowired
 	private NodeService nodeService;
@@ -81,31 +95,58 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 	public void testEachMaterialIsDetailedByPackagingAndComponent() throws IOException {
 		NodeRef productNodeRef = createProductWithAPump();
 
-		List<double[]> rows = sourceRows(exportProduct(findCiteoReportTpl(), productNodeRef));
+		List<double[]> rows = sourceRows(exportProduct(findCiteoReportTpl(), productNodeRef), MATERIAL_SOURCES_PARAMETER, SOURCE_LEVEL_COLUMN,
+				SOURCE_WEIGHT_COLUMN);
 
 		assertEquals("One row for the pump and one for each of its two components", 3, rows.size());
 		assertEquals("The pump brings its 10 g of plastic twice", List.of(20d), weightsAtLevel(rows, 0));
 		assertEquals("of which the springs account for 8 g and the caps for 12 g", List.of(8d, 12d), weightsAtLevel(rows, 1));
 	}
 
-	private NodeRef createProductWithAPump() {
-		NodeRef pumpNodeRef = inWriteTx(() -> {
-			NodeRef plastic = createPackMaterial();
-			PackagingMaterialData pump = PackagingMaterialData.build().withName("Pump detailed by component");
-			pump.setPackagingComponentList(
-					new ArrayList<>(List.of(PackagingComponentListDataItem.build().withTare(6d, TareUnit.g).withMaterial(plastic),
-							PackagingComponentListDataItem.build().withQty(2d).withTare(2d, TareUnit.g).withMaterial(plastic))));
-			return alfrescoRepository.create(getTestFolderNodeRef(), pump).getNodeRef();
-		});
+	/**
+	 * A bottle made of a 20 g glass cap and a 40 g plastic flask: the sheet of the final
+	 * components lists the cap and the flask under the code of the bottle, never the bottle itself.
+	 */
+	@Test
+	public void testOnlyTheFinalComponentsAreListed() throws IOException {
+		NodeRef bottleNodeRef = createBottle();
+		NodeRef productNodeRef = createProductWith(bottleNodeRef, 1d);
+		String bottleCode = inReadTx(() -> (String) nodeService.getProperty(bottleNodeRef, BeCPGModel.PROP_CODE));
+		byte[] reportData = exportProduct(findCiteoReportTpl(), productNodeRef);
 
+		List<double[]> rows = sourceRows(reportData, MATERIAL_SOURCE_LEAVES_PARAMETER, LEAF_LEVEL_COLUMN, LEAF_WEIGHT_COLUMN);
+
+		assertEquals("One row for the cap and one for the flask", 2, rows.size());
+		assertTrue("The bottle is detailed by its components", weightsAtLevel(rows, 0).isEmpty());
+		assertEquals("The cap brings 20 g of glass and the flask 40 g of plastic", List.of(20d, 40d), weightsAtLevel(rows, 1));
+		assertEquals("Each component is listed under the code of the bottle", List.of(bottleCode, bottleCode),
+				textColumn(reportData, LEAF_PARENT_CODE_COLUMN));
+		assertEquals("Each component is listed with the bottle as packaging", List.of(bottleCode, bottleCode),
+				textColumn(reportData, LEAF_PACKAGING_CODE_COLUMN));
+	}
+
+	private NodeRef createBottle() {
+		NodeRef bottleNodeRef = inWriteTx(() -> {
+			PackagingMaterialData bottle = PackagingMaterialData.build().withName("Bottle detailed by component");
+			bottle.setPackagingComponentList(
+					new ArrayList<>(List.of(PackagingComponentListDataItem.build().withTare(20d, TareUnit.g).withMaterial(createPackMaterial(GLASS)),
+							PackagingComponentListDataItem.build().withTare(40d, TareUnit.g).withMaterial(createPackMaterial(PLASTIC)))));
+			return alfrescoRepository.create(getTestFolderNodeRef(), bottle).getNodeRef();
+		});
+		return formulated(bottleNodeRef);
+	}
+
+	private NodeRef createProductWith(NodeRef packagingNodeRef, double qty) {
 		NodeRef productNodeRef = inWriteTx(() -> {
-			productService.formulate(pumpNodeRef);
-			FinishedProductData product = FinishedProductData.build().withName("Product detailed by component").withUnit(ProductUnit.P).withQty(1d)
-					.withPackagingList(List.of(PackagingListDataItem.build().withQty(2d).withUnit(ProductUnit.P)
-							.withPkgLevel(PackagingLevel.Primary).withProduct(pumpNodeRef)));
+			FinishedProductData product = FinishedProductData.build().withName("Product listed by final component").withUnit(ProductUnit.P)
+					.withQty(1d).withPackagingList(List.of(PackagingListDataItem.build().withQty(qty).withUnit(ProductUnit.P)
+							.withPkgLevel(PackagingLevel.Primary).withProduct(packagingNodeRef)));
 			return alfrescoRepository.create(getTestFolderNodeRef(), product).getNodeRef();
 		});
+		return formulated(productNodeRef);
+	}
 
+	private NodeRef formulated(NodeRef productNodeRef) {
 		inWriteTx(() -> {
 			productService.formulate(productNodeRef);
 			return null;
@@ -113,9 +154,21 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 		return productNodeRef;
 	}
 
-	private NodeRef createPackMaterial() {
+	private NodeRef createProductWithAPump() {
+		NodeRef pumpNodeRef = inWriteTx(() -> {
+			NodeRef plastic = createPackMaterial(PLASTIC);
+			PackagingMaterialData pump = PackagingMaterialData.build().withName("Pump detailed by component");
+			pump.setPackagingComponentList(
+					new ArrayList<>(List.of(PackagingComponentListDataItem.build().withTare(6d, TareUnit.g).withMaterial(plastic),
+							PackagingComponentListDataItem.build().withQty(2d).withTare(2d, TareUnit.g).withMaterial(plastic))));
+			return alfrescoRepository.create(getTestFolderNodeRef(), pump).getNodeRef();
+		});
+		return createProductWith(formulated(pumpNodeRef), 2d);
+	}
+
+	private NodeRef createPackMaterial(String name) {
 		return nodeService.createNode(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS, ContentModel.ASSOC_CONTAINS,
-				PackModel.TYPE_PACKAGING_MATERIAL, Map.of(BeCPGModel.PROP_LV_VALUE, PLASTIC)).getChildRef();
+				PackModel.TYPE_PACKAGING_MATERIAL, Map.of(BeCPGModel.PROP_LV_VALUE, name)).getChildRef();
 	}
 
 	private byte[] exportProduct(NodeRef reportTpl, NodeRef productNodeRef) {
@@ -126,31 +179,49 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 		});
 	}
 
-	/** Depth and weight of each row written on the sheet declaring the MaterialSources parameter. */
-	private List<double[]> sourceRows(byte[] reportData) throws IOException {
+	/** Depth and weight of each row written on the sheet declaring the given parameter. */
+	private List<double[]> sourceRows(byte[] reportData, String sheetParameter, int levelColumn, int weightColumn) throws IOException {
 		List<double[]> rows = new ArrayList<>();
 		try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(reportData))) {
-			for (Row row : materialSourcesSheet(workbook)) {
-				Cell marker = row.getCell(0);
-				if ((marker != null) && HEADER_VALUES.equals(marker.getStringCellValue())) {
-					rows.add(new double[] { row.getCell(SOURCE_LEVEL_COLUMN).getNumericCellValue(),
-							row.getCell(SOURCE_WEIGHT_COLUMN).getNumericCellValue() });
-				}
+			for (Row row : valueRows(materialSourcesSheet(workbook, sheetParameter))) {
+				rows.add(new double[] { row.getCell(levelColumn).getNumericCellValue(), row.getCell(weightColumn).getNumericCellValue() });
 			}
 		}
 		return rows;
 	}
 
-	private XSSFSheet materialSourcesSheet(XSSFWorkbook workbook) {
+	/** Text of a column on each row of the sheet listing the final components. */
+	private List<String> textColumn(byte[] reportData, int column) throws IOException {
+		List<String> values = new ArrayList<>();
+		try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(reportData))) {
+			for (Row row : valueRows(materialSourcesSheet(workbook, MATERIAL_SOURCE_LEAVES_PARAMETER))) {
+				values.add(Objects.toString(row.getCell(column), ""));
+			}
+		}
+		return values;
+	}
+
+	private List<Row> valueRows(XSSFSheet sheet) {
+		List<Row> rows = new ArrayList<>();
+		for (Row row : sheet) {
+			Cell marker = row.getCell(0);
+			if ((marker != null) && HEADER_VALUES.equals(marker.getStringCellValue())) {
+				rows.add(row);
+			}
+		}
+		return rows;
+	}
+
+	private XSSFSheet materialSourcesSheet(XSSFWorkbook workbook, String sheetParameter) {
 		for (int index = 0; index < workbook.getNumberOfSheets(); index++) {
 			Row parameters = workbook.getSheetAt(index).getRow(0);
 			Cell parameter = parameters != null ? parameters.getCell(2) : null;
 			if ((parameter != null) && PARAMETER_ROW_MARKER.equals(parameters.getCell(0).getStringCellValue())
-					&& MATERIAL_SOURCES_PARAMETER.equals(parameter.toString())) {
+					&& sheetParameter.equals(parameter.toString())) {
 				return workbook.getSheetAt(index);
 			}
 		}
-		throw new AssertionError("The Citeo export should hold a sheet declaring " + MATERIAL_SOURCES_PARAMETER);
+		throw new AssertionError("The Citeo export should hold a sheet declaring " + sheetParameter);
 	}
 
 	private List<Double> weightsAtLevel(List<double[]> rows, int level) {

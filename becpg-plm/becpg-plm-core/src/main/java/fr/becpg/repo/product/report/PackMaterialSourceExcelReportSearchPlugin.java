@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.PLMModel;
 import fr.becpg.model.PackModel;
 import fr.becpg.repo.helper.ExcelHelper;
 import fr.becpg.repo.helper.ExcelHelper.ExcelCellStyles;
@@ -24,6 +25,7 @@ import fr.becpg.repo.product.data.CharactDetails;
 import fr.becpg.repo.product.data.CharactDetailsValue;
 import fr.becpg.repo.report.search.impl.DefaultExcelReportSearchPlugin;
 import fr.becpg.repo.report.search.impl.ExcelExportCache;
+import fr.becpg.repo.report.search.impl.ExcelReportSearchPlugin;
 import fr.becpg.repo.repository.L2CacheSupport;
 
 /**
@@ -37,6 +39,11 @@ import fr.becpg.repo.repository.L2CacheSupport;
  * columns. Rows of every depth are written, a packaging and then the components it is made of:
  * a total must be taken at a single depth.</p>
  *
+ * <p>With the {@code MaterialSourceLeaves} parameter instead, only the sources no other source
+ * details are written: each component of a packaging, or the packaging itself when it declares
+ * no component of the material. The rows then add up to the weight of the material, one row per
+ * final packaging component as the eco-packaging declarations expect.</p>
+ *
  * @author matthieu
  */
 @Service
@@ -44,6 +51,9 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 
 	/** Sheet parameter asking for the breakdown of the materials by source. */
 	public static final String PARAM_MATERIAL_SOURCES = "MaterialSources";
+
+	/** Sheet parameter asking for the final sources of the materials only, one row per final packaging component. */
+	public static final String PARAM_MATERIAL_SOURCE_LEAVES = "MaterialSourceLeaves";
 
 	/** Name of what brings the material: a packaging, a packaging component or a component of the composition. */
 	public static final String COLUMN_SOURCE = "dyn_materialSource";
@@ -53,6 +63,18 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 
 	/** Name of what the source belongs to: the packaging of a component, the product for a first level source. */
 	public static final String COLUMN_SOURCE_PARENT = "dyn_materialSourceParent";
+
+	/** beCPG code of what the source belongs to, empty when it may not be read. */
+	public static final String COLUMN_SOURCE_PARENT_CODE = "dyn_materialSourceParentCode";
+
+	/** Name of the first level source the source is part of: the packaging of a component, the source itself at depth 0. */
+	public static final String COLUMN_SOURCE_PACKAGING = "dyn_materialSourcePackaging";
+
+	/** beCPG code of the first level source the source is part of, empty when it may not be read. */
+	public static final String COLUMN_SOURCE_PACKAGING_CODE = "dyn_materialSourcePackagingCode";
+
+	/** Name of the source when it details another one, a packaging component for instance, empty at depth 0. */
+	public static final String COLUMN_SOURCE_COMPONENT = "dyn_materialSourceComponent";
 
 	/** Depth of the source, 0 for what the product uses directly. */
 	public static final String COLUMN_SOURCE_LEVEL = "dyn_materialSourceLevel";
@@ -77,9 +99,16 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 		if (!PackModel.PACK_MATERIAL_LIST_TYPE.equals(itemType) || (parameters == null)) {
 			return false;
 		}
-		for (String parameter : parameters) {
-			if ((parameter != null) && parameter.contains(PARAM_MATERIAL_SOURCES)) {
-				return true;
+		return hasParameter(parameters, PARAM_MATERIAL_SOURCES) || hasParameter(parameters, PARAM_MATERIAL_SOURCE_LEAVES);
+	}
+
+	/** Tells whether one of the sheet parameters names the expected one. */
+	private static boolean hasParameter(String[] parameters, String expected) {
+		if (parameters != null) {
+			for (String parameter : parameters) {
+				if ((parameter != null) && parameter.contains(expected)) {
+					return true;
+				}
 			}
 		}
 		return false;
@@ -88,33 +117,68 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 	/**
 	 * {@inheritDoc}
 	 *
-	 * The packagings of an entity are loaded once for all its material lines: the breakdown reads
-	 * the same packaging for every material it is made of.
+	 * Reads once whether the sheet asks for the final sources only, then writes the rows of each
+	 * entity as the default plugin does.
 	 */
 	@Override
-	protected int fillEntityListRows(Sheet sheet, NodeRef entityNodeRef, QName mainType, QName itemType, int rownum,
-			AttributeExtractorStructure keyColumn, List<AttributeExtractorStructure> metadataFields, ExcelExportCache cache,
-			ExcelCellStyles excelCellStyles, boolean includeEmpty) {
+	public int fillSheet(Sheet sheet, List<NodeRef> searchResults, QName mainType, QName itemType, int rownum, String[] parameters,
+			AttributeExtractorStructure keyColumn, List<AttributeExtractorStructure> metadataFields, ExcelExportCache cache) {
+		ExcelCellStyles excelCellStyles = cache.getCellStyles(sheet.getWorkbook());
+		SheetLayout layout = new SheetLayout(sheet, metadataFields, excelCellStyles, hasParameter(parameters, PARAM_MATERIAL_SOURCE_LEAVES));
+		boolean includeEmpty = ExcelReportSearchPlugin.isIncludeEmpty(parameters);
+		int currentRownum = rownum;
+		for (NodeRef entityNodeRef : searchResults) {
+			if (nodeService.exists(entityNodeRef) && entityDictionaryService.isSubClass(nodeService.getType(entityNodeRef), mainType)) {
+				currentRownum = keyColumn != null
+						? fillSourceRows(new SheetRows(layout, entityNodeRef, extractKey(entityNodeRef, keyColumn), currentRownum), mainType, itemType, cache,
+								includeEmpty)
+						: fillRow(sheet, entityNodeRef, entityNodeRef, itemType, metadataFields, cache, currentRownum, null, null, excelCellStyles);
+			}
+		}
+		return currentRownum;
+	}
 
-		SheetRows rows = new SheetRows(sheet, entityNodeRef, extractKey(entityNodeRef, keyColumn), metadataFields, excelCellStyles, rownum);
+	/**
+	 * Writes the source rows of the material lines of one entity. The packagings of an entity are
+	 * loaded once for all its material lines: the breakdown reads the same packaging for every
+	 * material it is made of.
+	 *
+	 * @param rows where the rows of the entity are written
+	 * @param mainType the type of the exported entities
+	 * @param itemType the type of the material list
+	 * @param cache the cache of the export
+	 * @param includeEmpty whether an entity without source still gets a row
+	 * @return the next row to write
+	 */
+	private int fillSourceRows(SheetRows rows, QName mainType, QName itemType, ExcelExportCache cache, boolean includeEmpty) {
+		NodeRef entityNodeRef = rows.entityNodeRef;
+		int rownum = rows.rownum;
+		List<AttributeExtractorStructure> metadataFields = rows.layout.metadataFields();
 		Map<String, Object> entityItems = getEntityProperties(entityNodeRef, mainType, metadataFields, cache);
 
 		L2CacheSupport.doInCacheContext(() -> {
 			for (List<NodeRef> materialLines : materialLinesByLevel(entityNodeRef, itemType).values()) {
 				CharactDetails details = productService.formulateDetails(entityNodeRef, PackModel.PACK_MATERIAL_LIST_TYPE, null, materialLines,
 						ALL_LEVELS);
-				for (NodeRef materialLine : materialLines) {
-					Map<String, Object> lineItems = doExtract(materialLine, itemType, metadataFields, nodeService.getProperties(materialLine), cache);
-					lineItems.putAll(entityItems);
-					appendSources(rows, materialLine, lineItems, details);
-				}
+				appendMaterialLines(rows, materialLines, entityItems, details, itemType, cache);
 			}
 		}, false, false);
 
 		if (includeEmpty && (rows.rownum == rownum)) {
-			return createEmptyEntityRow(sheet, rownum, rows.key, metadataFields, entityItems, excelCellStyles);
+			return createEmptyEntityRow(rows.layout.sheet(), rownum, rows.key, metadataFields, entityItems, rows.layout.excelCellStyles());
 		}
 		return rows.rownum;
+	}
+
+	/** Writes the source rows of material lines whose breakdown has been formulated together. */
+	private void appendMaterialLines(SheetRows rows, List<NodeRef> materialLines, Map<String, Object> entityItems, CharactDetails details,
+			QName itemType, ExcelExportCache cache) {
+		for (NodeRef materialLine : materialLines) {
+			Map<String, Object> lineItems = doExtract(materialLine, itemType, rows.layout.metadataFields(), nodeService.getProperties(materialLine),
+					cache);
+			lineItems.putAll(entityItems);
+			appendSources(rows, materialLine, lineItems, details);
+		}
 	}
 
 	/**
@@ -138,9 +202,11 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 		if (sources == null) {
 			return;
 		}
-		for (CharactDetailsValue source : sources) {
+		MaterialSourceTree tree = new MaterialSourceTree(sources);
+		for (CharactDetailsValue source : rows.layout.leavesOnly() ? tree.leaves() : sources) {
 			Map<String, Object> item = new LinkedHashMap<>(lineItems);
 			item.putAll(sourceColumns(rows.entityNodeRef, source));
+			item.putAll(chainColumns(source, tree.packagingOf(source, this::isPackaging)));
 			appendRow(rows, materialLine, item);
 		}
 	}
@@ -152,9 +218,29 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 		columns.put(COLUMN_SOURCE, attributeExtractorService.extractPropName(sourceNodeRef));
 		columns.put(COLUMN_SOURCE_CODE, codeOf(sourceNodeRef));
 		columns.put(COLUMN_SOURCE_PARENT, attributeExtractorService.extractPropName(parentNodeRef));
+		columns.put(COLUMN_SOURCE_PARENT_CODE, codeOf(parentNodeRef));
 		columns.put(COLUMN_SOURCE_LEVEL, source.getLevel());
 		columns.put(COLUMN_SOURCE_WEIGHT, source.getValue());
 		return columns;
+	}
+
+	/**
+	 * Columns placing a source in its chain: the packaging it is part of, and the source itself as
+	 * a component when it details that packaging.
+	 */
+	private Map<String, Object> chainColumns(CharactDetailsValue source, CharactDetailsValue packaging) {
+		NodeRef rootNodeRef = packaging.getKeyNodeRef();
+		boolean isComponent = source != packaging;
+		Map<String, Object> columns = new LinkedHashMap<>();
+		columns.put(COLUMN_SOURCE_PACKAGING, attributeExtractorService.extractPropName(rootNodeRef));
+		columns.put(COLUMN_SOURCE_PACKAGING_CODE, codeOf(rootNodeRef));
+		columns.put(COLUMN_SOURCE_COMPONENT, isComponent ? attributeExtractorService.extractPropName(source.getKeyNodeRef()) : null);
+		return columns;
+	}
+
+	private boolean isPackaging(NodeRef nodeRef) {
+		QName type = nodeService.getType(nodeRef);
+		return entityDictionaryService.isSubClass(type, PLMModel.TYPE_PACKAGINGMATERIAL) || entityDictionaryService.isSubClass(type, PLMModel.TYPE_PACKAGINGKIT);
 	}
 
 	/** beCPG code of a source, left empty when the user exporting may not read the source. */
@@ -166,19 +252,20 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 	}
 
 	private void appendRow(SheetRows rows, NodeRef materialLine, Map<String, Object> item) {
-		for (AttributeExtractorStructure metadataField : rows.metadataFields) {
+		SheetLayout layout = rows.layout;
+		for (AttributeExtractorStructure metadataField : layout.metadataFields()) {
 			if (metadataField.isFormulaField()) {
 				item.put(metadataField.getFieldName(), formulaValue(rows.entityNodeRef, materialLine, metadataField, item));
 			}
 		}
 
-		Row row = rows.sheet.createRow(rows.rownum++);
+		Row row = layout.sheet().createRow(rows.rownum++);
 		int cellNum = 0;
 		row.createCell(cellNum++).setCellValue(HEADER_VALUES);
 		if (rows.key != null) {
 			row.createCell(cellNum++).setCellValue(String.valueOf(rows.key));
 		}
-		ExcelHelper.appendExcelField(rows.metadataFields, null, item, rows.sheet, row, cellNum, rows.rownum, null, rows.excelCellStyles);
+		ExcelHelper.appendExcelField(layout.metadataFields(), null, item, layout.sheet(), row, cellNum, rows.rownum, null, layout.excelCellStyles());
 	}
 
 	private Object formulaValue(NodeRef entityNodeRef, NodeRef materialLine, AttributeExtractorStructure field, Map<String, Object> item) {
@@ -189,23 +276,29 @@ public class PackMaterialSourceExcelReportSearchPlugin extends DefaultExcelRepor
 		return field.getFormula();
 	}
 
+	/**
+	 * What the sheet asks for, the same for every entity of the export.
+	 *
+	 * @param sheet the sheet written
+	 * @param metadataFields the columns of the sheet
+	 * @param excelCellStyles the cell styles of the workbook
+	 * @param leavesOnly whether only the final sources are written
+	 */
+	private record SheetLayout(Sheet sheet, List<AttributeExtractorStructure> metadataFields, ExcelCellStyles excelCellStyles, boolean leavesOnly) {
+	}
+
 	/** Where the rows of an entity are written, and the row reached so far. */
 	private static final class SheetRows {
 
-		private final Sheet sheet;
+		private final SheetLayout layout;
 		private final NodeRef entityNodeRef;
 		private final Serializable key;
-		private final List<AttributeExtractorStructure> metadataFields;
-		private final ExcelCellStyles excelCellStyles;
 		private int rownum;
 
-		private SheetRows(Sheet sheet, NodeRef entityNodeRef, Serializable key, List<AttributeExtractorStructure> metadataFields,
-				ExcelCellStyles excelCellStyles, int rownum) {
-			this.sheet = sheet;
+		private SheetRows(SheetLayout layout, NodeRef entityNodeRef, Serializable key, int rownum) {
+			this.layout = layout;
 			this.entityNodeRef = entityNodeRef;
 			this.key = key;
-			this.metadataFields = metadataFields;
-			this.excelCellStyles = excelCellStyles;
 			this.rownum = rownum;
 		}
 	}
