@@ -206,27 +206,27 @@
        */
       fillQueries : function OlapChart_fillQueries(response) {
 
-         var me = this, json = response.json,items = [],firstQueryId = "";
+         var me = this, json = response.json,items = [];
 
          if (json !== null) {
-            for (var i in json.queries) {
-               if (i === 0) {
-                  firstQueryId = json.queries[i].queryId;
-               }
+            for (var i = 0; i < json.queries.length; i++) {
                items.push({
                   text : json.queries[i].queryName,
                   value : json.queries[i].queryId
                });
             }
-            
+
             // #3529 sort queries by name
             items.sort(function (a, b){
          	   return a.text.toLowerCase().localeCompare(b.text.toLowerCase());
             });
-            
+
             me.chartPicker.getMenu().addItems(items);
             me.chartPicker.getMenu().render(document.body);
-            me.selectMenuValue(me.chartPicker, encodeURIComponent(firstQueryId));
+            // Without a saved preference the dashlet shows the first query, otherwise it stays empty
+            if (items.length > 0) {
+               me.selectMenuValue(me.chartPicker, encodeURIComponent(items[0].value));
+            }
 
             me.saikuUrl = json.metadata.olapSSOUrl;
 
@@ -240,7 +240,7 @@
                fn : function(p_oResponse) {
                   var queryPreference = Alfresco.util.findValueByDotNotation(p_oResponse.json, me
                         .getPreference(PREF_QUERY), null);
-                  if (queryPreference !== null) {
+                  if (queryPreference !== null && me.hasMenuValue(me.chartPicker, queryPreference)) {
                      me.selectMenuValue(me.chartPicker, queryPreference);
                   }
 
@@ -270,17 +270,39 @@
        */
       selectMenuValue : function OlapChart_selectMenuValue(picker, value) {
          picker.value = value;
-         // set the correct menu label
+         var menuItem = this.findMenuItem(picker, value);
+         if (menuItem !== null) {
+            picker.set("label", menuItem.cfg.getProperty("text"));
+         }
+      },
+
+      /**
+       * Tells whether the picker menu still offers a value, a saved query may have been deleted since.
+       *
+       * @param picker the YUI split button
+       * @param value the value as kept by the picker
+       * @return true when a menu item carries this value
+       */
+      hasMenuValue : function OlapChart_hasMenuValue(picker, value) {
+         return this.findMenuItem(picker, value) !== null;
+      },
+
+      /**
+       * The query picker keeps its value URI-encoded (see onChartSelected) while its menu items carry the raw
+       * query id, so both sides are compared encoded; the chart type ids are plain words, unchanged by the encoding.
+       *
+       * @param picker the YUI split button
+       * @param value the value as kept by the picker
+       * @return the matching menu item, or null
+       */
+      findMenuItem : function OlapChart_findMenuItem(picker, value) {
          var menuItems = picker.getMenu().getItems();
-         for (var index in menuItems) {
-            if (menuItems.hasOwnProperty(index)) {
-               if (menuItems[index].value === value) {
-                  picker.set("label", menuItems[index].cfg.getProperty("text"));
-                  break;
-               }
+         for (var i = 0; i < menuItems.length; i++) {
+            if (encodeURIComponent(menuItems[i].value) === value) {
+               return menuItems[i];
             }
          }
-
+         return null;
       },
 
       /**
