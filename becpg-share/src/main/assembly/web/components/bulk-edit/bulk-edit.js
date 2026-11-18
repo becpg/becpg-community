@@ -434,11 +434,11 @@
 								record.jsNode = {};
 								record.jsNode.type = record.nodeType;
 
-								var thumbName = record.itemData["prop_cm_name"].value, nodeRef = new Alfresco.util.NodeRef(record.nodeRef), extn = thumbName
+								var thumbName = record.itemData["prop_cm_name"].value, extn = thumbName
 										.substring(thumbName.lastIndexOf("."));
 
-								desc = '<span class="thumbnail"><img src="' + Alfresco.constants.PROXY_URI + 'api/node/' + nodeRef.uri
-										+ '/content/thumbnails/doclib?c=queue&ph=true" alt="' + extn + '" title="' + $html(thumbName) + '" /></span>';
+								desc = '<span class="thumbnail"><img src="' + beCPG.util.thumbnailURL(record.nodeRef, record.modifiedTime)
+										+ '" alt="' + extn + '" title="' + $html(thumbName) + '" /></span>';
 
 								oColumn.width = columnWidth;
 

@@ -73,9 +73,9 @@
 									instructionKey = entityClassName;
 								} 
 
-								instructions = "<img  src='" + Alfresco.constants.PROXY_URI + "/api/node/"
-										+ metadata.parent.nodeRef.replace(':/', '')
-										+ "/content/thumbnails/doclib?c=queue&ph=true' class='node-thumbnail' width='48'>";
+								var parentModified = metadata.parent.properties ? metadata.parent.properties["cm:modified"] : null;
+								instructions = "<img  src='" + beCPG.util.thumbnailURL(metadata.parent.nodeRef, parentModified ? parentModified.iso8601 : null)
+										+ "' class='node-thumbnail' width='48'>";
 								instructions += "<span >" + Alfresco.util.message("page.documentlibrary.instructions." + instructionKey) + "</span>";
 
 								div.innerHTML = instructions;
