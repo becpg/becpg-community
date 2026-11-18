@@ -54,6 +54,14 @@
     var EXCEL_MODE_CLASS = "excel-mode", TOTAL_ROW_CLASS = "datagrid-total-row";
 
     /**
+     * Column choices: saved per item type under the entity type carrying the list, read back by
+     * the column definitions (ColumnPrefsResolver) with a fallback on the choices of the item type
+     */
+    var COLUMN_PREFS_ROOT = "fr.becpg.formulation.dashlet.custom.datagrid-prefs",
+        COLUMN_PREFS_ENTITY_TYPE_SEGMENT = "entityType",
+        COLUMN_PREFS_ENTITY_TYPE_PATTERN = /^[A-Za-z0-9]+:[A-Za-z0-9_-]+$/;
+
+    /**
      * Excel mode: the columns come with their form control, which tells how a cell is edited, and
      * with their default value, which a blank row starts with
      */
@@ -2986,6 +2994,19 @@
                         : this.options.list;
                 },
 
+                /**
+                 * Gives the preference path the column choices of an item type are saved to: under
+                 * the entity type carrying the list when it is known, under the item type alone otherwise.
+                 */
+                _getColumnPrefsPath: function EntityDataGrid__getColumnPrefsPath(itemType) {
+                    var path = COLUMN_PREFS_ROOT + (this.options.columnPrefsScope != null ? "." + this.options.columnPrefsScope : ""),
+                        entityType = this._getEntityType();
+                    if (entityType != null && COLUMN_PREFS_ENTITY_TYPE_PATTERN.test(entityType)) {
+                        path += "." + COLUMN_PREFS_ENTITY_TYPE_SEGMENT + "." + entityType.replace(":", "_");
+                    }
+                    return path + "." + itemType.replace(":", "_");
+                },
+
                 _getEntityType: function() {
                     if (this.entity != null) {
                         return this.entity.type;
@@ -4349,15 +4370,17 @@
 
                 onChangeSelectedColumns: function EntityDataGrid_onChangeSelectedColumns(layer, args) {
                     var obj = args[1];
+                    // the column chooser of one grid must not save its choices for the other grids of the page
+                    if (obj.datagridId != null && obj.datagridId !== this.id) {
+                        return;
+                    }
                     this._keepGridScrollLeft();
                     var itemType = this.options.itemType != null ? this.options.itemType : this.datalistMeta.itemType;
                     if (!this.services.preferences) {
                         this.services.preferences = new Alfresco.service.Preferences();
                     }
                     this.cacheTimeStamp = (new Date().getTime());
-                    var prefs = "fr.becpg.formulation.dashlet.custom.datagrid-prefs"
-                        + (this.options.columnPrefsScope != null ? "." + this.options.columnPrefsScope : "")
-                        + "." + itemType.replace(":", "_");
+                    var prefs = this._getColumnPrefsPath(itemType);
                     this.services.preferences.set(prefs, obj.selectedColumns, {
                         successCallback: function() {
                             this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": this.cacheTimeStamp }, {

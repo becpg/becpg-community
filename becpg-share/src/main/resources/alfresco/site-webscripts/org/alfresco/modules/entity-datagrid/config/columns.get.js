@@ -1,4 +1,5 @@
 <import resource="classpath:/alfresco/templates/org/alfresco/import/alfresco-util.js">
+<import resource="classpath:/alfresco/site-webscripts/org/alfresco/modules/entity-datagrid/include/column-prefs.lib.js">
 
 /*******************************************************************************
  *  Copyright (C) 2010-2026 beCPG. 
@@ -24,6 +25,9 @@ var DATAGRID_PREFS = "fr.becpg.formulation.dashlet.custom.datagrid-prefs";
 var PREFS_SCOPE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 var datagridPrefsRoot = DATAGRID_PREFS;
+
+/** Reads the column choices of the entity type of the list first, see ColumnPrefsResolver. */
+var columnPrefsResolver = null;
 
 /** Control parameter of a form field offered in the column chooser but unticked by default. */
 var HIDDEN_BY_DEFAULT_PARAM = "hiddenByDefault";
@@ -361,7 +365,7 @@ function createPostBody(itemKind, itemId, visibleFields, formConfig, mode, entit
 				if (formConfig.isFieldForced(fieldId) || mode == "datagrid-prefs") {
 					postBodyForcedFields.push(fieldId);
 				} else  {
-					var preferences = getPreference(datagridPrefsRoot + "." + itemId.replace(":", "_") + "." + fieldId.replace(":", "_"));
+					var preferences = columnPrefsResolver.getColumnPreference(itemId.replace(":", "_") + "." + fieldId.replace(":", "_"));
 
 					if(existInPref(preferences) && isChecked(preferences)){
 						postBodyForcedFields.push(fieldId);
@@ -393,6 +397,7 @@ function main() {
 	, prefsScope = getArgument("prefsScope");
 
 	initDatagridPrefsRoot(prefsScope);
+	columnPrefsResolver = new ColumnPrefsResolver(datagridPrefsRoot, entityType, getPreference);
 
 	/*
 	 * withControls=true adds the field's <control> to every column.
@@ -589,7 +594,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 					    prefKey =nestedPrefKey+"_"+fieldId.replace(":", "_");
 				   } 
 				   
-					var preferences = getPreference(datagridPrefsRoot + "." + prefKey);
+					var preferences = columnPrefsResolver.getColumnPreference(prefKey);
 
 				if (fieldId.indexOf("dataList_") == 0) {
 

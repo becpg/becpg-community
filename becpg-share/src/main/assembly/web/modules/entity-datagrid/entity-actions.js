@@ -892,7 +892,8 @@
                         this.widgets.okBkButton = Alfresco.util.createYUIButton(this, "bulk-edit-ok", function() {
                             var prefsValue = updateSelection();
                             YAHOO.Bubbling.fire("changeSelectedColumns", {
-                                selectedColumns: prefsValue
+                                selectedColumns: prefsValue,
+                                datagridId: this.id
                             });
 
                             this.widgets.columnsListPanel.hide();
