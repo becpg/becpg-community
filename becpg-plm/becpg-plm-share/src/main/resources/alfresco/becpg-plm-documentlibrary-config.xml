@@ -381,6 +381,8 @@
          <action type="action-link" id="onActionDelete" icon="document-delete" permission="Delete" label="menu.selected-items.delete" notAspect="hwf:hybridWorkflow,sys:undeletable,smf:smartFolder" />
          <!-- beCPG -->
      	 <action type="action-link" asset="document" id="onActionAddToBasket" icon="basket-action-16.png" label="menu.selected-items.basket" />
+         <!-- beCPG : compare the selected products, at least two -->
+         <action type="action-link" id="onActionCompareEntities" icon="compare-16.png" label="menu.selected-items.compare" hasAspect="bcpg:productAspect" />
       </multi-select>
 	
 		

@@ -97,6 +97,18 @@
 
 		},
 
+		/**
+		 * Compares the selected entities, the first of the list being the reference. The lists
+		 * offering the action only hold entities that can be compared (product repository).
+		 */
+		onActionCompareEntities: function EntityDataGrid_onActionCompareEntities(p_items) {
+			var items = YAHOO.lang.isArray(p_items) ? p_items : [p_items], nodeRefs = [];
+			for (var i = 0; i < items.length; i++) {
+				nodeRefs.push(items[i].nodeRef);
+			}
+			beCPG.util.compareEntities(this, nodeRefs);
+		},
+
 		onActionBulkEdit: function EntityDataGrid_onActionBulkEdit(p_items) {
 			var items = YAHOO.lang.isArray(p_items) ? p_items : [p_items], me = this;
 

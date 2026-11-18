@@ -72,6 +72,10 @@
     background-image:  url("../../components/images/edit-inline-16.png");
 }
 
+.product-list-toolbar .onActionCompareEntities {
+    background-image:  url("../../components/documentlibrary/actions/compare-16.png");
+}
+
 .product-list-toolbar.onActionSelectColor  {
     background-image:  url("../../components/images/select-color-16.png") ;
 }

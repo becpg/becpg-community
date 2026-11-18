@@ -24,6 +24,11 @@
 	var SCROLL_THRESHOLD = 300;
 
 	/**
+	 * Aspect of the results the "Compare..." action of the selection menu compares
+	 */
+	var PRODUCT_ASPECT = "bcpg:productAspect";
+
+	/**
 	 * Facets: the properties counted over the results (those a type does not have give no facet),
 	 * and how a picked value becomes a criterion of the search
 	 */
@@ -1752,7 +1757,27 @@
 								}
 							}
 							this.widgets.selectedItems.set("disabled", (items.length === 0));
+							beCPG.util.updateCompareMenuItem(this.widgets.selectedItems.getMenu(), this.allPages ? 0 : this._getSelectedProductNodeRefs().length);
 
+						},
+
+						/**
+						 * Compares the selected products, the first of the result list being the reference.
+						 *
+						 * @method onActionCompareEntities
+						 */
+						onActionCompareEntities : function Search_onActionCompareEntities() {
+							beCPG.util.compareEntities(this, this._getSelectedProductNodeRefs());
+						},
+
+						_getSelectedProductNodeRefs : function Search__getSelectedProductNodeRefs() {
+							var items = this.getSelectedItems(), nodeRefs = [];
+							for (var i = 0; i < items.length; i++) {
+								if (Alfresco.util.arrayContains(items[i].aspects, PRODUCT_ASPECT)) {
+									nodeRefs.push(items[i].nodeRef);
+								}
+							}
+							return nodeRefs;
 						},
 
 						/**

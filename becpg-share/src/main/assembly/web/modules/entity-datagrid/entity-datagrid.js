@@ -4064,6 +4064,9 @@
                         }
                     }
                     this.widgets.selectedItems.set("disabled", (items.length === 0));
+                    if (beCPG.util.updateCompareMenuItem) {
+                        beCPG.util.updateCompareMenuItem(this.widgets.selectedItems.getMenu(), this.allPages ? 0 : items.length);
+                    }
                 },
                 /**
                  * Deselect currectly selected assets.
