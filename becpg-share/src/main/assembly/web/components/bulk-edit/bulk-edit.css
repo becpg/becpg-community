@@ -12,6 +12,15 @@
      max-height: 50vh;
 }
 
+/* The list of the chosen fields grows with the selection: capped like the field picker, so that
+   the OK button stays on screen. overscroll-behavior keeps the wheel inside the list. */
+.form-fields.bulk-edit .bulk-edit-selected-fields {
+     width: 30em;
+     max-height: 50vh;
+     overflow-y: auto;
+     overscroll-behavior: contain;
+}
+
 .bulk-edit .bulk-edit-props-container  td {
   padding: 2px;
 }

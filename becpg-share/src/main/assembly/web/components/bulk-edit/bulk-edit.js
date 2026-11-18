@@ -1669,7 +1669,7 @@
 				       			}
 				       		}
 				       		
-				       		html += '<span>'+this.msg("label.edit-columns.title") + '</span><br/><br/><ul style="width:30em;">'+ li +'</ul>';	
+				       		html += '<span>'+this.msg("label.edit-columns.title") + '</span><br/><br/><ul class="bulk-edit-selected-fields">'+ li +'</ul>';	
 				       		
 				       		html += '          </div>';
 				       		html += '       </div>';
