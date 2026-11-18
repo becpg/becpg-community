@@ -10422,6 +10422,16 @@
                     <show id="bcpg:glopValue" />
                 </field-visibility>
                 <appearance>
+                    <field id="bcpg:ingListQtyMini">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:ingListQtyMaxi">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
                     <field id="bcpg:entityDataListState" label="hidden" />
                     <field id="bcpg:variantIds" label="hidden" />
                     <field id="bcpg:ingListIng" help="{&quot;width&quot;:200}" />
@@ -10551,6 +10561,16 @@
                     <show id="bcpg:targetReconstitutionRef" />
                 </field-visibility>
                 <appearance>
+                    <field id="bcpg:ingListQtyMini">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:ingListQtyMaxi">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
                     <field id="bcpg:entityDataListState" label="hidden" />
                     <field id="bcpg:variantIds" label="hidden" />
                     <field id="bcpg:depthLevel" label="hidden" />
