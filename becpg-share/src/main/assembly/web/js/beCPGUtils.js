@@ -754,21 +754,33 @@
             templateUrl = Alfresco.constants.URL_SERVICECONTEXT + "modules/entity-compare/entity-compare?entityNodeRef=" + referenceNodeRef
                 + (otherNodeRefs.length > 0 ? "&entities=" + encodeURIComponent(otherNodeRefs.join(",")) : "");
 
+        var getPickedEntities = function() {
+            return beCPG.util.joinNonEmpty([ YAHOO.util.Dom.get(dialogId + "-entities-added").value, YAHOO.util.Dom.get(dialogId + "-versions-added").value ]);
+        };
+
         var dialog = new Alfresco.module.SimpleDialog(dialogId).setOptions({
             width: "33em",
             templateUrl: templateUrl,
             actionUrl: actionUrl,
             validateOnSubmit: false,
             firstFocus: dialogId + "-entities-field",
+            doSetupFormsValidation: {
+                // the report is refused beyond the limit: say it in the dialog rather than on an error page
+                fn: function(form) {
+                    form.addValidation(dialogId + "-entities-field", function() {
+                        return beCPG.util.countValues(getPickedEntities()) <= COMPARE_MAX_ENTITIES;
+                    }, null, "submit", Alfresco.util.message("message.compare-entities.too-many", null, COMPARE_MAX_ENTITIES));
+                },
+                scope: component
+            },
             doBeforeFormSubmit: {
                 fn: function() {
                     dialog.form.setAJAXSubmit(false);
                     dialog.hide();
                     var reportSelect = YAHOO.util.Dom.get(dialogId + "-reportTemplate"),
-                        fileName = reportSelect.options[reportSelect.selectedIndex].getAttribute("fileName"),
-                        picked = [ YAHOO.util.Dom.get(dialogId + "-entities-added").value, YAHOO.util.Dom.get(dialogId + "-versions-added").value ];
+                        fileName = reportSelect.options[reportSelect.selectedIndex].getAttribute("fileName");
 
-                    window.location.href = actionUrl + fileName + "?entities=" + beCPG.util.joinNonEmpty(picked) + "&tplNodeRef=" + reportSelect.value
+                    window.location.href = actionUrl + fileName + "?entities=" + getPickedEntities() + "&tplNodeRef=" + reportSelect.value
                         + "&noCache=" + new Date().getTime();
                 },
                 scope: component
@@ -776,6 +788,16 @@
         });
 
         dialog.show();
+    };
+
+    /**
+     * Counts the values of a list separated by commas.
+     *
+     * @param joined {string} the values separated by commas, may be empty
+     * @return {number} the number of values
+     */
+    beCPG.util.countValues = function(joined) {
+        return joined === "" ? 0 : joined.split(",").length;
     };
 
     /**
