@@ -145,7 +145,10 @@ public class ProjectNotificationServiceImpl implements ProjectNotificationServic
 		if (deliverableNodeRef != null) {
 			templateArgs.put(ARG_DELIVERABLE_TITLE, nodeService.getProperty(deliverableNodeRef, ProjectModel.PROP_DL_DESCRIPTION));
 		}
-		templateArgs.put(ARG_COMMENT, commentNodeRef);
+		// The mail is rendered asynchronously after commit: a deleted comment no longer exists by then
+		if (!ActivityEvent.Delete.equals(activityEvent)) {
+			templateArgs.put(ARG_COMMENT, commentNodeRef);
+		}
 		notifyObservers(projectNodeRef, taskNodeRef, subject, templateArgs, MAIL_TEMPLATE);
 	}
 
