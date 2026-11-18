@@ -122,6 +122,33 @@ public class NutriScoreIT extends PLMBaseTestCase {
 		}, false, true);
 	}
 
+	/**
+	 * A formula gives a whole-number step as an integer: formulation no longer fails on it, and a step of 0
+	 * falls back on the rounding rule of the regulation (#37516, QA scenario S13b).
+	 */
+	@Test
+	public void testWholeNumberSaltRoundingStepDeclaredByFormula() {
+		Assert.assertEquals(1d, formulatedEuSalt("Salt rounding step of one", "nutrientRoundingSteps = {NACL: 1}", 0.9912d), 0.0000001d);
+		Assert.assertEquals(0.99d, formulatedEuSalt("Salt rounding step of zero", "nutrientRoundingSteps = {NACL: 0}", 0.9912d), 0.0000001d);
+	}
+
+	private double formulatedEuSalt(String productName, String roundingStepFormula, double salt) {
+		NodeRef finishedProductNodeRef = transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			FinishedProductData finishedProductData = new FinishedProductData();
+			finishedProductData.setName(productName);
+			finishedProductData.setNutList(new ArrayList<>(List.of(NutListDataItem.build().withValue(salt).withNut(saltNode).withIsManual(true))));
+			finishedProductData.getCompoListView().setDynamicCharactList(List.of(DynamicCharactListItem.build().withTitle("Salt rounding step")
+					.withFormula(roundingStepFormula).withExecOrder(DynamicCharactExecOrder.Pre)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProductData).getNodeRef();
+		}, false, true);
+
+		return transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			productService.formulate(finishedProductNodeRef);
+			FinishedProductData finishedProduct = (FinishedProductData) alfrescoRepository.findOne(finishedProductNodeRef);
+			return finishedProduct.getNutList().get(0).value("EU");
+		}, false, true);
+	}
+
 	@Test
 	public void testNutriScore() {
 

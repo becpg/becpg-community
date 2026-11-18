@@ -48,6 +48,24 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
         return null;
     };
+    var MAXIMUM_NUTRIENT_FRACTION_DIGITS = 5;
+
+    /**
+     * Number of decimals of the rounding step a product declared for a nutrient (#37516),
+     * 0 when the rule of the regulation applies, so that 1.020 keeps its trailing zero.
+     */
+    var getRoundingStepFractionDigits = function(jsonData, regulationKey) {
+        var step = getRegulationValue(jsonData, "step", regulationKey);
+        if (step === null || !(step > 0)) {
+            return 0;
+        }
+        var digits = 0;
+        while (digits < MAXIMUM_NUTRIENT_FRACTION_DIGITS && Math.abs(Math.round(step) - step) > 1e-9) {
+            step = step * 10;
+            digits++;
+        }
+        return digits;
+    };
     var CHARACTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "charactDetails");
     var INGLISTING_INFO_EVENTCLASS = Alfresco.util.generateDomId(null, "ingListIngInfo");
 
@@ -1181,6 +1199,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                         if (key == "EU" && jsonData.v[key] != null && jsonData.v[key] < 10 && jsonData.v[key] >= 1) {
                             minimumFractionDigits = 1;
                         }
+                        minimumFractionDigits = Math.max(minimumFractionDigits, getRoundingStepFractionDigits(jsonData, key));
                         if (jsonData.tu && jsonData.tu[key]) {
                             ret += '<span class="red">' + jsonData.tu[key].toLocaleString(beCPG.util.getJSLocale(), {
                                 minimumFractionDigits: minimumFractionDigits,
@@ -1220,6 +1239,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                                 if (k == "EU" && jsonData.v[key] != null && value < 10 && value >= 1) {
                                     minimumFractionDigits = 1;
                                 }
+                                minimumFractionDigits = Math.max(minimumFractionDigits, getRoundingStepFractionDigits(jsonData, k));
 
                                 // Historical keys: "tl" holds the maximum tolerated value, "tu" the minimum
                                 var toleranceMin = getRegulationValue(jsonData, "tu", k);
