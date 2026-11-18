@@ -136,13 +136,28 @@ public class ImportExcelFileReader implements ImportFileReader {
 		return line.toArray(new String[line.size()]);
 	}
 
+	/**
+	 * A row holds the "VALUES" marker when its first cell is the string VALUES; a numeric or formula
+	 * first cell (any data row) is not the marker.
+	 *
+	 * @param row the row to check, null for an empty row
+	 * @return true if the row is the "VALUES" marker
+	 */
+	static boolean isValuesMarker(Row row) {
+		if (row == null) {
+			return false;
+		}
+		Cell cell = row.getCell(0);
+		return cell != null && cell.getCellType() == CellType.STRING && "VALUES".equals(cell.getStringCellValue());
+	}
+
 	/** {@inheritDoc} */
 	@Override
 	public int getTotalLineCount() {
 		int rowCount = sheet.getLastRowNum() ;
 		
 		while (rowCount > 2) {
-			if( sheet.getRow(rowCount)!=null && sheet.getRow(rowCount).getCell(0)!=null && sheet.getRow(rowCount).getCell(0).getStringCellValue().equals("VALUES")) {
+			if (isValuesMarker(sheet.getRow(rowCount))) {
 				break;
 			}
 			rowCount --;
