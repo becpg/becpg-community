@@ -160,6 +160,17 @@ public class SimpleCharactDetailsVisitor implements CharactDetailsVisitor {
 	}
 
 	/**
+	 * Whether a zero the component carries is shown in the details: it is a value, unlike a
+	 * missing one, which stays blank. A visitor that turns a missing or non-numeric state into
+	 * zero (claims) must hide it, or every blank component would show 0.
+	 *
+	 * @return {@code true} when a zero extracted from the component is shown
+	 */
+	protected boolean showsZeroValues() {
+		return true;
+	}
+
+	/**
 	 * Provides the quantity every detail value is related to: the net quantity when the yield applies,
 	 * the recipe quantity used otherwise.
 	 *
@@ -474,8 +485,7 @@ public class SimpleCharactDetailsVisitor implements CharactDetailsVisitor {
 
 			currentCharactDetailsValue = new CharactDetailsValue(formulatedProduct.getNodeRef(), partProduct.getNodeRef(),
 					componentDataList, value, currLevel, unit);
-			// A zero the component carries is a value; only a missing one is left blank
-			currentCharactDetailsValue.setAllowZeroValue(componentValue != null);
+			currentCharactDetailsValue.setAllowZeroValue(showsZeroValues() && (componentValue != null));
 			
 			if ((simpleCharact instanceof ForecastValueDataItem forecastValue) && !context.getCharactDetails().isMultiple()) {
 
