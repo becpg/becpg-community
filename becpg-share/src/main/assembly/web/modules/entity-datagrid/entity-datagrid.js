@@ -888,8 +888,12 @@
                         var thumbName = record.itemData["prop_cm_name"].value, nodeRef = new Alfresco.util.NodeRef(record.nodeRef), extn = thumbName
                             .substring(thumbName.lastIndexOf("."));
 
+                        // The thumbnail web script lets the browser cache the image only when the URL carries lastModified
+                        var lastModified = record.modifiedTime || record.modifiedOn;
                         desc = '<span class="thumbnail"><img src="' + Alfresco.constants.PROXY_URI + 'api/node/' + nodeRef.uri
-                            + '/content/thumbnails/doclib?c=queue&ph=true" alt="' + extn + '" title="' + $html(thumbName) + '" /></span>';
+                            + '/content/thumbnails/doclib?c=queue&ph=true'
+                            + (lastModified ? '&lastModified=' + encodeURIComponent(lastModified) : '')
+                            + '" alt="' + extn + '" title="' + $html(thumbName) + '" /></span>';
 
                         oColumn.width = columnWidth;
 
