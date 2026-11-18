@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.Objects;
 import java.util.Set;
 
 import org.alfresco.model.ContentModel;
@@ -1437,82 +1436,29 @@ public class ECOServiceImpl implements ECOService {
 		return (ProductData) alfrescoRepository.findOne(sourceItems.get(0));
 	}
 
-	private Double calculateUnitFactor(ProductUnit unit1, ProductUnit unit2) {
-		if (Objects.equals(unit1, unit2)) {
-			return 1d;
-		} else if ((unit1 == null) || (unit2 == null)) {
+	/**
+	 * Sums the quantity of the source lines taken over by the replacing line, read
+	 * from the entity the where used line was raised on.
+	 *
+	 * @param item the line being replaced
+	 * @param sources the source components of the replacement
+	 * @param wUsed the where used line of the replaced line
+	 * @param target the target component of the replacement
+	 * @return the quantity and its unit, or <code>null</code> when the entity or the type of line is unknown
+	 */
+	private Pair<Double, ProductUnit> sumReplacedQuantity(CompositionDataItem item, List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target) {
+		ProductData wUsedEntity = resolveWUsedEntity(wUsed);
+
+		if (wUsedEntity == null) {
 			return null;
-		} else if (ProductUnit.kg.equals(unit1) && ProductUnit.g.equals(unit2)) {
-			return 0.001d;
-		} else if (ProductUnit.g.equals(unit1) && ProductUnit.kg.equals(unit2)) {
-			return 1000d;
 		}
-		
+		if (item instanceof CompoListDataItem compoListDataItem) {
+			return ReplacementQuantityCalculator.sumCompo(sources, compoListDataItem, wUsedEntity.getCompoList(), target);
+		}
+		if (item instanceof PackagingListDataItem packagingListDataItem) {
+			return ReplacementQuantityCalculator.sumPackaging(sources, packagingListDataItem, wUsedEntity.getPackagingList());
+		}
 		return null;
-	}
-	
-	private Pair<Double, ProductUnit> getQtySumCompo(List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target) {
-	    double qty = 0;
-	    double densityFactor = 1;
-	    ProductUnit targetUnit = ProductUnit.kg;
-	    ProductData wUsedEntity = resolveWUsedEntity(wUsed);
-
-	    if (wUsedEntity == null) {
-	        return null;
-	    }
-	    
-        for (NodeRef source : sources) {
-            for (CompositionDataItem compoItem : wUsedEntity.getCompoList()) {
-                if (compoItem.getComponent().equals(source)) {
-                    if (compoItem instanceof CompoListDataItem compoListDataItem) {
-                        qty += compoListDataItem.getQty();
-
-                        if (compoItem.getComponent().equals(target)) {
-                        	if (compoListDataItem.getQty() != 0d) {
-                        		densityFactor = compoListDataItem.getQtySubFormula() / compoListDataItem.getQty();
-                        	}
-                        	
-                        	targetUnit = compoListDataItem.getCompoListUnit();
-                        }
-                    }
-                }
-            }
-        }
-
-	    return new Pair<>(qty * densityFactor, targetUnit);
-	}
-	
-	private Pair<Double, ProductUnit> getQtySumPackaging(List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target, ProductUnit currentUnit) {
-	    double qty = 0;
-	    
-	    ProductUnit targetUnit = ProductUnit.kg;
-	    
-	    ProductData wUsedEntity = resolveWUsedEntity(wUsed);
-
-	    if (wUsedEntity == null) {
-	        return null;
-	    }
-
-        for (NodeRef source : sources) {
-            for (CompositionDataItem compoItem : wUsedEntity.getPackagingList()) {
-                if (compoItem.getComponent().equals(source)) {
-                	if (compoItem instanceof PackagingListDataItem packagingListDataItem) {
-                		ProductUnit packagingListUnit = packagingListDataItem.getPackagingListUnit();
-                		Double unitFactor = calculateUnitFactor(currentUnit, packagingListUnit);
-                		if (unitFactor != null) {
-                			qty += (packagingListDataItem.getQty() * unitFactor);
-                			
-                			targetUnit = packagingListUnit;
-                		} else {
-                			logger.warn("Cannot convert a packaging quantity from " + packagingListUnit + " to " + currentUnit
-                					+ ", the line is left out of the replacement quantity: " + packagingListDataItem.getNodeRef());
-                		}
-                	}
-                }
-            }
-        }
-
-	    return new Pair<>(qty, targetUnit);
 	}
 
 
@@ -1522,29 +1468,15 @@ public class ECOServiceImpl implements ECOService {
 		Double newQuantity = wUsedData.getQty();
 		ProductUnit newUnit = null;
 		
-		ProductUnit currentUnit = null;
-		if (item instanceof CompoListDataItem compoListDataItem) {
-			currentUnit = compoListDataItem.getCompoListUnit();
-		} else if (item instanceof PackagingListDataItem packagingListDataItem) {
-			currentUnit = packagingListDataItem.getPackagingListUnit();
-		}
-		
 		if (newQuantity == null) {
-			Pair<Double, ProductUnit> itemQty = null;
-			QName impactedDataList = wUsedData.getImpactedDataList();
-			if (impactedDataList != null) {
-				if (impactedDataList.equals(PLMModel.TYPE_COMPOLIST)) {
-					itemQty = getQtySumCompo(replacement.getSourceItems(), wUsedData, target);
-				} else if (impactedDataList.equals(PLMModel.TYPE_PACKAGINGLIST)) {
-					itemQty = getQtySumPackaging(replacement.getSourceItems(), wUsedData, target, currentUnit);
-				}
-			}
-			
-			if (itemQty != null && (replacement.getQtyPerc() != null)) {
-				newQuantity = (replacement.getQtyPerc() / 100d) * itemQty.getFirst();
-				newUnit = itemQty.getSecond();
-			}
-		}
+            Pair<Double, ProductUnit> itemQty = sumReplacedQuantity(item, replacement.getSourceItems(), wUsedData, target);
+            
+            if (itemQty != null && (replacement.getQtyPerc() != null)) {
+                newQuantity = (replacement.getQtyPerc() / 100d) * itemQty.getFirst();
+                newUnit = itemQty.getSecond();
+            }
+        }
+
 		Double newLoss = wUsedData.getLoss();
 		
 		if (newLoss == null) {
