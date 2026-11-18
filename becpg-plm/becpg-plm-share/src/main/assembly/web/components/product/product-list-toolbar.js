@@ -81,6 +81,15 @@
                     lazyloadmenu: false
                 });
 
+                // "Create..." menu: rendered in a site only, its entries are plain links to the create page
+                if (Dom.get(this.id + "-createContent-button") != null) {
+                    this.widgets.createContent = Alfresco.util.createYUIButton(this, "createContent-button", null, {
+                        type: "menu",
+                        menu: "createContent-menu",
+                        lazyloadmenu: false
+                    });
+                }
+
                 this.createSavedSearchMenu();
 
                 // Select the preferred type in the UI
