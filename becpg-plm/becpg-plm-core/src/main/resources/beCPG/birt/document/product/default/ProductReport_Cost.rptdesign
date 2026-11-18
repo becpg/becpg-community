@@ -888,20 +888,20 @@ row["compoListProduct"]
                 </structure>
                 <structure>
                     <property name="name">conditionalCurrentCost</property>
-                    <expression name="expression">var res = "";
+                    <expression name="expression">var res = null;
 
 if(BirtStr.indexOf("previousCost", row["reportParametersCode"]) != -1){
-	res = row["costListPreviousValue"]
+	res = row["previousCost"];
 } else if(BirtStr.indexOf("futureCost2", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue2"]
+	res = row["futureCost2"];
 } else if(BirtStr.indexOf("futureCost3", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue3"]
+	res = row["futureCost3"];
 } else if(BirtStr.indexOf("futureCost4", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue4"]
+	res = row["futureCost4"];
 } else if(BirtStr.indexOf("futureCost", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue"]
+	res = row["futureCost"];
 } else {
-	res = row["costListValue"]
+	res = row["currentCost"];
 }
 
 res;</expression>
@@ -1116,6 +1116,24 @@ res;</expression>
                     <property name="analysis">measure</property>
                     <text-property name="heading">costListFutureValue3</text-property>
                 </structure>
+                <structure>
+                    <property name="columnName">futureCost2</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost2</text-property>
+                </structure>
+                <structure>
+                    <property name="columnName">futureCost3</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost3</text-property>
+                </structure>
+                <structure>
+                    <property name="columnName">futureCost4</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost4</text-property>
+                </structure>
             </list-property>
             <list-property name="parameters"/>
             <structure name="cachedMetaData">
@@ -1318,6 +1336,21 @@ res;</expression>
                     <structure>
                         <property name="position">40</property>
                         <property name="name">conditionalCurrentCost</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">41</property>
+                        <property name="name">futureCost2</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">42</property>
+                        <property name="name">futureCost3</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">43</property>
+                        <property name="name">futureCost4</property>
                         <property name="dataType">float</property>
                     </structure>
                 </list-property>
@@ -1569,8 +1602,29 @@ res;</expression>
                     <property name="dataType">float</property>
                     <property name="nativeDataType">8</property>
                 </structure>
+                <structure>
+                    <property name="position">36</property>
+                    <property name="name">futureCost2</property>
+                    <property name="nativeName">futureCost2</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
+                <structure>
+                    <property name="position">37</property>
+                    <property name="name">futureCost3</property>
+                    <property name="nativeName">futureCost3</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
+                <structure>
+                    <property name="position">38</property>
+                    <property name="name">futureCost4</property>
+                    <property name="nativeName">futureCost4</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
             </list-property>
-            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/compoLists/compoList]#:#{depthLevel;STRING;/@depthLevel},{compoListProduct;STRING;/@compoListProduct},{compoListQtySubFormula;BIGDECIMAL;/@compoListQtySubFormula},{compoListQty;DOUBLE;/@compoListQty},{compoListUnit;STRING;/@compoListUnit},{compoListQtyAfterProcess;DOUBLE;/@compoListQtyAfterProcess},{itemType;STRING;/@itemType},{erpCode;STRING;/@erpCode},{variants;STRING;/@variants},{compoListYieldPerc;DOUBLE;/@compoListYieldPerc},{compoListLossPerc;DOUBLE;/@compoListLossPerc},{instruction;STRING;/instruction},{unitTotalCost;DOUBLE;/@unitTotalCost},{productCompoQtyUsed;DOUBLE;../../../productCompoQtyUsed},{netWeight;DOUBLE;../../../netWeight},{compoListQtyForProduct;DOUBLE;/@compoListQtyForProduct},{versionLabel;STRING;/@versionLabel},{itemTypeEntity;STRING;../../../itemType},{title;STRING;/@title},{productCompoQtyUsed_1;DOUBLE;../../../productCompoQtyUsed},{productUnit;STRING;/@productUnit},{compoListVolume;DOUBLE;/@compoListVolume},{currentCost;DOUBLE;/@currentCost},{qtyForCost;DOUBLE;/@qtyForCost},{parentLevel;STRING;/@parentLevel},{futureCost;BIGDECIMAL;/@futureCost},{previousCost;DOUBLE;/@previousCost},{reportParametersCode;STRING;../../../reportParameters/@code},{componentLossPerc;DOUBLE;compoListProduct//componentLossPerc/},{productLossPerc;DOUBLE;../../../productLossPerc},{costListValue;DOUBLE;/dataLists/costLists/costList/@costListValue},{costListPreviousValue;DOUBLE;/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValue;DOUBLE;/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2;DOUBLE;/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3;DOUBLE;/dataLists/costLists/costList/@costListFutureValue3}]]></xml-property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/compoLists/compoList]#:#{depthLevel;STRING;/@depthLevel},{compoListProduct;STRING;/@compoListProduct},{compoListQtySubFormula;BIGDECIMAL;/@compoListQtySubFormula},{compoListQty;DOUBLE;/@compoListQty},{compoListUnit;STRING;/@compoListUnit},{compoListQtyAfterProcess;DOUBLE;/@compoListQtyAfterProcess},{itemType;STRING;/@itemType},{erpCode;STRING;/@erpCode},{variants;STRING;/@variants},{compoListYieldPerc;DOUBLE;/@compoListYieldPerc},{compoListLossPerc;DOUBLE;/@compoListLossPerc},{instruction;STRING;/instruction},{unitTotalCost;DOUBLE;/@unitTotalCost},{productCompoQtyUsed;DOUBLE;../../../productCompoQtyUsed},{netWeight;DOUBLE;../../../netWeight},{compoListQtyForProduct;DOUBLE;/@compoListQtyForProduct},{versionLabel;STRING;/@versionLabel},{itemTypeEntity;STRING;../../../itemType},{title;STRING;/@title},{productCompoQtyUsed_1;DOUBLE;../../../productCompoQtyUsed},{productUnit;STRING;/@productUnit},{compoListVolume;DOUBLE;/@compoListVolume},{currentCost;DOUBLE;/@currentCost},{qtyForCost;DOUBLE;/@qtyForCost},{parentLevel;STRING;/@parentLevel},{futureCost;BIGDECIMAL;/@futureCost},{previousCost;DOUBLE;/@previousCost},{reportParametersCode;STRING;../../../reportParameters/@code},{componentLossPerc;DOUBLE;compoListProduct//componentLossPerc/},{productLossPerc;DOUBLE;../../../productLossPerc},{costListValue;DOUBLE;/dataLists/costLists/costList/@costListValue},{costListPreviousValue;DOUBLE;/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValue;DOUBLE;/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2;DOUBLE;/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3;DOUBLE;/dataLists/costLists/costList/@costListFutureValue3},{futureCost2;DOUBLE;/@futureCost2},{futureCost3;DOUBLE;/@futureCost3},{futureCost4;DOUBLE;/@futureCost4}]]></xml-property>
             <xml-property name="designerValues"><![CDATA[<?xml version="1.0" encoding="UTF-8"?>
 <model:DesignValues xmlns:design="http://www.eclipse.org/datatools/connectivity/oda/design" xmlns:model="http://www.eclipse.org/birt/report/model/adapter/odaModel">
   <Version>2.0</Version>
@@ -2700,44 +2754,20 @@ row["packagingListProduct"]
                 </structure>
                 <structure>
                     <property name="name">conditionalCurrentCost</property>
-                    <expression name="expression">var res = "";
+                    <expression name="expression">var res = null;
 
 if(BirtStr.indexOf("previousCost", row["reportParametersCode"]) != -1){
-	if (row["costListPreviousValue"] != null) {
-		res = row["costListPreviousValue"];
-	} else {
-		res = row["costListPreviousValuePK"];
-	}
+	res = row["previousCost"];
 } else if(BirtStr.indexOf("futureCost2", row["reportParametersCode"]) != -1){
-	if (row["costListFutureValue2"] != null) {
-		res = row["costListFutureValue2"];
-	} else {
-		res = row["costListFutureValue2PK"];
-	}
+	res = row["futureCost2"];
 } else if(BirtStr.indexOf("futureCost3", row["reportParametersCode"]) != -1){
-	if (row["costListFutureValue3"] != null) {
-		res = row["costListFutureValue3"];
-	} else {
-		res = row["costListFutureValue3PK"];
-	}
+	res = row["futureCost3"];
 } else if(BirtStr.indexOf("futureCost4", row["reportParametersCode"]) != -1){
-	if (row["costListFutureValue4"] != null) {
-		res = row["costListFutureValue4"];
-	} else {
-		res = row["costListFutureValue4PK"];
-	}
+	res = row["futureCost4"];
 } else if(BirtStr.indexOf("futureCost", row["reportParametersCode"]) != -1){
-	if (row["costListFutureValue"] != null) {
-		res = row["costListFutureValue"];
-	} else {
-		res = row["costListFutureValuePK"];
-	}
+	res = row["futureCost"];
 } else {
-	if (row["costListValue"] != null) {
-		res = row["costListValue"];
-	} else {
-		res = row["costListValuePK"];
-	}
+	res = row["currentCost"];
 }
 
 res;</expression>
@@ -2953,6 +2983,24 @@ res;</expression>
                     <property name="analysis">dimension</property>
                     <text-property name="heading">costListFutureValue4</text-property>
                 </structure>
+                <structure>
+                    <property name="columnName">futureCost2</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost2</text-property>
+                </structure>
+                <structure>
+                    <property name="columnName">futureCost3</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost3</text-property>
+                </structure>
+                <structure>
+                    <property name="columnName">futureCost4</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost4</text-property>
+                </structure>
             </list-property>
             <list-property name="filter"/>
             <list-property name="parameters"/>
@@ -3166,6 +3214,21 @@ res;</expression>
                     <structure>
                         <property name="position">42</property>
                         <property name="name">conditionalCurrentCost</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">43</property>
+                        <property name="name">futureCost2</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">44</property>
+                        <property name="name">futureCost3</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">45</property>
+                        <property name="name">futureCost4</property>
                         <property name="dataType">float</property>
                     </structure>
                 </list-property>
@@ -3431,8 +3494,29 @@ res;</expression>
                     <property name="dataType">string</property>
                     <property name="nativeDataType">12</property>
                 </structure>
+                <structure>
+                    <property name="position">38</property>
+                    <property name="name">futureCost2</property>
+                    <property name="nativeName">futureCost2</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
+                <structure>
+                    <property name="position">39</property>
+                    <property name="name">futureCost3</property>
+                    <property name="nativeName">futureCost3</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
+                <structure>
+                    <property name="position">40</property>
+                    <property name="name">futureCost4</property>
+                    <property name="nativeName">futureCost4</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
             </list-property>
-            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/packagingLists/packagingList]#:#{erpCode;STRING;/@erpCode},{packagingListProduct;STRING;/@packagingListProduct},{packagingListQty;DOUBLE;/@packagingListQty},{packagingListUnit;STRING;/@packagingListUnit},{unitTotalCost;DOUBLE;/@unitTotalCost},{packagingListLossPerc;DOUBLE;/@packagingListLossPerc},{packagingListPkgLevel;STRING;/@packagingListPkgLevel},{packagingListQtyForProduct;DOUBLE;/@packagingListQtyForProduct},{depthLevel;INT;/@depthLevel},{netWeight;DOUBLE;../../../netWeight},{itemType;STRING;/@itemType},{versionLabel;STRING;/@versionLabel},{itemTypeEntity;STRING;../../../itemType},{title;STRING;/@title},{productCompoQtyUsed;DOUBLE;../../../productCompoQtyUsed},{currentCost;DOUBLE;/@currentCost},{compoListProduct;STRING;/@compoListProduct},{qtyForCost;DOUBLE;/@qtyForCost},{futureCost;DOUBLE;/@futureCost},{previousCost;DOUBLE;/@previousCost},{reportParametersCode;STRING;../../../reportParameters/@code},{componentLossPerc;DOUBLE;packagingListProduct//productLossPerc/},{productLossPerc;DOUBLE;../../../productLossPerc},{packagingListPkgLevelTranslation;STRING;/@packagingListPkgLevelTranslation},{costListCost;STRING;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListCost},{costListValue;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListValue},{costListPreviousValue;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValue;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue3},{costListPreviousValuePK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValuePK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2PK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3PK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue3},{costListValuePK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListValue},{costListFutureValue4PK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue4},{costListFutureValue4;STRING;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue4}]]></xml-property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/packagingLists/packagingList]#:#{erpCode;STRING;/@erpCode},{packagingListProduct;STRING;/@packagingListProduct},{packagingListQty;DOUBLE;/@packagingListQty},{packagingListUnit;STRING;/@packagingListUnit},{unitTotalCost;DOUBLE;/@unitTotalCost},{packagingListLossPerc;DOUBLE;/@packagingListLossPerc},{packagingListPkgLevel;STRING;/@packagingListPkgLevel},{packagingListQtyForProduct;DOUBLE;/@packagingListQtyForProduct},{depthLevel;INT;/@depthLevel},{netWeight;DOUBLE;../../../netWeight},{itemType;STRING;/@itemType},{versionLabel;STRING;/@versionLabel},{itemTypeEntity;STRING;../../../itemType},{title;STRING;/@title},{productCompoQtyUsed;DOUBLE;../../../productCompoQtyUsed},{currentCost;DOUBLE;/@currentCost},{compoListProduct;STRING;/@compoListProduct},{qtyForCost;DOUBLE;/@qtyForCost},{futureCost;DOUBLE;/@futureCost},{previousCost;DOUBLE;/@previousCost},{reportParametersCode;STRING;../../../reportParameters/@code},{componentLossPerc;DOUBLE;packagingListProduct//productLossPerc/},{productLossPerc;DOUBLE;../../../productLossPerc},{packagingListPkgLevelTranslation;STRING;/@packagingListPkgLevelTranslation},{costListCost;STRING;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListCost},{costListValue;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListValue},{costListPreviousValue;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValue;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3;DOUBLE;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue3},{costListPreviousValuePK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValuePK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2PK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3PK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue3},{costListValuePK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListValue},{costListFutureValue4PK;DOUBLE;/packagingListProduct/packagingKit/dataLists/costLists/costList/@costListFutureValue4},{costListFutureValue4;STRING;/packagingListProduct/packagingMaterial/dataLists/costLists/costList/@costListFutureValue4},{futureCost2;DOUBLE;/@futureCost2},{futureCost3;DOUBLE;/@futureCost3},{futureCost4;DOUBLE;/@futureCost4}]]></xml-property>
             <xml-property name="designerValues"><![CDATA[<?xml version="1.0" encoding="UTF-8"?>
 <model:DesignValues xmlns:design="http://www.eclipse.org/datatools/connectivity/oda/design" xmlns:model="http://www.eclipse.org/birt/report/model/adapter/odaModel">
   <Version>2.0</Version>
@@ -3566,20 +3650,20 @@ row["compoListProduct"]
                 </structure>
                 <structure>
                     <property name="name">conditionalCurrentCost</property>
-                    <expression name="expression">var res = "";
+                    <expression name="expression">var res = null;
 
 if(BirtStr.indexOf("previousCost", row["reportParametersCode"]) != -1){
-	res = row["costListPreviousValue"]
+	res = row["previousCost"];
 } else if(BirtStr.indexOf("futureCost2", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue2"]
+	res = row["futureCost2"];
 } else if(BirtStr.indexOf("futureCost3", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue3"]
+	res = row["futureCost3"];
 } else if(BirtStr.indexOf("futureCost4", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue4"]
+	res = row["futureCost4"];
 } else if(BirtStr.indexOf("futureCost", row["reportParametersCode"]) != -1){
-	res = row["costListFutureValue"]
+	res = row["futureCost"];
 } else {
-	res = row["costListValue"]
+	res = row["currentCost"];
 }
 
 res;</expression>
@@ -3747,6 +3831,24 @@ res;</expression>
                     <property name="columnName">costListFutureValue4</property>
                     <property name="analysis">measure</property>
                     <text-property name="heading">costListFutureValue4</text-property>
+                </structure>
+                <structure>
+                    <property name="columnName">futureCost2</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost2</text-property>
+                </structure>
+                <structure>
+                    <property name="columnName">futureCost3</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost3</text-property>
+                </structure>
+                <structure>
+                    <property name="columnName">futureCost4</property>
+                    <property name="analysis">measure</property>
+                    <property name="onColumnLayout">false</property>
+                    <text-property name="heading">futureCost4</text-property>
                 </structure>
             </list-property>
             <list-property name="filter">
@@ -3924,6 +4026,21 @@ res;</expression>
                     <structure>
                         <property name="position">33</property>
                         <property name="name">conditionalCurrentCost</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">34</property>
+                        <property name="name">futureCost2</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">35</property>
+                        <property name="name">futureCost3</property>
+                        <property name="dataType">float</property>
+                    </structure>
+                    <structure>
+                        <property name="position">36</property>
+                        <property name="name">futureCost4</property>
                         <property name="dataType">float</property>
                     </structure>
                 </list-property>
@@ -4126,8 +4243,29 @@ res;</expression>
                     <property name="dataType">float</property>
                     <property name="nativeDataType">8</property>
                 </structure>
+                <structure>
+                    <property name="position">29</property>
+                    <property name="name">futureCost2</property>
+                    <property name="nativeName">futureCost2</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
+                <structure>
+                    <property name="position">30</property>
+                    <property name="name">futureCost3</property>
+                    <property name="nativeName">futureCost3</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
+                <structure>
+                    <property name="position">31</property>
+                    <property name="name">futureCost4</property>
+                    <property name="nativeName">futureCost4</property>
+                    <property name="dataType">float</property>
+                    <property name="nativeDataType">8</property>
+                </structure>
             </list-property>
-            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/processLists/processList]#:#{unitTotalCost;DOUBLE;/@unitTotalCost},{plRateProduct;DOUBLE;/@plRateProduct},{plRateResource;DOUBLE;/@plRateResource},{plRateProcess;DOUBLE;/@plRateProcess},{plQtyResource;DOUBLE;/@plQtyResource},{plUnit;STRING;/@plUnit},{plStep;STRING;/@plStep},{plResource;STRING;/@plResource},{processListQtyForProduct;DOUBLE;/@processListQtyForProduct},{netWeight;DOUBLE;../../../netWeight},{versionLabel;STRING;/@versionLabel},{depthLevel;INT;/@depthLevel},{itemTypeEntity;STRING;../../../itemType},{title;STRING;/@title},{productCompoQtyUsed;DOUBLE;../../../productCompoQtyUsed},{compoListProduct;STRING;/@compoListProduct},{qtyForCost;DOUBLE;/@qtyForCost},{currentCost;DOUBLE;/@currentCost},{reportParametersCode;STRING;../../../reportParameters/@code},{futureCost;DOUBLE;/@futureCost},{previousCost;DOUBLE;/@previousCost},{productLossPerc;DOUBLE;../../../productLossPerc},{costListValue;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListValue},{costListPreviousValue;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValue;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue3},{costListFutureValue4;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue4}]]></xml-property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/processLists/processList]#:#{unitTotalCost;DOUBLE;/@unitTotalCost},{plRateProduct;DOUBLE;/@plRateProduct},{plRateResource;DOUBLE;/@plRateResource},{plRateProcess;DOUBLE;/@plRateProcess},{plQtyResource;DOUBLE;/@plQtyResource},{plUnit;STRING;/@plUnit},{plStep;STRING;/@plStep},{plResource;STRING;/@plResource},{processListQtyForProduct;DOUBLE;/@processListQtyForProduct},{netWeight;DOUBLE;../../../netWeight},{versionLabel;STRING;/@versionLabel},{depthLevel;INT;/@depthLevel},{itemTypeEntity;STRING;../../../itemType},{title;STRING;/@title},{productCompoQtyUsed;DOUBLE;../../../productCompoQtyUsed},{compoListProduct;STRING;/@compoListProduct},{qtyForCost;DOUBLE;/@qtyForCost},{currentCost;DOUBLE;/@currentCost},{reportParametersCode;STRING;../../../reportParameters/@code},{futureCost;DOUBLE;/@futureCost},{previousCost;DOUBLE;/@previousCost},{productLossPerc;DOUBLE;../../../productLossPerc},{costListValue;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListValue},{costListPreviousValue;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListPreviousValue},{costListFutureValue;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue},{costListFutureValue2;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue2},{costListFutureValue3;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue3},{costListFutureValue4;DOUBLE;/plResource/resourceProduct/dataLists/costLists/costList/@costListFutureValue4},{futureCost2;DOUBLE;/@futureCost2},{futureCost3;DOUBLE;/@futureCost3},{futureCost4;DOUBLE;/@futureCost4}]]></xml-property>
             <xml-property name="designerValues"><![CDATA[<?xml version="1.0" encoding="UTF-8"?>
 <model:DesignValues xmlns:design="http://www.eclipse.org/datatools/connectivity/oda/design" xmlns:model="http://www.eclipse.org/birt/report/model/adapter/odaModel">
   <Version>2.0</Version>
