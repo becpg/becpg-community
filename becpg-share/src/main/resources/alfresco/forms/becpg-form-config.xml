@@ -10,6 +10,15 @@ PARTICULAR
 	with beCPG. If not, see <http://www.gnu.org/licenses/>. -->
 <alfresco-config>
 
+	<!-- Same matching as the Alfresco evaluators, but the node metadata is parsed once per request instead of once
+	     per config section: a form lookup on a finished product otherwise parses its 30-50 KB metadata ~600 times -->
+	<plug-ins>
+		<evaluators>
+			<evaluator id="node-type" class="fr.becpg.web.config.forms.CachedNodeTypeEvaluator" />
+			<evaluator id="aspect" class="fr.becpg.web.config.forms.CachedAspectEvaluator" />
+		</evaluators>
+	</plug-ins>
+
 	<config evaluator="node-type" condition="dl:dataList" replace="true">
 		<forms>
 			<!-- Data Lists: Edit Data List details -->
