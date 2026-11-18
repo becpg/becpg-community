@@ -18,12 +18,9 @@
 package fr.becpg.repo.web.scripts.remote.ai;
 
 import java.io.IOException;
-import java.io.Serializable;
 import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Set;
 
-import org.alfresco.model.ContentModel;
 import org.alfresco.query.PagingResults;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
@@ -35,6 +32,7 @@ import org.springframework.extensions.webscripts.WebScriptException;
 import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
+import fr.becpg.repo.entity.remote.extractor.RemoteFieldReadAccess;
 import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
 
 /**
@@ -52,6 +50,9 @@ import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
  * associations, characteristic names or datalists here (that is the expensive part of full serialization).
  * The number of projected fields is capped ({@link #MAX_PROJECTION_FIELDS}) and results are bounded by
  * {@code maxResults}. For richer (assoc-resolved) data the caller fetches the single entity on demand.
+ * <p>
+ * The code and the projected fields follow the field security rules of the user, like the remote export:
+ * Chef AI and the MCP server search through this script (#37820).
  *
  * @author matthieu
  */
@@ -75,41 +76,15 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 
 		PagingResults<NodeRef> results = findEntities(req, maxResults, true);
 
-		QName codeQName = QName.createQName("bcpg:code", namespaceService);
+		RemoteFieldReadAccess fieldReadAccess = new RemoteFieldReadAccess(securityService, nodeService, namespaceService);
+		AiSearchHitWriter hitWriter = new AiSearchHitWriter(namespaceService, projectedFields, fieldReadAccess::canRead);
 
 		try {
 			JSONArray items = new JSONArray();
 			for (NodeRef nodeRef : results.getPage()) {
 				// Single property read per node (properties are loaded/cached with the node) — no extra
 				// per-field lookups, no association/datalist resolution.
-				Map<QName, Serializable> properties = nodeService.getProperties(nodeRef);
-
-				JSONObject item = new JSONObject();
-				item.put("nodeRef", nodeRef.toString());
-				item.put("type", nodeService.getType(nodeRef).toPrefixString(namespaceService));
-				Serializable name = properties.get(ContentModel.PROP_NAME);
-				if (name != null) {
-					item.put("name", name.toString());
-				}
-				Serializable code = properties.get(codeQName);
-				if (code != null) {
-					item.put("code", code.toString());
-				}
-
-				if (!projectedFields.isEmpty()) {
-					JSONObject fields = new JSONObject();
-					for (QName field : projectedFields) {
-						Serializable value = properties.get(field);
-						if (value != null) {
-							fields.put(field.toPrefixString(namespaceService), value.toString());
-						}
-					}
-					if (fields.length() > 0) {
-						item.put("fields", fields);
-					}
-				}
-
-				items.put(item);
+				items.put(hitWriter.write(nodeRef, nodeService.getType(nodeRef), nodeService.getProperties(nodeRef)));
 			}
 
 			JSONObject out = new JSONObject();
