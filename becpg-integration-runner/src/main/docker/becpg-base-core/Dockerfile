@@ -16,10 +16,12 @@ USER root
 # 10 to 14 % off the live heap (measured on the full IT suite, same GC pauses).
 # JDK_JAVA_OPTIONS is read by the java launcher whatever JAVA_OPTS or CATALINA_OPTS
 # a deployment sets, so the flag cannot be dropped by an override.
+# -XX:-UseBASE64Intrinsics works around CVE-2026-114938 (Java4Shell, AVX-512 Base64
+# decoder) until docker.jdk.image moves to 25.0.5.1 or later.
 COPY --from=${docker.jdk.image} /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk \
     PATH=/opt/java/openjdk/bin:$PATH \
-    JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders"
+    JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders -XX:-UseBASE64Intrinsics"
 
 RUN dnf update -y && dnf clean all && \
     curl --silent --location \
