@@ -157,8 +157,14 @@ public class WUsedExtractor extends MultiLevelExtractor {
 
 		if (wUsedData == null) {
 
-			wUsedData = wUsedListService.getWUsedEntity(getWusedNodeRefs(dataListFilter), getWUsedOperator(dataListFilter),
+			WUsedOperator operator = getWUsedOperator(dataListFilter);
+			wUsedData = wUsedListService.getWUsedEntity(getWusedNodeRefs(dataListFilter), operator,
 					getWUsedFilter(dataListFilter, associationName), associationName, dataListFilter.getMaxDepth());
+
+			// With the OR operator the first level holds the searched entities, not the rows
+			if (WUsedOperator.AND.equals(operator)) {
+				new WUsedRowTypeFilter(nodeService, entityDictionaryService).retainRowsOfEntityType(wUsedData, dataListFilter.getDataType());
+			}
 
 			dataListFilter.getPagination().setQueryExecutionId(paginatedSearchCache.storeMultiLevelSearchResults(wUsedData));
 

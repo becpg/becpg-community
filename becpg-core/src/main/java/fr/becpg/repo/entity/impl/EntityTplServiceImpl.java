@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -101,6 +102,10 @@ public class EntityTplServiceImpl implements EntityTplService {
 
 	/** Constant <code>ENTITY_DATALIST_KEY_PREFIX="entity-datalist-"</code> */
 	private static final String ENTITY_DATALIST_KEY_PREFIX = "entity-datalist-";
+
+	private static final String TITLE_KEY_SUFFIX = "-title";
+
+	private static final String DESCRIPTION_KEY_SUFFIX = "-description";
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(EntityTplServiceImpl.class);
@@ -289,8 +294,8 @@ public class EntityTplServiceImpl implements EntityTplService {
 
 			Map<QName, Serializable> properties = new HashMap<>();
 			properties.put(ContentModel.PROP_NAME, name);
-			properties.put(ContentModel.PROP_TITLE, TranslateHelper.getTranslatedKey("entity-datalist-wused-title"));
-			properties.put(ContentModel.PROP_DESCRIPTION, TranslateHelper.getTranslatedKey("entity-datalist-wused-description"));
+			properties.put(ContentModel.PROP_TITLE, getWUsedListMessage(name, TITLE_KEY_SUFFIX));
+			properties.put(ContentModel.PROP_DESCRIPTION, getWUsedListMessage(name, DESCRIPTION_KEY_SUFFIX));
 			properties.put(DataListModel.PROP_DATALISTITEMTYPE, typeQName.toPrefixString(namespaceService));
 
 			listNodeRef = nodeService.createNode(listContainerNodeRef, ContentModel.ASSOC_CONTAINS, ContentModel.ASSOC_CONTAINS,
@@ -301,8 +306,8 @@ public class EntityTplServiceImpl implements EntityTplService {
 			MLText title = (MLText) mlNodeService.getProperty(listNodeRef, ContentModel.PROP_TITLE);
 			MLText description = (MLText) mlNodeService.getProperty(listNodeRef, ContentModel.PROP_DESCRIPTION);
 
-			MLText classTitleMLText = TranslateHelper.getTranslatedKey("entity-datalist-wused-title");
-			MLText classDescritptionMLText = TranslateHelper.getTranslatedKey("entity-datalist-wused-description");
+			MLText classTitleMLText = getWUsedListMessage(name, TITLE_KEY_SUFFIX);
+			MLText classDescritptionMLText = getWUsedListMessage(name, DESCRIPTION_KEY_SUFFIX);
 
 			if ((title != null) && (classTitleMLText != null)) {
 				mlNodeService.setProperty(listNodeRef, ContentModel.PROP_TITLE, MLTextHelper.merge(title, classTitleMLText));
@@ -313,6 +318,23 @@ public class EntityTplServiceImpl implements EntityTplService {
 
 		}
 		return listNodeRef;
+	}
+
+	/**
+	 * Translates the title or description of a where-used list: the key of the list name when it exists
+	 * (<code>entity-datalist-wused-bcpg_suppliers-title</code> for <code>WUsed-bcpg_suppliers</code>), the
+	 * generic where-used key otherwise.
+	 *
+	 * @param listName the name of the where-used list
+	 * @param suffix the key suffix, title or description
+	 * @return the translations of the key
+	 */
+	private MLText getWUsedListMessage(String listName, String suffix) {
+		MLText listMessage = TranslateHelper.getTranslatedKey(ENTITY_DATALIST_KEY_PREFIX + listName.toLowerCase(Locale.ROOT) + suffix);
+		if (!listMessage.isEmpty()) {
+			return listMessage;
+		}
+		return TranslateHelper.getTranslatedKey(ENTITY_DATALIST_KEY_PREFIX + RepoConsts.WUSED_PREFIX.toLowerCase(Locale.ROOT) + suffix);
 	}
 
 	/** {@inheritDoc} */

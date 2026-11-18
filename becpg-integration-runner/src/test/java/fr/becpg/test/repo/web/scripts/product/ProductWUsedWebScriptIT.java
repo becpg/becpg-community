@@ -3,25 +3,34 @@
  */
 package fr.becpg.test.repo.web.scripts.product;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.QName;
+import org.json.JSONObject;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.junit.Test;
 
 import java.util.Arrays;
 
+import fr.becpg.model.PLMModel;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.LocalSemiFinishedProductData;
+import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.RawMaterialData;
 import fr.becpg.repo.product.data.SupplierData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
+import fr.becpg.repo.product.data.productList.PriceListDataItem;
 import fr.becpg.test.utils.TestWebscriptExecuters;
 import fr.becpg.test.utils.TestWebscriptExecuters.PostRequest;
 import fr.becpg.test.utils.TestWebscriptExecuters.Response;
@@ -298,6 +307,63 @@ public class ProductWUsedWebScriptIT extends fr.becpg.test.PLMBaseTestCase {
 				"admin");
 		assertSortedOrder(descResponse.getContentAsString(), Arrays.asList("WUsed Sort Zebra", "WUsed Sort Mango", "WUsed Sort Alpha"));
 
+	}
+
+	/**
+	 * #38397: the where-used list of a supplier declared on bcpg:product lists every product that
+	 * references the supplier (raw material, packaging), and only products: a price list row that
+	 * references the supplier must not come back as a row of its own.
+	 *
+	 * @throws Exception
+	 *             the exception
+	 */
+	@Test
+	public void testSupplierWUsedListsOnlyProducts() throws Exception {
+
+		NodeRef supplierNodeRef = transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			SupplierData supplier = new SupplierData();
+			supplier.setName("WUsed Products Supplier");
+			NodeRef ret = alfrescoRepository.create(getTestFolderNodeRef(), supplier).getNodeRef();
+
+			createSuppliedRawMaterial("WUsed Supplied Raw Material", ret);
+			createSuppliedPackaging("WUsed Supplied Packaging", ret);
+			createRawMaterialPricedBySupplier("WUsed Priced Raw Material", ret);
+			return ret;
+		}, false, true);
+
+		String url = "/becpg/entity/datalists/data/node?entityNodeRef=" + supplierNodeRef.toString()
+				+ "&itemType=bcpg%3Aproduct&dataListName=WUsed-bcpg_suppliers";
+		String data = "{\"fields\":[\"cm_name\"],\"filter\":{\"filterId\":\"all\",\"filterData\":\"\"}}";
+
+		String content = TestWebscriptExecuters.sendRequest(new PostRequest(url, data, "application/json"), 200, "admin").getContentAsString();
+
+		org.junit.Assert.assertTrue("The raw material supplied by the supplier must be listed", content.contains("WUsed Supplied Raw Material"));
+		org.junit.Assert.assertTrue("The packaging supplied by the supplier must be listed", content.contains("WUsed Supplied Packaging"));
+		org.junit.Assert.assertEquals("The price list row must not be listed, content: " + content, 2,
+				new JSONObject(content).getInt("totalRecords"));
+	}
+
+	private NodeRef createSuppliedPackaging(String name, NodeRef supplierNodeRef) {
+		PackagingMaterialData packaging = new PackagingMaterialData();
+		packaging.setName(name);
+		packaging.setSuppliers(new ArrayList<>(List.of(supplierNodeRef)));
+		return alfrescoRepository.create(getTestFolderNodeRef(), packaging).getNodeRef();
+	}
+
+	private NodeRef createRawMaterialPricedBySupplier(String name, NodeRef supplierNodeRef) {
+		Map<QName, Serializable> costProperties = new HashMap<>();
+		costProperties.put(ContentModel.PROP_NAME, name + " cost");
+		NodeRef costNodeRef = nodeService.createNode(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS, ContentModel.ASSOC_CONTAINS,
+				PLMModel.TYPE_COST, costProperties).getChildRef();
+
+		PriceListDataItem priceListDataItem = new PriceListDataItem();
+		priceListDataItem.setCost(costNodeRef);
+		priceListDataItem.setSuppliers(new ArrayList<>(List.of(supplierNodeRef)));
+
+		RawMaterialData rawMaterial = new RawMaterialData();
+		rawMaterial.setName(name);
+		rawMaterial.setPriceList(new ArrayList<>(List.of(priceListDataItem)));
+		return alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial).getNodeRef();
 	}
 
 	private void assertSortedOrder(String content, List<String> expectedOrder) {
