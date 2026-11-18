@@ -29,6 +29,17 @@
 	float: left;
 }
 
+.product-list-toolbar .create-content {
+	float: left;
+	margin-right: 0.5em;
+}
+
+.product-list-toolbar .create-content .yuimenuitemlabel span {
+	background-position: 0 50%;
+	background-repeat: no-repeat;
+	padding-left: 20px;
+}
+
 
 #toolbar-contribs .yui-menu-button button,
 .datagrid-bar  .yui-menu-button button
