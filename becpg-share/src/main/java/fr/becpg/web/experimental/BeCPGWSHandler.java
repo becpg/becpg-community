@@ -47,26 +47,20 @@ public class BeCPGWSHandler {
 		session.getUserProperties().put("mode", mode);
 		BeCPGWSHandler.userSessions.put(session.getId(), session);
 
-		try {
+		for (Session s : BeCPGWSHandler.userSessions.values()) {
+			if (isPeer(session, s, room)) {
+				JSONObject message = new JSONObject();
+				message.put("type", "JOINING");
+				message.put("user", s.getUserProperties().get("user"));
+				message.put("mode", s.getUserProperties().get("mode"));
+				send(session, message.toString());
 
-			for (Session s : BeCPGWSHandler.userSessions.values()) {
-				if (s.isOpen() && room.equals(s.getUserProperties().get("room")) && !s.getId().equals(session.getId())) {
-					JSONObject message = new JSONObject();
-					message.put("type", "JOINING");
-					message.put("user", s.getUserProperties().get("user"));
-					message.put("mode", s.getUserProperties().get("mode"));
-					session.getBasicRemote().sendText(message.toString());
-					
-					message = new JSONObject();
-					message.put("type", "JOINING");
-					message.put("user", user);
-					message.put("mode", mode);
-					s.getBasicRemote().sendText(message.toString());
-				}
+				message = new JSONObject();
+				message.put("type", "JOINING");
+				message.put("user", user);
+				message.put("mode", mode);
+				send(s, message.toString());
 			}
-
-		} catch (IOException e) {
-			logger.error("onMessage failed", e);
 		}
 	}
 
@@ -81,15 +75,10 @@ public class BeCPGWSHandler {
 
 		logger.debug("Receiving ... " + session.getId());
 		String room = (String) session.getUserProperties().get("room");
-		try {
-			for (Session s : BeCPGWSHandler.userSessions.values()) {
-				if (s.isOpen() && room.equals(s.getUserProperties().get("room")) && !s.getId().equals(session.getId())) {
-					s.getBasicRemote().sendText(message);
-				}
+		for (Session s : BeCPGWSHandler.userSessions.values()) {
+			if (isPeer(session, s, room)) {
+				send(s, message);
 			}
-		} catch (IOException e) {
-			logger.warn(e.getMessage());
-			logger.debug("onMessage failed", e);
 		}
 
 	}
@@ -104,22 +93,36 @@ public class BeCPGWSHandler {
 	public void onClose(Session session, CloseReason closeReason) {
 		logger.debug(String.format("Session %s closed because of %s", session.getId(), closeReason));
 		BeCPGWSHandler.userSessions.remove(session.getId());
-		try {
-			String room = (String) session.getUserProperties().get("room");
-			String user = (String) session.getUserProperties().get("user");
+		String room = (String) session.getUserProperties().get("room");
+		JSONObject message = new JSONObject();
+		message.put("type", "LEAVING");
+		message.put("user", session.getUserProperties().get("user"));
 
-			for (Session s : BeCPGWSHandler.userSessions.values()) {
-				JSONObject message = new JSONObject();
-				message.put("type", "LEAVING");
-				message.put("user", user);
-				if (s.isOpen() && room.equals(s.getUserProperties().get("room")) && !s.getId().equals(session.getId())) {
-					s.getBasicRemote().sendText(message.toString());
-				}
+		for (Session s : BeCPGWSHandler.userSessions.values()) {
+			if (isPeer(session, s, room)) {
+				send(s, message.toString());
 			}
+		}
+	}
 
-		} catch (IOException e) {
-			logger.warn(e.getMessage());
-			logger.debug("onClose failed", e);
+	private static boolean isPeer(Session session, Session other, String room) {
+		return other.isOpen() && room != null && room.equals(other.getUserProperties().get("room")) && !other.getId().equals(session.getId());
+	}
+
+	/**
+	 * Sends a text frame to one peer. Tomcat refuses two concurrent sends on the same session
+	 * (TEXT_FULL_WRITING) and any send on a session closed meanwhile: the sends are serialized per
+	 * session, and a peer that left is skipped without stopping the broadcast to the others.
+	 */
+	static void send(Session session, String text) {
+		synchronized (session) {
+			try {
+				if (session.isOpen()) {
+					session.getBasicRemote().sendText(text);
+				}
+			} catch (IOException | IllegalStateException e) {
+				logger.debug("Cannot send to websocket session " + session.getId() + ": " + e.getMessage());
+			}
 		}
 	}
 

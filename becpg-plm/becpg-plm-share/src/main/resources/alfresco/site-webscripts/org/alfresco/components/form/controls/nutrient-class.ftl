@@ -1,13 +1,18 @@
-<#assign fieldValue = field.value>
+<#assign fieldValue = (field.value)!"">
 <div class="form-field">
    <div class="viewmode-field">
       <span class="viewmode-label">${field.label?html}:</span>
+      <#-- Only attempt the eval on a JSON object: "?eval" on anything else throws, and FreeMarker
+           logs the failure of an #attempt block even when #recover handles it. -->
+      <#assign isValid = false>
+      <#if fieldValue?trim?starts_with("{") && fieldValue?trim?ends_with("}")>
       <#attempt>
 		    <#assign tmp = fieldValue?eval>
 		    <#assign isValid = true>
 		<#recover>
 		    <#assign isValid = false>
 		</#attempt>
+      </#if>
 	  <#if isValid && fieldValue?has_content>
 	      <#if fieldValue != "" && fieldValue?eval??>
 			<#assign nutrientDetails = fieldValue?eval>

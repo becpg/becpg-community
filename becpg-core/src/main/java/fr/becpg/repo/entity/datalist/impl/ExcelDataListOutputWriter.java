@@ -38,6 +38,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.json.JSONException;
@@ -312,7 +313,7 @@ public class ExcelDataListOutputWriter implements DataListOutputWriter {
 			QName type = dataListFilter.getDataType();
 			String sheetName = resolveSheetName(type);
 
-			XSSFSheet sheet = workbook.createSheet(sheetName);
+			XSSFSheet sheet = workbook.createSheet(WorkbookUtil.createSafeSheetName(sheetName));
 			ExcelCellStyles exeCellStyles = new ExcelCellStyles(workbook);
 
 			int rownum = transactionService.getRetryingTransactionHelper()
@@ -573,7 +574,7 @@ public class ExcelDataListOutputWriter implements DataListOutputWriter {
 				if ((sheetName == null) || sheetName.isEmpty()) {
 					sheetName = "Values";
 				}
-				XSSFSheet sheet = workbook.createSheet(sheetName);
+				XSSFSheet sheet = workbook.createSheet(WorkbookUtil.createSafeSheetName(sheetName));
 
 				ExcelCellStyles exeCellStyles = new ExcelCellStyles(workbook);
 
