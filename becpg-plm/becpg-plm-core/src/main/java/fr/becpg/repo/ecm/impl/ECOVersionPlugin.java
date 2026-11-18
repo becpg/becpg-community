@@ -30,6 +30,7 @@ import fr.becpg.repo.ecm.data.ChangeOrderType;
 import fr.becpg.repo.ecm.data.RevisionType;
 import fr.becpg.repo.ecm.data.dataList.ReplacementListDataItem;
 import fr.becpg.repo.entity.version.EntityVersionPlugin;
+import fr.becpg.repo.entity.version.WUsedImpact;
 import fr.becpg.repo.helper.RepoService;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.RepositoryEntity;
@@ -97,17 +98,24 @@ public class ECOVersionPlugin implements EntityVersionPlugin {
 		// DO Nothing
 	}
 
+	/** {@inheritDoc} */
+	@Override
+	public void impactWUsed(NodeRef entityNodeRef, VersionType versionType, String description, Date effectiveDate) {
+		impactWUsed(new WUsedImpact(entityNodeRef, versionType, description, effectiveDate));
+	}
+
 	/**
 	 * {@inheritDoc}
 	 *
 	 * <p>The change order is generated in a thread started once the calling transaction is committed, so that it
-	 * reads the merged entity and its new version, never the state before the merge.</p>
+	 * reads the merged entity and its new version, never the state before the merge. Its where used is propagated
+	 * through the associations of the impact.</p>
 	 */
 	@Override
-	public void impactWUsed(NodeRef entityNodeRef, VersionType versionType, String description, Date effectiveDate) {
+	public void impactWUsed(WUsedImpact impact) {
 		String ecoUserName = getEcoUserName();
 		Runnable ecoGeneration = () -> AuthenticationUtil.runAs(() -> {
-			generateAndApplyEco(entityNodeRef, versionType, description, effectiveDate);
+			generateAndApplyEco(impact);
 			return null;
 		}, ecoUserName);
 
@@ -153,12 +161,10 @@ public class ECOVersionPlugin implements EntityVersionPlugin {
 	/**
 	 * Creates an automatic change order replacing the entity in its where-used, then applies it.
 	 *
-	 * @param entityNodeRef the merged entity
-	 * @param versionType the version type of the merge
-	 * @param description the description of the change order
-	 * @param effectiveDate the effective date of the change order, null for none
+	 * @param impact the merged entity, its version and the associations to propagate through
 	 */
-	private void generateAndApplyEco(NodeRef entityNodeRef, VersionType versionType, String description, Date effectiveDate) {
+	private void generateAndApplyEco(WUsedImpact impact) {
+		NodeRef entityNodeRef = impact.entityNodeRef();
 		String name = (String) nodeService.getProperty(entityNodeRef, ContentModel.PROP_NAME);
 		String versionLabel = (String) nodeService.getProperty(entityNodeRef, ContentModel.PROP_VERSION_LABEL);
 
@@ -169,7 +175,7 @@ public class ECOVersionPlugin implements EntityVersionPlugin {
 		String ecoName = generateEcoName(name + "_v" + versionLabel);
 
 		NodeRef ecoNodeRef = transactionService.getRetryingTransactionHelper()
-				.doInTransaction(() -> createChangeOrder(entityNodeRef, ecoName, versionType, description, effectiveDate), false, true);
+				.doInTransaction(() -> createChangeOrder(impact, ecoName), false, true);
 
 		transactionService.getRetryingTransactionHelper().doInTransaction(() -> ecoService.apply(ecoNodeRef, deleteOnApply(), true, false), false,
 				true);
@@ -178,14 +184,12 @@ public class ECOVersionPlugin implements EntityVersionPlugin {
 	/**
 	 * Creates the change order under a name not yet used in the change order folder.
 	 *
-	 * @param entityNodeRef the merged entity
+	 * @param impact the merged entity, its version and the associations to propagate through
 	 * @param ecoName the wanted name of the change order
-	 * @param versionType the version type of the merge
-	 * @param description the description of the change order
-	 * @param effectiveDate the effective date of the change order, null for none
 	 * @return the change order
 	 */
-	private NodeRef createChangeOrder(NodeRef entityNodeRef, String ecoName, VersionType versionType, String description, Date effectiveDate) {
+	private NodeRef createChangeOrder(WUsedImpact impact, String ecoName) {
+		NodeRef entityNodeRef = impact.entityNodeRef();
 		if (logger.isDebugEnabled()) {
 			logger.debug("Creating new impactWUsed change order");
 		}
@@ -194,16 +198,17 @@ public class ECOVersionPlugin implements EntityVersionPlugin {
 		ChangeOrderData changeOrderData = (ChangeOrderData) alfrescoRepository.create(changeOrderFolder,
 				new ChangeOrderData(availableEcoName, ECOState.Automatic, ChangeOrderType.ImpactWUsed, null));
 
-		changeOrderData.setDescription(description);
+		changeOrderData.setDescription(impact.description());
 		changeOrderData.setEcoState(ECOState.InProgress);
-		changeOrderData.setEffectiveDate(effectiveDate);
+		changeOrderData.setEffectiveDate(impact.effectiveDate());
+		changeOrderData.setWUsedAssocs(impact.wUsedAssocs());
 
 		List<ReplacementListDataItem> replacementList = changeOrderData.getReplacementList();
 
 		if (replacementList == null) {
 			replacementList = new ArrayList<>();
 		}
-		RevisionType revisionType = VersionType.MAJOR.equals(versionType) ? RevisionType.Major : RevisionType.Minor;
+		RevisionType revisionType = VersionType.MAJOR.equals(impact.versionType()) ? RevisionType.Major : RevisionType.Minor;
 
 		replacementList.add(new ReplacementListDataItem(revisionType, Collections.singletonList(entityNodeRef), entityNodeRef, 100));
 

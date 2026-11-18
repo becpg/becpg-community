@@ -24,6 +24,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,6 +48,7 @@ import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.cmr.version.Version;
 import org.alfresco.service.cmr.version.VersionType;
+import org.alfresco.service.namespace.NamespaceException;
 import org.alfresco.service.namespace.NamespacePrefixResolver;
 import org.alfresco.service.namespace.QName;
 import org.alfresco.service.transaction.TransactionService;
@@ -66,7 +68,6 @@ import fr.becpg.common.BeCPGException;
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.ECMGroup;
 import fr.becpg.model.ECMModel;
-import fr.becpg.model.MPMModel;
 import fr.becpg.model.PLMModel;
 import fr.becpg.model.SystemState;
 import fr.becpg.repo.RepoConsts;
@@ -1095,7 +1096,7 @@ public class ECOServiceImpl implements ECOService {
 
 					ecoData.getWUsedList().add(parent);
 
-					List<QName> associationQNames = evaluateWUsedAssociations(replacements);
+					List<QName> associationQNames = evaluateWUsedAssociations(ecoData, replacements);
 
 					List<String> wUsedStatesList = getWUsedStates(ecoData);
 					WUsedFilter filter = new WUsedFilter() {
@@ -1118,15 +1119,11 @@ public class ECOServiceImpl implements ECOService {
 						}
 					};
 
-					for (QName associationQName : associationQNames) {
-						MultiLevelListData wUsedData = wUsedListService.getWUsedEntity(replacements, WUsedOperator.AND, filter, associationQName,
-								RepoConsts.MAX_DEPTH_LEVEL);
+					MultiLevelListData wUsedData = wUsedListService.getWUsedEntity(replacements, WUsedOperator.AND, filter, associationQNames,
+							RepoConsts.MAX_DEPTH_LEVEL);
 
-						QName datalistQName = evaluateListFromAssociation(associationQName);
-						sort = calculateWUsedList(ecoData, wUsedData, datalistQName, parent,
-								ChangeOrderType.Merge.equals(ecoData.getEcoType()) || isWUsedImpacted, sort, replacementListDataItem.getTargetItem(),
-								applyToAll);
-					}
+					sort = calculateWUsedList(ecoData, wUsedData, parent, ChangeOrderType.Merge.equals(ecoData.getEcoType()) || isWUsedImpacted,
+							sort, replacementListDataItem.getTargetItem(), applyToAll);
 				}
 			}
 		}
@@ -1167,15 +1164,54 @@ public class ECOServiceImpl implements ECOService {
 		return ret;
 	}
 
-	// Keep only common assocs
 	/**
-	 * <p>evaluateWUsedAssociations.</p>
+	 * Lists the associations the where used is calculated through: the default association common to the replaced
+	 * items, then the propagation lists selected on the change order.
 	 *
-	 * @param sourceList a {@link java.util.List} object
-	 * @return a {@link java.util.List} object
+	 * @param ecoData the change order
+	 * @param sourceList the replaced items
+	 * @return the associations followed at every level of the where used
 	 */
-	private List<QName> evaluateWUsedAssociations(List<NodeRef> sourceList) {
-		return wUsedAssociationResolver.evaluateWUsedAssociations(sourceList);
+	private List<QName> evaluateWUsedAssociations(ChangeOrderData ecoData, List<NodeRef> sourceList) {
+		Set<QName> associations = new LinkedHashSet<>(wUsedAssociationResolver.evaluateWUsedAssociations(sourceList));
+		associations.addAll(getPropagationAssociations(ecoData));
+		return new ArrayList<>(associations);
+	}
+
+	/**
+	 * Reads the propagation lists selected on the change order, ignoring those a change order cannot update.
+	 *
+	 * @param ecoData the change order
+	 * @return the eligible selected associations, empty for none
+	 */
+	private List<QName> getPropagationAssociations(ChangeOrderData ecoData) {
+		List<QName> associations = new ArrayList<>();
+		if (ecoData.getWUsedAssocs() != null) {
+			List<QName> eligibleAssociations = wUsedAssociationResolver.getEligibleWUsedAssociations();
+			for (String prefixedAssociation : ecoData.getWUsedAssocs()) {
+				QName association = resolveAssociation(prefixedAssociation);
+				if ((association != null) && eligibleAssociations.contains(association)) {
+					associations.add(association);
+				} else {
+					logger.warn("Where used cannot be propagated through " + prefixedAssociation + ", ignored on change order " + ecoData.getNodeRef());
+				}
+			}
+		}
+		return associations;
+	}
+
+	/**
+	 * Resolves the prefixed name of an association stored on the change order.
+	 *
+	 * @param prefixedAssociation the prefixed name of the association
+	 * @return the association, null when its name cannot be resolved
+	 */
+	private QName resolveAssociation(String prefixedAssociation) {
+		try {
+			return QName.resolveToQName(namespacePrefixResolver, prefixedAssociation);
+		} catch (NamespaceException | IllegalArgumentException e) {
+			return null;
+		}
 	}
 
 	/**
@@ -1183,7 +1219,6 @@ public class ECOServiceImpl implements ECOService {
 	 *
 	 * @param ecoData a {@link fr.becpg.repo.ecm.data.ChangeOrderData} object
 	 * @param wUsedData a {@link fr.becpg.repo.entity.datalist.data.MultiLevelListData} object
-	 * @param dataListQName a {@link org.alfresco.service.namespace.QName} object
 	 * @param parent a {@link fr.becpg.repo.ecm.data.dataList.WUsedListDataItem} object
 	 * @param isWUsedImpacted a boolean
 	 * @param sort a int
@@ -1191,8 +1226,8 @@ public class ECOServiceImpl implements ECOService {
 	 * @param applyToAll a boolean
 	 * @return a int
 	 */
-	private int calculateWUsedList(ChangeOrderData ecoData, MultiLevelListData wUsedData, QName dataListQName, WUsedListDataItem parent,
-			boolean isWUsedImpacted, int sort, NodeRef targetItem, boolean applyToAll) {
+	private int calculateWUsedList(ChangeOrderData ecoData, MultiLevelListData wUsedData, WUsedListDataItem parent, boolean isWUsedImpacted,
+			int sort, NodeRef targetItem, boolean applyToAll) {
 
 		List<NodeRef> sortedKeys = new ArrayList<>(wUsedData.getTree().keySet());
 
@@ -1223,7 +1258,7 @@ public class ECOServiceImpl implements ECOService {
 				WUsedListDataItem wUsedListDataItem = new WUsedListDataItem();
 				wUsedListDataItem.setLink(key);
 				wUsedListDataItem.setParent(parent);
-				wUsedListDataItem.setImpactedDataList(dataListQName);
+				wUsedListDataItem.setImpactedDataList(nodeService.getType(key));
 				wUsedListDataItem.setIsWUsedImpacted(isWUsedImpacted || applyToAll);
 				wUsedListDataItem.setSort(sort++);
 				wUsedListDataItem.setTargetItem(targetItem);
@@ -1232,7 +1267,7 @@ public class ECOServiceImpl implements ECOService {
 				ecoData.getWUsedList().add(wUsedListDataItem);
 
 				// recursive
-				sort = calculateWUsedList(ecoData, wUsedLevel, dataListQName, wUsedListDataItem, isWUsedImpacted, sort, targetItem, applyToAll);
+				sort = calculateWUsedList(ecoData, wUsedLevel, wUsedListDataItem, isWUsedImpacted, sort, targetItem, applyToAll);
 			}
 		}
 
@@ -1771,13 +1806,10 @@ public class ECOServiceImpl implements ECOService {
 		
 		if (newQuantity == null) {
             Pair<Double, ProductUnit> itemQty = null;
-            QName impactedDataList = wUsedData.getImpactedDataList();
-            if (impactedDataList != null) {
-            	if (impactedDataList.equals(PLMModel.TYPE_COMPOLIST)) {
-            		itemQty = getQtySumCompo(replacement.getSourceItems(), wUsedData, target);
-            	} else if (impactedDataList.equals(PLMModel.TYPE_PACKAGINGLIST)) {
-            		itemQty = getQtySumPackaging(replacement.getSourceItems(), wUsedData, target, currentUnit);
-            	}
+            if (item instanceof CompoListDataItem) {
+            	itemQty = getQtySumCompo(replacement.getSourceItems(), wUsedData, target);
+            } else if (item instanceof PackagingListDataItem) {
+            	itemQty = getQtySumPackaging(replacement.getSourceItems(), wUsedData, target, currentUnit);
             }
             
             if (itemQty != null && (replacement.getQtyPerc() != null)) {
@@ -2011,27 +2043,6 @@ public class ECOServiceImpl implements ECOService {
 		changeUnitDataItem.setReqDetails(reqDetails.isEmpty() ? null : reqDetails);
 		changeUnitDataItem.setEntityScore(entityScore);
 
-	}
-
-	/**
-	 * <p>evaluateListFromAssociation.</p>
-	 *
-	 * @param associationName a {@link org.alfresco.service.namespace.QName} object
-	 * @return a {@link org.alfresco.service.namespace.QName} object
-	 */
-	private QName evaluateListFromAssociation(QName associationName) {
-
-		QName listQName = null;
-
-		if (associationName.equals(PLMModel.ASSOC_COMPOLIST_PRODUCT)) {
-			listQName = PLMModel.TYPE_COMPOLIST;
-		} else if (associationName.equals(PLMModel.ASSOC_PACKAGINGLIST_PRODUCT)) {
-			listQName = PLMModel.TYPE_PACKAGINGLIST;
-		} else if (associationName.equals(MPMModel.ASSOC_PL_RESOURCE)) {
-			listQName = MPMModel.TYPE_PROCESSLIST;
-		}
-
-		return listQName;
 	}
 
 	/**

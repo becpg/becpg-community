@@ -189,6 +189,15 @@
                 });
             }
 
+            this.widgets.wUsedAssocs = new beCPG.component.AutoCompletePicker(this.id + '-wUsedAssocs',
+                    this.id + '-wUsedAssocs-field', false).setOptions(
+            {
+                mode : "edit",
+                multipleSelectMode : true,
+                isMandatory : false,
+                dsStr : "becpg/autocomplete/wUsedAssocs"
+            });
+
             // Save a reference to the HTMLElement displaying texts so we can
             // alter the texts later
             this.widgets.headerText = Dom.get(this.id + "-header-span");

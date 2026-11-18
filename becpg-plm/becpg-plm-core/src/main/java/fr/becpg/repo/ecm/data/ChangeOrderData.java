@@ -63,6 +63,7 @@ public class ChangeOrderData extends BeCPGDataObject {
 	private List<SimulationListDataItem> simulationList;
 	private List<ChangeUnitDataItem> changeUnitList;
 	private List<String> propertiesToCopy;
+	private List<String> wUsedAssocs;
 
 	/**
 	 * <p>Getter for the field <code>applyToAll</code>.</p>
@@ -102,6 +103,28 @@ public class ChangeOrderData extends BeCPGDataObject {
 	 */
 	public void setPropertiesToCopy(List<String> propertiesToCopy) {
 		this.propertiesToCopy = propertiesToCopy;
+	}
+
+	/**
+	 * Returns the associations the where used is propagated through, on top of the default association of the
+	 * replaced items.
+	 *
+	 * @return the prefixed names of the associations, null or empty for none
+	 */
+	@AlfProp
+	@AlfQname(qname = "ecm:wUsedAssocs")
+	public List<String> getWUsedAssocs() {
+		return wUsedAssocs;
+	}
+
+	/**
+	 * Sets the associations the where used is propagated through, on top of the default association of the replaced
+	 * items.
+	 *
+	 * @param wUsedAssocs the prefixed names of the associations
+	 */
+	public void setWUsedAssocs(List<String> wUsedAssocs) {
+		this.wUsedAssocs = wUsedAssocs;
 	}
 
 	/**

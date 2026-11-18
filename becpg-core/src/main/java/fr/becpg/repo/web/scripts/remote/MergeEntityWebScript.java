@@ -18,6 +18,7 @@
 package fr.becpg.repo.web.scripts.remote;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.version.VersionType;
@@ -28,6 +29,7 @@ import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.entity.version.EntityVersionService;
+import fr.becpg.repo.entity.version.WUsedImpact;
 
 /**
  * Create entity branch
@@ -47,6 +49,8 @@ public class MergeEntityWebScript extends AbstractEntityWebScript {
 	private static final String PARAM_IMPACT_WUSED = "impactWused";
 	/** Constant <code>PARAM_RENAME_ON_MERGE="renameOnMerge"</code> */
 	private static final String PARAM_RENAME_ON_MERGE = "renameOnMerge";
+	/** Comma separated associations the where used impact is also propagated through */
+	private static final String PARAM_WUSED_ASSOCS = "wUsedAssocs";
 
 	/** Constant <code>VALUE_TRUE="true"</code> */
 	private static final String VALUE_TRUE = "true";
@@ -94,6 +98,8 @@ public class MergeEntityWebScript extends AbstractEntityWebScript {
 				impactWused = true;
 			}
 
+			List<String> wUsedAssocs = WUsedImpact.parseWUsedAssocs(req.getParameter(PARAM_WUSED_ASSOCS));
+
 			boolean rename = false;
 			if ((req.getParameter(PARAM_RENAME_ON_MERGE) != null) && VALUE_TRUE.equals(req.getParameter((PARAM_RENAME_ON_MERGE)))) {
 				rename = true;
@@ -116,6 +122,9 @@ public class MergeEntityWebScript extends AbstractEntityWebScript {
 					if (json.has(PARAM_IMPACT_WUSED) && VALUE_TRUE.equals(json.get(PARAM_IMPACT_WUSED))) {
 						impactWused = true;
 					}
+					if (json.has(PARAM_WUSED_ASSOCS)) {
+						wUsedAssocs = WUsedImpact.parseWUsedAssocs(json.optString(PARAM_WUSED_ASSOCS));
+					}
 				}
 				if (branchToNodeRef == null) {
 					throw new WebScriptException("Branch nodeRef is mandatory..");
@@ -132,7 +141,7 @@ public class MergeEntityWebScript extends AbstractEntityWebScript {
 						rename);
 
 				if (impactWused) {
-					entityVersionService.impactWUsed(newEntityNodeRef, versionType, description, null);
+					entityVersionService.impactWUsed(new WUsedImpact(newEntityNodeRef, versionType, description, null, wUsedAssocs));
 				}
 
 				sendOKStatus(newEntityNodeRef, resp, getFormat(req));
