@@ -259,6 +259,56 @@ public class FormulaFormulationIT extends AbstractFinishedProductTest {
 		});
 	}
 
+	/**
+	 * Checks that FormulationHelper is authorized by its exact class name, without opening the rest of its package.
+	 */
+	@Test
+	public void testFormulationHelperFormula() {
+
+		NodeRef finishedProductDataNodeRef = inWriteTx(() -> {
+
+			FinishedProductData finishedProductData = new FinishedProductData();
+			finishedProductData.setName("testFormulationHelper FP");
+
+			List<DynamicCharactListItem> dynamicCharactListItems = new ArrayList<>();
+			dynamicCharactListItems.add(DynamicCharactListItem.build().withTitle("formulationHelper")
+					.withFormula("T(fr.becpg.repo.product.formulation.FormulationHelper).getQtyWithLoss(2d, 50d)"));
+			dynamicCharactListItems.add(DynamicCharactListItem.build().withTitle("samePackage")
+					.withFormula("T(fr.becpg.repo.product.formulation.FormulaHelper).toString()"));
+			finishedProductData.getCompoListView().setDynamicCharactList(dynamicCharactListItems);
+
+			alfrescoRepository.create(getTestFolderNodeRef(), finishedProductData);
+			return finishedProductData.getNodeRef();
+		});
+
+		inWriteTx(() -> {
+			L2CacheSupport.doInCacheContext(
+					() -> AuthenticationUtil
+							.runAsSystem(() -> formulationService.formulate(finishedProductDataNodeRef, FormulationService.DEFAULT_CHAIN_ID)),
+					false, true);
+			return true;
+		});
+
+		inReadTx(() -> {
+			FinishedProductData finishedProductData = (FinishedProductData) alfrescoRepository.findOne(finishedProductDataNodeRef);
+			DynamicCharactListItem formulationHelperItem = findDynamicCharact(finishedProductData, "formulationHelper");
+			assertNull(formulationHelperItem.getErrorLog());
+			assertEquals(3d, Double.parseDouble(formulationHelperItem.getValue().toString()), 0.001d);
+			DynamicCharactListItem samePackageItem = findDynamicCharact(finishedProductData, "samePackage");
+			assertTrue(samePackageItem.getErrorLog().toString().contains("Type is not authorized"));
+			return null;
+		});
+	}
+
+	private DynamicCharactListItem findDynamicCharact(FinishedProductData finishedProductData, String title) {
+		for (DynamicCharactListItem dynamicCharactListItem : finishedProductData.getCompoListView().getDynamicCharactList()) {
+			if (title.equals(dynamicCharactListItem.getTitle())) {
+				return dynamicCharactListItem;
+			}
+		}
+		throw new AssertionError("Dynamic characteristic not found: " + title);
+	}
+
 	@Test
 	public void testCopyHelperFormula() {
 
