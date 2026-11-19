@@ -166,6 +166,10 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 		StopWatch watch = new StopWatch();
 		watch.start();
+		if (maxResults == RepoConsts.MAX_RESULTS_UNLIMITED) {
+			// An unlimited search is filtered afterwards: batch loading would bring every node found, kept or not
+			beCPGQueryBuilder.bulkFetchEnabled(false);
+		}
 		List<NodeRef> nodes = beCPGQueryBuilder.maxResults(maxResults).ofType(datatype).inDBIfPossible().list();
 		watch.stop();
 		if (watch.getTotalTimeSeconds() > 5 && searchFiltered) {

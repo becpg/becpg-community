@@ -54,7 +54,9 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	private static final Log logger = LogFactory.getLog(SearchWebScript.class);
 
 	/** Properties to count over the whole result list, comma separated prefixed names */
-	private static final String PARAM_FACET_FIELDS = "facetFields";
+	static final String PARAM_FACET_FIELDS = "facetFields";
+
+	private static final int FIRST_PAGE = 1;
 
 	private static final String FACET_FIELD_SEPARATOR = ",";
 
@@ -129,14 +131,14 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			}
 
 			if (page == null) {
-				page = 1;
+				page = FIRST_PAGE;
 			}
 
 			if (pageSize == null) {
 				pageSize = 25;
 			}
 			int size = results.size();
-			JSONArray facets = page == 1 ? facetsToJson(countFacets(results, req.getParameter(PARAM_FACET_FIELDS))) : null;
+			JSONArray facets = page == FIRST_PAGE ? facetsToJson(countFacets(results, req.getParameter(PARAM_FACET_FIELDS))) : null;
 
 			// Pagination
 			if (size > 0) {
@@ -171,6 +173,18 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 		}
 
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * The facets of the first page read a property on every node found.
+	 */
+	@Override
+	protected boolean readsEveryResult(WebScriptRequest req) {
+		String facetFields = req.getParameter(PARAM_FACET_FIELDS);
+		Integer page = getNumParameter(req, PARAM_PAGE);
+		return facetFields != null && !facetFields.isBlank() && (page == null || page == FIRST_PAGE);
 	}
 
 	/**
