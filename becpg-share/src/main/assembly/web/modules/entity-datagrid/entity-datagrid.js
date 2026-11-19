@@ -153,6 +153,12 @@
     var SELECT_ROW_MSG = "label.select-row", SELECT_MENU_MSG = "menu.select";
 
     /**
+     * Counter of the rows of the list, shown in its bar since the rows load on scroll without paginator
+     */
+    var ROW_COUNT_SUFFIX = "-rowCount", ROW_COUNT_ONE_MSG = "label.row-count.one", ROW_COUNT_MSG = "label.row-count",
+        ROW_COUNT_PARTIAL_MSG = "label.row-count.partial", HIDDEN_CLASS = "hidden";
+
+    /**
      * Delay after which the values kept for a create dialog are dropped: its form did not load
      */
     var CREATE_DIALOG_PREFILL_TIMEOUT = 10000;
@@ -1864,6 +1870,61 @@
                 },
 
                 /**
+                 * Counts the rows holding an item: neither the blank rows of the Excel mode nor the total row.
+                 *
+                 * @method _countItemRows
+                 * @private
+                 * @return {number} the number of item rows drawn
+                 */
+                _countItemRows: function EntityDataGrid__countItemRows() {
+                    var recordSet = this.widgets.dataTable.getRecordSet(), count = 0, record;
+                    for (var i = 0, ii = recordSet.getLength(); i < ii; i++) {
+                        record = recordSet.getRecord(i);
+                        if (!this.isBlankRow(record) && record.getData(ITEM_TYPE_FIELD) !== COMPUTED_TOTAL_ITEM_TYPE) {
+                            count++;
+                        }
+                    }
+                    return count;
+                },
+
+                /**
+                 * Builds the text of the row counter: the rows of the list and, while scrolling has
+                 * not loaded them all, how many of them are shown.
+                 *
+                 * @method _getRowCountLabel
+                 * @private
+                 * @param loaded {number} the item rows drawn
+                 * @param total {number} the rows of the list
+                 * @return {String} the label, empty for an empty list
+                 */
+                _getRowCountLabel: function EntityDataGrid__getRowCountLabel(loaded, total) {
+                    if (total < 1) {
+                        return "";
+                    }
+                    if (loaded < total) {
+                        return this.msg(ROW_COUNT_PARTIAL_MSG, loaded, total);
+                    }
+                    return total === 1 ? this.msg(ROW_COUNT_ONE_MSG) : this.msg(ROW_COUNT_MSG, total);
+                },
+
+                /**
+                 * Shows the number of rows of the list in its bar, hidden for an empty list.
+                 *
+                 * @method _updateRowCount
+                 * @private
+                 */
+                _updateRowCount: function EntityDataGrid__updateRowCount() {
+                    var counter = Dom.get(this.id + ROW_COUNT_SUFFIX);
+                    if (!counter || this.widgets.dataTable == null) {
+                        return;
+                    }
+                    var loaded = this._countItemRows(), total = this._isLastPage() ? loaded : Math.max(this.totalRecords, loaded),
+                        label = this._getRowCountLabel(loaded, total);
+                    counter.innerHTML = Alfresco.util.encodeHTML(label);
+                    toggleClass(counter, HIDDEN_CLASS, label.length === 0);
+                },
+
+                /**
                  * Tells whether the end of the loaded rows is on screen, in a grid scrolling on
                  * its own as in a grid growing with the page. A grid that is not displayed never is.
                  *
@@ -3417,6 +3478,7 @@
                         this._fitGridToViewport();
                         this._offsetStickyColumn();
                         this._markSortableGrid();
+                        this._updateRowCount();
                         this._restoreGridScrollLeft();
                         // A list shorter than the screen has no end to scroll to
                         this._loadMoreRowsAtListEnd();

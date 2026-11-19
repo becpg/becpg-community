@@ -67,6 +67,7 @@
          <#if showToolBar><@dataGridToolbar  toolbarId=el /></#if>
       </div>
       <div class="yui-u align-right">
+         <span id="${el}-rowCount" class="datagrid-row-count hidden"></span>
 		 <#if pagination?? && pagination>
         	 <div id="${el}-paginator" class="paginator hidden"></div>
           </#if>

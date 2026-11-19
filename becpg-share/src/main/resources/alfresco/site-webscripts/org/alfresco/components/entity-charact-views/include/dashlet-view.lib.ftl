@@ -19,6 +19,7 @@
                     </#if>
 					</div>			
 					 <div class="right">
+			         <span id="${dashletId}-rowCount" class="datagrid-row-count hidden"></span>
 			         <div id="${dashletId}-paginator" class="paginator hidden"></div>
 			         <div class="items-per-page" style="display:none;">
 			            <button id="${dashletId}-itemsPerPage-button">${msg("menu.items-per-page")}</button>

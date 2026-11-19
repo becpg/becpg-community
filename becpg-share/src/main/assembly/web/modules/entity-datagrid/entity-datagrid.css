@@ -41,6 +41,15 @@
     text-align: center;
 }
 
+/* Row counter of the list, shown since the rows load on scroll without paginator */
+.datagrid .datagrid-bar .datagrid-row-count {
+    display: inline-block;
+    padding: 0 0.75em;
+    line-height: 2.2em;
+    color: #6b7280;
+    white-space: nowrap;
+}
+
 .datagrid .datagrid-bar .yui-pg-current {
     margin-right: 0;
 }
