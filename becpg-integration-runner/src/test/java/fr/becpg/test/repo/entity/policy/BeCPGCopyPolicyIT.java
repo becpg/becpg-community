@@ -5,11 +5,13 @@ package fr.becpg.test.repo.entity.policy;
 
 import java.util.List;
 
+import org.alfresco.repo.node.integrity.IntegrityChecker;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.version.VersionType;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
 import fr.becpg.repo.entity.EntityService;
 import fr.becpg.repo.entity.version.EntityVersionService;
@@ -250,5 +252,38 @@ public class BeCPGCopyPolicyIT extends AbstractFinishedProductTest {
 				return null;
 			});
 		}
+	}
+
+	/**
+	 * A mandatory aspect added to a list type after its items were created (e.g. bcpg:depthLevelAspect on
+	 * bcpg:lcaList in 26.1) is missing from those items: creating a branch must still copy them.
+	 */
+	@Test
+	public void testBranchItemMissingMandatoryAspect() {
+		NodeRef productNodeRef = inWriteTx(() -> {
+			FinishedProductData productData = new FinishedProductData();
+			productData.setParentNodeRef(getTestFolderNodeRef());
+			productData.setName("Test Product missing mandatory aspect");
+			productData.setNutList(List.of(NutListDataItem.build().withNut(nut1).withValue(2.0)));
+			return alfrescoRepository.save(productData).getNodeRef();
+		});
+
+		inWriteTx(() -> {
+			FinishedProductData productData = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
+			NodeRef nutListItemNodeRef = productData.getNutList().get(0).getNodeRef();
+			IntegrityChecker.setWarnInTransaction();
+			nodeService.removeAspect(nutListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL);
+			assertFalse(nodeService.hasAspect(nutListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL));
+			return null;
+		});
+
+		NodeRef branchNodeRef = inWriteTx(() -> entityVersionService.createBranch(productNodeRef, getTestFolderNodeRef()));
+
+		inReadTx(() -> {
+			FinishedProductData branchProductData = (FinishedProductData) alfrescoRepository.findOne(branchNodeRef);
+			assertEquals(1, branchProductData.getNutList().size());
+			assertEquals(2.0, branchProductData.getNutList().get(0).getValue(), 0.001);
+			return null;
+		});
 	}
 }
