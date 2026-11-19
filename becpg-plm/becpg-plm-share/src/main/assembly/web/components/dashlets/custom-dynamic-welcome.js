@@ -5,7 +5,12 @@
     /**
      * YUI Library aliases
      */
-    var Event = YAHOO.util.Event;
+    var Event = YAHOO.util.Event, Dom = YAHOO.util.Dom;
+
+    /**
+     * Class of a column of the panel: a click anywhere on it follows its action link
+     */
+    var COLUMN_CLASS = "welcome-details-column";
 
 
     // Define constructor...
@@ -46,6 +51,7 @@
 //					         }
 					         Event.addListener(this.id + "-createSite-button", "click", this.onCreateSiteLinkClick, this, true);
 					         Event.addListener(this.id + "-requestJoin-button", "click", this.onRequestJoinLinkClick, this, true);
+					         Event.addListener(this.id + "-get-started-panel-container", "click", this.onColumnClick, this, true);
 
                             // Custom
                             if (this.options.siteId != null)
@@ -104,6 +110,28 @@
                                         this, true);
                             }
 
+                        },
+
+                        /**
+                         * Makes a whole column clickable: a click outside its action link follows that link,
+                         * which runs the handlers attached to it or opens its address.
+                         *
+                         * @method onColumnClick
+                         * @param p_event {Event} the click event
+                         */
+                        onColumnClick : function DynamicWelcome_onColumnClick(p_event)
+                        {
+                            var target = Event.getTarget(p_event), column, links;
+                            if (target.tagName === "A" || Dom.getAncestorByTagName(target, "a") !== null)
+                            {
+                                return;
+                            }
+                            column = Dom.hasClass(target, COLUMN_CLASS) ? target : Dom.getAncestorByClassName(target, COLUMN_CLASS);
+                            links = column !== null ? column.getElementsByTagName("a") : [];
+                            if (links.length > 0)
+                            {
+                                links[0].click();
+                            }
                         },
 
                         onCreateProductLinkClick : function DynamicWelcome_onCreateProductLinkClick(p_event)
