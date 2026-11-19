@@ -11205,6 +11205,51 @@
                     <field id="rep:reportKinds" set="2-col" />
                 </appearance>
             </form>
+            <!-- Wizard dialog: the stock form without the report kinds, which suppliers do not fill in -->
+            <form id="create-wizard">
+                <field-visibility>
+
+                    <show id="bcpg:nutListNut" />
+                    <show id="bcpg:nutListValue" />
+                    <show id="bcpg:nutListValuePrepared" force="true" />
+                    <show id="bcpg:nutListMini" />
+                    <show id="bcpg:nutListMaxi" />
+                    <show id="bcpg:parentLevel" />
+                    <show id="bcpg:nutListLossPerc" />
+                    <show id="bcpg:nutListMethod" />
+                    <show id="bcpg:nutListMeasurementPrecision" />
+                </field-visibility>
+
+                <appearance>
+                    <set id="2-col" template="/org/alfresco/components/form/2-column-set.ftl" />
+                    <field id="bcpg:nutListNut">
+                        <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                            <control-param name="ds">becpg/autocomplete/nut</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:nutListValue">
+                        <control template="/org/alfresco/components/form/controls/number-unit.ftl">
+                            <control-param name="unit">-</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:nutListValuePrepared">
+                        <control template="/org/alfresco/components/form/controls/number-unit.ftl">
+                            <control-param name="unit">-</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:nutListMini" set="2-col" />
+                    <field id="bcpg:nutListMaxi" set="2-col" />
+                    <field id="bcpg:nutListLossPerc" set="2-col" />
+                    <field id="bcpg:nutListMethod" set="2-col" />
+                    <field id="bcpg:nutListMeasurementPrecision" set="2-col" />
+                    <field id="bcpg:parentLevel" set="2-col">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/ParentValue?className=bcpg:nutList&#38;attributeName=bcpg:nutListNut</control-param>
+                            <control-param name="urlParamsToPass">itemId</control-param>
+                        </control>
+                    </field>
+                </appearance>
+            </form>
             <form id="export">
                 <field-visibility>
                     <show id="bcpg:nutListNut" />
@@ -11594,6 +11639,58 @@
                         </control>
                     </field>
                     <field id="rep:reportKinds" set="2-col" />
+                </appearance>
+            </form>
+            <!-- Wizard dialog: the stock form without the report kinds, which suppliers do not fill in -->
+            <form id="edit-wizard">
+                <field-visibility>
+                    <show id="bcpg:nutListNut" />
+                    <show id="bcpg:nutListValue" />
+                    <show id="bcpg:nutListValuePrepared" />
+                    <show id="bcpg:nutListUnit" />
+                    <show id="bcpg:nutListUnitPrepared" />
+                    <show id="bcpg:nutListMini" />
+                    <show id="bcpg:nutListMaxi" />
+                    <show id="bcpg:nutListReductionValue" />
+                    <show id="bcpg:nutListReferenceValue" />
+                    <show id="bcpg:parentLevel" />
+                    <show id="bcpg:nutListLossPerc" />
+                    <show id="bcpg:nutListMethod" />
+                    <show id="bcpg:nutListMeasurementPrecision" />
+                </field-visibility>
+
+                <appearance>
+                    <set id="2-col" template="/org/alfresco/components/form/2-column-set.ftl" />
+                    <field id="bcpg:nutListNut">
+                        <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                            <control-param name="ds">becpg/autocomplete/nut</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:nutListValue">
+                        <control template="/org/alfresco/components/form/controls/number-unit.ftl">
+                            <control-param name="unit">-</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:nutListValuePrepared">
+                        <control template="/org/alfresco/components/form/controls/number-unit.ftl">
+                            <control-param name="unit">-</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:nutListUnit" read-only="true" set="2-col" />
+                    <field id="bcpg:nutListUnitPrepared" read-only="true" set="2-col" />
+                    <field id="bcpg:nutListMini" set="2-col" />
+                    <field id="bcpg:nutListMaxi" set="2-col" />
+                    <field id="bcpg:nutListReductionValue" set="2-col" />
+                    <field id="bcpg:nutListReferenceValue" set="2-col" />
+                    <field id="bcpg:nutListLossPerc" set="2-col" />
+                    <field id="bcpg:nutListMethod" set="2-col" />
+                    <field id="bcpg:nutListMeasurementPrecision" set="2-col" />
+                    <field id="bcpg:parentLevel" set="2-col">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/ParentValue?className=bcpg:nutList&#38;attributeName=bcpg:nutListNut</control-param>
+                            <control-param name="urlParamsToPass">itemId</control-param>
+                        </control>
+                    </field>
                 </appearance>
             </form>
             <form id="edit-productSpecification">
