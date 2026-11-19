@@ -627,7 +627,7 @@ public class BecpgCopyServiceImpl extends AbstractBaseCopyService implements Cop
 	        Set<QName> defaultAspectQNames = getDefaultAspects(sourceNodeTypeQName);
 	        Map<QName, Serializable> defaultAspectsProperties = buildCopyProperties(
 	                copyDetails,
-	                defaultAspectQNames,
+	                retainSourceAspects(defaultAspectQNames, copyDetails.getSourceNodeAspectQNames()),
 	                callbacks);
 	        targetNodeProperties.putAll(defaultAspectsProperties);
 
@@ -749,6 +749,24 @@ public class BecpgCopyServiceImpl extends AbstractBaseCopyService implements Cop
 	        return copyTarget;
 	    }
 	    
+	    /**
+	     * Keeps only the default aspects the source node really carries.
+	     * <p>
+	     * A mandatory aspect added to a type after its nodes were created is missing from those nodes:
+	     * it has no copy callback and no property to copy, so it is left to the node creation, which
+	     * applies it to the copy with its default values.
+	     *
+	     * @param defaultAspectQNames the default aspects of the source node type
+	     * @param sourceNodeAspectQNames the aspects applied to the source node
+	     * @return the default aspects also applied to the source node
+	     */
+	    static Set<QName> retainSourceAspects(Set<QName> defaultAspectQNames, Set<QName> sourceNodeAspectQNames)
+	    {
+	        Set<QName> sourceDefaultAspectQNames = new HashSet<>(defaultAspectQNames);
+	        sourceDefaultAspectQNames.retainAll(sourceNodeAspectQNames);
+	        return sourceDefaultAspectQNames;
+	    }
+
 	    /**
 	     * <p>getDefaultAspects.</p>
 	     *
