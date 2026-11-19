@@ -15,32 +15,36 @@ function addIconSets() {
 }
 
 /**
- * Themes offered by the Application console tool. The stock Alfresco themes and the Magoani colour
- * variants stay installed for the instances that use them, but are no longer offered.
+ * Themes listed first by the Application console tool, in this order. Every other installed theme
+ * (the Magoani colour variants and the stock Alfresco themes) follows, so none of them is hidden.
  */
-var OFFERED_THEMES = ["ember-light", "magoani-cosmechic", "cosmechic-violet", "becpg", "magoani"];
+var FEATURED_THEMES = ["becpg", "ember-light", "cosmechic-violet", "magoani-cosmechic", "magoani"];
 
 /**
- * Keeps the offered themes and the current one in the theme list of the Application console tool.
- * The list is left as it is when none of the offered themes is installed.
+ * Returns the position of a theme in the list: its featured rank, or after all featured themes.
  */
-function filterThemes() {
-    var kept = [];
-    var offeredCount = 0;
-    for (var i = 0; i < model.themes.length; i++) {
-        var candidate = model.themes[i];
-        var offered = OFFERED_THEMES.indexOf(String(candidate.id)) !== -1;
-        if (offered) {
-            offeredCount++;
-        }
-        if (offered || candidate.selected) {
-            kept.push(candidate);
-        }
-    }
-    if (offeredCount > 0) {
-        model.themes = kept;
-    }
+function themeRank(theme) {
+    var rank = FEATURED_THEMES.indexOf(String(theme.id));
+    return rank === -1 ? FEATURED_THEMES.length : rank;
 }
 
-filterThemes();
+/**
+ * Puts the featured themes at the top of the theme list, keeping the installed order of the others.
+ */
+function sortThemes() {
+    var indexed = [];
+    for (var i = 0; i < model.themes.length; i++) {
+        indexed.push({ theme : model.themes[i], index : i });
+    }
+    indexed.sort(function(a, b) {
+        return (themeRank(a.theme) - themeRank(b.theme)) || (a.index - b.index);
+    });
+    var sorted = [];
+    for (var j = 0; j < indexed.length; j++) {
+        sorted.push(indexed[j].theme);
+    }
+    model.themes = sorted;
+}
+
+sortThemes();
 addIconSets();
