@@ -19,6 +19,7 @@
 package fr.becpg.test.repo.sample;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -34,6 +35,7 @@ import fr.becpg.repo.product.ProductService;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
+import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.data.productList.IngRegulatoryListDataItem;
 import fr.becpg.repo.sample.GreenScoreSpecificationTestProduct;
 import fr.becpg.repo.sample.ProductInformationFileTestProduct;
@@ -126,6 +128,54 @@ public class SampleProductBuilderIT extends PLMBaseTestCase {
 					.anyMatch(item -> PackagingLevel.Primary.equals(item.getPkgLevel())));
 			Assert.assertFalse("Fragrance allergens should be formulated", product.getAllergenList().isEmpty());
 			Assert.assertEquals(ProductInformationFileTestProduct.EAN_CODE, nodeService.getProperty(productNodeRef, PLMModel.PROP_EAN_CODE));
+			return null;
+		});
+	}
+
+	/**
+	 * The PIF sample is a compliant product: its exposure scenario allows at least 100% of the product.
+	 */
+	@Test
+	public void testProductInformationFileExposureScenarioIsCompliant() {
+		final NodeRef productNodeRef = inWriteTx(() -> new ProductInformationFileTestProduct.Builder().withAlfrescoRepository(alfrescoRepository)
+				.withNodeService(nodeService).withDestFolder(getTestFolderNodeRef()).withCompo(true).withToxicology(true).build()
+				.createTestProduct().getNodeRef());
+
+		assertFormulates(productNodeRef);
+
+		inReadTx(() -> {
+			ProductData product = (ProductData) alfrescoRepository.findOne(productNodeRef);
+			Assert.assertEquals("One exposure scenario", 1, product.getToxList().size());
+			Double maxProductPerc = product.getToxList().get(0).getValue();
+			StringBuilder ingredients = new StringBuilder();
+			for (IngListDataItem ing : product.getIngList()) {
+				ingredients.append('\n').append(nodeService.getProperty(ing.getIng(), BeCPGModel.PROP_CHARACT_NAME)).append(" ").append(ing.getQtyPerc())
+						.append("% max=").append(nodeService.getProperty(ing.getIng(), PLMModel.PROP_ING_TOX_MAX_VALUES));
+			}
+			Assert.assertNotNull("The exposure scenario should be computed" + ingredients, maxProductPerc);
+			Assert.assertTrue("The exposure scenario should allow the whole product, got " + maxProductPerc + "%" + ingredients, maxProductPerc >= 100d);
+			return null;
+		});
+	}
+
+	/**
+	 * The INCI list of the PIF sample keeps the precision of the fragrance allergens: 0.015% of linalool is not
+	 * rounded to 0.01% as in the allergen table.
+	 */
+	@Test
+	public void testProductInformationFileInciListKeepsAllergenPrecision() {
+		final NodeRef productNodeRef = inWriteTx(() -> new ProductInformationFileTestProduct.Builder().withAlfrescoRepository(alfrescoRepository)
+				.withNodeService(nodeService).withDestFolder(getTestFolderNodeRef()).withCompo(true).withLabeling(true).withAllergens(true).build()
+				.createTestProduct().getNodeRef());
+
+		assertFormulates(productNodeRef);
+
+		inReadTx(() -> {
+			ProductData product = (ProductData) alfrescoRepository.findOne(productNodeRef);
+			Assert.assertFalse("The INCI list should be formulated", product.getLabelingListView().getIngLabelingList().isEmpty());
+			String inciList = product.getLabelingListView().getIngLabelingList().get(0).getValue().getValue(Locale.ENGLISH);
+			Assert.assertTrue("Linalool should keep its 0.015%: " + inciList, inciList.contains("LINALOOL 0.015%"));
+			Assert.assertTrue("Water should keep its 77.475%: " + inciList, inciList.contains("AQUA 77.475%"));
 			return null;
 		});
 	}

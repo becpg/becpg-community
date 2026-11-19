@@ -75,6 +75,9 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	private static final String RUN_SEPARATOR = " - ";
 	private static final String PLANT_SUFFIX = " plant";
 	private static final String HIDE_INCI_FUNCTIONS_RULE = "Do not declare INCI functions";
+	private static final String INCI_PERCENTAGES_RULE = "INCI percentages with four decimals";
+	/** Percentage pattern of the INCI list: the 0.015% of a fragrance allergen is not rounded to 0.01%. */
+	public static final String INCI_PERCENTAGE_FORMAT = "0.####%";
 	private static final String CLAIM_MOISTURIZING_CODE = "MOISTURIZING_24H";
 	private static final String CLAIM_NATURAL_ORIGIN_CODE = "ISO_16128";
 	private static final String CLAIM_VEGAN_CODE = "VEGAN";
@@ -885,7 +888,8 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	/**
 	 * Creates the labeling rules of the INCI list: a flat list of INCI names by decreasing concentration. The INCI
 	 * functions stay on the ingredients but are not declared, so they do not group the list as food additive classes
-	 * would.
+	 * would. The percentages keep up to four decimals, so that the fragrance allergens read as in the allergen table
+	 * instead of being rounded to one significant digit.
 	 *
 	 * @return the labeling rules
 	 */
@@ -893,7 +897,9 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	protected List<LabelingRuleListDataItem> createLabelingRules() {
 		LabelingRuleListDataItem hideFunctions = LabelingRuleListDataItem.build().withName(HIDE_INCI_FUNCTIONS_RULE)
 				.withLabelingRuleType(LabelingRuleType.DoNotDeclare).withComponents(findFormulaIngredientTypes());
-		return new ArrayList<>(List.of(createInciRenderRule(), hideFunctions));
+		LabelingRuleListDataItem percentages = LabelingRuleListDataItem.build().withName(INCI_PERCENTAGES_RULE)
+				.withFormula(INCI_PERCENTAGE_FORMAT).withLabelingRuleType(LabelingRuleType.ShowPerc);
+		return new ArrayList<>(List.of(createInciRenderRule(), hideFunctions, percentages));
 	}
 
 	/**

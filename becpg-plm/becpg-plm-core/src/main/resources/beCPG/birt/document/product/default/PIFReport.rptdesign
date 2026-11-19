@@ -818,9 +818,9 @@ parts.join(" / ");</expression>
                 <structure>
                     <property name="name">regulatoryMucousContact</property>
                     <expression name="expression" type="javascript">if (dataSetRow["regulatoryMucousContact"] == "true") {
-	reportContext.getMessage("yes", reportContext.getLocale());
+	reportContext.getMessage("becpg.report.pif.yes", reportContext.getLocale());
 } else if (dataSetRow["regulatoryMucousContact"] == "false") {
-	reportContext.getMessage("no", reportContext.getLocale());
+	reportContext.getMessage("becpg.report.pif.no", reportContext.getLocale());
 } else {
 	dataSetRow["regulatoryMucousContact"];
 }</expression>
@@ -1739,7 +1739,7 @@ parts.join(" / ");</expression>
                                  </structure>
                                  <structure>
                                      <property name="name">toBeLabeled</property>
-                                     <expression name="expression" type="javascript">row["allergenRegulatoryThreshold"] == null || row["allergenListQtyPerc"] == null ? "" : reportContext.getMessage(row["allergenListQtyPerc"] &gt; row["allergenRegulatoryThreshold"] ? "yes" : "no", reportContext.getLocale())</expression>
+                                     <expression name="expression" type="javascript">row["allergenRegulatoryThreshold"] == null || row["allergenListQtyPerc"] == null ? "" : reportContext.getMessage(row["allergenListQtyPerc"] &gt; row["allergenRegulatoryThreshold"] ? "becpg.report.pif.yes" : "becpg.report.pif.no", reportContext.getLocale())</expression>
                                      <property name="dataType">string</property>
                                  </structure>
                              </list-property>
@@ -1970,7 +1970,7 @@ parts.join(" / ");</expression>
                                  </structure>
                                  <structure>
                                      <property name="name">withinLimits</property>
-                                     <expression name="expression" type="javascript">dataSetRow["toxListValue"] == null ? "" : reportContext.getMessage(dataSetRow["toxListValue"] &gt;= 100 ? "yes" : "no", reportContext.getLocale())</expression>
+                                     <expression name="expression" type="javascript">dataSetRow["toxListValue"] == null ? "" : reportContext.getMessage(dataSetRow["toxListValue"] &gt;= 100 ? "becpg.report.pif.yes" : "becpg.report.pif.no", reportContext.getLocale())</expression>
                                      <property name="dataType">string</property>
                                  </structure>
                              </list-property>
