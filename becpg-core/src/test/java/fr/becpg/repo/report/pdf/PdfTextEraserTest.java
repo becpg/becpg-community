@@ -12,7 +12,11 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.util.Matrix;
 import org.junit.Test;
 
 import fr.becpg.repo.report.pdf.PdfTestSupport.Word;
@@ -57,6 +61,47 @@ public class PdfTextEraserTest {
         })) {
             assertErased(document, "ANNEX", "TAIL");
         }
+    }
+
+    @Test
+    public void formHoldingOnlyErasedTextIsRemovedAndOtherFormsAreKept() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            PDFormXObject total = textForm(document, "987");
+            PDFormXObject stamp = textForm(document, "STAMP");
+            try (PDPageContentStream canvas = new PDPageContentStream(document, page)) {
+                PdfTestSupport.showText(canvas, "Page 1 /", 440, 30);
+                drawFormAt(canvas, total, 500, 30);
+                drawFormAt(canvas, stamp, 50, 400);
+            }
+            Word totalWord = PdfTestSupport.word(document, 0, "987");
+
+            assertTrue(new PdfTextEraser().erase(document, 0, List.of(new Region(430, 530, totalWord.yFromTop(), 2))));
+
+            try (PDDocument reloaded = Loader.loadPDF(PdfTestSupport.toBytes(document))) {
+                String text = PdfTestSupport.text(reloaded, 0);
+                assertFalse(text, text.contains("987") || text.contains("Page"));
+                assertTrue(text, text.contains("STAMP"));
+            }
+        }
+    }
+
+    private static PDFormXObject textForm(PDDocument document, String text) throws IOException {
+        PDAppearanceStream form = new PDAppearanceStream(document);
+        form.setBBox(new PDRectangle(60, 14));
+        form.setResources(new PDResources());
+        try (PDPageContentStream canvas = new PDPageContentStream(document, form)) {
+            PdfTestSupport.showText(canvas, text, 0, 2);
+        }
+        return form;
+    }
+
+    private static void drawFormAt(PDPageContentStream canvas, PDFormXObject form, float x, float y) throws IOException {
+        canvas.saveGraphicsState();
+        canvas.transform(Matrix.getTranslateInstance(x, y));
+        canvas.drawForm(form);
+        canvas.restoreGraphicsState();
     }
 
     @Test

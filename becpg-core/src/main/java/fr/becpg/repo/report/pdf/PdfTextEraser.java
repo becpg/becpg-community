@@ -33,8 +33,8 @@ import org.apache.pdfbox.util.Vector;
  * or a copy.
  *
  * The glyphs removed are replaced by an equal advance, which leaves the text that follows them in
- * the same operator where it was. Text drawn by a form XObject or by the quote operators is left
- * untouched.
+ * the same operator where it was. A form XObject is removed from the page when all its text lies in the
+ * regions, and kept whole otherwise; text drawn by the quote operators is left untouched.
  *
  * Not thread-safe: use one instance per document.
  */
@@ -142,6 +142,10 @@ final class PdfTextEraser extends PDFTextStripper {
         } finally {
             depth--;
         }
+        if (drawsOnlyErasedText(operator)) {
+            modified = true;
+            return;
+        }
         COSArray rewritten = rewriteShowText(operator, operands);
         if (rewritten != null) {
             modified = true;
@@ -151,6 +155,28 @@ final class PdfTextEraser extends PDFTextStripper {
             writer.writeTokens(operands);
             writer.writeToken(operator);
         }
+    }
+
+    /**
+     * Tells whether an operator draws a form XObject whose whole text lies in the regions, such as the page total a
+     * report engine keeps in a template of its own. Such a form is left out of the page; a form holding other text, or
+     * no text at all like an image, is kept.
+     *
+     * @param operator the operator just processed
+     * @return true if the operator must not be copied to the page
+     */
+    private boolean drawsOnlyErasedText(Operator operator) {
+        if (!OperatorName.DRAW_OBJECT.equals(operator.getName()) || shownStrings.isEmpty()) {
+            return false;
+        }
+        boolean erasedGlyph = false;
+        for (ShownString shown : shownStrings) {
+            if (shown.erased.contains(Boolean.FALSE)) {
+                return false;
+            }
+            erasedGlyph = erasedGlyph || shown.erased.contains(Boolean.TRUE);
+        }
+        return erasedGlyph;
     }
 
     /**

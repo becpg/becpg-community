@@ -128,6 +128,10 @@ public class SampleProductBuilderIT extends PLMBaseTestCase {
 					.anyMatch(item -> PackagingLevel.Primary.equals(item.getPkgLevel())));
 			Assert.assertFalse("Fragrance allergens should be formulated", product.getAllergenList().isEmpty());
 			Assert.assertEquals(ProductInformationFileTestProduct.EAN_CODE, nodeService.getProperty(productNodeRef, PLMModel.PROP_EAN_CODE));
+			Assert.assertEquals("The family is the product category of the PIF", ProductInformationFileTestProduct.PRODUCT_FAMILY,
+					nodeService.getProperty(product.getHierarchy1(), BeCPGModel.PROP_LKV_VALUE));
+			Assert.assertEquals(ProductInformationFileTestProduct.PRODUCT_SUB_FAMILY,
+					nodeService.getProperty(product.getHierarchy2(), BeCPGModel.PROP_LKV_VALUE));
 			return null;
 		});
 	}
@@ -176,6 +180,37 @@ public class SampleProductBuilderIT extends PLMBaseTestCase {
 			String inciList = product.getLabelingListView().getIngLabelingList().get(0).getValue().getValue(Locale.ENGLISH);
 			Assert.assertTrue("Linalool should keep its 0.015%: " + inciList, inciList.contains("LINALOOL 0.015%"));
 			Assert.assertTrue("Water should keep its 77.475%: " + inciList, inciList.contains("AQUA 77.475%"));
+			return null;
+		});
+	}
+
+	/**
+	 * With presentable names, the PIF sample, its raw materials and suppliers carry no emoji nor run timestamp, and a
+	 * second product built in the same folder gets a numbered name and reuses the suppliers.
+	 */
+	@Test
+	public void testProductInformationFilePresentableNames() {
+		final NodeRef first = inWriteTx(() -> new ProductInformationFileTestProduct.Builder().withPresentableNames(true)
+				.withAlfrescoRepository(alfrescoRepository).withNodeService(nodeService).withDestFolder(getTestFolderNodeRef()).withCompo(true)
+				.build().createTestProduct().getNodeRef());
+		final NodeRef second = inWriteTx(() -> new ProductInformationFileTestProduct.Builder().withPresentableNames(true)
+				.withAlfrescoRepository(alfrescoRepository).withNodeService(nodeService).withDestFolder(getTestFolderNodeRef()).withCompo(true)
+				.build().createTestProduct().getNodeRef());
+
+		inReadTx(() -> {
+			Assert.assertEquals(ProductInformationFileTestProduct.PRESENTABLE_PRODUCT_NAME, nodeService.getProperty(first, ContentModel.PROP_NAME));
+			Assert.assertEquals(ProductInformationFileTestProduct.PRESENTABLE_PRODUCT_NAME + " (2)", nodeService.getProperty(second, ContentModel.PROP_NAME));
+
+			NodeRef water = findRawMaterial(first, ProductInformationFileTestProduct.WATER);
+			Assert.assertEquals(ProductInformationFileTestProduct.WATER, nodeService.getProperty(water, ContentModel.PROP_NAME));
+			NodeRef waterSupplier = nodeService.getTargetAssocs(water, PLMModel.ASSOC_SUPPLIERS).get(0).getTargetRef();
+			Assert.assertFalse("Supplier name without run timestamp",
+					((String) nodeService.getProperty(waterSupplier, ContentModel.PROP_NAME)).matches(".* - \\d+$"));
+
+			NodeRef secondWater = findRawMaterial(second, ProductInformationFileTestProduct.WATER);
+			Assert.assertEquals(ProductInformationFileTestProduct.WATER + " (2)", nodeService.getProperty(secondWater, ContentModel.PROP_NAME));
+			Assert.assertEquals("The supplier of the first product is reused", waterSupplier,
+					nodeService.getTargetAssocs(secondWater, PLMModel.ASSOC_SUPPLIERS).get(0).getTargetRef());
 			return null;
 		});
 	}
