@@ -75,6 +75,9 @@ public class AggregateReportIT extends PLMBaseTestCase {
 
     private static final Log logger = LogFactory.getLog(AggregateReportIT.class);
 
+    /** Enabled state of the report templates before the tests enabled them, restored afterwards. */
+    private final Map<NodeRef, Boolean> originalDisabledStates = new HashMap<>();
+
     private static final String PIF_REPORT_DESIGN = "beCPG/birt/document/product/default/PIFReport.rptdesign";
 
     private static final String COMPO_QUALI_QUANTI_FOR_PIF_REPORT_DESIGN = "beCPG/birt/document/product/default/ProductReport_CompoQualiQuantiForPIF.rptdesign";
@@ -589,8 +592,8 @@ public class AggregateReportIT extends PLMBaseTestCase {
                 return null;
             });
         } finally {
-            disableTemplate(pifTemplateNodeRef);
-            disableTemplate(compoForPifTemplateNodeRef);
+            restoreTemplate(pifTemplateNodeRef);
+            restoreTemplate(compoForPifTemplateNodeRef);
         }
     }
 
@@ -723,8 +726,8 @@ public class AggregateReportIT extends PLMBaseTestCase {
             logger.info("  * Heap Memory Delta: " + ((endMem - startMem) / (1024 * 1024)) + " MB");
             logger.info("========================================================================");
         } finally {
-            disableTemplate(pifTemplateNodeRef);
-            disableTemplate(compoForPifTemplateNodeRef);
+            restoreTemplate(pifTemplateNodeRef);
+            restoreTemplate(compoForPifTemplateNodeRef);
         }
     }
 
@@ -1231,6 +1234,7 @@ public class AggregateReportIT extends PLMBaseTestCase {
                 foundTpl = createReportTemplate(productReportTplFolder, fixture);
             }
 
+            originalDisabledStates.putIfAbsent(foundTpl, Boolean.TRUE.equals(nodeService.getProperty(foundTpl, ReportModel.PROP_REPORT_TPL_IS_DISABLED)));
             nodeService.setProperty(foundTpl, ReportModel.PROP_REPORT_TPL_IS_DISABLED, false);
 
             return foundTpl;
@@ -1357,10 +1361,17 @@ public class AggregateReportIT extends PLMBaseTestCase {
         return null;
     }
 
-    private void disableTemplate(NodeRef tpl) {
+    /**
+     * Puts back the enabled state a report template had before the test enabled it, so that the instance the tests run
+     * on keeps its templates as they were.
+     *
+     * @param tpl the report template, may be null
+     */
+    private void restoreTemplate(NodeRef tpl) {
         if (tpl != null) {
+            Boolean wasDisabled = originalDisabledStates.remove(tpl);
             inWriteTx(() -> {
-                nodeService.setProperty(tpl, ReportModel.PROP_REPORT_TPL_IS_DISABLED, true);
+                nodeService.setProperty(tpl, ReportModel.PROP_REPORT_TPL_IS_DISABLED, Boolean.TRUE.equals(wasDisabled));
                 return null;
             });
         }

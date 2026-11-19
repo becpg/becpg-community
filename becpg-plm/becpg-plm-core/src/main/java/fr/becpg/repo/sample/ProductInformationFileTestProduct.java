@@ -73,6 +73,9 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	private static final String SDS_NUMBER_SEPARATORS = "[^A-Z0-9]+";
 	private static final String SDS_NUMBER_SEPARATOR = "-";
 	private static final String RUN_SEPARATOR = " - ";
+	private static final int ZERO_WIDTH_JOINER = 0x200D;
+	private static final int VARIATION_SELECTOR_FIRST = 0xFE00;
+	private static final int VARIATION_SELECTOR_LAST = 0xFE0F;
 	private static final String PLANT_SUFFIX = " plant";
 	private static final String HIDE_INCI_FUNCTIONS_RULE = "Do not declare INCI functions";
 	private static final String INCI_PERCENTAGES_RULE = "INCI percentages with four decimals";
@@ -110,6 +113,8 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	private static final String SECURITY_LISTS_PATH = "/app:company_home/cm:System/cm:SecurityLists/bcpg:entityLists/cm:";
 
 	public static final String PRODUCT_NAME = "🧴 Moisturizing Body Milk - PIF sample";
+	/** Name of the product built with presentable names, for a demonstration. */
+	public static final String PRESENTABLE_PRODUCT_NAME = "Moisturizing Body Milk";
 	public static final String LEGAL_NAME = "Moisturizing body milk";
 	public static final String PRODUCT_DESCRIPTION = "Light moisturizing body milk with sunflower oil and shea butter, for all skin types.";
 	public static final String ERP_CODE = "PIF-BM-200";
@@ -395,6 +400,7 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 
 	/** Suffix of the suppliers and supplier plants created in the destination folder, unique for each run. */
 	private final String runId;
+	private final boolean presentableNames;
 
 	private static final List<PackagingSpec> PACKAGING = List.of(new PackagingSpec("Bottle HDPE 200 mL", "HDPE", 22d, PackagingLevel.Primary, 1d),
 			new PackagingSpec("Flip-top cap PP 24-410", "PP", 4d, PackagingLevel.Primary, 1d),
@@ -409,12 +415,28 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	protected ProductInformationFileTestProduct(Builder builder) {
 		super(builder);
 		this.runId = String.valueOf(System.currentTimeMillis());
+		this.presentableNames = builder.presentableNames;
 	}
 
 	/**
 	 * Builder of the PIF sample product.
 	 */
 	public static class Builder extends StandardBodyMilkTestProduct.Builder {
+
+		private boolean presentableNames = false;
+
+		/**
+		 * Names the product, its raw materials, packaging materials, suppliers and plants as in a real catalogue: no
+		 * emoji and no run timestamp. A name already used in the destination folder gets a number, such as
+		 * "Moisturizing Body Milk (2)", and the suppliers and plants of an earlier run are reused.
+		 *
+		 * @param presentableNames true for presentable names, false (default) for unique test names
+		 * @return this builder
+		 */
+		public Builder withPresentableNames(boolean presentableNames) {
+			this.presentableNames = presentableNames;
+			return this;
+		}
 
 		@Override
 		protected Builder self() {
@@ -438,7 +460,7 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	public FinishedProductData createTestProduct() {
 		registerIngredients();
 
-		FinishedProductData bodyMilk = FinishedProductData.build().withName(uniqueName(PRODUCT_NAME)).withLegalName(LEGAL_NAME)
+		FinishedProductData bodyMilk = FinishedProductData.build().withName(uniqueName(presentableNames ? PRESENTABLE_PRODUCT_NAME : PRODUCT_NAME)).withLegalName(LEGAL_NAME)
 				.withUnit(ProductUnit.L).withQty(0.2d).withDensity(0.98d);
 		if (isWithCompo) {
 			bodyMilk.withCompoList(createCompoList());
@@ -459,14 +481,58 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 
 	/**
 	 * Builds a unique node name, cleaned of the characters a node name cannot hold, such as the slash of
-	 * "Caprylic/Capric Triglyceride". The legal name keeps the original spelling.
+	 * "Caprylic/Capric Triglyceride". The legal name keeps the original spelling. With presentable names, the
+	 * emoji and the run timestamp are left out and a name already used in the destination folder gets a number.
 	 *
 	 * @param name the display name
 	 * @return the unique, valid node name
 	 */
 	@Override
 	protected String uniqueName(String name) {
-		return super.uniqueName(PropertiesHelper.cleanName(name));
+		String nodeName = PropertiesHelper.cleanName(name);
+		if (presentableNames) {
+			return availableName(removeSymbols(nodeName));
+		}
+		return super.uniqueName(nodeName);
+	}
+
+	/**
+	 * Removes the emoji and other pictographic symbols from a name, and the spaces they leave.
+	 *
+	 * @param name the name
+	 * @return the name without symbols
+	 */
+	static String removeSymbols(String name) {
+		StringBuilder kept = new StringBuilder(name.length());
+		name.codePoints().filter(codePoint -> !isSymbol(codePoint)).forEach(kept::appendCodePoint);
+		return kept.toString().replaceAll("\\s+", " ").trim();
+	}
+
+	/**
+	 * Tells whether a character is a pictographic symbol or one of the joiners and selectors emoji are made of.
+	 *
+	 * @param codePoint the character
+	 * @return true for an emoji part
+	 */
+	private static boolean isSymbol(int codePoint) {
+		return Character.getType(codePoint) == Character.OTHER_SYMBOL || codePoint == ZERO_WIDTH_JOINER
+				|| (codePoint >= VARIATION_SELECTOR_FIRST && codePoint <= VARIATION_SELECTOR_LAST);
+	}
+
+	/**
+	 * Gives a name not yet used in the destination folder: the name itself, or the name followed by a number.
+	 *
+	 * @param name the wanted name
+	 * @return a free name
+	 */
+	private String availableName(String name) {
+		String candidate = name;
+		int index = 2;
+		while (nodeService.getChildByName(destFolder, ContentModel.ASSOC_CONTAINS, candidate) != null) {
+			candidate = name + " (" + index + ")";
+			index++;
+		}
+		return candidate;
 	}
 
 	/**
@@ -1112,7 +1178,8 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	}
 
 	/**
-	 * Gets or creates a supplier or a plant with its address, in the destination folder.
+	 * Gets or creates a supplier or a plant with its address, in the destination folder. With presentable names, the
+	 * supplier or plant of an earlier run in the same folder is reused.
 	 *
 	 * @param name the supplier or plant name
 	 * @param type the supplier or plant type
@@ -1120,7 +1187,10 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	 * @return the supplier or plant
 	 */
 	private NodeRef getOrCreateLocatedCharact(String name, QName type, String address) {
-		NodeRef charact = getOrCreateCharact(name + RUN_SEPARATOR + runId, type);
+		NodeRef charact = presentableNames ? nodeService.getChildByName(destFolder, ContentModel.ASSOC_CONTAINS, name) : null;
+		if (charact == null) {
+			charact = getOrCreateCharact(presentableNames ? name : name + RUN_SEPARATOR + runId, type);
+		}
 		nodeService.setProperty(charact, PROP_LOCATION_ADDRESS1, address);
 		return charact;
 	}

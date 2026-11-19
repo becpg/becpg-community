@@ -180,6 +180,37 @@ public class SampleProductBuilderIT extends PLMBaseTestCase {
 		});
 	}
 
+	/**
+	 * With presentable names, the PIF sample, its raw materials and suppliers carry no emoji nor run timestamp, and a
+	 * second product built in the same folder gets a numbered name and reuses the suppliers.
+	 */
+	@Test
+	public void testProductInformationFilePresentableNames() {
+		final NodeRef first = inWriteTx(() -> new ProductInformationFileTestProduct.Builder().withPresentableNames(true)
+				.withAlfrescoRepository(alfrescoRepository).withNodeService(nodeService).withDestFolder(getTestFolderNodeRef()).withCompo(true)
+				.build().createTestProduct().getNodeRef());
+		final NodeRef second = inWriteTx(() -> new ProductInformationFileTestProduct.Builder().withPresentableNames(true)
+				.withAlfrescoRepository(alfrescoRepository).withNodeService(nodeService).withDestFolder(getTestFolderNodeRef()).withCompo(true)
+				.build().createTestProduct().getNodeRef());
+
+		inReadTx(() -> {
+			Assert.assertEquals(ProductInformationFileTestProduct.PRESENTABLE_PRODUCT_NAME, nodeService.getProperty(first, ContentModel.PROP_NAME));
+			Assert.assertEquals(ProductInformationFileTestProduct.PRESENTABLE_PRODUCT_NAME + " (2)", nodeService.getProperty(second, ContentModel.PROP_NAME));
+
+			NodeRef water = findRawMaterial(first, ProductInformationFileTestProduct.WATER);
+			Assert.assertEquals(ProductInformationFileTestProduct.WATER, nodeService.getProperty(water, ContentModel.PROP_NAME));
+			NodeRef waterSupplier = nodeService.getTargetAssocs(water, PLMModel.ASSOC_SUPPLIERS).get(0).getTargetRef();
+			Assert.assertFalse("Supplier name without run timestamp",
+					((String) nodeService.getProperty(waterSupplier, ContentModel.PROP_NAME)).matches(".* - \\d+$"));
+
+			NodeRef secondWater = findRawMaterial(second, ProductInformationFileTestProduct.WATER);
+			Assert.assertEquals(ProductInformationFileTestProduct.WATER + " (2)", nodeService.getProperty(secondWater, ContentModel.PROP_NAME));
+			Assert.assertEquals("The supplier of the first product is reused", waterSupplier,
+					nodeService.getTargetAssocs(secondWater, PLMModel.ASSOC_SUPPLIERS).get(0).getTargetRef());
+			return null;
+		});
+	}
+
 	@Test
 	public void testProductInformationFileHazardousRawMaterialsHoldTheirSafetyData() {
 		final NodeRef productNodeRef = inWriteTx(() -> new ProductInformationFileTestProduct.Builder().withAlfrescoRepository(alfrescoRepository)
