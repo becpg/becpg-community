@@ -9,6 +9,7 @@ import java.io.Writer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -55,6 +56,10 @@ public class ReportPdfAggregator {
     public static final String DEFAULT_COLOR_BLACK = "#000000";
     public static final String DEFAULT_PREFIX_HEADING = "> ";
     public static final String DEFAULT_MIMETYPE_PDF = "application/pdf";
+    public static final String DEFAULT_PLACEHOLDER_KEY = "becpg.report.aggregate.annex.placeholder";
+    public static final String DEFAULT_PLACEHOLDER_TEXT = "Document to be annexed";
+
+    private static final float TOKEN_LINE_TOLERANCE_Y = 2.0f;
 
     public static final Color COLOR_PRIMARY = parseColor(DEFAULT_COLOR_PRIMARY, new Color(31, 56, 100));
     public static final Color COLOR_SECONDARY = parseColor(DEFAULT_COLOR_SECONDARY, Color.DARK_GRAY);
@@ -103,12 +108,15 @@ public class ReportPdfAggregator {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class HeaderModel implements Serializable {
         private static final long serialVersionUID = 1L;
+        private boolean enabled = true;
         private String logo;
         private String title;
         private String subtitle;
         private String date;
         private Integer startNumberingAt = 1;
 
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
         public String getLogo() { return logo; }
         public void setLogo(String logo) { this.logo = logo; }
         public String getTitle() { return title; }
@@ -362,16 +370,49 @@ public class ReportPdfAggregator {
         private final String title;
         private final List<AnnexDocument> documents;
         private final String emptyPlaceholder;
+        private final boolean componentHeading;
+        private final int keyOccurrence;
 
         public AnnexSection(String annexIdResolver, String title, List<AnnexDocument> documents) {
             this(annexIdResolver, title, documents, null);
         }
 
         public AnnexSection(String annexIdResolver, String title, List<AnnexDocument> documents, String emptyPlaceholder) {
+            this(annexIdResolver, title, documents, emptyPlaceholder, true);
+        }
+
+        /**
+         * Creates an annex section.
+         *
+         * @param annexIdResolver the resolver that selects the documents of the annex
+         * @param title the title of the annex
+         * @param documents the documents to insert
+         * @param emptyPlaceholder the text shown when the annex has no document
+         * @param componentHeading whether the component name is stamped on the first page of each external document
+         */
+        public AnnexSection(String annexIdResolver, String title, List<AnnexDocument> documents, String emptyPlaceholder, boolean componentHeading) {
+            this(annexIdResolver, title, documents, emptyPlaceholder, componentHeading, -1);
+        }
+
+        /**
+         * Creates an annex section that knows its rank among the configured annexes sharing its key.
+         *
+         * @param annexIdResolver the resolver that selects the documents of the annex
+         * @param title the title of the annex
+         * @param documents the documents to insert
+         * @param emptyPlaceholder the text shown when the annex has no document
+         * @param componentHeading whether the component name is stamped on the first page of each external document
+         * @param keyOccurrence the zero-based rank of the annex among the configured annexes with the same key, which
+         *            is the rank of its page placeholder in the table of contents, or -1 to use the order of the sections
+         */
+        public AnnexSection(String annexIdResolver, String title, List<AnnexDocument> documents, String emptyPlaceholder, boolean componentHeading,
+                int keyOccurrence) {
             this.annexIdResolver = annexIdResolver;
             this.title = title;
             this.documents = documents;
             this.emptyPlaceholder = emptyPlaceholder;
+            this.componentHeading = componentHeading;
+            this.keyOccurrence = keyOccurrence;
         }
 
         public String getAnnexIdResolver() { return annexIdResolver; }
@@ -379,6 +420,8 @@ public class ReportPdfAggregator {
         public String getTitle() { return title; }
         public List<AnnexDocument> getDocuments() { return documents; }
         public String getEmptyPlaceholder() { return emptyPlaceholder; }
+        public boolean isComponentHeading() { return componentHeading; }
+        public int getKeyOccurrence() { return keyOccurrence; }
     }
 
     private static class InsertionPoint {
@@ -466,8 +509,10 @@ public class ReportPdfAggregator {
         public static final float MAX_FOOTER_Y = 80.0f;
         public static final float FOOTER_LINE_TOLERANCE_Y = 5.0f;
         public static final float FOOTER_GAP_TOLERANCE_X = 15.0f;
+        public static final float FOOTER_NUMBER_GAP_TOLERANCE_X = 30.0f;
         public static final float DEFAULT_MASK_PADDING = 6.0f;
         private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("(?i)(?:^|\\s)\\d{1,4}\\s*(?:/|of)\\s*\\d{1,4}(?!/\\d)(?:\\s|$|[.,;])");
+        private static final Pattern PAGE_NUMBER_PART_PATTERN = Pattern.compile("\\d{1,4}|/|:");
 
         public static class FoundPageNumber {
             public int pageIndex;
@@ -570,6 +615,14 @@ public class ReportPdfAggregator {
                     || lower.contains("pag.") || PAGE_NUMBER_PATTERN.matcher(text).find();
         }
 
+        /**
+         * Tells whether a footer fragment is a piece of a page number laid out in separate cells,
+         * such as the number, the separator or the total: those sit further apart than words do.
+         */
+        private static boolean isPageNumberPart(String text) {
+            return text != null && PAGE_NUMBER_PART_PATTERN.matcher(text.trim()).matches();
+        }
+
         private FoundPageNumber buildFoundPageNumber(FooterTextFragment pageFrag, Set<FooterTextFragment> processed) {
             float startX = pageFrag.minX;
             float endX = pageFrag.maxX;
@@ -583,7 +636,8 @@ public class ReportPdfAggregator {
                 expanded = false;
                 for (FooterTextFragment other : currentPageFragments) {
                     if (!processed.contains(other) && Math.abs(other.yFromBottom - lineY) <= FOOTER_LINE_TOLERANCE_Y) {
-                        if (other.minX <= endX + FOOTER_GAP_TOLERANCE_X && other.maxX >= startX - FOOTER_GAP_TOLERANCE_X) {
+                        float gapTolerance = isPageNumberPart(other.text) ? FOOTER_NUMBER_GAP_TOLERANCE_X : FOOTER_GAP_TOLERANCE_X;
+                        if (other.minX <= endX + gapTolerance && other.maxX >= startX - gapTolerance) {
                             startX = Math.min(startX, other.minX);
                             endX = Math.max(endX, other.maxX);
                             maxHeight = Math.max(maxHeight, other.height);
@@ -655,7 +709,7 @@ public class ReportPdfAggregator {
             List<TokenLocator.FoundToken> textTokens = new TokenLocator().findTokens(doc);
 
             List<InsertionPoint> insertions = resolveInsertionPoints(sections, numBodyPages, outlineBookmarks, textTokens);
-            List<MergePart> baseParts = buildBaseParts(insertions, numBodyPages);
+            List<MergePart> baseParts = buildBaseParts(insertions, numBodyPages, customI18n);
             List<MergePart> parts = buildFinalParts(baseParts, numBodyPages, tocConfig, sections);
 
             Map<AnnexSection, Integer> sectionToMergedPageMap = new HashMap<>();
@@ -665,9 +719,11 @@ public class ReportPdfAggregator {
             generateRealTocIfEnabled(parts, sections, sectionToMergedPageMap, tocConfig, customI18n);
 
             Map<Integer, Integer> originalToMergedPageMap = new HashMap<>();
-            byte[] mergedPdfBytes = executeSequentialMerge(parts, bodyPdf, docToMergedPageMap, originalToMergedPageMap);
+            boolean paginationEnabled = paginationConfig != null && paginationConfig.isEnabled();
+            HeaderModel stampedHeader = header != null && header.isEnabled() ? header : null;
+            byte[] mergedPdfBytes = executeSequentialMerge(parts, bodyPdf, docToMergedPageMap, originalToMergedPageMap, stampedHeader != null, headingStyle != null, paginationEnabled);
 
-            byte[] result = postProcessMergedPdf(mergedPdfBytes, bodyPdf, numBodyPages, sections, sectionToMergedPageMap, docToMergedPageMap, textTokens, outlineBookmarks, header, logoBytes, properties, headingStyle, tocConfig, paginationConfig, originalToMergedPageMap, customI18n, placeholderStyle, tocPageIndex);
+            byte[] result = postProcessMergedPdf(mergedPdfBytes, bodyPdf, numBodyPages, sections, sectionToMergedPageMap, docToMergedPageMap, textTokens, outlineBookmarks, stampedHeader, logoBytes, properties, headingStyle, tocConfig, paginationConfig, originalToMergedPageMap, customI18n, placeholderStyle, tocPageIndex);
             if (logger.isDebugEnabled()) {
                 logger.debug("[ReportPdfAggregator] Assemble operation completed successfully. Final PDF size: " + result.length + " bytes");
             }
@@ -710,7 +766,7 @@ public class ReportPdfAggregator {
         return insertions;
     }
 
-    private static List<MergePart> buildBaseParts(List<InsertionPoint> insertions, int numBodyPages) throws Exception {
+    private static List<MergePart> buildBaseParts(List<InsertionPoint> insertions, int numBodyPages, Map<String, String> customI18n) throws Exception {
         Map<Integer, List<InsertionPoint>> insertionsByPage = new LinkedHashMap<>();
         for (InsertionPoint ins : insertions) {
             insertionsByPage.computeIfAbsent(ins.bodyPage, k -> new ArrayList<>()).add(ins);
@@ -737,7 +793,10 @@ public class ReportPdfAggregator {
                     if (ins.section.getDocuments() == null || ins.section.getDocuments().isEmpty()) {
                         String phText = ins.section.getEmptyPlaceholder();
                         if (phText == null || phText.trim().isEmpty()) {
-                            phText = "To be annexed after the first manufacturing";
+                            phText = resolveI18nKey(DEFAULT_PLACEHOLDER_KEY, customI18n);
+                            if (DEFAULT_PLACEHOLDER_KEY.equals(phText)) {
+                                phText = DEFAULT_PLACEHOLDER_TEXT;
+                            }
                         }
                         partAnnex.generatedPlaceholder = generatePlaceholderPdf(phText);
                     }
@@ -851,7 +910,7 @@ public class ReportPdfAggregator {
         }
     }
 
-    private static byte[] executeSequentialMerge(List<MergePart> parts, byte[] bodyPdf, Map<AnnexDocument, Integer> docToMergedPageMap, Map<Integer, Integer> originalToMergedPageMap) throws Exception {
+    private static byte[] executeSequentialMerge(List<MergePart> parts, byte[] bodyPdf, Map<AnnexDocument, Integer> docToMergedPageMap, Map<Integer, Integer> originalToMergedPageMap, boolean headerStamped, boolean headingsStamped, boolean paginationStamped) throws Exception {
         PDFMergerUtility merger = new PDFMergerUtility();
         PDDocument finalDocMerged = new PDDocument();
         List<PDDocument> docsToClose = new ArrayList<>();
@@ -888,6 +947,18 @@ public class ReportPdfAggregator {
                                         logger.debug("[ReportPdfAggregator] Appending component doc '" + ad.getComponentName() + "' starting on merged index " + mergedPageCount + "...");
                                     }
                                     docsToClose.add(adDoc);
+                                    if (!ad.isBeCPGDoc()) {
+                                        float topReserve = topReserve(headerStamped, headingsStamped && part.section.isComponentHeading());
+                                        float bottomReserve = paginationStamped ? AnnexPageFitter.FOOTER_HEIGHT : 0f;
+                                        if (topReserve > 0 || bottomReserve > 0) {
+                                            try {
+                                                adDoc = AnnexPageFitter.fit(adDoc, topReserve, bottomReserve);
+                                                docsToClose.add(adDoc);
+                                            } catch (IOException | RuntimeException e) {
+                                                logger.warn("[ReportPdfAggregator] Could not fit the document of component '" + ad.getComponentName() + "' below the header, it is inserted as it is: " + e.getMessage());
+                                            }
+                                        }
+                                    }
                                     merger.appendDocument(finalDocMerged, adDoc);
                                     docToMergedPageMap.put(ad, mergedPageCount);
                                     mergedPageCount += adDoc.getNumberOfPages();
@@ -911,11 +982,30 @@ public class ReportPdfAggregator {
         return mergedPdfBytes;
     }
 
+    /**
+     * Gives the height to keep free at the top of the pages of an external annex document.
+     *
+     * @param headerStamped whether the running header is stamped
+     * @param headingStamped whether the component heading is stamped on the document
+     * @return the height to reserve, in points
+     */
+    private static float topReserve(boolean headerStamped, boolean headingStamped) {
+        if (headingStamped) {
+            return AnnexPageFitter.COMPONENT_HEADING_HEIGHT;
+        }
+        return headerStamped ? AnnexPageFitter.HEADER_HEIGHT : 0f;
+    }
+
     private static byte[] postProcessMergedPdf(byte[] mergedPdfBytes, byte[] bodyPdf, int numBodyPages, List<AnnexSection> sections, Map<AnnexSection, Integer> sectionToMergedPageMap, Map<AnnexDocument, Integer> docToMergedPageMap, List<TokenLocator.FoundToken> textTokens, Map<String, Integer> outlineBookmarks, HeaderModel header, byte[] logoBytes, Map<String, String> properties, ComponentHeadingStyle headingStyle, TableOfContentsModel tocConfig, PaginationModel paginationConfig, Map<Integer, Integer> originalToMergedPageMap, Map<String, String> customI18n, PlaceholderStyle placeholderStyle, Integer tocPageIndex) throws Exception {
         boolean tocEnabled = tocConfig != null && tocConfig.isEnabled();
         boolean paginationEnabled = paginationConfig != null && paginationConfig.isEnabled();
 
         try (PDDocument finalDoc = loadPdf(mergedPdfBytes)) {
+            List<PageNumberLocator.FoundPageNumber> oldPageNumbers = paginationEnabled
+                    ? locateOldPageNumbers(bodyPdf, originalToMergedPageMap, sections, docToMergedPageMap)
+                    : Collections.emptyList();
+            eraseReplacedText(finalDoc, textTokens, originalToMergedPageMap, oldPageNumbers);
+
             if (headingStyle != null) {
                 stampComponentHeadings(finalDoc, sections, docToMergedPageMap, headingStyle);
             }
@@ -923,7 +1013,7 @@ public class ReportPdfAggregator {
             rewriteToCPageNumbers(finalDoc, textTokens, sections, sectionToMergedPageMap, outlineBookmarks, originalToMergedPageMap, placeholderStyle);
 
             if (paginationEnabled) {
-                coverOldPageNumbers(finalDoc, bodyPdf, numBodyPages, originalToMergedPageMap, sections, docToMergedPageMap);
+                coverOldPageNumbers(finalDoc, oldPageNumbers);
             }
 
             if (tocEnabled) {
@@ -942,7 +1032,7 @@ public class ReportPdfAggregator {
 
     private static void stampComponentHeadings(PDDocument finalDoc, List<AnnexSection> sections, Map<AnnexDocument, Integer> docToMergedPageMap, ComponentHeadingStyle headingStyle) throws IOException {
         for (AnnexSection section : sections) {
-            if (section.getDocuments() != null) {
+            if (section.isComponentHeading() && section.getDocuments() != null) {
                 for (AnnexDocument ad : section.getDocuments()) {
                     Integer pIdx = docToMergedPageMap.get(ad);
                     if (pIdx != null && !ad.isBeCPGDoc()) {
@@ -953,18 +1043,56 @@ public class ReportPdfAggregator {
         }
     }
 
+    /**
+     * Picks, among the sections sharing a key, the one the n-th page placeholder of that key points
+     * to. Sections that carry their rank are matched on it, an annex left out of the report then
+     * having no target; the others follow the order of the sections. A placeholder repeated beyond
+     * the last annex of the key points to that last annex.
+     *
+     * @param matchingSections the sections sharing the key, in report order, not empty
+     * @param occurrence the zero-based rank of the placeholder among those of the key
+     * @return the section the placeholder points to, or null when its annex is not in the report
+     */
+    private static AnnexSection findSectionForOccurrence(List<AnnexSection> matchingSections, int occurrence) {
+        AnnexSection lastRanked = null;
+        for (AnnexSection section : matchingSections) {
+            if (section.getKeyOccurrence() == occurrence) {
+                return section;
+            }
+            if (section.getKeyOccurrence() >= 0 && (lastRanked == null || section.getKeyOccurrence() > lastRanked.getKeyOccurrence())) {
+                lastRanked = section;
+            }
+        }
+        if (lastRanked != null) {
+            return occurrence > lastRanked.getKeyOccurrence() ? lastRanked : null;
+        }
+        return matchingSections.get(Math.min(occurrence, matchingSections.size() - 1));
+    }
+
     private static void rewriteToCPageNumbers(PDDocument finalDoc, List<TokenLocator.FoundToken> textTokens, List<AnnexSection> sections, Map<AnnexSection, Integer> sectionToMergedPageMap, Map<String, Integer> outlineBookmarks, Map<Integer, Integer> originalToMergedPageMap, PlaceholderStyle placeholderStyle) throws IOException {
-        for (TokenLocator.FoundToken ft : textTokens) {
+        List<TokenLocator.FoundToken> orderedTokens = new ArrayList<>(textTokens);
+        orderedTokens.sort(Comparator.<TokenLocator.FoundToken>comparingInt(ft -> ft.pageIndex).thenComparingDouble(ft -> ft.y).thenComparingDouble(ft -> ft.x));
+        Map<String, Integer> occurrencesByKey = new HashMap<>();
+
+        for (TokenLocator.FoundToken ft : orderedTokens) {
             if (ft.token.startsWith("{{page:")) {
                 String rk = ft.token.substring(7, ft.token.length() - 2).trim();
                 Integer targetMergedPage = null;
 
+                List<AnnexSection> matchingSections = new ArrayList<>();
                 for (AnnexSection section : sections) {
                     String annexKey = section.getAnnexKey();
                     if ((annexKey != null && annexKey.equalsIgnoreCase(rk))
                             || (section.getAnnexIdResolver() != null && section.getAnnexIdResolver().equalsIgnoreCase(rk))) {
-                        targetMergedPage = sectionToMergedPageMap.get(section);
-                        break;
+                        matchingSections.add(section);
+                    }
+                }
+                if (!matchingSections.isEmpty()) {
+                    String countedKey = String.valueOf(matchingSections.get(0).getAnnexKey()).toLowerCase();
+                    int occurrence = occurrencesByKey.merge(countedKey, 1, Integer::sum) - 1;
+                    AnnexSection target = findSectionForOccurrence(matchingSections, occurrence);
+                    if (target != null) {
+                        targetMergedPage = sectionToMergedPageMap.get(target);
                     }
                 }
 
@@ -985,7 +1113,11 @@ public class ReportPdfAggregator {
         }
     }
 
-    private static void coverOldPageNumbers(PDDocument finalDoc, byte[] bodyPdf, int numBodyPages, Map<Integer, Integer> originalToMergedPageMap, List<AnnexSection> sections, Map<AnnexDocument, Integer> docToMergedPageMap) throws IOException {
+    /**
+     * Locates the page numbers written by the report engine on the body pages and on the beCPG
+     * documents annexed, at their position in the merged document.
+     */
+    private static List<PageNumberLocator.FoundPageNumber> locateOldPageNumbers(byte[] bodyPdf, Map<Integer, Integer> originalToMergedPageMap, List<AnnexSection> sections, Map<AnnexDocument, Integer> docToMergedPageMap) throws IOException {
         List<PageNumberLocator.FoundPageNumber> birtPageNums = new ArrayList<>();
         try (PDDocument originalBodyDoc = loadPdf(bodyPdf)) {
             PageNumberLocator pageNumLocator = new PageNumberLocator();
@@ -1020,6 +1152,49 @@ public class ReportPdfAggregator {
             }
         }
 
+        return birtPageNums;
+    }
+
+    /**
+     * Removes from the page content the text the aggregator replaces: the table of contents
+     * placeholders and the page numbers of the report engine. A page that cannot be rewritten is
+     * left as it is, the text being masked afterwards.
+     */
+    private static void eraseReplacedText(PDDocument finalDoc, List<TokenLocator.FoundToken> textTokens, Map<Integer, Integer> originalToMergedPageMap, List<PageNumberLocator.FoundPageNumber> oldPageNumbers) throws IOException {
+        Map<Integer, List<PdfTextEraser.Region>> regionsByPage = new HashMap<>();
+        for (TokenLocator.FoundToken ft : textTokens) {
+            int pageIndex = originalToMergedPageMap.getOrDefault(ft.pageIndex, ft.pageIndex);
+            regionsByPage.computeIfAbsent(pageIndex, k -> new ArrayList<>()).add(new PdfTextEraser.Region(ft.x, ft.x + ft.width, ft.y, TOKEN_LINE_TOLERANCE_Y));
+        }
+        for (PageNumberLocator.FoundPageNumber fpn : oldPageNumbers) {
+            if (fpn.pageIndex >= 0 && fpn.pageIndex < finalDoc.getNumberOfPages() && fpn.y <= PageNumberLocator.MAX_FOOTER_Y) {
+                float pageHeight = finalDoc.getPage(fpn.pageIndex).getMediaBox().getHeight();
+                regionsByPage.computeIfAbsent(fpn.pageIndex, k -> new ArrayList<>()).add(new PdfTextEraser.Region(fpn.x, fpn.x + fpn.width, pageHeight - fpn.y, PageNumberLocator.FOOTER_LINE_TOLERANCE_Y));
+            }
+        }
+
+        PdfTextEraser eraser = new PdfTextEraser();
+        for (Map.Entry<Integer, List<PdfTextEraser.Region>> entry : regionsByPage.entrySet()) {
+            int pageIndex = entry.getKey();
+            if (pageIndex < 0 || pageIndex >= finalDoc.getNumberOfPages()) {
+                continue;
+            }
+            try {
+                eraser.erase(finalDoc, pageIndex, entry.getValue());
+            } catch (IOException | RuntimeException e) {
+                logger.warn("Could not remove the replaced text from page " + (pageIndex + 1) + ", it stays masked only: " + e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Masks the page numbers of the report engine with a white rectangle.
+     *
+     * @param finalDoc the merged document
+     * @param birtPageNums the page numbers located in the merged document
+     * @throws IOException if a page cannot be written
+     */
+    private static void coverOldPageNumbers(PDDocument finalDoc, List<PageNumberLocator.FoundPageNumber> birtPageNums) throws IOException {
         for (PageNumberLocator.FoundPageNumber fpn : birtPageNums) {
             if (fpn.pageIndex >= 0 && fpn.pageIndex < finalDoc.getNumberOfPages() && fpn.y <= PageNumberLocator.MAX_FOOTER_Y) {
                 PDPage page = finalDoc.getPage(fpn.pageIndex);
@@ -1431,11 +1606,13 @@ public class ReportPdfAggregator {
                 }
 
                 if (paginationEnabled) {
-                    canvas.setStrokingColor(Color.LIGHT_GRAY);
-                    canvas.setLineWidth(0.5f);
-                    canvas.moveTo(x0 + 50, y0 + 50);
-                    canvas.lineTo(x0 + width - 50, y0 + 50);
-                    canvas.stroke();
+                    if (!isBodyPage) {
+                        canvas.setStrokingColor(Color.LIGHT_GRAY);
+                        canvas.setLineWidth(0.5f);
+                        canvas.moveTo(x0 + 50, y0 + 50);
+                        canvas.lineTo(x0 + width - 50, y0 + 50);
+                        canvas.stroke();
+                    }
 
                     String pageFormat = "Page ${page} / ${total}";
                     if (paginationConfig != null && paginationConfig.getFormat() != null && !paginationConfig.getFormat().isEmpty()) {

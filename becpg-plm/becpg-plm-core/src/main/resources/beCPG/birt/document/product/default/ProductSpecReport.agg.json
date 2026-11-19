@@ -1,5 +1,6 @@
 {
   "header": {
+    "enabled": true,
     "logo": "becpg-logo.png",
     "title": "becpg.report.productspec.title",
     "subtitle": "${legalName}",

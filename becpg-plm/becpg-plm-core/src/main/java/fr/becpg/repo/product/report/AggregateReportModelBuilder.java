@@ -142,9 +142,11 @@ public class AggregateReportModelBuilder {
             logger.debug("Building annex sections for entity " + fpNodeRef + " with " + config.getAnnexes().size() + " configured annexes");
         }
 
+        Map<String, Integer> occurrencesByKey = new HashMap<>();
         for (AnnexConfig annex : config.getAnnexes()) {
             List<AnnexDocument> documents = new ArrayList<>();
             String scope = annex.getScope();
+            int keyOccurrence = occurrencesByKey.merge(String.valueOf(annex.getAnnexKey()).toLowerCase(), 1, Integer::sum) - 1;
 
             if (logger.isDebugEnabled()) {
                 logger.debug("Processing annex config - resolver: " + annex.getAnnexIdResolver() + ", key: " + annex.getAnnexKey()
@@ -172,7 +174,7 @@ public class AggregateReportModelBuilder {
                     if (logger.isDebugEnabled()) {
                         logger.debug("Annex section '" + resolvedTitle + "' (resolver: " + annex.getAnnexIdResolver() + ") has no documents but is required. Adding placeholder section.");
                     }
-                    sections.add(new AnnexSection(annex.getAnnexIdResolver(), resolvedTitle, documents, resolvedPlaceholder));
+                    sections.add(new AnnexSection(annex.getAnnexIdResolver(), resolvedTitle, documents, resolvedPlaceholder, annex.isComponentHeading(), keyOccurrence));
                 } else {
                     if (logger.isDebugEnabled()) {
                         logger.debug("Annex section '" + resolvedTitle + "' (resolver: " + annex.getAnnexIdResolver() + ") has no documents and is not required. Skipping.");
@@ -182,7 +184,7 @@ public class AggregateReportModelBuilder {
                 if (logger.isDebugEnabled()) {
                     logger.debug("Adding annex section '" + resolvedTitle + "' (resolver: " + annex.getAnnexIdResolver() + ") with " + documents.size() + " documents");
                 }
-                sections.add(new AnnexSection(annex.getAnnexIdResolver(), resolvedTitle, documents, resolvedPlaceholder));
+                sections.add(new AnnexSection(annex.getAnnexIdResolver(), resolvedTitle, documents, resolvedPlaceholder, annex.isComponentHeading(), keyOccurrence));
             }
         }
 
