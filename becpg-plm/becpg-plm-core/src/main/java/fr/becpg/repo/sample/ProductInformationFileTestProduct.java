@@ -26,6 +26,7 @@ import fr.becpg.model.ToxType;
 import fr.becpg.repo.PlmRepoConsts;
 import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.helper.PropertiesHelper;
+import fr.becpg.repo.hierarchy.HierarchyHelper;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.RawMaterialData;
@@ -116,6 +117,9 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 	/** Name of the product built with presentable names, for a demonstration. */
 	public static final String PRESENTABLE_PRODUCT_NAME = "Moisturizing Body Milk";
 	public static final String LEGAL_NAME = "Moisturizing body milk";
+	/** Family of the product, printed as the product category of the PIF. */
+	public static final String PRODUCT_FAMILY = "Body care";
+	public static final String PRODUCT_SUB_FAMILY = "Body milks and lotions";
 	public static final String PRODUCT_DESCRIPTION = "Light moisturizing body milk with sunflower oil and shea butter, for all skin types.";
 	public static final String ERP_CODE = "PIF-BM-200";
 	public static final String EAN_CODE = "3760123456784";
@@ -878,6 +882,34 @@ public class ProductInformationFileTestProduct extends StandardBodyMilkTestProdu
 		bodyMilk.setNetVolume(0.2d);
 		bodyMilk.setNetWeight(0.196d);
 		bodyMilk.setPlants(List.of(createManufacturingPlant()));
+		fillFamily(bodyMilk);
+	}
+
+	/**
+	 * Gives the product its family and sub-family, which the PIF prints as the product category. They are created in
+	 * the finished product hierarchy when missing, and left out when the instance has no such hierarchy.
+	 *
+	 * @param bodyMilk the finished product
+	 */
+	private void fillFamily(FinishedProductData bodyMilk) {
+		String hierarchyPath = PlmRepoConsts.PATH_PRODUCT_HIERARCHY + "cm:" + HierarchyHelper.getHierarchyPathName(PLMModel.TYPE_FINISHEDPRODUCT);
+		if (BeCPGQueryBuilder.createQuery().selectNodeByPath(hierarchyPath) == null) {
+			logger.warn("No finished product hierarchy on this instance, the PIF sample gets no family");
+			return;
+		}
+		Map<QName, Serializable> familyProperties = new HashMap<>();
+		familyProperties.put(BeCPGModel.PROP_LKV_VALUE, PRODUCT_FAMILY);
+		familyProperties.put(BeCPGModel.PROP_DEPTH_LEVEL, 1);
+		NodeRef family = CharactTestHelper.getOrCreateNode(nodeService, hierarchyPath, PRODUCT_FAMILY, BeCPGModel.TYPE_LINKED_VALUE, familyProperties);
+
+		Map<QName, Serializable> subFamilyProperties = new HashMap<>();
+		subFamilyProperties.put(BeCPGModel.PROP_LKV_VALUE, PRODUCT_SUB_FAMILY);
+		subFamilyProperties.put(BeCPGModel.PROP_PARENT_LEVEL, family);
+		NodeRef subFamily = CharactTestHelper.getOrCreateNode(nodeService, hierarchyPath, PRODUCT_SUB_FAMILY, BeCPGModel.TYPE_LINKED_VALUE,
+				subFamilyProperties);
+
+		bodyMilk.setHierarchy1(family);
+		bodyMilk.setHierarchy2(subFamily);
 	}
 
 	/**

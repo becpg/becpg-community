@@ -128,6 +128,10 @@ public class SampleProductBuilderIT extends PLMBaseTestCase {
 					.anyMatch(item -> PackagingLevel.Primary.equals(item.getPkgLevel())));
 			Assert.assertFalse("Fragrance allergens should be formulated", product.getAllergenList().isEmpty());
 			Assert.assertEquals(ProductInformationFileTestProduct.EAN_CODE, nodeService.getProperty(productNodeRef, PLMModel.PROP_EAN_CODE));
+			Assert.assertEquals("The family is the product category of the PIF", ProductInformationFileTestProduct.PRODUCT_FAMILY,
+					nodeService.getProperty(product.getHierarchy1(), BeCPGModel.PROP_LKV_VALUE));
+			Assert.assertEquals(ProductInformationFileTestProduct.PRODUCT_SUB_FAMILY,
+					nodeService.getProperty(product.getHierarchy2(), BeCPGModel.PROP_LKV_VALUE));
 			return null;
 		});
 	}
