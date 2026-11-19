@@ -120,6 +120,10 @@ public abstract class AbstractNodeDAOImpl implements NodeDAO, BatchingDAO
     private static final String KEY_LOST_NODE_PAIRS = AbstractNodeDAOImpl.class.getName() + ".lostNodePairs";
     private static final String KEY_DELETED_ASSOCS = AbstractNodeDAOImpl.class.getName() + ".deletedAssocs";
 
+    // beCPG: nodes whose re-homing under lost_found is running on the current thread. The sets above are bound to
+    // one transaction, so they cannot stop a repair that fails from starting itself again in a nested transaction
+    private static final ThreadLocal<Set<Long>> NODES_BEING_REHOMED = ThreadLocal.withInitial(HashSet::new);
+
     protected Log logger = LogFactory.getLog(AbstractNodeDAOImpl.class);
     private Log loggerPaths = LogFactory.getLog(AbstractNodeDAOImpl.class.getName() + ".paths");
 
@@ -4583,6 +4587,14 @@ public abstract class AbstractNodeDAOImpl implements NodeDAO, BatchingDAO
             {
                 if (transactionService.getAllowWrite())
                 {
+                    // beCPG: a repair failing on the node it repairs must not nest another repair, each level
+                    // would keep a database connection until the pool is empty
+                    final Long lostNodeId = lostNodePair.getFirst();
+                    if (!NODES_BEING_REHOMED.get().add(lostNodeId))
+                    {
+                        logger.error("Orphan child node could not be re-homed under lost_found: " + lostNodePair);
+                        return;
+                    }
                     // New transaction
                     RetryingTransactionCallback<Void> callback = new RetryingTransactionCallback<Void>() {
                         public Void execute() throws Throwable
@@ -4618,7 +4630,14 @@ public abstract class AbstractNodeDAOImpl implements NodeDAO, BatchingDAO
                             return null;
                         }
                     };
-                    transactionService.getRetryingTransactionHelper().doInTransaction(callback, false, true);
+                    try
+                    {
+                        transactionService.getRetryingTransactionHelper().doInTransaction(callback, false, true);
+                    }
+                    finally
+                    {
+                        NODES_BEING_REHOMED.get().remove(lostNodeId);
+                    }
                 }
             }
         });
@@ -4632,14 +4651,19 @@ public abstract class AbstractNodeDAOImpl implements NodeDAO, BatchingDAO
         Long childNodeId = lostNodePair.getFirst();
         NodeRef lostNodeRef = lostNodePair.getSecond();
 
-        // beCPG: remove the existing primary parent assoc to avoid duplicate primary paths (#32648)
-        ChildAssocEntity existingPrimaryAssoc = getPrimaryParentAssocImpl(childNodeId);
-        if (existingPrimaryAssoc != null)
+        // beCPG: remove the existing primary parent assocs to avoid duplicate primary paths (#32648). They are read
+        // and deleted in the database: the cached versions throw for an orphan node and bind this repair again
+        List<Long> existingPrimaryAssocIds = new ArrayList<>(1);
+        for (ChildAssocEntity existingPrimaryAssoc : selectPrimaryParentAssocs(childNodeId))
         {
-            deleteChildAssoc(existingPrimaryAssoc.getId());
+            existingPrimaryAssocIds.add(existingPrimaryAssoc.getId());
+        }
+        if (!existingPrimaryAssocIds.isEmpty())
+        {
+            deleteChildAssocs(existingPrimaryAssocIds);
             if (logger.isDebugEnabled())
             {
-                logger.debug("Removed existing primary parent assoc " + existingPrimaryAssoc.getId() + " for orphan node " + lostNodePair);
+                logger.debug("Removed existing primary parent assocs " + existingPrimaryAssocIds + " for orphan node " + lostNodePair);
             }
         }
 
