@@ -66,11 +66,12 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 	/** Columns of the sheet listing the final components, the marker of the row being the first one. */
 	private static final int LEAF_PACKAGING_CODE_COLUMN = 7;
 
-	private static final int LEAF_WEIGHT_COLUMN = 38;
+	private static final int LEAF_WEIGHT_COLUMN = 37;
 
-	private static final int LEAF_LEVEL_COLUMN = 39;
+	private static final int LEAF_LEVEL_COLUMN = 38;
 
-	private static final int LEAF_PARENT_CODE_COLUMN = 42;
+	/** #38156 The "brought by" columns repeated the packaging column: they are no longer exported on this sheet. */
+	private static final String MATERIAL_SOURCE_PARENT_FIELD = "dyn_materialSourceParent";
 
 	private static final double ROUNDING = 1000d;
 
@@ -119,10 +120,25 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 		assertEquals("One row for the cap and one for the flask", 2, rows.size());
 		assertTrue("The bottle is detailed by its components", weightsAtLevel(rows, 0).isEmpty());
 		assertEquals("The cap brings 20 g of glass and the flask 40 g of plastic", List.of(20d, 40d), weightsAtLevel(rows, 1));
-		assertEquals("Each component is listed under the code of the bottle", List.of(bottleCode, bottleCode),
-				textColumn(reportData, LEAF_PARENT_CODE_COLUMN));
 		assertEquals("Each component is listed with the bottle as packaging", List.of(bottleCode, bottleCode),
 				textColumn(reportData, LEAF_PACKAGING_CODE_COLUMN));
+	}
+
+	/**
+	 * #38156 The sheet of the final components has no "brought by" column any more: it repeated the
+	 * packaging column.
+	 */
+	@Test
+	public void testFinalComponentsSheetHasNoBroughtByColumn() throws IOException {
+		byte[] reportData = exportProduct(findCiteoReportTpl(), createProductWith(createBottle(), 1d));
+
+		try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(reportData))) {
+			for (Row row : materialSourcesSheet(workbook, MATERIAL_SOURCE_LEAVES_PARAMETER)) {
+				for (Cell cell : row) {
+					assertFalse("Unexpected column " + cell.getAddress(), cell.toString().startsWith(MATERIAL_SOURCE_PARENT_FIELD));
+				}
+			}
+		}
 	}
 
 	private NodeRef createBottle() {
