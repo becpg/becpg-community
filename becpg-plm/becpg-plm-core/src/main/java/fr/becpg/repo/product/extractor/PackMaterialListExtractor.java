@@ -133,7 +133,7 @@ public class PackMaterialListExtractor extends SimpleExtractor {
 			this.ret = ret;
 			this.entityNodeRef = entityNodeRef;
 			this.rows = rows;
-			this.hasSources = hasSources(entityNodeRef);
+			this.hasSources = entityHasSources();
 			for (Map<String, Object> row : rows) {
 				NodeRef line = nodeRefOf(row);
 				if (line != null) {
@@ -194,7 +194,7 @@ public class PackMaterialListExtractor extends SimpleExtractor {
 			if (!open) {
 				foldedLines.add(line);
 			} else if (unfoldsIntoSources) {
-				pendingSourceRows.addAll(sourceRows(entityNodeRef, line));
+				pendingSourceRows.addAll(sourceRows(line));
 			}
 		}
 
@@ -205,17 +205,72 @@ public class PackMaterialListExtractor extends SimpleExtractor {
 			}
 			pendingSourceRows.clear();
 		}
-	}
 
-	/**
-	 * Only the composition and the packaging of the entity bring its materials from elsewhere.
-	 *
-	 * @param entityNodeRef the entity of the list
-	 * @return {@code true} when the entity has a composition or a packaging
-	 */
-	private boolean hasSources(NodeRef entityNodeRef) {
-		NodeRef listContainer = entityListDAO.getListContainer(entityNodeRef);
-		return (listContainer != null) && (hasItems(listContainer, PLMModel.TYPE_COMPOLIST) || hasItems(listContainer, PLMModel.TYPE_PACKAGINGLIST));
+		/**
+		 * Only the composition and the packaging of the entity bring its materials from elsewhere.
+		 *
+		 * @return {@code true} when the entity of the list has a composition or a packaging
+		 */
+		private boolean entityHasSources() {
+			NodeRef listContainer = entityListDAO.getListContainer(entityNodeRef);
+			return (listContainer != null) && (hasItems(listContainer, PLMModel.TYPE_COMPOLIST) || hasItems(listContainer, PLMModel.TYPE_PACKAGINGLIST));
+		}
+
+		/**
+		 * The list item a row stands for.
+		 *
+		 * @param row an extracted row
+		 * @return its node, {@code null} for a row standing for no item
+		 */
+		private NodeRef nodeRefOf(Map<String, Object> row) {
+			Object nodeRef = row.get(PROP_NODE);
+			return nodeRef != null ? new NodeRef(nodeRef.toString()) : null;
+		}
+
+		/**
+		 * Marks a row as unfolding into component or source rows.
+		 *
+		 * @param row an extracted row
+		 * @param open whether the row is unfolded
+		 */
+		@SuppressWarnings("unchecked")
+		private void markAsUnfoldable(Map<String, Object> row, boolean open) {
+			Map<String, Object> itemData = (Map<String, Object>) row.get(PROP_NODEDATA);
+			itemData.put(MultiLevelExtractor.PROP_LEAF, false);
+			itemData.put(MultiLevelExtractor.PROP_OPEN, open);
+		}
+
+		/**
+		 * Marks a row as having nothing to unfold into.
+		 *
+		 * @param row an extracted row
+		 */
+		@SuppressWarnings("unchecked")
+		private void markAsLeaf(Map<String, Object> row) {
+			((Map<String, Object>) row.get(PROP_NODEDATA)).put(MultiLevelExtractor.PROP_LEAF, true);
+		}
+
+		/**
+		 * The rows of the products bringing the material of a line of the entity.
+		 *
+		 * @param materialLine a root material line of the entity
+		 * @return the source rows, empty when the line has no material or no source
+		 */
+		private List<Map<String, Object>> sourceRows(NodeRef materialLine) {
+			List<Map<String, Object>> sourceRows = new ArrayList<>();
+			NodeRef material = associationService.getTargetAssoc(materialLine, PackModel.ASSOC_PACK_MATERIAL_LIST_MATERIAL);
+			if (material != null) {
+				CharactDetails details = productService.formulateDetails(entityNodeRef, PackModel.PACK_MATERIAL_LIST_TYPE, PACK_MATERIAL_LIST,
+						List.of(materialLine), ALL_LEVELS);
+				List<CharactDetailsValue> sources = details.getData().get(material);
+				if (sources != null) {
+					for (CharactDetailsValue source : sources) {
+						sourceRows.add(sourceRow(source));
+					}
+				}
+			}
+			return sourceRows;
+		}
 	}
 
 	/**
@@ -230,52 +285,8 @@ public class PackMaterialListExtractor extends SimpleExtractor {
 		return (list != null) && !entityListDAO.isEmpty(list, listType);
 	}
 
-	/**
-	 * The list item a row stands for.
-	 *
-	 * @param row an extracted row
-	 * @return its node, {@code null} for a row standing for no item
-	 */
-	private NodeRef nodeRefOf(Map<String, Object> row) {
-		Object nodeRef = row.get(PROP_NODE);
-		return nodeRef != null ? new NodeRef(nodeRef.toString()) : null;
-	}
-
 	private boolean isExport(DataListFilter dataListFilter) {
 		return RepoConsts.FORMAT_CSV.equals(dataListFilter.getFormat()) || RepoConsts.FORMAT_XLSX.equals(dataListFilter.getFormat());
-	}
-
-	@SuppressWarnings("unchecked")
-	private void markAsUnfoldable(Map<String, Object> row, boolean open) {
-		Map<String, Object> itemData = (Map<String, Object>) row.get(PROP_NODEDATA);
-		itemData.put(MultiLevelExtractor.PROP_LEAF, false);
-		itemData.put(MultiLevelExtractor.PROP_OPEN, open);
-	}
-
-	/**
-	 * Marks a row as having nothing to unfold into.
-	 *
-	 * @param row an extracted row
-	 */
-	@SuppressWarnings("unchecked")
-	private void markAsLeaf(Map<String, Object> row) {
-		((Map<String, Object>) row.get(PROP_NODEDATA)).put(MultiLevelExtractor.PROP_LEAF, true);
-	}
-
-	private List<Map<String, Object>> sourceRows(NodeRef entityNodeRef, NodeRef materialLine) {
-		List<Map<String, Object>> sourceRows = new ArrayList<>();
-		NodeRef material = associationService.getTargetAssoc(materialLine, PackModel.ASSOC_PACK_MATERIAL_LIST_MATERIAL);
-		if (material != null) {
-			CharactDetails details = productService.formulateDetails(entityNodeRef, PackModel.PACK_MATERIAL_LIST_TYPE, PACK_MATERIAL_LIST,
-					List.of(materialLine), ALL_LEVELS);
-			List<CharactDetailsValue> sources = details.getData().get(material);
-			if (sources != null) {
-				for (CharactDetailsValue source : sources) {
-					sourceRows.add(sourceRow(source));
-				}
-			}
-		}
-		return sourceRows;
 	}
 
 	private Map<String, Object> sourceRow(CharactDetailsValue source) {

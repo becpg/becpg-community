@@ -48,6 +48,8 @@ public class ReportPdfAggregator {
 
     private static final Log logger = LogFactory.getLog(ReportPdfAggregator.class);
 
+    private static final String EMPTY_PDF_MESSAGE = "The PDF content is empty";
+
     public static final String DEFAULT_FONT_ARIAL = "Arial";
     public static final String DEFAULT_FONT_ARIAL_BOLD = "Arial-Bold";
     public static final String DEFAULT_COLOR_PRIMARY = "#1F3864";
@@ -98,9 +100,16 @@ public class ReportPdfAggregator {
         return new PDType1Font(bold ? Standard14Fonts.FontName.HELVETICA_BOLD : Standard14Fonts.FontName.HELVETICA);
     }
 
+    /**
+     * Loads a PDF document.
+     *
+     * @param pdfBytes the content of the PDF
+     * @return the loaded document, never null
+     * @throws IOException if the content is empty or is not a readable PDF
+     */
     public static PDDocument loadPdf(byte[] pdfBytes) throws IOException {
         if (pdfBytes == null || pdfBytes.length == 0) {
-            return null;
+            throw new IOException(EMPTY_PDF_MESSAGE);
         }
         return Loader.loadPDF(new RandomAccessReadBuffer(pdfBytes));
     }
@@ -766,7 +775,17 @@ public class ReportPdfAggregator {
         return insertions;
     }
 
-    private static List<MergePart> buildBaseParts(List<InsertionPoint> insertions, int numBodyPages, Map<String, String> customI18n) throws Exception {
+    /**
+     * Splits the body around the insertion points, each annex section, or its placeholder when it
+     * has no document, following the body page it is inserted after.
+     *
+     * @param insertions the insertion points, in report order
+     * @param numBodyPages the number of pages of the body
+     * @param customI18n the custom labels, used for the default placeholder text
+     * @return the parts of the merged document, without the table of contents
+     * @throws IOException if a placeholder page cannot be generated
+     */
+    private static List<MergePart> buildBaseParts(List<InsertionPoint> insertions, int numBodyPages, Map<String, String> customI18n) throws IOException {
         Map<Integer, List<InsertionPoint>> insertionsByPage = new LinkedHashMap<>();
         for (InsertionPoint ins : insertions) {
             insertionsByPage.computeIfAbsent(ins.bodyPage, k -> new ArrayList<>()).add(ins);
@@ -910,7 +929,22 @@ public class ReportPdfAggregator {
         }
     }
 
-    private static byte[] executeSequentialMerge(List<MergePart> parts, byte[] bodyPdf, Map<AnnexDocument, Integer> docToMergedPageMap, Map<Integer, Integer> originalToMergedPageMap, boolean headerStamped, boolean headingsStamped, boolean paginationStamped) throws Exception {
+    /**
+     * Appends the parts one after the other and records where each body page and annex document
+     * lands in the merged document. External annex documents are shrunk to keep the header, the
+     * component heading and the footer clear when these are stamped.
+     *
+     * @param parts the parts of the merged document, in order
+     * @param bodyPdf the body of the report
+     * @param docToMergedPageMap filled with the merged index of the first page of each annex document
+     * @param originalToMergedPageMap filled with the merged index of each body page
+     * @param headerStamped whether the running header is stamped
+     * @param headingsStamped whether the component headings are stamped
+     * @param paginationStamped whether the pagination footer is stamped
+     * @return the merged document
+     * @throws IOException if a part cannot be read or the merged document cannot be written
+     */
+    private static byte[] executeSequentialMerge(List<MergePart> parts, byte[] bodyPdf, Map<AnnexDocument, Integer> docToMergedPageMap, Map<Integer, Integer> originalToMergedPageMap, boolean headerStamped, boolean headingsStamped, boolean paginationStamped) throws IOException {
         PDFMergerUtility merger = new PDFMergerUtility();
         PDDocument finalDocMerged = new PDDocument();
         List<PDDocument> docsToClose = new ArrayList<>();

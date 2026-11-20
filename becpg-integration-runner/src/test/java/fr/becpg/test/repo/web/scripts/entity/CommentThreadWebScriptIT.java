@@ -72,6 +72,9 @@ public class CommentThreadWebScriptIT extends PLMBaseTestCase {
 
 		TestWebscriptExecuters.sendRequest(new PostRequest(commentsUrl(entityNodeRef),
 				commentJson("Misplaced reply", otherRootNodeRef, false), JSON), 400, ADMIN);
+
+		Assert.assertEquals("The refused reply is not created", 0, getComments(entityNodeRef, false).getInt("total"));
+		Assert.assertEquals("The other thread is left as it was", 1, getComments(otherEntityNodeRef, false).getInt("total"));
 	}
 
 	@Test

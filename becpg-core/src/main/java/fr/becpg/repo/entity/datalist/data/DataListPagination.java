@@ -17,6 +17,7 @@
  ******************************************************************************/
 package fr.becpg.repo.entity.datalist.data;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.alfresco.query.PagingResults;
@@ -214,8 +215,17 @@ public class DataListPagination {
 	 */
 	public int getWindowEnd() {
 		int windowStart = getWindowStart();
-		long windowEnd = isWindowMode() ? (long) windowStart + ((maxItems != null) ? maxItems : pageSize) : (long) page * pageSize;
+		long windowEnd = isWindowMode() ? (long) windowStart + getWindowMaxItems() : (long) page * pageSize;
 		return Math.max(clampToInt(windowEnd), windowStart);
+	}
+
+	/**
+	 * Number of items asked for in window mode.
+	 *
+	 * @return <code>maxItems</code>, or <code>pageSize</code> when it is not provided
+	 */
+	private int getWindowMaxItems() {
+		return (maxItems != null) ? maxItems : pageSize;
 	}
 
 	/**
@@ -243,11 +253,12 @@ public class DataListPagination {
 	 *
 	 * @param list the full list, may be null
 	 * @param <T> the item type
-	 * @return the items of the requested window, or null when the given list is null
+	 * @return the items of the requested window, empty when the given list is null
 	 */
 	public <T> List<T> paginate(List<T> list) {
 		if (list == null) {
-			return null;
+			fullListSize = 0;
+			return new ArrayList<>();
 		}
 		fullListSize = list.size();
 		int fromIndex = Math.min(getWindowStart(), fullListSize);
@@ -262,7 +273,7 @@ public class DataListPagination {
 	 * @return the index, bounded to <code>[0, Integer.MAX_VALUE]</code>
 	 */
 	private static int clampToInt(long value) {
-		return (int) Math.max(0L, Math.min(value, Integer.MAX_VALUE));
+		return Math.clamp(value, 0, Integer.MAX_VALUE);
 	}
 
 	/**

@@ -419,7 +419,7 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 	}
 
 	@Test
-	public void testExportThenImportShouldLeaveUsersUnchanged() throws IOException {
+	public void testExportThenImportShouldLeaveUsersUnchanged() {
 		String searchTerm = buildUsername("rt");
 		String enabledUser = searchTerm + "-enabled";
 		String disabledUser = searchTerm + "-disabled";

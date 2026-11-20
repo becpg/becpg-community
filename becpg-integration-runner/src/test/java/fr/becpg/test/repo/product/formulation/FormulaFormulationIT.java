@@ -295,7 +295,7 @@ public class FormulaFormulationIT extends AbstractFinishedProductTest {
 			assertNull(formulationHelperItem.getErrorLog());
 			assertEquals(3d, Double.parseDouble(formulationHelperItem.getValue().toString()), 0.001d);
 			DynamicCharactListItem samePackageItem = findDynamicCharact(finishedProductData, "samePackage");
-			assertTrue(samePackageItem.getErrorLog().toString().contains("Type is not authorized"));
+			assertTrue(samePackageItem.getErrorLog().contains("Type is not authorized"));
 			return null;
 		});
 	}

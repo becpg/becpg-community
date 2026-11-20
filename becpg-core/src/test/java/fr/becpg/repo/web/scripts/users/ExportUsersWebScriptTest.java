@@ -104,7 +104,7 @@ public class ExportUsersWebScriptTest {
 		PagingResults<PersonInfo> people = mock(PagingResults.class);
 		when(people.getPage()).thenReturn(List.of(person));
 		when(personService.getPeople(anyString(), any(), any(), any(PagingRequest.class))).thenReturn(people);
-		when(authorityService.getContainingAuthorities(eq(AuthorityType.GROUP), eq(USER_NAME), eq(true))).thenReturn(Set.of());
+		when(authorityService.getContainingAuthorities(AuthorityType.GROUP, USER_NAME, true)).thenReturn(Set.of());
 		when(authorityService.getContainingAuthoritiesInZone(eq(AuthorityType.GROUP), eq(USER_NAME), anyString(), any(), anyInt()))
 				.thenReturn(Set.of());
 	}

@@ -21,6 +21,7 @@ package fr.becpg.repo.web.scripts.entity;
 import java.io.IOException;
 import java.net.SocketException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -156,18 +157,14 @@ public class CompareEntityReportWebScript extends AbstractWebScript {
 	 * @throws WebScriptException 400 when more entities are given
 	 */
 	static List<NodeRef> parseEntities(String entities) {
-		List<NodeRef> ret = new ArrayList<>();
 		if ((entities == null) || entities.isEmpty()) {
-			return ret;
+			return List.of();
 		}
 		String[] values = entities.split(",");
 		if (values.length > MAX_ENTITIES) {
 			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Too many entities to compare, at most " + MAX_ENTITIES);
 		}
-		for (String value : values) {
-			ret.add(new NodeRef(value));
-		}
-		return ret;
+		return Arrays.stream(values).map(NodeRef::new).toList();
 	}
 
 	/** {@inheritDoc} */

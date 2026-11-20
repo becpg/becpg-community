@@ -84,7 +84,10 @@ final class PdfTextEraser extends PDFTextStripper {
     private int depth;
     private boolean modified;
 
-    PdfTextEraser() throws IOException {
+    /**
+     * Creates an eraser, reusable for several pages.
+     */
+    PdfTextEraser() {
         super();
     }
 
