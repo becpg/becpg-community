@@ -170,8 +170,19 @@
 
 /* Data Table */
 
-.sticky-footer, .sticky-push {
-	display:none;
+/* Hide the footer bar to give the grid its height, but keep the footer box:
+   it holds the fixed Chat AI and basket buttons (#38680) */
+.sticky-push,
+#Share .sticky-footer .footer {
+	display: none;
+}
+
+#Share .sticky-footer {
+	height: 0;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	overflow: visible;
 }
 
 .product-list .datagrid div.grid {
