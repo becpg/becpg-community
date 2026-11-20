@@ -1533,17 +1533,18 @@ public class AbstractImportVisitor implements ImportVisitor, ApplicationContextA
 		String key = String.format(CACHE_KEY, type, value);
 		key = StringUtils.isEmpty(assocPath) ? key : key + assocPath;
 		key = assocKey == null ? key : key + assocKey;
+		// a labeling group belongs to the imported entity or its template: never reuse the group found for another entity
+		key = PLMModel.ASSOC_ILL_GRP.equals(assoc) ? key + importContext.getEntityNodeRef() : key;
 
 		if (importContext.getCacheNodes().containsKey(key)) {
 			nodeRef = importContext.getCacheNodes().get(key);
 		} else {
 
-			NodeRef parentRef = findTargetParent(importContext, classMapping, assoc, assocPath);
+			TargetLookup lookup = new TargetLookup(propDef, type, value, classMapping, assocKey);
+			nodeRef = findTargetNodeInParent(importContext, lookup, findTargetParent(importContext, classMapping, assoc, assocPath));
 
-			if (assocKey != null) {
-				nodeRef = findTargetNodeByExplicitKey(type, assocKey, value, parentRef);
-			} else {
-				nodeRef = findNodeByKeyOrCode(importContext, propDef, type, buildTargetKeyProperties(classMapping, type, value), parentRef, false);
+			if ((nodeRef == null) && isEntityLabelingGroup(assoc, assocPath)) {
+				nodeRef = findTargetNodeInTemplateLabelingList(importContext, lookup);
 			}
 
 			if (nodeRef == null) {
@@ -1573,15 +1574,91 @@ public class AbstractImportVisitor implements ImportVisitor, ApplicationContextA
 			return BeCPGQueryBuilder.createQuery().selectNodeByPath(repositoryHelper.getCompanyHome(), AbstractBeCPGQueryBuilder.encodePath(assocPath));
 		}
 		if (PLMModel.ASSOC_ILL_GRP.equals(assoc)) {
-			// there is no explicit path, so we assume the group mode is NOT 'Model'. Therefore, we need to add the entity path to avoid retrieving the group from another entity
-			NodeRef listContainer = entityListDAO.getListContainer(importContext.getEntityNodeRef());
-			NodeRef parentRef = entityListDAO.getList(listContainer, PLMModel.TYPE_INGLABELINGLIST);
+			// without an explicit path the group is looked for in the labeling list of the entity first, so that a group of another entity is never linked
+			NodeRef parentRef = findLabelingList(importContext.getEntityNodeRef());
 			if (logger.isDebugEnabled()) {
 				logger.debug("Find parent ref for assoc bcpg:illGrp: " + parentRef);
 			}
 			return parentRef;
 		}
 		return null;
+	}
+
+	/**
+	 * Looks a target up in one folder, by the explicit key of the column or by the key of its type.
+	 *
+	 * @param importContext the import context
+	 * @param lookup what identifies the target
+	 * @param parentRef the folder to look in, or null to look in the whole repository
+	 * @return the target, or null when none matches
+	 * @throws ImporterException if several nodes match an explicit key
+	 */
+	private NodeRef findTargetNodeInParent(ImportContext importContext, TargetLookup lookup, NodeRef parentRef) throws ImporterException {
+		if (lookup.assocKey != null) {
+			return findTargetNodeByExplicitKey(lookup.type, lookup.assocKey, lookup.value, parentRef);
+		}
+		return findNodeByKeyOrCode(importContext, lookup.propDef, lookup.type,
+				buildTargetKeyProperties(lookup.classMapping, lookup.type, lookup.value), parentRef, false);
+	}
+
+	/**
+	 * Tells whether the column is a labeling group looked up without an explicit path, which may
+	 * then be defined on the template of the entity (group mode 'Model').
+	 *
+	 * @param assoc the association, may be null
+	 * @param assocPath the path declared on the association, may be empty
+	 * @return true for a labeling group column without path
+	 */
+	private boolean isEntityLabelingGroup(QName assoc, String assocPath) {
+		return PLMModel.ASSOC_ILL_GRP.equals(assoc) && StringUtils.isEmpty(assocPath);
+	}
+
+	/**
+	 * Looks a labeling group up in the labeling list of the template of the imported entity, where the
+	 * groups of the 'Model' mode are stored. Nothing is looked up when the template has no such list,
+	 * so that a group of another entity is never linked.
+	 *
+	 * @param importContext the import context
+	 * @param lookup what identifies the group
+	 * @return the group of the template, or null when the entity has no template or the template no such group
+	 * @throws ImporterException if several groups match an explicit key
+	 */
+	private NodeRef findTargetNodeInTemplateLabelingList(ImportContext importContext, TargetLookup lookup) throws ImporterException {
+		NodeRef entityNodeRef = importContext.getEntityNodeRef();
+		NodeRef entityTplNodeRef = entityNodeRef == null ? null
+				: associationService.getTargetAssoc(entityNodeRef, BeCPGModel.ASSOC_ENTITY_TPL_REF);
+		NodeRef templateLabelingList = entityTplNodeRef == null ? null : findLabelingList(entityTplNodeRef);
+		if (logger.isDebugEnabled()) {
+			logger.debug("Labeling group not found on the entity, labeling list of its template: " + templateLabelingList);
+		}
+		return templateLabelingList == null ? null : findTargetNodeInParent(importContext, lookup, templateLabelingList);
+	}
+
+	private NodeRef findLabelingList(NodeRef entityNodeRef) {
+		if (entityNodeRef == null) {
+			return null;
+		}
+		NodeRef listContainer = entityListDAO.getListContainer(entityNodeRef);
+		return listContainer == null ? null : entityListDAO.getList(listContainer, PLMModel.TYPE_INGLABELINGLIST);
+	}
+
+	/**
+	 * What identifies the target of an association column.
+	 */
+	private static final class TargetLookup {
+		private final PropertyDefinition propDef;
+		private final QName type;
+		private final String value;
+		private final ClassMapping classMapping;
+		private final QName assocKey;
+
+		private TargetLookup(PropertyDefinition propDef, QName type, String value, ClassMapping classMapping, QName assocKey) {
+			this.propDef = propDef;
+			this.type = type;
+			this.value = value;
+			this.classMapping = classMapping;
+			this.assocKey = assocKey;
+		}
 	}
 
 	/**
