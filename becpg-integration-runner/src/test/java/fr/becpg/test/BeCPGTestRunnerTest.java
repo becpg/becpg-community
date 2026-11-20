@@ -1,6 +1,8 @@
 package fr.becpg.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -40,6 +42,8 @@ public class BeCPGTestRunnerTest {
 
     private static final String RESPONSE_WITHOUT_RESULT = "<response><test>remote</test></response>";
 
+    private static final String LOCAL_RUN_MESSAGE = "The runner must proxy this test to the remote server instead of running it locally";
+
     private static final int HTTP_OK = 200;
 
     private static final int HTTP_SERVER_ERROR = 500;
@@ -58,7 +62,7 @@ public class BeCPGTestRunnerTest {
 
         @Test
         public void remoteTest() {
-            // Executed on the remote server only
+            fail(LOCAL_RUN_MESSAGE);
         }
     }
 
@@ -108,6 +112,7 @@ public class BeCPGTestRunnerTest {
     private static void assertReportedAsOneFinishedFailure(Result result) {
         assertEquals("The remote test must be counted as run", 1, result.getRunCount());
         assertEquals("The remote test must be reported as failed", 1, result.getFailureCount());
+        assertNotEquals("The remote test must not run locally", LOCAL_RUN_MESSAGE, result.getFailures().get(0).getMessage());
     }
 
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {

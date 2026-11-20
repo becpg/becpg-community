@@ -2,6 +2,7 @@ package fr.becpg.repo.report.pdf;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -217,5 +218,15 @@ public class ReportPdfAggregatorTest {
             }
             return PdfTestSupport.toBytes(document);
         }
+    }
+
+    @Test
+    public void loadingAnEmptyPdfFailsInsteadOfReturningNull() {
+        assertThrows(IOException.class, () -> ReportPdfAggregator.loadPdf(new byte[0]));
+    }
+
+    @Test
+    public void loadingAMissingPdfFailsInsteadOfReturningNull() {
+        assertThrows(IOException.class, () -> ReportPdfAggregator.loadPdf(null));
     }
 }

@@ -55,7 +55,7 @@ public record NodeMetadataSummary(String type, Set<String> aspects) implements S
         if (aspectsArray == null) {
             return Collections.emptySet();
         }
-        Set<String> aspects = new HashSet<>(aspectsArray.length() * 2);
+        Set<String> aspects = HashSet.newHashSet(aspectsArray.length());
         for (int i = 0; i < aspectsArray.length(); i++) {
             aspects.add(aspectsArray.optString(i));
         }

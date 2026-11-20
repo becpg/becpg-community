@@ -1,6 +1,5 @@
 package fr.becpg.repo.product.report;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -39,13 +38,7 @@ public final class MaterialSourceTree {
 	 * @return the leaves of the tree, empty when there is no source
 	 */
 	public List<CharactDetailsValue> leaves() {
-		List<CharactDetailsValue> leaves = new ArrayList<>();
-		for (CharactDetailsValue source : sources) {
-			if (isLeaf(source)) {
-				leaves.add(source);
-			}
-		}
-		return leaves;
+		return sources.stream().filter(this::isLeaf).toList();
 	}
 
 	/**

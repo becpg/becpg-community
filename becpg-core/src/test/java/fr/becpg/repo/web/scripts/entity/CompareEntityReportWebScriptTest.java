@@ -39,7 +39,9 @@ public class CompareEntityReportWebScriptTest {
 
     @Test
     public void refusesMoreThanTenEntities() {
-        WebScriptException exception = assertThrows(WebScriptException.class, () -> CompareEntityReportWebScript.parseEntities(joinNodeRefs(11)));
+        String elevenEntities = joinNodeRefs(11);
+
+        WebScriptException exception = assertThrows(WebScriptException.class, () -> CompareEntityReportWebScript.parseEntities(elevenEntities));
 
         assertEquals(Status.STATUS_BAD_REQUEST, exception.getStatus());
     }

@@ -17,7 +17,6 @@
  ******************************************************************************/
 package fr.becpg.repo.web.scripts.remote;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -106,13 +105,7 @@ public class QueriedFieldsReadFilter {
 		if (isEmpty()) {
 			return nodes;
 		}
-		List<NodeRef> kept = new ArrayList<>(nodes.size());
-		for (NodeRef node : nodes) {
-			if (isReadable(node)) {
-				kept.add(node);
-			}
-		}
-		return kept;
+		return nodes.stream().filter(this::isReadable).toList();
 	}
 
 	/**

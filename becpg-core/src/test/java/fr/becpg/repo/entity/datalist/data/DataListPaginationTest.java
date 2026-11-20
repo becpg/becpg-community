@@ -2,7 +2,6 @@ package fr.becpg.repo.entity.datalist.data;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -71,8 +70,11 @@ public class DataListPaginationTest {
     }
 
     @Test
-    public void nullListIsReturnedAsIs() {
-        assertNull(pageOf(1).paginate((List<Integer>) null));
+    public void nullListGivesAnEmptyWindow() {
+        DataListPagination pagination = pageOf(1);
+
+        assertTrue(pagination.paginate((List<Integer>) null).isEmpty());
+        assertEquals(0, pagination.getFullListSize());
     }
 
     @Test

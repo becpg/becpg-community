@@ -5,7 +5,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.Base64;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.admin.SysAdminParams;
@@ -29,7 +29,8 @@ import fr.becpg.common.BeCPGException;
 /**
  * One-click unsubscribe from the activity emails (RFC 8058).
  * <p>
- * Gives the email notifier the unsubscribe URL of each recipient, as a {@link Function} so that the patched Alfresco
+ * Gives the email notifier the unsubscribe URL of each recipient, as a {@link UnaryOperator} (the patched Alfresco
+ * notifier takes it as a {@code Function<String, String>}) so that the patched Alfresco
  * notifier needs no beCPG class, and disables the activity emails of the user designated by a valid token.
  * <p>
  * The secret key of the instance is created on the first email sent, in a transaction of its own, and stored as a
@@ -41,7 +42,7 @@ import fr.becpg.common.BeCPGException;
  * @author valentin
  */
 @Service("activitiesUnsubscribeService")
-public class ActivitiesUnsubscribeService implements Function<String, String> {
+public class ActivitiesUnsubscribeService implements UnaryOperator<String> {
 
 	private static final Log logger = LogFactory.getLog(ActivitiesUnsubscribeService.class);
 
