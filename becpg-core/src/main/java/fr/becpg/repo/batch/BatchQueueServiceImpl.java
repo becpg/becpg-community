@@ -1023,48 +1023,99 @@ public class BatchQueueServiceImpl implements BatchQueueService, ApplicationList
 		return new BatchStepWithErrorHandling(batchInfo, list, processor, errorHandler);
 	}
 
+	/**
+	 * A step that flags the entries it fails on, so that they are skipped on the next runs of the batch.
+	 *
+	 * In a transactional step every entry is processed in a transaction of its own, nested in the one
+	 * BatchProcessor opens: BatchProcessor commits its transaction even when the worker fails, which
+	 * would persist whatever the failed entry had written before failing. The entry is flagged once
+	 * its transaction is over, as flagging it earlier would wait on the rows that transaction locked.
+	 */
 	private class BatchStepWithErrorHandling extends BatchStep<NodeRef> {
 
-		private BatchStepWithErrorHandling(BatchInfo batchInfo, List<NodeRef> list, BatchProcessWorker<NodeRef> processor, BiConsumer<NodeRef, Throwable> errorHandler) {
-			String batchFullId = batchInfo.getBatchId() + "|" + batchInfo.getBatchDescId();
-			workProvider = new EntityListBatchProcessWorkProvider<>(list);
-			processWorker = createErrorHandlingProcessWorker(batchInfo, batchFullId, processor, errorHandler);
-		}
+		private final BatchInfo batchInfo;
+		private final String batchFullId;
+		private final BatchProcessWorker<NodeRef> processor;
+		private final BiConsumer<NodeRef, Throwable> errorHandler;
+		private final RetryingTransactionHelper singleAttemptTransactionHelper;
 
-		private BatchProcessWorkerAdaptor<NodeRef> createErrorHandlingProcessWorker(BatchInfo batchInfo, String batchFullId,
-				BatchProcessWorker<NodeRef> processor, BiConsumer<NodeRef, Throwable> errorHandler) {
-			return new BatchProcessor.BatchProcessWorkerAdaptor<>() {
+		private BatchStepWithErrorHandling(BatchInfo batchInfo, List<NodeRef> list, BatchProcessWorker<NodeRef> processor, BiConsumer<NodeRef, Throwable> errorHandler) {
+			this.batchInfo = batchInfo;
+			this.batchFullId = batchInfo.getBatchId() + "|" + batchInfo.getBatchDescId();
+			this.processor = processor;
+			this.errorHandler = errorHandler;
+			this.singleAttemptTransactionHelper = createSingleAttemptTransactionHelper();
+			workProvider = new EntityListBatchProcessWorkProvider<>(list);
+			processWorker = new BatchProcessWorkerAdaptor<>() {
 				@Override
 				public void process(NodeRef entry) throws Throwable {
-					if (isDiscardedEntry(batchFullId, entry)) {
-						return;
-					}
-					if (!hasBatchError(entry, batchFullId)) {
-						try {
-							processor.process(entry);
-						} catch (Throwable e) {
-							if (RetryingTransactionHelper.extractRetryCause(e) != null) {
-								logger.debug("Retrying the formulation for " + entry + " due to exception: " + e.getMessage());
-								throw e; // Re-throw to trigger retry
-							}
-							logger.error("Error processing entry '" + entry + "' for batch : '" + batchInfo.getBatchId(), e);
-							// Joins the entry transaction, or opens one when the step is not transactional
-							transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
-								policyBehaviourFilter.disableBehaviour(ContentModel.ASPECT_AUDITABLE);
-								markEntryInError(batchFullId, entry, e);
-								if (errorHandler != null) {
-									errorHandler.accept(entry, e);
-								}
-								return null;
-							}, false, false);
-						}
-					} else {
-						if (logger.isDebugEnabled()) {
-							logger.debug("skip entry '" + entry + "' from batch '" + batchInfo.getBatchId() + "' as it is marked as failed");
-						}
-					}
+					processOrFlagInError(entry);
 				}
 			};
+		}
+
+		/**
+		 * Retries are left to the transaction of BatchProcessor, which already retries the entry: a
+		 * helper retrying on its own here would multiply the attempts.
+		 */
+		private RetryingTransactionHelper createSingleAttemptTransactionHelper() {
+			RetryingTransactionHelper helper = new RetryingTransactionHelper();
+			helper.setTransactionService(transactionService);
+			helper.setMaxRetries(1);
+			return helper;
+		}
+
+		private void processOrFlagInError(NodeRef entry) throws Throwable {
+			try {
+				processInEntryTransaction(entry);
+			} catch (Throwable e) {
+				if (RetryingTransactionHelper.extractRetryCause(e) != null) {
+					if (logger.isDebugEnabled()) {
+						logger.debug("Retrying entry " + entry + " due to exception: " + e.getMessage());
+					}
+					throw e;
+				}
+				logger.error("Error processing entry '" + entry + "' for batch : '" + batchInfo.getBatchId(), e);
+				flagInError(entry, e);
+			}
+		}
+
+		/**
+		 * A non transactional step is left as it is: its worker opens the transactions it needs.
+		 */
+		private void processInEntryTransaction(NodeRef entry) throws Throwable {
+			if (Boolean.FALSE.equals(getTransactional())) {
+				processUnlessSkipped(entry);
+			} else {
+				singleAttemptTransactionHelper.doInTransaction(() -> {
+					processUnlessSkipped(entry);
+					return null;
+				}, false, true);
+			}
+		}
+
+		private void processUnlessSkipped(NodeRef entry) throws Throwable {
+			if (isDiscardedEntry(batchFullId, entry)) {
+				return;
+			}
+			if (hasBatchError(entry, batchFullId)) {
+				if (logger.isDebugEnabled()) {
+					logger.debug("skip entry '" + entry + "' from batch '" + batchInfo.getBatchId() + "' as it is marked as failed");
+				}
+				return;
+			}
+			processor.process(entry);
+		}
+
+		private void flagInError(NodeRef entry, Throwable failure) {
+			transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+				policyBehaviourFilter.disableBehaviour(ContentModel.ASPECT_AUDITABLE);
+				markEntryInError(batchFullId, entry, failure);
+				if (errorHandler != null) {
+					errorHandler.accept(entry, failure);
+				}
+				return null;
+			}, false, true);
 		}
 	}
 	
