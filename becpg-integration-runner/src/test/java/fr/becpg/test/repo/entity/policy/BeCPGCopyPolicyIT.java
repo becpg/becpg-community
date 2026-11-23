@@ -16,7 +16,10 @@ import fr.becpg.model.PLMModel;
 import fr.becpg.repo.entity.EntityService;
 import fr.becpg.repo.entity.version.EntityVersionService;
 import fr.becpg.repo.product.data.FinishedProductData;
+import fr.becpg.repo.product.data.constraints.DeclarationType;
+import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.productList.AllergenListDataItem;
+import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.data.productList.NutListDataItem;
 import fr.becpg.test.repo.product.AbstractFinishedProductTest;
@@ -264,16 +267,17 @@ public class BeCPGCopyPolicyIT extends AbstractFinishedProductTest {
 			FinishedProductData productData = new FinishedProductData();
 			productData.setParentNodeRef(getTestFolderNodeRef());
 			productData.setName("Test Product missing mandatory aspect");
-			productData.setNutList(List.of(NutListDataItem.build().withNut(nut1).withValue(2.0)));
+			productData.getCompoListView().setCompoList(List.of(CompoListDataItem.build().withQtyUsed(1d).withUnit(ProductUnit.kg)
+					.withDeclarationType(DeclarationType.Declare).withProduct(rawMaterial1NodeRef)));
 			return alfrescoRepository.save(productData).getNodeRef();
 		});
 
 		inWriteTx(() -> {
 			FinishedProductData productData = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
-			NodeRef nutListItemNodeRef = productData.getNutList().get(0).getNodeRef();
+			NodeRef compoListItemNodeRef = productData.getCompoListView().getCompoList().get(0).getNodeRef();
 			IntegrityChecker.setWarnInTransaction();
-			nodeService.removeAspect(nutListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL);
-			assertFalse(nodeService.hasAspect(nutListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL));
+			nodeService.removeAspect(compoListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL);
+			assertFalse(nodeService.hasAspect(compoListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL));
 			return null;
 		});
 
@@ -281,8 +285,8 @@ public class BeCPGCopyPolicyIT extends AbstractFinishedProductTest {
 
 		inReadTx(() -> {
 			FinishedProductData branchProductData = (FinishedProductData) alfrescoRepository.findOne(branchNodeRef);
-			assertEquals(1, branchProductData.getNutList().size());
-			assertEquals(2.0, branchProductData.getNutList().get(0).getValue(), 0.001);
+			assertEquals(1, branchProductData.getCompoListView().getCompoList().size());
+			assertEquals(rawMaterial1NodeRef, branchProductData.getCompoListView().getCompoList().get(0).getProduct());
 			return null;
 		});
 	}
