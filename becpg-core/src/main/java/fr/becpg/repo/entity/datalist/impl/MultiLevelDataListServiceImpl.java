@@ -319,7 +319,23 @@ public class MultiLevelDataListServiceImpl implements MultiLevelDataListService 
 		int maxDepthLevel = visit.maxDepthLevel();
 		boolean displayedByDepth = ((maxDepthLevel == 0) && (parentNodeRef != null)) || (maxDepthLevel < 0) || (nextDepth <= maxDepthLevel)
 				|| (depthLevel == 1);
-		return isExpandedNode(visit.useExpandedCache() ? parentNodeRef : null, displayedByDepth, visit.resetTree());
+		return isExpandedNode(visit.useExpandedCache() ? getDisplayedParent(row, parentNodeRef, visit) : null, displayedByDepth,
+				visit.resetTree());
+	}
+
+	/**
+	 * Returns the row a row is displayed under, whose collapsed state hides it: its parent when the row hangs under
+	 * it, none when the row is displayed at the root because its parent is filtered out or because it is its own
+	 * parent.
+	 *
+	 * @param row the row
+	 * @param parentNodeRef the parent stored on the row, null if none
+	 * @param visit the state of the list being visited
+	 * @return the parent the row is displayed under, null when it is displayed at the root
+	 */
+	private NodeRef getDisplayedParent(NodeRef row, NodeRef parentNodeRef, TreeVisit visit) {
+		boolean hangsUnderParent = (parentNodeRef != null) && !parentNodeRef.equals(row) && visit.childrenOf(parentNodeRef).contains(row);
+		return hangsUnderParent ? parentNodeRef : null;
 	}
 
 	private void markDescendantsVisited(NodeRef row, TreeVisit visit) {
