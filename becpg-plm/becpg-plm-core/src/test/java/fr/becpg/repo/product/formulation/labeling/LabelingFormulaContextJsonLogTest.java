@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import org.alfresco.service.cmr.repository.InvalidNodeRefException;
 import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
@@ -103,6 +104,14 @@ public class LabelingFormulaContextJsonLogTest {
     @Test
     public void fixesALegalNameThatIsNotTheOneOfTheNode() throws ParseException {
         flour.setLegalName(new MLText(Locale.ENGLISH, "Red fruits"));
+
+        assertEquals(Boolean.TRUE, flourNode().get(LabelingDetailsLocalizer.FIXED_LEGAL));
+    }
+
+    @Test
+    public void fixesTheLegalNameOfANodeCreatedByTheLabeling() throws ParseException {
+        when(mlNodeService.exists(flourNodeRef)).thenReturn(false);
+        when(mlNodeService.getProperty(flourNodeRef, BeCPGModel.PROP_LEGAL_NAME)).thenThrow(new InvalidNodeRefException(flourNodeRef));
 
         assertEquals(Boolean.TRUE, flourNode().get(LabelingDetailsLocalizer.FIXED_LEGAL));
     }
