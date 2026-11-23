@@ -1,8 +1,4 @@
 FROM ${docker.acs.image}:${alfresco.platform.version}
-# CVE-2026-114938 (Java4Shell): turns off the AVX-512 Base64 decoder intrinsic until the
-# base image ships a fixed JDK. JDK_JAVA_OPTIONS is read by the java launcher itself, so
-# no JAVA_OPTS or CATALINA_OPTS override of a deployment can drop it.
-ENV JDK_JAVA_OPTIONS="-XX:-UseBASE64Intrinsics"
 
 ENV TOMCAT_DIR=/usr/local/tomcat \
     NEXUS=https://artifacts.alfresco.com/nexus/content/groups/public \
