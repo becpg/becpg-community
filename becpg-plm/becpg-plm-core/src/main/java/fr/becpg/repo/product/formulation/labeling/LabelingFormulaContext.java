@@ -1618,7 +1618,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	/**
 	 * A legal name can be translated when rendering the labeling details only
 	 * when it is the legal name of the node itself: a rename rule, whatever its
-	 * locales, a CEE code or an aggregate label keeps the name computed at
+	 * locales, a CEE code, an aggregate label or a node created by the labeling
+	 * itself (aggregates, ingredient type copies) keeps the name computed at
 	 * formulation.
 	 *
 	 * @param lblComponent the labeling component
@@ -1627,7 +1628,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	 */
 	private boolean hasTranslatableLegalName(LabelingComponent lblComponent) {
 		NodeRef nodeRef = lblComponent.getNodeRef();
-		return (nodeRef != null) && !renameRules.containsKey(nodeRef) && !isShownAsCEECode(lblComponent)
+		return (nodeRef != null) && !renameRules.containsKey(nodeRef) && !isShownAsCEECode(lblComponent) && mlNodeService.exists(nodeRef)
 				&& Objects.equals(lblComponent.getLegalName(), mlNodeService.getProperty(nodeRef, BeCPGModel.PROP_LEGAL_NAME));
 	}
 
