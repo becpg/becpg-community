@@ -1,9 +1,12 @@
 package fr.becpg.repo.admin.patch;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.repository.ChildAssociationRef;
@@ -27,6 +30,9 @@ public class CarbohydrateWithFiberFormulaPatch extends AbstractBeCPGPatch {
 
 	private static final Log logger = LogFactory.getLog(CarbohydrateWithFiberFormulaPatch.class);
 	private static final String MSG_SUCCESS = "patch.bcpg.plm.carbohydrateWithFiberFormulaPatch.result";
+	private static final String NUTS_FOLDER_PATH = "/app:company_home/cm:System/cm:Characts/bcpg:entityLists/cm:Nuts";
+	private static final String CARBOHYDRATE_WITH_FIBER_CODE = "CHO-";
+	private static final Pattern NUT_REFERENCE_PATTERN = Pattern.compile("nut\\['([a-z]+://[^/']+/[^']+)'\\]");
 
 	private static final String FORMULA_WITHOUT_DEFAULT = "(nut['%1$s']?.value(\"EU\")== null and nut['%2$s']?.value(\"EU\")== null) ? null : nut['%1$s']?.value(\"EU\") + nut['%2$s']?.value(\"EU\")";
 	private static final String FORMULA_WITHOUT_PARENTHESES = "(nut['%1$s']?.value(\"EU\")== null and nut['%2$s']?.value(\"EU\")== null) ? null : nut['%1$s']?.value(\"EU\") ?: 0.0 + nut['%2$s']?.value(\"EU\") ?: 0.0";
@@ -38,42 +44,66 @@ public class CarbohydrateWithFiberFormulaPatch extends AbstractBeCPGPatch {
 		AuthenticationUtil.setAdminUserAsFullyAuthenticatedUser();
 
 		// Browse the folder: the in-transaction metadata queries are not available yet while the patches run
-		NodeRef nutsFolder = searchFolder("/app:company_home/cm:System/cm:Characts/bcpg:entityLists/cm:Nuts");
-
+		NodeRef nutsFolder = searchFolder(NUTS_FOLDER_PATH);
 		if (nutsFolder == null) {
 			logger.warn("Nuts folder not found, patch will not run.");
 			return I18NUtil.getMessage(MSG_SUCCESS);
 		}
 
-		Map<String, NodeRef> nutsByCode = new HashMap<>();
 		for (ChildAssociationRef childAssoc : nodeService.getChildAssocs(nutsFolder)) {
 			NodeRef nutNodeRef = childAssoc.getChildRef();
-			String code = (String) nodeService.getProperty(nutNodeRef, GS1Model.PROP_NUTRIENT_TYPE_CODE);
-			if ((code != null) && PLMModel.TYPE_NUT.equals(nodeService.getType(nutNodeRef))) {
-				nutsByCode.putIfAbsent(code, nutNodeRef);
+			if (isCarbohydrateWithFiber(nutNodeRef)) {
+				updateFormula(nutNodeRef);
 			}
 		}
+		return I18NUtil.getMessage(MSG_SUCCESS);
+	}
 
-		NodeRef choNodeRef = nutsByCode.get("CHO-");
-		NodeRef choAvlNodeRef = nutsByCode.get("CHOAVL");
-		NodeRef fibtgNodeRef = nutsByCode.get("FIBTG");
+	/**
+	 * Tells whether a nutrient is a carbohydrate with fiber nutrient: several nutrients may share the CHO- code.
+	 *
+	 * @param nutNodeRef the nutrient
+	 * @return true for a bcpg:nut node with the CHO- code
+	 */
+	private boolean isCarbohydrateWithFiber(NodeRef nutNodeRef) {
+		return CARBOHYDRATE_WITH_FIBER_CODE.equals(nodeService.getProperty(nutNodeRef, GS1Model.PROP_NUTRIENT_TYPE_CODE))
+				&& PLMModel.TYPE_NUT.equals(nodeService.getType(nutNodeRef));
+	}
 
-		if ((choNodeRef == null) || (choAvlNodeRef == null) || (fibtgNodeRef == null)) {
-			logger.warn("CHO-, CHOAVL or FIBTG nutrient not found, patch will not run.");
-			return I18NUtil.getMessage(MSG_SUCCESS);
-		}
-
+	/**
+	 * Replaces the formula of a carbohydrate with fiber nutrient when it is one of the shipped formulas to fix,
+	 * reading the two nutrients it adds up from the formula itself.
+	 *
+	 * @param choNodeRef the carbohydrate with fiber nutrient
+	 */
+	private void updateFormula(NodeRef choNodeRef) {
 		String formula = (String) nodeService.getProperty(choNodeRef, PLMModel.PROP_NUT_FORMULA);
-		Optional<String> correctedFormula = correctFormula(formula, choAvlNodeRef, fibtgNodeRef);
-
+		List<NodeRef> addedNutrients = findReferencedNutrients(formula);
+		Optional<String> correctedFormula = addedNutrients.size() == 2 ? correctFormula(formula, addedNutrients.get(0), addedNutrients.get(1))
+				: Optional.empty();
 		if (correctedFormula.isPresent()) {
 			nodeService.setProperty(choNodeRef, PLMModel.PROP_NUT_FORMULA, correctedFormula.get());
 			logger.info("Updated the formula of the CHO- nutrient: " + choNodeRef);
 		} else {
-			logger.info("The formula of the CHO- nutrient is not the original one, patch will not update it: " + choNodeRef);
+			logger.info("The formula of the CHO- nutrient is not a shipped one, patch will not update it: " + choNodeRef);
 		}
+	}
 
-		return I18NUtil.getMessage(MSG_SUCCESS);
+	/**
+	 * Lists the nutrients a formula refers to, in their order of first appearance.
+	 *
+	 * @param formula the formula, possibly null
+	 * @return the distinct nutrients referred to by {@code nut['...']}, empty for a null formula
+	 */
+	static List<NodeRef> findReferencedNutrients(String formula) {
+		Set<NodeRef> nutrients = new LinkedHashSet<>();
+		if (formula != null) {
+			Matcher matcher = NUT_REFERENCE_PATTERN.matcher(formula);
+			while (matcher.find()) {
+				nutrients.add(new NodeRef(matcher.group(1)));
+			}
+		}
+		return new ArrayList<>(nutrients);
 	}
 
 	/**
