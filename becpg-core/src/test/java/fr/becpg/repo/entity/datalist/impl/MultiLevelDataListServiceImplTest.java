@@ -68,6 +68,8 @@ public class MultiLevelDataListServiceImplTest {
 
     private static final NodeRef CYCLE_B_NODE_REF = new NodeRef("workspace://SpacesStore/cycleB");
 
+    private static final NodeRef SELF_PARENT_NODE_REF = new NodeRef("workspace://SpacesStore/selfParent");
+
     @Mock
     private EntityListDAO entityListDAO;
 
@@ -111,6 +113,7 @@ public class MultiLevelDataListServiceImplTest {
         mockRow(CHILD_Z_NODE_REF, 2, LEVEL1_NODE_REF);
         mockRow(CYCLE_A_NODE_REF, 2, CYCLE_B_NODE_REF);
         mockRow(CYCLE_B_NODE_REF, 2, CYCLE_A_NODE_REF);
+        mockRow(SELF_PARENT_NODE_REF, 1, SELF_PARENT_NODE_REF);
     }
 
     @After
@@ -154,6 +157,24 @@ public class MultiLevelDataListServiceImplTest {
 
         assertEquals(List.of(LEVEL2_NODE_REF), List.copyOf(tree.getTree().keySet()));
         assertTrue(tree.getTree().get(LEVEL2_NODE_REF).getTree().containsKey(LEVEL3_NODE_REF));
+    }
+
+    @Test
+    public void testRowWhoseCollapsedParentIsFilteredOutIsStillDisplayed() {
+        expandedNodes.put(LEVEL1_NODE_REF, false);
+
+        MultiLevelListData tree = buildTree(LEVEL2_NODE_REF, LEVEL3_NODE_REF);
+
+        assertEquals(List.of(LEVEL2_NODE_REF), List.copyOf(tree.getTree().keySet()));
+    }
+
+    @Test
+    public void testCollapsedRowBeingItsOwnParentIsStillDisplayed() {
+        expandedNodes.put(SELF_PARENT_NODE_REF, false);
+
+        MultiLevelListData tree = buildTree(SELF_PARENT_NODE_REF, SIBLING_NODE_REF);
+
+        assertEquals(List.of(SELF_PARENT_NODE_REF, SIBLING_NODE_REF), List.copyOf(tree.getTree().keySet()));
     }
 
     @Test
