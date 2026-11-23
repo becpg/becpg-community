@@ -112,6 +112,12 @@
 		<property name="productService" ref="productService" />
 	</bean>
 	
+	<bean id="webscript.fr.becpg.labeling.showLabelingDetails.get" class="fr.becpg.repo.web.scripts.labeling.ShowLabelingDetailsWebScript" parent="webscript">
+		<property name="nodeService" ref="NodeService" />
+		<property name="mlNodeService" ref="mlAwareNodeService" />
+		<property name="permissionService" ref="PermissionService" />
+	</bean>
+
 	<bean id="webscript.fr.becpg.product.reqCtrlList.get" class="fr.becpg.repo.web.scripts.product.ReqCtrlWebScript" parent="webscript">
 		<property name="nodeService" ref="nodeService" />
 	</bean>
