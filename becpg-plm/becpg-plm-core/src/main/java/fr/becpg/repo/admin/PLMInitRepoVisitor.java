@@ -209,6 +209,9 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 	/** Constant <code>COMPARE_PRODUCTS_REPORT_PATH="beCPG/birt/system/CompareProducts.rptde"{trunked}</code> */
 	private static final String COMPARE_PRODUCTS_REPORT_PATH = "beCPG/birt/system/CompareProducts.rptdesign";
 
+	/** Constant <code>COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH="beCPG/birt/system/CompareProductsMultiLevel.rptdesign"</code> */
+	private static final String COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH = "beCPG/birt/system/CompareProductsMultiLevel.rptdesign";
+
 	/** Constant <code>PRODUCT_REPORT_SUPPLIER_PATH="beCPG/birt/document/product/default/Sup"{trunked}</code> */
 	private static final String PRODUCT_REPORT_SUPPLIER_PATH = "beCPG/birt/document/product/default/SupplierReport.rptdesign";
 	/** Constant <code>PRODUCT_REPORT_SUPPLIER_NAME="path.productreportsuppliertemplate"</code> */
@@ -2469,6 +2472,17 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 
 			reportTplService.createTplRptDesign(compareProductFolderNodeRef,
 					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_SIMPLIFIED_COMPARISON_REPORT), COMPARE_PRODUCTS_REPORT_PATH,
+					reportTplInformation, false);
+
+			reportTplInformation = new ReportTplInformation();
+			reportTplInformation.setReportType(ReportType.Compare);
+			reportTplInformation.setReportFormat(ReportFormat.XLSX);
+			reportTplInformation.setNodeType(null);
+			reportTplInformation.setDefaultTpl(false);
+			reportTplInformation.setSystemTpl(false);
+
+			reportTplService.createTplRptDesign(compareProductFolderNodeRef,
+					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_MULTILEVEL_COMPARISON_REPORT), COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH,
 					reportTplInformation, false);
 
 		} catch (IOException e) {
