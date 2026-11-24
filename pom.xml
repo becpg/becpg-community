@@ -62,16 +62,15 @@
 			<id>alfresco-public</id>
 			<url>https://artifacts.alfresco.com/nexus/content/groups/public</url>
 		</repository>
-		<!-- Read over plain https: the registry is publicly readable and the
-		     artifactregistry:// scheme is only understood by the wagon, which breaks
-		     any tool resolving the dependency graph on its own (CodeQL build-mode none).
-		     Deployment still goes through artifactregistry:// in becpg-enterprise. -->
+		<!-- Public repository only: the community modules build without credentials
+		     and without the artifactregistry wagon, which tools resolving the dependency
+		     graph on their own do not understand (CodeQL build-mode none). The private
+		     repository is read in becpg-enterprise. -->
 		<repository>
-			<id>becpg-registry</id>
-			<url>https://europe-west1-maven.pkg.dev/becpg-314807/becpg-mvn</url>
+			<id>becpg-mvn-public</id>
+			<url>https://europe-maven.pkg.dev/becpg-314807/becpg-mvn-public</url>
 			<snapshots>
-				<enabled>true</enabled>
-				<updatePolicy>daily</updatePolicy>
+				<enabled>false</enabled>
 			</snapshots>
 		</repository>
 	</repositories>
@@ -169,6 +168,7 @@
 		<becpg.version>26.2.0</becpg.version>
 		<docker.becpg.tag>${project.version}</docker.becpg.tag>
 		<docker.becpg.url>becpg</docker.becpg.url>
+		<docker.becpg.ci.url>${docker.becpg.url}</docker.becpg.ci.url>
 		<docker.becpg.version>${becpg.version}</docker.becpg.version>
 		<maven.build.timestamp.format>yyyyMMdd-HHmm</maven.build.timestamp.format>
 		<maven.compiler.source>21</maven.compiler.source>
