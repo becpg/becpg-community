@@ -1,19 +1,19 @@
 version: '3.4'
 services:
   becpg-base-core:
-    image: ${docker.becpg.url}/becpg-base-core:${docker.becpg.tag}
+    image: ${docker.becpg.ci.url}/becpg-base-core:${docker.becpg.tag}
     build:
       dockerfile: ./Dockerfile
       context: ${project.basedir}/target/becpg-base-core
 
   becpg-base-share:
-    image: ${docker.becpg.url}/becpg-base-share:${docker.becpg.tag}
+    image: ${docker.becpg.ci.url}/becpg-base-share:${docker.becpg.tag}
     build:
       dockerfile: ./Dockerfile
       context: ${project.basedir}/target/becpg-base-share    
 
   becpg-test-core:
-    image: ${docker.becpg.url}/becpg-test-core:${docker.becpg.tag}
+    image: ${docker.becpg.ci.url}/becpg-test-core:${docker.becpg.tag}
     build:
       dockerfile: ./Dockerfile
       context: ${project.basedir}/target/becpg-test-core
@@ -21,7 +21,7 @@ services:
       - becpg-base-core
       
   becpg-test-share:
-    image: ${docker.becpg.url}/becpg-test-share:${docker.becpg.tag}
+    image: ${docker.becpg.ci.url}/becpg-test-share:${docker.becpg.tag}
     build:
       dockerfile: ./Dockerfile
       context: ${project.basedir}/target/becpg-test-share
