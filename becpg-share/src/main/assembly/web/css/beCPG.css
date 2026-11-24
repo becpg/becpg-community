@@ -679,6 +679,12 @@ img.icon16_11 {
 	display: none;
 }
 
+/* The site (or size) and the date are two spans: once on one line they need the separator the date line has inside */
+#SHARE_HEADER .alf-livesearch-item > span:not(:empty) ~ span:not(:empty)::before {
+	content: "|";
+	margin: 0 4px 0 -4px;
+}
+
 #SHARE_HEADER .alf-livesearch-item a.alf-livesearch-item__name {
 	flex: 0 0 100%;
 	overflow: hidden;
