@@ -1,4 +1,4 @@
-FROM ${docker.becpg.url}/becpg-base-share:${docker.becpg.tag} AS builder
+FROM ${docker.becpg.ci.url}/becpg-base-share:${docker.becpg.tag} AS builder
 
 ENV TOMCAT_DIR=/usr/local/tomcat
 
@@ -19,7 +19,7 @@ RUN  java -jar $TOMCAT_DIR/alfresco-mmt/alfresco-mmt*.jar install $TOMCAT_DIR/am
 	 java -jar $TOMCAT_DIR/alfresco-mmt/alfresco-mmt*.jar install $TOMCAT_DIR/amps_share/becpg-plm-share-${docker.becpg.tag}.amp webapps/share -nobackup -force 
 	 
 
-FROM ${docker.becpg.url}/becpg-base-share:${docker.becpg.tag}
+FROM ${docker.becpg.ci.url}/becpg-base-share:${docker.becpg.tag}
 
 ENV TOMCAT_DIR=/usr/local/tomcat
 
