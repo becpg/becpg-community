@@ -266,6 +266,9 @@ public class PlmRepoConsts {
 	/** Constant <code>PATH_SIMPLIFIED_COMPARISON_REPORT="SimplifiedComparisonReport"</code> */
 	public static final String PATH_SIMPLIFIED_COMPARISON_REPORT = "SimplifiedComparisonReport";
 
+	/** Constant <code>PATH_MULTILEVEL_COMPARISON_REPORT="MultiLevelComparisonReport"</code> */
+	public static final String PATH_MULTILEVEL_COMPARISON_REPORT = "MultiLevelComparisonReport";
+
 	/** Constant <code>PATH_REPORTS_EXPORT_SEARCH_LABELCLAIMLIST="ExportLabelClaimList"</code> */
 	public static final String PATH_REPORTS_EXPORT_SEARCH_LABELCLAIMLIST = "ExportLabelClaimList";
 
