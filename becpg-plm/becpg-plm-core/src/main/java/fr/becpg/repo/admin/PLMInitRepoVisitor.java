@@ -2475,6 +2475,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 			reportTplInformation.setSystemTpl(false);
 
 			NodeRef compareProductFolderNodeRef = visitFolder(reportsNodeRef, RepoConsts.PATH_REPORTS_COMPARE_ENTITIES);
+			List<NodeRef> compareReportMessages = contentHelper.addFilesResources(compareProductFolderNodeRef, COMPARE_REPORT_MESSAGES_PATTERN);
+			reportTplInformation.setResources(compareReportMessages);
 
 			reportTplService.createTplRptDesign(compareProductFolderNodeRef,
 					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_SIMPLIFIED_COMPARISON_REPORT), COMPARE_PRODUCTS_REPORT_PATH,
@@ -2486,7 +2488,7 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 			reportTplInformation.setNodeType(null);
 			reportTplInformation.setDefaultTpl(false);
 			reportTplInformation.setSystemTpl(false);
-			reportTplInformation.setResources(contentHelper.addFilesResources(compareProductFolderNodeRef, COMPARE_REPORT_MESSAGES_PATTERN));
+			reportTplInformation.setResources(compareReportMessages);
 
 			reportTplService.createTplRptDesign(compareProductFolderNodeRef,
 					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_MULTILEVEL_COMPARISON_REPORT), COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH,
