@@ -212,6 +212,9 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 	/** Constant <code>COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH="beCPG/birt/system/CompareProductsMultiLevel.rptdesign"</code> */
 	private static final String COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH = "beCPG/birt/system/CompareProductsMultiLevel.rptdesign";
 
+	/** Message bundles of the comparison reports, which carry their labels in every language */
+	private static final String COMPARE_REPORT_MESSAGES_PATTERN = "classpath*:beCPG/birt/system/*.properties";
+
 	/** Constant <code>PRODUCT_REPORT_SUPPLIER_PATH="beCPG/birt/document/product/default/Sup"{trunked}</code> */
 	private static final String PRODUCT_REPORT_SUPPLIER_PATH = "beCPG/birt/document/product/default/SupplierReport.rptdesign";
 	/** Constant <code>PRODUCT_REPORT_SUPPLIER_NAME="path.productreportsuppliertemplate"</code> */
@@ -2480,6 +2483,7 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 			reportTplInformation.setNodeType(null);
 			reportTplInformation.setDefaultTpl(false);
 			reportTplInformation.setSystemTpl(false);
+			reportTplInformation.setResources(contentHelper.addFilesResources(compareProductFolderNodeRef, COMPARE_REPORT_MESSAGES_PATTERN));
 
 			reportTplService.createTplRptDesign(compareProductFolderNodeRef,
 					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_MULTILEVEL_COMPARISON_REPORT), COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH,

@@ -3,13 +3,17 @@
  */
 package fr.becpg.test.repo.web.scripts.product;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -53,6 +57,11 @@ public class CompareProductReportWebScriptIT extends AbstractCompareProductTest 
 
 	/** First bytes of a zip archive, which an XLSX file is */
 	private static final byte[] ZIP_SIGNATURE = { 'P', 'K' };
+
+	private static final String WORKBOOK_ENTRY = "xl/workbook.xml";
+
+	/** Sheet named after its table, in English when the template carries no message bundle */
+	private static final String COMPOSITION_SHEET = "name=\"Composition level 1\"";
 
 	@Autowired
 	private EntityVersionService entityVersionService;
@@ -101,6 +110,18 @@ public class CompareProductReportWebScriptIT extends AbstractCompareProductTest 
 		byte[] content = response.getContentAsByteArray();
 		Assert.assertTrue("Empty multi-level comparison report", content.length > ZIP_SIGNATURE.length);
 		Assert.assertArrayEquals("Not an XLSX workbook", ZIP_SIGNATURE, Arrays.copyOf(content, ZIP_SIGNATURE.length));
+		Assert.assertTrue("Composition sheet missing", readWorkbook(content).contains(COMPOSITION_SHEET));
+	}
+
+	private String readWorkbook(byte[] xlsx) throws IOException {
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(xlsx))) {
+			for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+				if (WORKBOOK_ENTRY.equals(entry.getName())) {
+					return new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+				}
+			}
+		}
+		return "";
 	}
 
 	private NodeRef createVersionedProduct() {

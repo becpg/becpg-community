@@ -1,5 +1,8 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <report xmlns="http://www.eclipse.org/birt/2005/design" version="3.2.24" id="1">
+    <simple-property-list name="includeResource">
+        <value>./CompareEntities-messages</value>
+    </simple-property-list>
     <property name="createdBy">Eclipse BIRT Designer Version 4.14.0.v202312020807</property>
     <property name="units">in</property>
     <method name="initialize"><![CDATA[var ML_QU = {};
@@ -65,6 +68,24 @@ function mlPct(value, idx) {
     if (total == null || isNaN(total) || total == 0) { total = ML_NW[idx]; }
     if (total == null || isNaN(total) || total == 0) { return qty; }
     return Math.round(qty / total * 100 * 1000000) / 1000000;
+}]]></method>
+    <method name="beforeFactory"><![CDATA[// The Excel emitter names each sheet after its table: rename the tables in the report locale
+var ML_SHEETS = {
+    "Composition level 1": "sheet.ml.compoLevel1",
+    "Composition level 2": "sheet.ml.compoLevel2",
+    "Claims": "sheet.ml.claims",
+    "Costs": "sheet.ml.costs",
+    "Ingredients": "sheet.ml.ingredients",
+    "Physico & control plan": "sheet.ml.physicoControlPlan",
+    "Allergens": "sheet.ml.allergens"
+};
+var mlDesign = reportContext.getDesignHandle();
+for (var mlTable in ML_SHEETS) {
+    var mlHandle = mlDesign.findElement(mlTable);
+    var mlSheetName = reportContext.getMessage(ML_SHEETS[mlTable], reportContext.getLocale());
+    if (mlHandle != null && mlSheetName != null && mlSheetName != "") {
+        mlHandle.setName(mlSheetName);
+    }
 }]]></method>
     <property name="iconFile">/templates/blank_report.gif</property>
     <property name="bidiLayoutOrientation">ltr</property>
@@ -25895,7 +25916,7 @@ if (row["propertyQName"] == "bcpg:productCompoQtyUsed" || row["propertyQName"] =
                                 <cell id="8178">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="8179">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="8180">
@@ -26480,7 +26501,7 @@ if (row["propertyQName"] == "bcpg:productCompoQtyUsed" || row["propertyQName"] =
             </row>
             <row id="4394">
                 <property name="height">0.42in</property><cell id="4395">
-                    <table name="Composition niveau 1" id="457">
+                    <table name="Composition level 1" id="457">
                         <property name="dataSet">compoList</property>
                         <list-property name="boundDataColumns">
                             <structure>
@@ -28659,12 +28680,12 @@ if (row["propertyQName"] == "bcpg:productCompoQtyUsed" || row["propertyQName"] =
                                 <property name="color">#FFFFFF</property>
                                 <cell id="459">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="460">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Usual name</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.usualName">Usual name</text-property>
                                     </label>
                                 </cell>
                                 <cell id="4183">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="3776">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Unit</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.unit">Unit</text-property>
                                     </label>
                                 </cell>
                                 <cell id="465">
@@ -31124,7 +31145,7 @@ row["value50_string"]);</expression>
                                 <cell id="8354">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="8355">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="8356">
@@ -31707,7 +31728,7 @@ row["value50_string"]);</expression>
             </row>
             <row id="7639">
                 <property name="height">0.42in</property><cell id="7640">
-                    <table name="Composition niveau 2" id="7643">
+                    <table name="Composition level 2" id="7643">
                         <property name="dataSet">rawMaterial</property>
                         <list-property name="boundDataColumns">
                             <structure>
@@ -33865,12 +33886,12 @@ row["value50_string"]);</expression>
                                 <property name="color">#FFFFFF</property>
                                 <cell id="7645">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="7646">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Usual name</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.usualName">Usual name</text-property>
                                     </label>
                                 </cell>
                                 <cell id="7647">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="7648">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Unit</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.unit">Unit</text-property>
                                     </label>
                                 </cell>
                                 <cell id="7655">
@@ -37449,7 +37470,7 @@ row["value50_string"]);</expression>
                                 <cell id="6757">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="6758">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="6759">
@@ -39121,13 +39142,13 @@ row["value50_string"]);</expression>
                                 <property name="color">#FFFFFF</property>
                                 <cell id="2964">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="2965">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Claims</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.claims">Claims</text-property>
                                     </label>
                                 </cell>
                                 <cell id="2966">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="2967">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Type</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.type">Type</text-property>
                                     </label>
                                 </cell>
                                 <cell id="2970">
@@ -40853,7 +40874,7 @@ row["value50_string"]);</expression>
                                 <cell id="6929">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="6930">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="6931">
@@ -42522,13 +42543,13 @@ row["value50_string"]);</expression>
                                 <cell id="785">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="786">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Costs</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.costs">Costs</text-property>
                                     </label>
                                 </cell>
                                 <cell id="787">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="788">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Currency/Unit</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.currencyUnit">Currency/Unit</text-property>
                                     </label>
                                 </cell>
                                 <cell id="789">
@@ -44263,7 +44284,7 @@ row["value50_string"]);</expression>
                                 <cell id="7101">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="7102">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="7103">
@@ -45492,11 +45513,6 @@ row["value50_string"]);</expression>
                                 <property name="direction">asc</property>
                                 <property name="strength">-1</property>
                             </structure>
-                            <structure>
-                                <expression name="key" type="javascript">row["Sorting"]</expression>
-                                <property name="direction">asc</property>
-                                <property name="strength">-1</property>
-                            </structure>
                         </list-property>
                         <list-property name="filter">
                             <structure>
@@ -45952,12 +45968,12 @@ row["value50_string"]);</expression>
                                 <property name="color">#FFFFFF</property>
                                 <cell id="1141">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="1142">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Ingredients (INCI NAME)</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.ingredients">Ingredients (INCI NAME)</text-property>
                                     </label>
                                 </cell>
                                 <cell id="1143">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="1144">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="1145">
@@ -47742,7 +47758,7 @@ row["value50_string"]);</expression>
                                 <cell id="7273">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="7274">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="7275">
@@ -48331,7 +48347,7 @@ row["value50_string"]);</expression>
             </row>
             <row id="4380">
                 <property name="height">0.42in</property><cell id="4381">
-                    <table name="Physico&amp;control plan" id="2253">
+                    <table name="Physico &amp; control plan" id="2253">
                         <property name="pageBreakBefore">avoid</property>
                         <property name="dataSet">Physico</property>
                         <list-property name="boundDataColumns">
@@ -48961,11 +48977,6 @@ row["value50_string"]);</expression>
                                 <property name="direction">asc</property>
                                 <property name="strength">-1</property>
                             </structure>
-                            <structure>
-                                <expression name="key" type="javascript">row["Sorting"]</expression>
-                                <property name="direction">asc</property>
-                                <property name="strength">-1</property>
-                            </structure>
                         </list-property>
                         <list-property name="filter">
                             <structure>
@@ -49439,22 +49450,22 @@ row["value50_string"]);</expression>
                                 <property name="color">#FFFFFF</property>
                                 <cell id="2255">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="2256">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Physicochemical</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.physicochemical">Physicochemical</text-property>
                                     </label>
                                 </cell>
                                 <cell id="2257">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="3156">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Unit</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.unit">Unit</text-property>
                                     </label>
                                 </cell>
                                 <cell id="4192">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="3157">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Type</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.type">Type</text-property>
                                     </label>
                                 </cell>
                                 <cell id="4189">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="2258">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="2259">
@@ -51214,11 +51225,6 @@ row["value50_string"]);</expression>
                                 <property name="direction">asc</property>
                                 <property name="strength">-1</property>
                             </structure>
-                            <structure>
-                                <expression name="key" type="javascript">row["Sorting"]</expression>
-                                <property name="direction">asc</property>
-                                <property name="strength">-1</property>
-                            </structure>
                         </list-property>
                         <list-property name="filter">
                             <structure>
@@ -51692,22 +51698,22 @@ row["value50_string"]);</expression>
                                 <property name="color">#FFFFFF</property>
                                 <cell id="2468">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="2469">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Control plan</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.controlPlan">Control plan</text-property>
                                     </label>
                                 </cell>
                                 <cell id="2470">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="3164">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Unit</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.unit">Unit</text-property>
                                     </label>
                                 </cell>
                                 <cell id="4198">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="3165">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Type</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.type">Type</text-property>
                                     </label>
                                 </cell>
                                 <cell id="4195">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="2471">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="2472">
@@ -53899,7 +53905,7 @@ row["value50_string"]);</expression>
                                 <cell id="7445">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><property name="backgroundColor">#004353</property>
                                     <label id="7446">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="7447">
@@ -55115,11 +55121,6 @@ row["value50_string"]);</expression>
                                 <property name="direction">asc</property>
                                 <property name="strength">-1</property>
                             </structure>
-                            <structure>
-                                <expression name="key" type="javascript">row["Sorting"]</expression>
-                                <property name="direction">asc</property>
-                                <property name="strength">-1</property>
-                            </structure>
                         </list-property>
                         <list-property name="filter">
                             <structure>
@@ -55575,12 +55576,12 @@ row["value50_string"]);</expression>
                                 <property name="color">#FFFFFF</property>
                                 <cell id="1935">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="1936">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Allergens &amp; Risks</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.ml.allergens">Allergens &amp; Risks</text-property>
                                     </label>
                                 </cell>
                                 <cell id="1937">
                                     <property name="verticalAlign">middle</property><property name="borderRightStyle">solid</property><property name="borderRightWidth">thin</property><property name="borderRightColor">#C9D8D8</property><property name="borderLeftStyle">solid</property><property name="borderLeftWidth">thin</property><property name="borderLeftColor">#C9D8D8</property><property name="borderBottomStyle">solid</property><property name="borderBottomWidth">thin</property><property name="borderBottomColor">#C9D8D8</property><property name="borderTopStyle">solid</property><property name="borderTopWidth">thin</property><property name="borderTopColor">#C9D8D8</property><property name="color">#FFFFFF</property><label id="1938">
-                                        <property name="color">#FFFFFF</property><text-property name="text">Properties</text-property>
+                                        <property name="color">#FFFFFF</property><text-property name="text" key="label.property">Properties</text-property>
                                     </label>
                                 </cell>
                                 <cell id="1939">
