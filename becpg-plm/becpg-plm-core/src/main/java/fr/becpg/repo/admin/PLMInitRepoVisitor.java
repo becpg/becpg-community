@@ -1686,6 +1686,7 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 		for (QName productType : productTypes) {
 
 			subFolders.remove(RepoConsts.PATH_SUPPLIER_DOCUMENTS);
+			subFolders.remove(RepoConsts.PATH_ARTWORK);
 
 			// datalists
 			Set<QName> dataLists = new LinkedHashSet<>();
@@ -1793,6 +1794,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 				dataLists.add(PackModel.PACK_MATERIAL_LIST_TYPE);
 
 				wusedQName = PLMModel.TYPE_COMPOLIST;
+
+				subFolders.add(RepoConsts.PATH_ARTWORK);
 
 			} else if (productType.equals(PLMModel.TYPE_PACKAGINGKIT)) {
 

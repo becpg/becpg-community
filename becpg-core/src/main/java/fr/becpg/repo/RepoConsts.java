@@ -87,6 +87,8 @@ public class RepoConsts
 
 	/** Constant <code>PATH_SUPPLIER_DOCUMENTS="SupplierDocuments"</code> */
 	public static final String PATH_SUPPLIER_DOCUMENTS= "SupplierDocuments";
+	/** Folder of the artwork proofs in a finished product: <code>PATH_ARTWORK="Artwork"</code> */
+	public static final String PATH_ARTWORK = "Artwork";
 	
 
 	/** Constant <code>PATH_SUPPLIER_ENTITIES="SupplierEntities"</code> */
