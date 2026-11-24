@@ -141,38 +141,30 @@
       },
 
       /**
-       * @param ev
-       */
-      onChartTypeClicked : function OlapChart_onChartTypeClicked(ev) {
-         this.render();
-      },
-
-      /**
        * @returns {OlapChart_onReady}
        */
       onReady : function OlapChart_onReady() {
 
          var me = this;
 
+         // A menu button rather than a split button: the whole button opens the list, a click on the label
+         // only reloaded the chart and left the users thinking the picker was broken
          this.chartPicker = new YAHOO.widget.Button(me.id + "-charPicker-button", {
-            type : "split",
+            type : "menu",
             menu : me.id + "-charPicker-select",
             lazyloadmenu : true
          });
 
          this.chartTypePicker = new YAHOO.widget.Button(me.id + "-chartTypePicker-button", {
-            type : "split",
+            type : "menu",
             menu : me.id + "-chartTypePicker-select",
             lazyloadmenu : false
          });
 
-         this.chartPicker.on("click", me.onChartClicked, me, true);
-         this.chartTypePicker.on("click", me.onChartTypeClicked, me, true);
-
          this.chartPicker.getMenu().subscribe("click", function(p_sType, p_aArgs) {
             var menuItem = p_aArgs[1];
             if (menuItem) {
-               me.chartPicker.set("label", menuItem.cfg.getProperty("text"));
+               me.chartPicker.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
                me.onChartSelected.call(me, menuItem);
             }
          });
@@ -180,7 +172,7 @@
          this.chartTypePicker.getMenu().subscribe("click", function(p_sType, p_aArgs) {
             var menuItem = p_aArgs[1];
             if (menuItem) {
-               me.chartTypePicker.set("label", menuItem.cfg.getProperty("text"));
+               me.chartTypePicker.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
                me.onChartTypeSelected.call(me, menuItem);
             }
          });
@@ -272,14 +264,14 @@
          picker.value = value;
          var menuItem = this.findMenuItem(picker, value);
          if (menuItem !== null) {
-            picker.set("label", menuItem.cfg.getProperty("text"));
+            picker.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
          }
       },
 
       /**
        * Tells whether the picker menu still offers a value, a saved query may have been deleted since.
        *
-       * @param picker the YUI split button
+       * @param picker the YUI menu button
        * @param value the value as kept by the picker
        * @return true when a menu item carries this value
        */
@@ -291,7 +283,7 @@
        * The query picker keeps its value URI-encoded (see onChartSelected) while its menu items carry the raw
        * query id, so both sides are compared encoded; the chart type ids are plain words, unchanged by the encoding.
        *
-       * @param picker the YUI split button
+       * @param picker the YUI menu button
        * @param value the value as kept by the picker
        * @return the matching menu item, or null
        */
