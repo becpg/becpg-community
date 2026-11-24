@@ -1,4 +1,4 @@
-FROM ${docker.becpg.url}/becpg-base-core:${docker.becpg.tag} AS builder
+FROM ${docker.becpg.ci.url}/becpg-base-core:${docker.becpg.tag} AS builder
 
 ENV TOMCAT_DIR=/usr/local/tomcat
 
@@ -13,7 +13,7 @@ RUN  java -jar $TOMCAT_DIR/alfresco-mmt/alfresco-mmt*.jar install  $TOMCAT_DIR/a
 	 java -jar $TOMCAT_DIR/alfresco-mmt/alfresco-mmt*.jar install  $TOMCAT_DIR/amps/becpg-designer-core-*.amp webapps/alfresco -nobackup -force && \
 	 java -jar $TOMCAT_DIR/alfresco-mmt/alfresco-mmt*.jar install  $TOMCAT_DIR/amps/becpg-plm-core-*.amp webapps/alfresco -nobackup -force 
 	 
-FROM ${docker.becpg.url}/becpg-base-core:${docker.becpg.tag}
+FROM ${docker.becpg.ci.url}/becpg-base-core:${docker.becpg.tag}
 
 ENV TOMCAT_DIR=/usr/local/tomcat
 
