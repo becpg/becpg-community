@@ -1,4 +1,4 @@
-FROM ${docker.becpg.url}/becpg-base-share:${docker.becpg.tag}
+FROM ${docker.becpg.ci.url}/becpg-base-share:${docker.becpg.tag}
 
 ENV TOMCAT_DIR=/usr/local/tomcat
 
