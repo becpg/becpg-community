@@ -54,6 +54,7 @@ import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteEntityService;
 import fr.becpg.repo.entity.remote.RemoteParams;
 import fr.becpg.repo.entity.remote.RemoteServiceRegisty;
+import fr.becpg.repo.entity.remote.extractor.ImportNodeLookupCache.TargetKey;
 import fr.becpg.repo.entity.remote.extractor.RemoteJSONContext.JsonVisitNodeType;
 import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.helper.MLTextHelper;
@@ -92,6 +93,8 @@ public class ImportEntityJsonVisitor {
 	private RemoteParams remoteParams;
 	
 	private PermissionService permissionService;
+
+	private ImportNodeLookupCache lookupCache;
 
 	/**
 	 * <p>Constructor for ImportEntityJsonVisitor.</p>
@@ -146,6 +149,7 @@ public class ImportEntityJsonVisitor {
 			JSONObject entity = root.getJSONObject(RemoteEntityService.ELEM_ENTITY);
 
 			remoteParams = new RemoteParams(RemoteEntityFormat.json);
+			lookupCache = new ImportNodeLookupCache(nodeService::exists);
 
 			if (entity.has(RemoteEntityService.ELEM_PARAMS)) {
 				remoteParams.setJsonParams(entity.getJSONObject(RemoteEntityService.ELEM_PARAMS));
@@ -294,6 +298,8 @@ public class ImportEntityJsonVisitor {
 					}
 					entityNodeRef = nodeService.getChildByName(parentNodeRef, assocName, (String) properties.get(propName));
 				}
+			} else if (JsonVisitNodeType.ASSOC.equals(jsonType)) {
+				entityNodeRef = findAssocTarget(new TargetKey(type, parentNodeRef, properties, associations));
 			} else {
 				entityNodeRef = findNode(type, parentNodeRef, properties, associations);
 			}
@@ -454,6 +460,18 @@ public class ImportEntityJsonVisitor {
 	}
 
 	/**
+	 * Finds the node an association points to. The same target is usually designated many times
+	 * in one document, so it is searched once per import.
+	 *
+	 * @param target the description of the target
+	 * @return the matching node, or {@code null} when none is found
+	 */
+	private NodeRef findAssocTarget(TargetKey target) {
+		return lookupCache.resolveTarget(target,
+				() -> findNode(target.type(), target.parentNodeRef(), target.properties(), target.associations()));
+	}
+
+	/**
 	 * <p>findNode.</p>
 	 *
 	 * @param type a {@link org.alfresco.service.namespace.QName} object
@@ -461,10 +479,8 @@ public class ImportEntityJsonVisitor {
 	 * @param properties a {@link java.util.Map} object
 	 * @param associations a {@link java.util.Map} object
 	 * @return a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @throws org.json.JSONException if any.
 	 */
-	private NodeRef findNode(QName type, NodeRef parentNodeRef, Map<QName, Serializable> properties, Map<QName, List<NodeRef>> associations)
-			throws JSONException {
+	private NodeRef findNode(QName type, NodeRef parentNodeRef, Map<QName, Serializable> properties, Map<QName, List<NodeRef>> associations) {
 		if (properties.isEmpty() && associations.isEmpty()) {
 			return null;
 		}
@@ -945,25 +961,30 @@ public class ImportEntityJsonVisitor {
 	}
 
 	/**
-	 * <p>findNodeByPath.</p>
+	 * Finds the folder at the given path, falling back on the import folder when the path is
+	 * empty or leads nowhere. Each path is resolved once per import.
 	 *
-	 * @param parentPath a {@link java.lang.String} object
-	 * @return a {@link org.alfresco.service.cmr.repository.NodeRef} object
+	 * @param parentPath the path of the folder, or {@code null}
+	 * @return the folder, or the import folder
 	 */
 	private NodeRef findNodeByPath(String parentPath) {
 		NodeRef ret = null;
 
-		NodeRef rootNode = nodeService.getRootNode(RepoConsts.SPACES_STORE);
 		if ((parentPath != null) && !parentPath.isEmpty()) {
-			ret = BeCPGQueryBuilder.createQuery().selectNodeByPath(rootNode, parentPath);
+			ret = lookupCache.resolvePath(parentPath, this::selectNodeByPath);
 		}
 
 		if (ret == null) {
-			ret = BeCPGQueryBuilder.createQuery().selectNodeByPath(rootNode, RemoteEntityService.FULL_PATH_IMPORT_TO_DO);
+			ret = lookupCache.resolvePath(RemoteEntityService.FULL_PATH_IMPORT_TO_DO, this::selectNodeByPath);
 		}
 
 		return ret;
 
+	}
+
+	private NodeRef selectNodeByPath(String path) {
+		NodeRef rootNode = nodeService.getRootNode(RepoConsts.SPACES_STORE);
+		return BeCPGQueryBuilder.createQuery().selectNodeByPath(rootNode, path);
 	}
 
 	/**
