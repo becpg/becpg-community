@@ -138,9 +138,9 @@ public class PersonAttributeExtractorPlugin implements AttributeExtractorPlugin 
 				try {
 					NodeRef personNodeRef = personService.getPersonOrNull(finalUserId);
 					if (personNodeRef != null) {
-						String firstName = (String) nodeService.getProperty(personNodeRef, ContentModel.PROP_FIRSTNAME);
-						String lastName = (String) nodeService.getProperty(personNodeRef, ContentModel.PROP_LASTNAME);
-						displayName = ((firstName != null) ? firstName : "") + " " + ((lastName != null) ? lastName : "").trim();
+						displayName = formatDisplayName((String) nodeService.getProperty(personNodeRef, ContentModel.PROP_FIRSTNAME),
+								(String) nodeService.getProperty(personNodeRef, ContentModel.PROP_LASTNAME),
+								(String) nodeService.getProperty(personNodeRef, ContentModel.PROP_EMAIL), finalUserId);
 					} else {
 						return finalUserId != null ? finalUserId : "";
 					}
@@ -154,6 +154,31 @@ public class PersonAttributeExtractorPlugin implements AttributeExtractorPlugin 
 
 	}
 
+
+	/**
+	 * Builds the label of a person: first and last names, or the e-mail when
+	 * both are empty (an account created at first login without its profile,
+	 * whose user name is then a technical identifier), or the user name.
+	 *
+	 * @param firstName the first name, may be null
+	 * @param lastName the last name, may be null
+	 * @param email the e-mail, may be null
+	 * @param userId the user name, used when nothing else is set
+	 * @return the label, never null
+	 */
+	@Nonnull
+	static String formatDisplayName(String firstName, String lastName, String email, String userId) {
+		String fullName = (nullToEmpty(firstName) + " " + nullToEmpty(lastName)).trim();
+		if (!fullName.isEmpty()) {
+			return fullName;
+		}
+		String trimmedEmail = nullToEmpty(email).trim();
+		return trimmedEmail.isEmpty() ? nullToEmpty(userId) : trimmedEmail;
+	}
+
+	private static String nullToEmpty(String value) {
+		return value != null ? value : "";
+	}
 
 	/** {@inheritDoc} */
 	@Override
