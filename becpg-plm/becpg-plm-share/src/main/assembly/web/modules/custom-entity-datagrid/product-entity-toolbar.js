@@ -466,7 +466,7 @@
 			actionName: "ai-suggestion-entity",
 			right: false,
 			evaluate: function(asset, entity) {
-				return beCPG.constants.AI_ENABLED === true && entity != null && asset.name != null;
+				return beCPG.constants.AI_ENABLED === true && entity != null && entity.userAccess.edit && asset.name != null;
 			},
 			createWidget: function(containerDiv, instance) {
 
