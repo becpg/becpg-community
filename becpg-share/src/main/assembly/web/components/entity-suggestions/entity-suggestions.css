@@ -229,6 +229,16 @@
 	user-select: none;
 }
 
+/* While the panel is docked beside a details page, its right column (document actions, sharing,
+   properties) gives way to the document preview, which takes the whole width left */
+body.suggestion-panel-docked #bd > .yui-gc > .yui-u:not(.first) {
+	display: none;
+}
+
+body.suggestion-panel-docked #bd > .yui-gc > .yui-u.first {
+	width: 100%;
+}
+
 /* Fullscreen Overlay mode */
 .suggestion-overlay.fullscreen {
 	position: fixed !important;
