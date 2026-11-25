@@ -98,6 +98,8 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 
 	private static final String KEY_RECENT_ACTIVITIES = EntityActivityServiceImpl.class.getName() + ".recentActivities";
 
+	private static final long MERGE_WINDOW_MS = 60L * 60L * 1000L;
+
 	/** Constant <code>SORT_MAP</code> */
 	private static final Map<String, Boolean> SORT_MAP;
 	static {
@@ -951,46 +953,52 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 	}
 
 	/**
-	 * Returns the activities a new activity of the entity may be merged with: those of the last
-	 * hour, newest first, or the newest one when none is that recent. They are read from the audit
-	 * once per entity and transaction.
+	 * Returns the activities a new activity of the entity may be merged with: those recorded during
+	 * the last hour, or the last one when none was recorded that recently. They are read from the
+	 * audit once per entity and transaction.
 	 *
 	 * @param entityNodeRef the entity
 	 * @return the merge candidates, newest first
 	 */
 	private List<ActivityListDataItem> findMergeCandidates(NodeRef entityNodeRef) {
 		RecentActivityCache cache = recentActivities();
-		Date now = new Date();
-		Optional<List<ActivityListDataItem>> cached = cache.findMergeCandidates(entityNodeRef, now);
+		Optional<List<ActivityListDataItem>> cached = cache.findMergeCandidates(entityNodeRef);
 		if (cached.isPresent()) {
 			return cached.get();
 		}
-		cache.load(entityNodeRef, readMergeCandidates(entityNodeRef, now));
-		return cache.findMergeCandidates(entityNodeRef, now).orElseThrow();
+		loadMergeCandidates(cache, entityNodeRef);
+		return cache.findMergeCandidates(entityNodeRef).orElseThrow();
 	}
 
 	/**
-	 * Reads from the audit the activities of the last hour of the entity, or its newest activity
-	 * when none is that recent.
+	 * Reads from the audit the activities of the entity recorded during the last hour, or its last
+	 * activity when none was recorded that recently, and hands them to the cache.
 	 *
+	 * @param cache the cache to load
 	 * @param entityNodeRef the entity
-	 * @param now the upper bound of the last hour
-	 * @return the activities read, newest first
 	 */
-	private List<ActivityListDataItem> readMergeCandidates(NodeRef entityNodeRef, Date now) {
+	private void loadMergeCandidates(RecentActivityCache cache, NodeRef entityNodeRef) {
+		Date now = new Date();
 		AuditQuery auditQuery = AuditQuery.createQuery().asc(false).dbAsc(false).sortBy(ActivityAuditPlugin.PROP_CM_CREATED)
-				.timeRange(new Date(now.getTime() - RecentActivityCache.MERGE_WINDOW_MS), now)
-				.filter(ActivityAuditPlugin.ENTITY_NODEREF, entityNodeRef.toString());
+				.timeRange(new Date(now.getTime() - MERGE_WINDOW_MS), now).filter(ActivityAuditPlugin.ENTITY_NODEREF, entityNodeRef.toString());
 
-		List<ActivityListDataItem> activities = parseActivities(beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery));
+		List<ActivityListDataItem> recentActivities = parseActivities(beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery));
 
-		if (activities.isEmpty()) {
-			auditQuery.timeRange(null, null).maxResults(1);
-			activities = parseActivities(beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery));
+		if (!recentActivities.isEmpty()) {
+			cache.loadRecent(entityNodeRef, recentActivities);
+			return;
 		}
-		return activities;
+
+		auditQuery.timeRange(null, null).maxResults(1);
+		cache.loadLast(entityNodeRef, parseActivities(beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery)));
 	}
 
+	/**
+	 * Turns audit entries into activities.
+	 *
+	 * @param results the audit entries
+	 * @return the activities, in the same order
+	 */
 	private List<ActivityListDataItem> parseActivities(List<JSONObject> results) {
 		List<ActivityListDataItem> activities = new ArrayList<>(results.size());
 		for (JSONObject result : results) {
@@ -1016,6 +1024,13 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 		return false;
 	}
 
+	/**
+	 * Tells whether the new activity would replace or take over the last one.
+	 *
+	 * @param lastActivity a merge candidate
+	 * @param newActivity the activity being posted
+	 * @return true when the last activity would be deleted
+	 */
 	private boolean isMergeable(ActivityListDataItem lastActivity, ActivityListDataItem newActivity) {
 		try {
 			ActivityPair pair = new ActivityPair(lastActivity, JsonHelper.read(lastActivity.getActivityData()), newActivity,
