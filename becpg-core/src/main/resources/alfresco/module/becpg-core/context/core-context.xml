@@ -89,6 +89,12 @@
 	</bean>
 
 
+	<!-- Replaces the stock MySQL node DAO: node properties are written with multi-row inserts -->
+	<bean id="nodeDAO.org.alfresco.repo.domain.dialect.MySQLInnoDBDialect" class="org.alfresco.repo.domain.node.ibatis.MultiRowInsertNodeDAOImpl"
+		parent="nodeDAO.org.alfresco.repo.domain.dialect.Dialect">
+		<property name="propertySqlSessionTemplate" ref="repoSqlSessionTemplate" />
+	</bean>
+
 	<bean id="associationService" parent="abstractBeCPGPolicy" class="fr.becpg.repo.helper.impl.AssociationServiceImplV2">
 		<property name="entityDictionaryService" ref="entityDictionaryService" />
 		<property name="namespaceService" ref="namespaceService" />

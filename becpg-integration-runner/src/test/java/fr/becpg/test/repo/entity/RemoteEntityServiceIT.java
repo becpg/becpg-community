@@ -42,6 +42,7 @@ import com.networknt.schema.ValidationMessage;
 
 import fr.becpg.common.BeCPGException;
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.PLMModel;
 import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteEntityService;
 import fr.becpg.repo.entity.remote.RemoteParams;
@@ -64,6 +65,14 @@ import fr.becpg.test.PLMBaseTestCase;
 public class RemoteEntityServiceIT extends PLMBaseTestCase {
 
 	private static final Log logger = LogFactory.getLog(RemoteEntityServiceIT.class);
+
+	private static final String COMPO_LIST = "bcpg:compoList";
+
+	private static final String RAW_MATERIAL_NAME = "MP imported twice";
+
+	private static final String PARENT_LINE_NAME = "parent-line";
+
+	private static final String IMPORTED_COMPO_LIST_NAME = "cm:compoList";
 
 	@Autowired
 	private RemoteEntityService remoteEntityService;
@@ -335,6 +344,95 @@ public class RemoteEntityServiceIT extends PLMBaseTestCase {
 			assertFalse(json.contains("bcpg:parentLevel"));
 			return null;
 		}, false, true);
+	}
+
+	/**
+	 * A JSON document that designates the same raw material and the same folder several times, and whose first
+	 * line points to a parent line declared after it, is imported with every reference resolved.
+	 */
+	@Test
+	public void testRemoteJSONImportResolvesRepeatedAndInEntityTargets() {
+		NodeRef rawMaterialNodeRef = inWriteTx(() -> BeCPGPLMTestHelper.createRawMaterial(getTestFolderNodeRef(), RAW_MATERIAL_NAME));
+		String folderPath = inReadTx(() -> nodeService.getPath(getTestFolderNodeRef()).toPrefixString(namespaceService));
+		NodeRef productNodeRef = inWriteTx(() -> importJson(null, importedProduct(folderPath)));
+		String compoListPath = inReadTx(() -> compoListPath(productNodeRef));
+
+		inWriteTx(() -> importJson(productNodeRef, importedProduct(folderPath).put("datalists", compoLines(folderPath, compoListPath))));
+
+		inReadTx(() -> {
+			FinishedProductData product = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
+			List<CompoListDataItem> compoList = product.getCompoListView().getCompoList();
+			assertEquals(3, compoList.size());
+			int childLines = 0;
+			for (CompoListDataItem line : compoList) {
+				assertEquals(rawMaterialNodeRef, line.getProduct());
+				if (line.getParent() != null) {
+					assertEquals(PARENT_LINE_NAME, line.getParent().getName());
+					childLines++;
+				}
+			}
+			assertEquals(2, childLines);
+			return null;
+		});
+	}
+
+	private NodeRef importJson(NodeRef entityNodeRef, JSONObject entity) {
+		String json = new JSONObject().put("entity", entity).toString();
+		return remoteEntityService.createOrUpdateEntity(entityNodeRef, new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+				new RemoteParams(RemoteEntityFormat.json));
+	}
+
+	private JSONObject importedProduct(String folderPath) {
+		JSONObject entity = new JSONObject();
+		entity.put("type", "bcpg:finishedProduct");
+		entity.put("path", folderPath);
+		entity.put("cm:name", "imported-finished-product");
+		return entity;
+	}
+
+	/**
+	 * The composition list is named after the entity template when the template has one, and by the import
+	 * otherwise: the path of the in-entity target has to follow.
+	 */
+	private String compoListPath(NodeRef productNodeRef) {
+		NodeRef listNodeRef = entityListDAO.getList(entityListDAO.getListContainer(productNodeRef), PLMModel.TYPE_COMPOLIST);
+		String listName = listNodeRef != null ? nodeService.getPrimaryParent(listNodeRef).getQName().toPrefixString(namespaceService)
+				: IMPORTED_COMPO_LIST_NAME;
+		return "~/bcpg:entityLists/" + listName;
+	}
+
+	private JSONObject compoLines(String folderPath, String compoListPath) {
+		JSONObject datalists = new JSONObject();
+		datalists.append(COMPO_LIST, compoLine(folderPath, "first-child-line", 1d, compoListPath));
+		datalists.append(COMPO_LIST, compoLine(folderPath, PARENT_LINE_NAME, 2d, null));
+		datalists.append(COMPO_LIST, compoLine(folderPath, "second-child-line", 3d, compoListPath));
+		return datalists;
+	}
+
+	private JSONObject compoLine(String folderPath, String name, double qty, String parentLinePath) {
+		JSONObject product = new JSONObject();
+		product.put("type", "bcpg:rawMaterial");
+		product.put("path", folderPath);
+		product.put("cm:name", RAW_MATERIAL_NAME);
+
+		JSONObject attributes = new JSONObject();
+		attributes.put("cm:name", name);
+		attributes.put("bcpg:compoListQty", qty);
+		attributes.put("bcpg:compoListUnit", "kg");
+		attributes.put("bcpg:compoListProduct", product);
+		if (parentLinePath != null) {
+			JSONObject parentLine = new JSONObject();
+			parentLine.put("type", COMPO_LIST);
+			parentLine.put("path", parentLinePath);
+			parentLine.put("cm:name", PARENT_LINE_NAME);
+			attributes.put("bcpg:parentLevel", parentLine);
+		}
+
+		JSONObject line = new JSONObject();
+		line.put("type", COMPO_LIST);
+		line.put("cm:name", name);
+		line.put("attributes", attributes);
+		return line;
 	}
 
 	private NodeRef createFinishedProduct() {

@@ -355,6 +355,19 @@
         )
     </insert>
     
+    <!-- beCPG: every property row of a chunk in one round trip, see MultiRowInsertNodeDAOImpl -->
+    <insert id="insert_NodeProperties" parameterType="java.util.List">
+        insert into alf_node_properties
+        (
+            node_id, qname_id, locale_id, list_index,
+            actual_type_n, persisted_type_n,
+            boolean_value, long_value, float_value, double_value, string_value, serializable_value
+        )
+        values
+        <!-- Rows written without whitespace: a 32-row statement must stay under the JDBC prepStmtCacheSqlLimit -->
+        <foreach collection="list" item="row" separator=",">(#{row.nodeId,jdbcType=BIGINT},#{row.key.qnameId,jdbcType=BIGINT},#{row.key.localeId,jdbcType=BIGINT},#{row.key.listIndex,jdbcType=INTEGER},#{row.value.actualType,jdbcType=INTEGER},#{row.value.persistedType,jdbcType=INTEGER},#{row.value.booleanValue,jdbcType=BIT},#{row.value.longValue,jdbcType=BIGINT},#{row.value.floatValue,jdbcType=FLOAT},#{row.value.doubleValue,jdbcType=FLOAT},#{row.value.stringValue,jdbcType=VARCHAR},#{row.value.serializableValue,jdbcType=BLOB,javaType=java.io.Serializable})</foreach>
+    </insert>
+
     <insert id="insert_NodeAspect" parameterMap="parameter_NodeAspect">
         insert into alf_node_aspects
             (node_id, qname_id)
