@@ -17,10 +17,10 @@
 -->
 <webscript>
   <shortname>Delete statistics</shortname>
-  <description>Delete statistics</description>
+  <description>Delete statistics. Reserved to administrators</description>
   <url>/becpg/stats/{type}</url>
   <format default="json" />
-  <authentication>user</authentication>
+  <authentication>admin</authentication>
   <transaction>required</transaction>
   <lifecycle>internal</lifecycle>
 </webscript>
