@@ -1027,8 +1027,8 @@
                 onReady: function EntityDataGrid_onReady() {
                     var me = this;
 
-                    // new row button
-                    if (!(this.options.readOnly == "true" || this.options.readOnly === true) ){
+                    // new row button, left out of the toolbar of some lists
+                    if (!(this.options.readOnly == "true" || this.options.readOnly === true) && Dom.get(this.id + "-newRowButton") !== null) {
                         this.widgets.newRowButton = Alfresco.util.createYUIButton(this, "newRowButton",
                             this.onActionCreate,
                             {
