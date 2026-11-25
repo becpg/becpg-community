@@ -65,6 +65,9 @@ innodb_file_per_table = ON
 
 # Network & Performance
 skip_name_resolve = 1
+# The value the JDBC driver used to set around each streamed read: the beCPG URL turns that off
+# (netTimeoutForStreamingResults=0) to save two SET statements per read.
+net_write_timeout = 600
 performance_schema = ON
 
 # Memory-conscious optimizations
