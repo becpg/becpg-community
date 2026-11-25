@@ -4,13 +4,13 @@
   Same panel as the standard vertical one, except that the vitamins and minerals are paired two
   per line, separated by a drawn dot. Used when the height of the label is constrained.
 
-  Two declarations on one line need more width than a vertical panel: at the width of that one,
-  "Vitamin D 0.6mcg 4%" and "Calcium 260mg 20%" run into each other. The panel is kept just wide
-  enough for the longest pair, "Potassium 4,270mg 90%" included, to keep the dot clear on both sides.
+  It has the width of the standard vertical panel, so that both formats line up on a range of
+  products; the paired micronutrients are set close enough to keep the dot clear on both sides at
+  that width, "Potassium 4,270mg 90%" included.
 -->
 <#import "nutritionFacts-lib.ftlx" as nf>
 <#assign ITALIC_WORD = nf_data.label("italicWord") in nf>
-<#assign W = 176 in nf>
+<#assign W = nf.VERTICAL_W in nf>
 
 <#assign y = nf.BORDER + 2>
 <#assign body>

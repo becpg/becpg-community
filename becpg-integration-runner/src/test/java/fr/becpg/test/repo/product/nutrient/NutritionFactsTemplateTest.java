@@ -56,7 +56,8 @@ public class NutritionFactsTemplateTest {
 
 	private static final double HAIRLINE = 0.25d;
 
-	private static final double PANEL_WIDTH = 144d;
+	/** Width of the standard vertical panel, shared with the side by side one (#36056). */
+	private static final double PANEL_WIDTH = 160d;
 
 	/** Width of a Canadian panel, which holds "% valeur quotidienne*" beside 10 point calories. */
 	private static final String CANADA_PANEL_WIDTH = "162pt";
@@ -114,7 +115,7 @@ public class NutritionFactsTemplateTest {
 	private static final String SIMPLIFIED_TEMPLATE = "nutritionFacts-simplified.ftlx";
 
 	/** A serving size wider than the room "Serving size" leaves beside it on a vertical panel. */
-	private static final String LONG_SERVING_SIZE = "2/3 coupes (56g)";
+	private static final String LONG_SERVING_SIZE = "2/3 coupes de céréales (56g)";
 
 	private static final double CAPTION_SIZE = 6d;
 
@@ -124,7 +125,18 @@ public class NutritionFactsTemplateTest {
 
 	private static final String LINEAR_SMALL_TEMPLATE = "nutritionFacts-linearSmall.ftlx";
 
-	private static final double TABULAR_COLUMN_WIDTH = (528d - 148d - 72d) / 2;
+	/** Width of a tabular panel, and of the column its footnote stands in on the right. */
+	private static final double TABULAR_WIDTH = 528d;
+
+	private static final double TABULAR_FOOT_WIDTH = 72d;
+
+	/** Width the left band of a tabular panel had before it was fitted to its longest line, its upper bound. */
+	private static final double TABULAR_LEFT_MAX_WIDTH = 148d;
+
+	/** Air between the rule closing the nutrients of a tabular panel and its vitamin line. */
+	private static final double TABULAR_MICRO_GAP = 3d;
+
+	private static final String LINEAR_SMALL_WIDTH = "504pt";
 
 	private static final String TABULAR_SMALL_TEMPLATE = "nutritionFacts-tabularSmall.ftlx";
 
@@ -157,7 +169,7 @@ public class NutritionFactsTemplateTest {
 
 		Assert.assertEquals("svg", svg.getTagName());
 		Assert.assertEquals("http://www.w3.org/2000/svg", svg.getAttribute("xmlns"));
-		Assert.assertEquals("144pt", svg.getAttribute("width"));
+		Assert.assertEquals("160pt", svg.getAttribute("width"));
 		Assert.assertTrue("The panel must declare its height", svg.getAttribute("height").endsWith("pt"));
 	}
 
@@ -279,19 +291,37 @@ public class NutritionFactsTemplateTest {
 	}
 
 	@Test
-	public void testLinearFormatsAreDrawnAcrossThePackage() throws Exception {
-		for (String format : List.of("linear", "linearSmall")) {
-			Element svg = parse(renderToString("nutritionFacts-" + format + ".ftlx", standardPanel())).getDocumentElement();
+	public void testSmallLinearFormatIsDrawnAcrossThePackage() throws Exception {
+		Element svg = parse(renderToString(LINEAR_SMALL_TEMPLATE, standardPanel())).getDocumentElement();
 
-			Assert.assertEquals(format + " states its declaration in a sentence, which needs width", "504pt", svg.getAttribute("width"));
-		}
+		Assert.assertEquals("The small linear format states its declaration in a sentence, which needs width", LINEAR_SMALL_WIDTH,
+				svg.getAttribute("width"));
 	}
 
 	@Test
-	public void testSideBySideFormatIsWidenedForItsPairedMicronutrients() throws Exception {
-		Element svg = parse(renderToString("nutritionFacts-sideBySide.ftlx", standardPanel())).getDocumentElement();
+	public void testLinearFormatIsAsWideAsItsHeading() throws Exception {
+		Document panel = parse(renderToString(LINEAR_TEMPLATE, usLinearPanel()));
+		double width = Double.parseDouble(panel.getDocumentElement().getAttribute("width").replace("pt", ""));
 
-		Assert.assertEquals("Two declarations on one line do not fit the width of a vertical panel", "176pt", svg.getAttribute("width"));
+		Assert.assertTrue("The sentence wraps under its heading instead of running on past the serving size, " + width, width < 504d);
+		Assert.assertTrue("The panel still holds its heading, " + width, width >= 216d);
+	}
+
+	@Test
+	public void testSideBySideFormatHasTheWidthOfTheVerticalPanel() throws Exception {
+		Element sideBySide = parse(renderToString("nutritionFacts-sideBySide.ftlx", standardPanel())).getDocumentElement();
+		Element vertical = parse(renderToString(VERTICAL_TEMPLATE, standardPanel())).getDocumentElement();
+
+		Assert.assertEquals("Both vertical formats line up on a range of products", vertical.getAttribute("width"), sideBySide.getAttribute("width"));
+		Assert.assertEquals("160pt", sideBySide.getAttribute("width"));
+	}
+
+	@Test
+	public void testServingSizeOfAFewWordsStaysBesideItsWordingOnAVerticalPanel() throws Exception {
+		Document panel = parse(renderToString(VERTICAL_TEMPLATE, withServingSize(standardPanel(), "1 croissant (85g)")));
+
+		Assert.assertEquals("The serving size shares the line of its wording", y(findText(panel, "Serving size")),
+				y(findText(panel, "1 croissant (85g)")), TOLERANCE);
 	}
 
 	@Test
@@ -324,13 +354,46 @@ public class NutritionFactsTemplateTest {
 	}
 
 	@Test
+	public void testTabularLeftBandIsFittedToItsLongestLine() throws Exception {
+		double leftBand = tabularLeftBand(elements(parse(renderToString(TABULAR_TEMPLATE, standardPanel())), "rect"));
+
+		Assert.assertTrue("No air is left between the left band and the columns, " + leftBand, leftBand < TABULAR_LEFT_MAX_WIDTH);
+	}
+
+	@Test
+	public void testTabularMicronutrientsShareOneLineWhenTheyFit() throws Exception {
+		Document panel = parse(renderToString(TABULAR_TEMPLATE, standardPanel()));
+
+		Assert.assertTrue("Potassium stays on the line of the other vitamins and minerals",
+				findText(panel, "Vitamin" + NBSP + "D").getTextContent().contains("Potassium" + NBSP + "235mg" + NBSP + "6%"));
+	}
+
+	@Test
+	public void testTabularMicronutrientsStandClearOfTheRuleAboveThem() throws Exception {
+		Document panel = parse(renderToString(TABULAR_TEMPLATE, standardPanel()));
+		Element micronutrients = findText(panel, "Vitamin" + NBSP + "D");
+		double ruleBottom = 0;
+		for (Element rect : elements(panel, "rect")) {
+			double top = Double.parseDouble(rect.getAttribute("y"));
+			double height = Double.parseDouble(rect.getAttribute("height"));
+			if ((top < y(micronutrients)) && (Math.abs(height - 3d) < TOLERANCE)) {
+				ruleBottom = Math.max(ruleBottom, top + height);
+			}
+		}
+		double textTop = y(micronutrients) - NUTRIENT_SIZE * ASCENT_RATIO;
+
+		Assert.assertTrue("The vitamin line is set down from the rule closing the nutrients", textTop - ruleBottom >= TABULAR_MICRO_GAP - TOLERANCE);
+	}
+
+	@Test
 	public void testTabularRulesAreBrokenBetweenTheTwoColumns() throws Exception {
 		List<Element> rects = elements(parse(renderToString("nutritionFacts-tabular.ftlx", standardPanel())), "rect");
+		double columnWidth = tabularColumnWidth(rects);
 
 		double hairlines = 0;
 		for (Element rect : rects) {
 			if ((Math.abs(Double.parseDouble(rect.getAttribute("height")) - HAIRLINE) < 0.001d)
-					&& (Double.parseDouble(rect.getAttribute("width")) > TABULAR_COLUMN_WIDTH)) {
+					&& (Double.parseDouble(rect.getAttribute("width")) > columnWidth)) {
 				hairlines++;
 			}
 		}
@@ -359,7 +422,8 @@ public class NutritionFactsTemplateTest {
 	public void testTabularRuleAboveANestedLineStartsAtItsIndentation() throws Exception {
 		List<Element> rects = elements(parse(renderToString(TABULAR_TEMPLATE, standardPanel())), "rect");
 
-		double nestedStart = 148d + TABULAR_COLUMN_WIDTH + 4d + 2 * INDENT;
+		double leftBand = tabularLeftBand(rects);
+		double nestedStart = leftBand + tabularColumnWidth(rects) + 4d + 2 * INDENT;
 		boolean found = false;
 		for (Element rect : rects) {
 			found |= Math.abs(Double.parseDouble(rect.getAttribute("x")) - nestedStart) < 0.001d;
@@ -1321,6 +1385,21 @@ public class NutritionFactsTemplateTest {
 		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 		factory.setNamespaceAware(false);
 		return factory.newDocumentBuilder().parse(new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)));
+	}
+
+	/** Width of the left band of a tabular panel, read from the hairline closing its title, which spans the band. */
+	private double tabularLeftBand(List<Element> rects) {
+		for (Element rect : rects) {
+			if ((Double.parseDouble(rect.getAttribute("x")) == 0d) && (Math.abs(Double.parseDouble(rect.getAttribute("height")) - HAIRLINE) < TOLERANCE)) {
+				return Double.parseDouble(rect.getAttribute("width"));
+			}
+		}
+		throw new AssertionError("The left band of the tabular panel has no hairline under its title");
+	}
+
+	/** Width of one column of nutrients of a tabular panel, what the left band and the footnote leave of the panel. */
+	private double tabularColumnWidth(List<Element> rects) {
+		return (TABULAR_WIDTH - tabularLeftBand(rects) - TABULAR_FOOT_WIDTH) / 2;
 	}
 
 	private String renderToString() throws Exception {

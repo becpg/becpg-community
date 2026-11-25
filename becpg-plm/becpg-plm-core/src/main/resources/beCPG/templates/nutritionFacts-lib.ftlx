@@ -20,6 +20,13 @@
 
 <#-- Panel box -->
 <#assign PANEL_W = 144>
+
+<#--
+  Width shared by the standard vertical panel and the side by side one: wide enough for a serving
+  size like "1 croissant (85g)" to stay on one line, narrow enough for the two formats to keep the
+  proportions of the FDA models, and the same for both so that a range of products lines up.
+-->
+<#assign VERTICAL_W = 160>
 <#assign PAD = 4>
 <#assign BORDER = 0.5>
 
