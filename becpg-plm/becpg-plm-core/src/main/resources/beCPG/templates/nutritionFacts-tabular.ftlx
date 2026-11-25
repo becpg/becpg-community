@@ -18,15 +18,40 @@
 <#assign WIDTH = 528>
 <#assign W = WIDTH in nf>
 
-<#assign LEFT_W = 148>
+<#assign TITLE_LINE = 17>
+<#assign CALORIES_VALUE = 24>
+<#assign CALORIES_LABEL = 14>
+
+<#--
+  Width of the left band, fitted to its longest line so that no air is left between it and the
+  columns: the title words, the servings, the serving size and the calories with their value.
+  It never grows past the width the band had before it was fitted.
+-->
+<#assign LEFT_MAX_W = 148>
+<#function leftBandWidth data>
+	<#local widths = [nf.heavyWidth("Nutrition", TITLE_LINE), nf.heavyWidth("Facts", TITLE_LINE), nf.heavyWidth(data.label("servingSize"), nf.NUTRIENT_SIZE)]>
+	<#if data.serving().hasServingsPerContainer()>
+	<#local widths = widths + [(data.serving().servingsPerContainer() + " " + data.label("servingsPerContainer"))?length * nf.NUTRIENT_SIZE * nf.FIGURE_GLYPH_RATIO]>
+	</#if>
+	<#if data.serving().servingSize()??>
+	<#local widths = widths + [nf.heavyWidth(data.serving().servingSize(), nf.NUTRIENT_SIZE)]>
+	</#if>
+	<#if data.calories()??>
+	<#local caloriesValue = (data.calories().value()??)?then(nf.heavyWidth(data.calories().value(), CALORIES_VALUE) + nf.PAD, 0)>
+	<#local widths = widths + [nf.heavyWidth(data.calories().label(), CALORIES_LABEL) + caloriesValue, nf.heavyWidth(data.label("perServing"), nf.NUTRIENT_SIZE) + caloriesValue]>
+	</#if>
+	<#return [widths?max + 2 * nf.PAD, LEFT_MAX_W]?min>
+</#function>
+
+<#assign LEFT_W = leftBandWidth(nf_data)>
 <#assign FOOT_W = 72>
 <#assign COL_W = (WIDTH - LEFT_W - FOOT_W) / 2>
 <#assign COL1_X = LEFT_W>
 <#assign COL2_X = LEFT_W + COL_W>
 <#assign FOOT_X = LEFT_W + 2 * COL_W>
-<#assign TITLE_LINE = 17>
-<#assign CALORIES_VALUE = 24>
-<#assign CALORIES_LABEL = 14>
+
+<#-- Air between the rule closing the nutrients and the vitamin line, which would otherwise touch it. -->
+<#assign MICRO_GAP = 3>
 
 <#-- Nutrients split over two columns, the first taking the extra line when the count is odd. -->
 <#assign nutrients = nf_data.nutrients()>
@@ -64,14 +89,15 @@
 		<#assign declaration = line.label() + (line.printsValue())?then(" " + line.value(), "") + (line.hasDailyValue())?then(" " + line.dailyValuePercent(), "")>
 		<#assign micro = micro + [nf.unbreakable(declaration)]>
 	</#list>
-	<#assign microLines = nf.wrap(micro?join("  •  "), nf.charsPerWidth(2 * (COL_W - nf.CELL_INSET), nf.NUTRIENT_SIZE, nf.FIGURE_GLYPH_RATIO))>
+	<#-- Joined with single spaces around the dot: the svg collapses any longer run of spaces, so that is what the line takes. -->
+	<#assign microLines = nf.wrap(micro?join(" • "), nf.charsPerWidth(2 * (COL_W - nf.CELL_INSET), nf.NUTRIENT_SIZE, nf.FIGURE_GLYPH_RATIO))>
 </#if>
 
 <#-- Height the columns take at the regular row height, from their headers to the last vitamin line. -->
 <#function columnsHeight>
 	<#local height = nf.CAPTION_ROW_H + nf.RULE_MEDIUM + rows * nf.NUTRIENT_ROW_H + (rows - 1) * nf.HAIRLINE>
 	<#if microLines?has_content>
-	<#local height = height + nf.RULE_MEDIUM + 1 + microLines?size * nf.NUTRIENT_ROW_H>
+	<#local height = height + nf.RULE_MEDIUM + MICRO_GAP + microLines?size * nf.NUTRIENT_ROW_H>
 	</#if>
 	<#return height>
 </#function>
@@ -137,7 +163,7 @@
 
 	<#if microLines?has_content>
 	<@nf.bandRule x=COL1_X + nf.CELL_INSET y=y width=2 * (COL_W - nf.CELL_INSET) height=nf.RULE_MEDIUM/>
-	<#assign y = y + nf.RULE_MEDIUM + 1>
+	<#assign y = y + nf.RULE_MEDIUM + MICRO_GAP>
 	<#list microLines as microLine>
 	<text x="${COL1_X + nf.CELL_INSET}" y="${nf.baseline(y, nf.NUTRIENT_SIZE)}" font-size="${nf.NUTRIENT_SIZE}">${microLine}</text>
 	<#assign y = y + nf.NUTRIENT_ROW_H>

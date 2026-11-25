@@ -8,14 +8,30 @@
   percentage parenthesised. The daily value footnote is left out, as the FDA example of the format
   leaves it out.
 
-  A sentence needs width rather than height, so the panel is drawn across the package.
+  A sentence needs width rather than height, so the panel is drawn across the package; it is as
+  wide as its heading, the sentence wrapping under it, so that the panel does not run on past the
+  serving size and leaves no air on its right.
 -->
 <#import "nutritionFacts-lib.ftlx" as nf>
 <#assign ITALIC_WORD = nf_data.label("italicWord") in nf>
-<#assign WIDTH = 504>
-<#assign W = WIDTH in nf>
 
 <#assign HEADING_SIZE = 14>
+<#assign MIN_WIDTH = 216>
+<#assign MAX_WIDTH = 504>
+
+<#-- Width of the heading, "Nutrition Facts Servings: 4, Serv. size: 1 croissant (85g),", between the two margins. -->
+<#function headingWidth data>
+	<#local width = nf.heavyWidth(data.label("title"), HEADING_SIZE)>
+	<#if data.serving().hasServingsPerContainer()>
+	<#local width = width + (" " + nf.linearServings(data) + ",")?length * nf.SERVING_SIZE * nf.GLYPH_RATIO>
+	</#if>
+	<#if data.serving().servingSize()??>
+	<#local width = width + nf.heavyWidth(" " + nf.linearServingSize(data) + ",", nf.SERVING_SIZE)>
+	</#if>
+	<#return width>
+</#function>
+
+<#assign W = [[headingWidth(nf_data) + 2 * nf.PAD, MIN_WIDTH]?max, MAX_WIDTH]?min?ceiling in nf>
 
 <#-- Calories then the nutrients, as one sentence: "Amount per serving: Calories 230, Total Fat 8g". -->
 <#function declaration data>
