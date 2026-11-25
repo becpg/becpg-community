@@ -36,7 +36,9 @@
 		<![endif]-->
 		<input id="yui-history-field" type="hidden" />
 		<div id="toolbar-contribs-${el}" style="display:none;">
-			<@dataGridToolbar  toolbarId=el filter=true />
+			<#-- No "New item" button: the "Create..." menu of the toolbar creates every type -->
+			<@dataGridToolbarFilter toolbarId=el />
+			<@dataGridToolbarSelectedItem toolbarId=el />
 		</div>
 	
 		<div class="product-list">
