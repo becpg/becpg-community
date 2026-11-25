@@ -29,6 +29,7 @@ import fr.becpg.model.EntityListState;
 import fr.becpg.model.PLMModel;
 import fr.becpg.model.SystemState;
 import fr.becpg.repo.activity.EntityActivityService;
+import fr.becpg.repo.activity.data.ActivityEvent;
 import fr.becpg.repo.activity.data.ActivityListDataItem;
 import fr.becpg.repo.activity.data.ActivityType;
 import fr.becpg.repo.activity.helper.AuditActivityHelper;
@@ -302,6 +303,39 @@ public class PlmActivityServiceIT extends AbstractFinishedProductTest {
 		}, false, true);
 
 		assertEquals("Check update Activity", 2, getActivities(finishedProductNodeRef, null).size());
+	}
+
+	/**
+	 * An activity repeated in the transaction that recorded it replaces it, although its audit
+	 * identifier is only known once the audit is read again.
+	 */
+	@Test
+	public void checkRepeatedActivityInOneTransactionIsMerged() {
+		final NodeRef lSF1NodeRef = transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			LocalSemiFinishedProductData lSF1 = new LocalSemiFinishedProductData();
+			lSF1.setName("Local semi finished repeated");
+			return alfrescoRepository.create(getTestFolderNodeRef(), lSF1).getNodeRef();
+		}, false, true);
+
+		final NodeRef finishedProductNodeRef = createFinishedProduct();
+
+		final NodeRef compoItemNodeRef = transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			FinishedProductData finishedProduct = (FinishedProductData) alfrescoRepository.findOne(finishedProductNodeRef);
+			finishedProduct.getCompoListView().setCompoList(List.of(CompoListDataItem.build().withParent(null).withQty(1d).withQtyUsed(1d)
+					.withUnit(ProductUnit.P).withLossPerc(0d).withDeclarationType(DeclarationType.Declare).withProduct(lSF1NodeRef)));
+			alfrescoRepository.save(finishedProduct);
+			return finishedProduct.getCompoListView().getCompoList().get(0).getNodeRef();
+		}, false, true);
+
+		int activityCount = getActivities(finishedProductNodeRef, null).size();
+
+		transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			entityActivityService.postDatalistActivity(finishedProductNodeRef, compoItemNodeRef, ActivityEvent.Create, null);
+			entityActivityService.postDatalistActivity(finishedProductNodeRef, compoItemNodeRef, ActivityEvent.Create, null);
+			return null;
+		}, false, true);
+
+		assertEquals("Repeated activities are merged", activityCount, getActivities(finishedProductNodeRef, null).size());
 	}
 
 	@Test

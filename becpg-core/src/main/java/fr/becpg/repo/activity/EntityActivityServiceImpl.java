@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -33,6 +34,7 @@ import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.alfresco.util.ISO8601DateFormat;
 import org.alfresco.util.Pair;
+import org.alfresco.util.transaction.TransactionSupportUtil;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.json.JSONArray;
@@ -93,6 +95,8 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 
 	/** Constant <code>EXPORT_ACTIVITY="fr.becpg.export"</code> */
 	private static final String EXPORT_ACTIVITY = "fr.becpg.export";
+
+	private static final String KEY_RECENT_ACTIVITIES = EntityActivityServiceImpl.class.getName() + ".recentActivities";
 
 	/** Constant <code>SORT_MAP</code> */
 	private static final Map<String, Boolean> SORT_MAP;
@@ -731,14 +735,51 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 	private void recordAuditActivity(NodeRef entityNodeRef, ActivityListDataItem activityListDataItem) {
 
 		Date createdDate = activityListDataItem.getCreatedDate() != null ? activityListDataItem.getCreatedDate() : new Date();
+		String activityData = fitToAuditColumn(activityListDataItem.getActivityData());
 
 		try (AuditScope auditScope = beCPGAuditService.startAudit(AuditType.ACTIVITY)) {
 			auditScope.putAttribute(ActivityAuditPlugin.ENTITY_NODEREF, entityNodeRef.toString());
 			auditScope.putAttribute(ActivityAuditPlugin.PROP_BCPG_AL_USER_ID, activityListDataItem.getUserId());
 			auditScope.putAttribute(ActivityAuditPlugin.PROP_BCPG_AL_TYPE, activityListDataItem.getActivityType().toString());
-			auditScope.putAttribute(ActivityAuditPlugin.PROP_BCPG_AL_DATA, fitToAuditColumn(activityListDataItem.getActivityData()));
+			auditScope.putAttribute(ActivityAuditPlugin.PROP_BCPG_AL_DATA, activityData);
 			auditScope.putAttribute(ActivityAuditPlugin.PROP_CM_CREATED, ISO8601DateFormat.format(createdDate));
 		}
+
+		recentActivities().recorded(entityNodeRef, recordedActivity(activityListDataItem, activityData, createdDate));
+	}
+
+	/**
+	 * Describes an activity as the audit would return it, before the audit has given it an identifier.
+	 *
+	 * @param activityListDataItem the activity being recorded
+	 * @param activityData the data actually stored
+	 * @param createdDate the creation date actually stored
+	 * @return a copy of the activity, without identifier
+	 */
+	private ActivityListDataItem recordedActivity(ActivityListDataItem activityListDataItem, String activityData, Date createdDate) {
+		ActivityListDataItem recorded = new ActivityListDataItem();
+		recorded.setUserId(activityListDataItem.getUserId());
+		recorded.setActivityType(activityListDataItem.getActivityType());
+		recorded.setActivityData(activityData);
+		recorded.setCreated(createdDate);
+		return recorded;
+	}
+
+	/**
+	 * Returns the activities kept for the current transaction, or an empty cache outside of one.
+	 *
+	 * @return the cache of the recent activities
+	 */
+	private RecentActivityCache recentActivities() {
+		if (!TransactionSupportUtil.isActualTransactionActive()) {
+			return new RecentActivityCache();
+		}
+		RecentActivityCache cache = TransactionSupportUtil.getResource(KEY_RECENT_ACTIVITIES);
+		if (cache == null) {
+			cache = new RecentActivityCache();
+			TransactionSupportUtil.bindResource(KEY_RECENT_ACTIVITIES, cache);
+		}
+		return cache;
 	}
 
 	/**
@@ -812,7 +853,12 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 	 * @param lastActivity a {@link fr.becpg.repo.activity.data.ActivityListDataItem} object
 	 */
 	private void deleteAuditActivity(ActivityListDataItem lastActivity) {
+		if (lastActivity.getId() == null) {
+			logger.warn("Cannot delete an activity recorded in the current transaction, its audit identifier is unknown");
+			return;
+		}
 		beCPGAuditService.deleteAuditEntries(AuditType.ACTIVITY, lastActivity.getId(), lastActivity.getId() + 1);
+		recentActivities().deleted(lastActivity.getId());
 	}
 
 	// TODO Slow better to have it async
@@ -829,25 +875,11 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 
 		NodeRef entityNodeRef = nodeService.getPrimaryParent(nodeService.getPrimaryParent(activityListNodeRef).getParentRef()).getParentRef();
 
-		// Activities in the last hour
-		AuditQuery auditQuery = AuditQuery.createQuery().asc(false).dbAsc(false).sortBy(ActivityAuditPlugin.PROP_CM_CREATED)
-				.timeRange(cal.getTime(), new Date()).filter(ActivityAuditPlugin.ENTITY_NODEREF, entityNodeRef.toString());
+		List<ActivityListDataItem> sortedActivityList = findMergeCandidates(entityNodeRef);
 
-		List<ActivityListDataItem> sortedActivityList = new ArrayList<>();
-
-		List<JSONObject> results = beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery);
-
-		for (JSONObject result : results) {
-			sortedActivityList.add(AuditActivityHelper.parseActivity(result));
-		}
-
-		// The last created activity
-		if (sortedActivityList.isEmpty()) {
-			auditQuery.timeRange(null, null).maxResults(1);
-			results = beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery);
-			for (JSONObject result : results) {
-				sortedActivityList.add(AuditActivityHelper.parseActivity(result));
-			}
+		if (mergesWithUnsavedActivity(sortedActivityList, newActivity)) {
+			recentActivities().evict(entityNodeRef);
+			sortedActivityList = findMergeCandidates(entityNodeRef);
 		}
 
 		for (ActivityListDataItem lastActivity : sortedActivityList) {
@@ -858,12 +890,7 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 			try {
 				lastActivityData = JsonHelper.read(lastActivity.getActivityData());
 				newActivityData = JsonHelper.read(newActivity.getActivityData());
-				if (((lastActivity.getActivityData().equals(newActivity.getActivityData())) || (!newActivityData.has(PROP_TITLE)
-						&& !lastActivityData.has(PROP_TITLE) && newActivity.getActivityType().equals(ActivityType.Datalist)
-						&& lastActivityData.get(PROP_CLASSNAME).equals(newActivityData.get(PROP_CLASSNAME))
-						&& lastActivityData.get(PROP_ACTIVITY_EVENT).equals(newActivityData.get(PROP_ACTIVITY_EVENT))))
-						&& lastActivity.getUserId().equals(newActivity.getUserId())
-						&& lastActivity.getActivityType().equals(newActivity.getActivityType())) {
+				if (isSameActivity(new ActivityPair(lastActivity, lastActivityData, newActivity, newActivityData))) {
 
 					deleteAuditActivity(lastActivity);
 
@@ -873,14 +900,7 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 
 					return;
 					// Add previous updated properties in the data of the last activity
-				} else if (newActivityData.has(PROP_PROPERTIES) && lastActivityData.has(PROP_PROPERTIES)
-						&& newActivityData.get(PROP_ACTIVITY_EVENT).equals(lastActivityData.get(PROP_ACTIVITY_EVENT))
-						&& newActivity.getUserId().equals(lastActivity.getUserId())
-						&& newActivity.getActivityType().equals(lastActivity.getActivityType()) && newActivityData.has(PROP_TITLE)
-						&& lastActivityData.has(PROP_TITLE) && newActivityData.get(PROP_TITLE).equals(lastActivityData.get(PROP_TITLE))
-						&& ((!newActivityData.has(PROP_CLASSNAME) && !lastActivityData.has(PROP_CLASSNAME))
-								|| (newActivityData.has(PROP_CLASSNAME) && lastActivityData.has(PROP_CLASSNAME)
-										&& newActivityData.get(PROP_CLASSNAME).equals(lastActivityData.get(PROP_CLASSNAME))))) {
+				} else if (isPropertyUpdateOfSameItem(new ActivityPair(lastActivity, lastActivityData, newActivity, newActivityData))) {
 
 					// Check if the last activity is less than 4 hours old, otherwise do not merge it
 					if (sortedActivityList.size() == 1) {
@@ -928,6 +948,128 @@ public class EntityActivityServiceImpl implements EntityActivityService {
 			}
 
 		}
+	}
+
+	/**
+	 * Returns the activities a new activity of the entity may be merged with: those of the last
+	 * hour, newest first, or the newest one when none is that recent. They are read from the audit
+	 * once per entity and transaction.
+	 *
+	 * @param entityNodeRef the entity
+	 * @return the merge candidates, newest first
+	 */
+	private List<ActivityListDataItem> findMergeCandidates(NodeRef entityNodeRef) {
+		RecentActivityCache cache = recentActivities();
+		Date now = new Date();
+		Optional<List<ActivityListDataItem>> cached = cache.findMergeCandidates(entityNodeRef, now);
+		if (cached.isPresent()) {
+			return cached.get();
+		}
+		cache.load(entityNodeRef, readMergeCandidates(entityNodeRef, now));
+		return cache.findMergeCandidates(entityNodeRef, now).orElseThrow();
+	}
+
+	/**
+	 * Reads from the audit the activities of the last hour of the entity, or its newest activity
+	 * when none is that recent.
+	 *
+	 * @param entityNodeRef the entity
+	 * @param now the upper bound of the last hour
+	 * @return the activities read, newest first
+	 */
+	private List<ActivityListDataItem> readMergeCandidates(NodeRef entityNodeRef, Date now) {
+		AuditQuery auditQuery = AuditQuery.createQuery().asc(false).dbAsc(false).sortBy(ActivityAuditPlugin.PROP_CM_CREATED)
+				.timeRange(new Date(now.getTime() - RecentActivityCache.MERGE_WINDOW_MS), now)
+				.filter(ActivityAuditPlugin.ENTITY_NODEREF, entityNodeRef.toString());
+
+		List<ActivityListDataItem> activities = parseActivities(beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery));
+
+		if (activities.isEmpty()) {
+			auditQuery.timeRange(null, null).maxResults(1);
+			activities = parseActivities(beCPGAuditService.listAuditEntries(AuditType.ACTIVITY, auditQuery));
+		}
+		return activities;
+	}
+
+	private List<ActivityListDataItem> parseActivities(List<JSONObject> results) {
+		List<ActivityListDataItem> activities = new ArrayList<>(results.size());
+		for (JSONObject result : results) {
+			activities.add(AuditActivityHelper.parseActivity(result));
+		}
+		return activities;
+	}
+
+	/**
+	 * Tells whether the new activity would replace an activity recorded in this transaction, whose
+	 * audit identifier is not known yet: the candidates must then be read from the audit again.
+	 *
+	 * @param candidates the merge candidates
+	 * @param newActivity the activity being posted
+	 * @return true when a candidate to delete has no identifier
+	 */
+	private boolean mergesWithUnsavedActivity(List<ActivityListDataItem> candidates, ActivityListDataItem newActivity) {
+		for (ActivityListDataItem candidate : candidates) {
+			if ((candidate.getId() == null) && isMergeable(candidate, newActivity)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean isMergeable(ActivityListDataItem lastActivity, ActivityListDataItem newActivity) {
+		try {
+			ActivityPair pair = new ActivityPair(lastActivity, JsonHelper.read(lastActivity.getActivityData()), newActivity,
+					JsonHelper.read(newActivity.getActivityData()));
+			return isSameActivity(pair) || isPropertyUpdateOfSameItem(pair);
+		} catch (JSONException e) {
+			logger.error("parse json", e);
+			return false;
+		}
+	}
+
+	/**
+	 * Tells whether the new activity repeats the last one, which it then replaces.
+	 *
+	 * @param pair the last and the new activity
+	 * @return true when both describe the same action
+	 */
+	private boolean isSameActivity(ActivityPair pair) {
+		return (pair.last().getActivityData().equals(pair.next().getActivityData()) || (!pair.nextData().has(PROP_TITLE)
+				&& !pair.lastData().has(PROP_TITLE) && pair.next().getActivityType().equals(ActivityType.Datalist)
+				&& pair.lastData().get(PROP_CLASSNAME).equals(pair.nextData().get(PROP_CLASSNAME))
+				&& pair.lastData().get(PROP_ACTIVITY_EVENT).equals(pair.nextData().get(PROP_ACTIVITY_EVENT))))
+				&& pair.last().getUserId().equals(pair.next().getUserId())
+				&& pair.last().getActivityType().equals(pair.next().getActivityType());
+	}
+
+	/**
+	 * Tells whether the new activity updates the properties of the same item as the last one, whose
+	 * changes it then takes over.
+	 *
+	 * @param pair the last and the new activity
+	 * @return true when both update the same item
+	 */
+	private boolean isPropertyUpdateOfSameItem(ActivityPair pair) {
+		JsonData lastData = pair.lastData();
+		JsonData nextData = pair.nextData();
+		return nextData.has(PROP_PROPERTIES) && lastData.has(PROP_PROPERTIES)
+				&& nextData.get(PROP_ACTIVITY_EVENT).equals(lastData.get(PROP_ACTIVITY_EVENT))
+				&& pair.next().getUserId().equals(pair.last().getUserId())
+				&& pair.next().getActivityType().equals(pair.last().getActivityType()) && nextData.has(PROP_TITLE)
+				&& lastData.has(PROP_TITLE) && nextData.get(PROP_TITLE).equals(lastData.get(PROP_TITLE))
+				&& ((!nextData.has(PROP_CLASSNAME) && !lastData.has(PROP_CLASSNAME)) || (nextData.has(PROP_CLASSNAME)
+						&& lastData.has(PROP_CLASSNAME) && nextData.get(PROP_CLASSNAME).equals(lastData.get(PROP_CLASSNAME))));
+	}
+
+	/**
+	 * The last activity of an entity and the new one, with their parsed data.
+	 *
+	 * @param last the last activity
+	 * @param lastData the parsed data of the last activity
+	 * @param next the new activity
+	 * @param nextData the parsed data of the new activity
+	 */
+	private record ActivityPair(ActivityListDataItem last, JsonData lastData, ActivityListDataItem next, JsonData nextData) {
 	}
 
 	/** {@inheritDoc} */
