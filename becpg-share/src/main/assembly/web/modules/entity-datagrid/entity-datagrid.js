@@ -190,6 +190,12 @@
         MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 220, ASSOCIATION_KEY_PREFIX = "assoc_";
 
     /**
+     * Frozen characteristic column: DataTable event telling the mouse entered a cell, attribute
+     * giving its cut name in full, and tag of the links a click follows without editing the cell
+     */
+    var CELL_MOUSEOVER_EVENT = "cellMouseoverEvent", TITLE_ATTRIBUTE = "title", LINK_TAG = "a";
+
+    /**
      * Each scroll to the end of the list loads that many times the rows already shown: the list is
      * asked again from its first row, so a few large requests are cheaper than many small ones
      */
@@ -1536,6 +1542,62 @@
                     this._clearActiveCell();
                     Dom.addClass(elTd, ACTIVE_CELL_CLASS);
                     this.activeCell = { el: elTd, record: dataTable.getRecord(elTd), column: dataTable.getColumn(elTd) };
+                },
+
+                /**
+                 * Tells whether a click landed on a link of a cell (details of a characteristic,
+                 * entity page): the link is followed and the cell is not edited.
+                 *
+                 * @method _isLinkClick
+                 * @private
+                 * @param event {Event} the click event
+                 * @return {boolean} true when the click target is a link or inside one
+                 */
+                _isLinkClick: function EntityDataGrid__isLinkClick(event) {
+                    var target = Event.getTarget(event);
+                    return target.tagName.toLowerCase() === LINK_TAG || Dom.getAncestorByTagName(target, LINK_TAG) !== null;
+                },
+
+                /**
+                 * Frozen characteristic column: gives a name cut by the column width in full in
+                 * the tooltip of its cell, and of its links, which would show their own instead.
+                 *
+                 * @method _showCutPivotName
+                 * @private
+                 * @param oArgs {Object} the DataTable event: target is the cell the mouse entered
+                 */
+                _showCutPivotName: function EntityDataGrid__showCutPivotName(oArgs) {
+                    var elTd = oArgs.target, liner = elTd.firstChild, links, fullName;
+                    if (!Dom.hasClass(elTd, STICKY_CELL_CLASS) || liner === null || !this._isTextCut(liner)) {
+                        return;
+                    }
+                    fullName = YAHOO.lang.trim(liner.textContent.replace(/\s+/g, " "));
+                    liner.setAttribute(TITLE_ATTRIBUTE, fullName);
+                    links = liner.getElementsByTagName(LINK_TAG);
+                    for (var i = 0; i < links.length; i++) {
+                        links[i].setAttribute(TITLE_ATTRIBUTE, fullName);
+                    }
+                },
+
+                /**
+                 * Tells whether an element, or one of the elements inside it, is too narrow for
+                 * its text: each level of the characteristic label cuts it with its own ellipsis.
+                 *
+                 * @method _isTextCut
+                 * @private
+                 * @param el {HTMLElement} the outermost element
+                 * @return {boolean} true when some text is hidden
+                 */
+                _isTextCut: function EntityDataGrid__isTextCut(el) {
+                    var nodes = [el].concat(Dom.getElementsBy(function() {
+                        return true;
+                    }, "*", el));
+                    for (var i = 0; i < nodes.length; i++) {
+                        if (nodes[i].clientWidth > 0 && nodes[i].scrollWidth > nodes[i].clientWidth) {
+                            return true;
+                        }
+                    }
+                    return false;
                 },
 
                 _clearActiveCell: function EntityDataGrid__clearActiveCell() {
@@ -3493,6 +3555,7 @@
 
                     // Enable row highlighting
                     this.widgets.dataTable.subscribe("rowMouseoverEvent", this.onEventHighlightRow, this, true);
+                    this.widgets.dataTable.subscribe(CELL_MOUSEOVER_EVENT, this._showCutPivotName, this, true);
                     this.widgets.dataTable
                         .subscribe("rowMouseoutEvent", this.onEventUnhighlightRow, this, true);
 
@@ -3518,7 +3581,9 @@
 
                             var column = me.widgets.dataTable.getColumn(oArgs.target);
 
-                            if (me.isExcelMode() && column.editor != null) {
+                            if (me.isExcelMode() && me._isLinkClick(oArgs.event)) {
+                                me._setActiveCell(oArgs.target);
+                            } else if (me.isExcelMode() && column.editor != null) {
                                 me._openCellEditorAtEnd(oArgs.target);
                             } else if (me.isExcelMode()) {
                                 me._clearActiveCell();
