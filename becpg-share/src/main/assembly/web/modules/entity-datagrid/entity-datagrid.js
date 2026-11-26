@@ -178,9 +178,9 @@
 
     /**
      * Rows a grid loads first when nothing else is configured, the largest first load that can be
-     * configured, and the most rows a grid keeps loading while it is scrolled
+     * configured, and the most rows one scroll to the end of the list adds to the loaded ones
      */
-    var DEFAULT_PAGE_SIZE = 50, MAX_PAGE_SIZE = 500, MAX_LOADED_ROWS = 1000;
+    var DEFAULT_PAGE_SIZE = 50, MAX_PAGE_SIZE = 500, MAX_LOADED_ROWS_STEP = 1000;
 
     /**
      * Column widths dragged by the user: browser storage key prefix, DataTable event, smallest
@@ -200,6 +200,18 @@
      * asked again from its first row, so a few large requests are cheaper than many small ones
      */
     var LOADED_ROWS_GROWTH = 2;
+
+    /**
+     * Gives the number of rows to ask for once the end of the loaded rows is reached: the loaded
+     * rows are doubled, by MAX_LOADED_ROWS_STEP rows at most, so that a long list is loaded to its
+     * last row without asking for thousands of rows more than the scroll calls for.
+     *
+     * @param loadedRows {number} the rows asked for so far
+     * @return {number} the rows to ask for next
+     */
+    var nextLoadedRows = function(loadedRows) {
+        return Math.min(loadedRows * LOADED_ROWS_GROWTH, loadedRows + MAX_LOADED_ROWS_STEP);
+    };
 
     /**
      * Key of the instance wide page size among the configured page sizes, the other keys being list names
@@ -2012,14 +2024,12 @@
                  * @private
                  */
                 _loadMoreRowsAtListEnd: function EntityDataGrid__loadMoreRowsAtListEnd() {
-                    var loadedRows = this._getPageSize();
-                    if (this.loadingMoreRows || this.widgets.dataTable == null || this._isLastPage() || loadedRows >= MAX_LOADED_ROWS
-                        || !this._isListEndInView()) {
+                    if (this.loadingMoreRows || this.widgets.dataTable == null || this._isLastPage() || !this._isListEndInView()) {
                         return;
                     }
                     var grid = Dom.get(this.id + "-grid"), gridScrollTop = grid.scrollTop, pageScrollTop = Dom.getDocumentScrollTop();
                     this.loadingMoreRows = true;
-                    this.pageSize = Math.min(loadedRows * LOADED_ROWS_GROWTH, MAX_LOADED_ROWS);
+                    this.pageSize = nextLoadedRows(this._getPageSize());
                     this.afterDataGridUpdate.push(function() {
                         grid.scrollTop = gridScrollTop;
                         window.scrollTo(Dom.getDocumentScrollLeft(), pageScrollTop);
