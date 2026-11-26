@@ -688,6 +688,9 @@
                             }
                         }
                     },
+                    wait: {
+                        message: this.msg("message.delete.in-progress")
+                    },
                     webscript: {
                         method: Alfresco.util.Ajax.DELETE,
                         name: "items"
