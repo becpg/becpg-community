@@ -159,6 +159,9 @@ public class CoreInitVisitor extends AbstractInitVisitorImpl {
 		// codes
 		visitFolder(systemNodeRef, RepoConsts.PATH_CODES);
 
+		// AI
+		visitFolder(systemNodeRef, RepoConsts.PATH_AI);
+
 		// version
 		visitVersionFolder(entityVersionService.getEntitiesHistoryFolder());
 
@@ -256,6 +259,11 @@ public class CoreInitVisitor extends AbstractInitVisitorImpl {
 		}
 		if (RepoConsts.PATH_LICENSE.equals(folderName)) {
 			contentHelper.addFilesResources(folderNodeRef, "classpath*:beCPG/license/*.sample");
+		}
+		// addFilesResources rewrites a file still at version 1.0: the cookbook is edited in place, so it is only created
+		if (RepoConsts.PATH_AI.equals(folderName)
+				&& (nodeService.getChildByName(folderNodeRef, ContentModel.ASSOC_CONTAINS, RepoConsts.AI_COOKBOOK_FILE_NAME) == null)) {
+			contentHelper.addFilesResources(folderNodeRef, "classpath*:beCPG/ai/" + RepoConsts.AI_COOKBOOK_FILE_NAME);
 		}
 
 	}

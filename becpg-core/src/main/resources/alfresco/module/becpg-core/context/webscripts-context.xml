@@ -353,6 +353,12 @@
 		<property name="namespaceService" ref="namespaceService" />
 	</bean>
 
+	<bean id="webscript.fr.becpg.remote.ai.cookbook.get" class="fr.becpg.repo.web.scripts.remote.ai.AiCookbookWebScript" parent="webscript">
+		<property name="repoService" ref="repoService" />
+		<property name="nodeService" ref="nodeService" />
+		<property name="contentService" ref="contentService" />
+	</bean>
+
 	<bean id="webscript.fr.becpg.remote.ai.search.get" class="fr.becpg.repo.web.scripts.remote.ai.AiSearchWebScript" parent="abstractEntityWebScript">
 	</bean>
 
