@@ -16,7 +16,6 @@ import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.springframework.extensions.surf.util.I18NUtil;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
@@ -48,8 +47,13 @@ import fr.becpg.repo.variant.model.VariantData;
  */
 public class NutsCalculatingFormulationHandler extends AbstractSimpleListFormulationHandler<NutListDataItem> {
 
-	/** Constant <code>NUT_FORMULATED="I18NUtil.getMessage(message.formulate.n"{trunked}</code> */
-	public static final String NUT_FORMULATED = I18NUtil.getMessage("message.formulate.nut.formulated");
+	/**
+	 * Code ({@code bcpg:lvCode}) of the standard "Formulation" item of the {@code NutFactsMethods} list, written in
+	 * {@code bcpg:nutListMethod} of every formulated nutrient. It is a list code, never a translated label: the
+	 * {@code bcpg:nutListMethods} constraint matches the code of each list item (its value in the system language
+	 * for an item without code), whatever the language of the user.
+	 */
+	public static final String NUT_FORMULATED = "Formulation";
 
 	/** Constant <code>MESSAGE_MAXIMAL_DAILY_VALUE="message.formulate.nut.maximalDailyValue"</code> */
 	public static final String MESSAGE_MAXIMAL_DAILY_VALUE = "message.formulate.nut.maximalDailyValue";
