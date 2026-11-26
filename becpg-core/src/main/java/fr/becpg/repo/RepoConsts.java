@@ -296,6 +296,12 @@ public class RepoConsts
 	/** Constant <code>PATH_CODES="Codes"</code> */
 	public static final String PATH_CODES = "Codes";
 
+	/** Constant <code>PATH_AI="AI"</code> */
+	public static final String PATH_AI = "AI";
+
+	/** Constant <code>AI_COOKBOOK_FILE_NAME="cookbook.md"</code> */
+	public static final String AI_COOKBOOK_FILE_NAME = "cookbook.md";
+
 	/** Constant <code>SUPPORTED_UI_LOCALES="en,en_US,fr,sv_SE,fi,es,it,pt_BR,ru,de,tr,ja_JP"</code> */
 	public static final String SUPPORTED_UI_LOCALES =  "en,en_US,fr,sv_SE,fi,es,it,pt_BR,ru,de,tr,ja_JP";
 	
