@@ -7,9 +7,11 @@ import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.alfresco.service.cmr.dictionary.AssociationDefinition;
 import org.alfresco.service.cmr.dictionary.DataTypeDefinition;
 import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.ContentWriter;
+import org.alfresco.service.namespace.QName;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -36,6 +38,8 @@ public class ImportExcelFileReader implements ImportFileReader {
 	private XSSFWorkbook workbook;
 	private XSSFSheet sheet;
 	private XSSFCellStyle errorCellStyle;
+
+	private static final String PLAIN_NUMBER_PATTERN = "#########.###";
 
 	private PropertyFormats propertyFormats;
 
@@ -109,13 +113,8 @@ public class ImportExcelFileReader implements ImportFileReader {
 					line.add("" + cell.getBooleanCellValue());
 					break;
 				case NUMERIC:	
-					if(attributeMapping!=null && attributeMapping.getAttribute() instanceof PropertyDefinition
-					&& (DataTypeDefinition.TEXT.equals(((PropertyDefinition)attributeMapping.getAttribute()).getDataType().getName())
-					|| DataTypeDefinition.MLTEXT.equals(((PropertyDefinition)attributeMapping.getAttribute()).getDataType().getName())
-					|| DataTypeDefinition.NODE_REF.equals(((PropertyDefinition)attributeMapping.getAttribute()).getDataType().getName())
-							)
-						 ){
-						line.add(new DecimalFormat("#########.###").format(cell.getNumericCellValue()));
+					if (isReadAsPlainNumber(attributeMapping)) {
+						line.add(new DecimalFormat(PLAIN_NUMBER_PATTERN).format(cell.getNumericCellValue()));
 					} else	
 					if (DateUtil.isCellDateFormatted(cell) || DateUtil.isCellInternalDateFormatted(cell)) {
 						line.add(propertyFormats.formatDateTime(cell.getDateCellValue()));
@@ -134,6 +133,29 @@ public class ImportExcelFileReader implements ImportFileReader {
 
 		}
 		return line.toArray(new String[line.size()]);
+	}
+
+	/**
+	 * A numeric cell is read without thousands separator when it feeds a text, a node reference or
+	 * an association: the value is an identifier (code, ERP code) matched as typed, not a quantity
+	 * to format with the server locale.
+	 *
+	 * @param attributeMapping the mapping of the cell column, null when the column is not mapped
+	 * @return true if the numeric cell must be read as a plain number
+	 */
+	static boolean isReadAsPlainNumber(AbstractAttributeMapping attributeMapping) {
+		if (attributeMapping == null) {
+			return false;
+		}
+		if (attributeMapping.getAttribute() instanceof AssociationDefinition) {
+			return true;
+		}
+		if (attributeMapping.getAttribute() instanceof PropertyDefinition propertyDefinition) {
+			QName dataType = propertyDefinition.getDataType().getName();
+			return DataTypeDefinition.TEXT.equals(dataType) || DataTypeDefinition.MLTEXT.equals(dataType)
+					|| DataTypeDefinition.NODE_REF.equals(dataType);
+		}
+		return false;
 	}
 
 	/**
