@@ -5,6 +5,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 import org.alfresco.repo.batch.BatchProcessor;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -17,8 +21,52 @@ import fr.becpg.test.RepoBaseTestCase;
 
 public class BatchQueueServiceIT extends RepoBaseTestCase {
 
+	private static final Log logger = LogFactory.getLog(BatchQueueServiceIT.class);
+
+	/** How often the queue is polled while it drains. */
+	private static final long BATCH_POLL_INTERVAL_MS = 500;
+
+	/** How long the queue is given to drain. */
+	private static final long BATCH_TIMEOUT_MS = 300_000;
+
 	@Autowired
 	private BatchQueueService batchQueueService;
+
+	/**
+	 * Every test asserts that the queue ends empty, so it must also start empty: the classes that ran
+	 * before leave system batches behind, such as the generation of pending reports.
+	 */
+	@Before
+	public void waitForBatchQueueBeforeTest() {
+		waitForBatchQueueToDrain();
+	}
+
+	/**
+	 * A test that stops on a failed assertion leaves its batch behind, and the next test would then
+	 * be reading a queue it did not fill.
+	 */
+	@After
+	public void waitForBatchQueueAfterTest() {
+		waitForBatchQueueToDrain();
+	}
+
+	private void waitForBatchQueueToDrain() {
+		long waitStart = System.currentTimeMillis();
+		while (((System.currentTimeMillis() - waitStart) < BATCH_TIMEOUT_MS)
+				&& (!batchQueueService.getBatchesInQueue().isEmpty() || (batchQueueService.getRunningBatchInfo() != null))) {
+			logger.info("Wait for the batch queue to drain, running batch: " + batchQueueService.getRunningBatchInfo());
+			sleepQuietly(BATCH_POLL_INTERVAL_MS);
+		}
+	}
+
+	private void sleepQuietly(long millis) {
+		try {
+			Thread.sleep(millis);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Interrupted while waiting for the batch queue", e);
+		}
+	}
 	
 	@Test
 	public void testBatchEnd() throws InterruptedException {
