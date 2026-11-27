@@ -263,7 +263,9 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 				} else if (propertyDef != null) {
 					return suggestFromProp(dataListNodeRefs, itemId, type, attributeQNames, query, queryFilter, parent, pageNum, pageSize);
 				} else {
-					return suggestFromAssoc(acceptance, dataListNodeRefs, type, attributeQNames.iterator().next(), query, pageNum, pageSize, showFullPath);
+					return new AutoCompletePage(
+							suggestFromAssoc(acceptance, dataListNodeRefs, type, attributeQNames.iterator().next(), query, showFullPath), pageNum,
+							pageSize, null);
 				}
 			}
 
@@ -397,13 +399,11 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 	 * @param datalistType a {@link org.alfresco.service.namespace.QName} object
 	 * @param associationQName a {@link org.alfresco.service.namespace.QName} object
 	 * @param query a {@link java.lang.String} object
-	 * @param pageNum a {@link java.lang.Integer} object
-	 * @param pageSize a {@link java.lang.Integer} object
 	 * @param showFullPath a boolean
-	 * @return a {@link fr.becpg.repo.autocomplete.AutoCompletePage} object
+	 * @return the matching suggestions, not paginated
 	 */
-	private AutoCompletePage suggestFromAssoc(ItemAcceptance acceptance, List<NodeRef> dataListNodeRefs, QName datalistType,
-			QName associationQName, String query, Integer pageNum, Integer pageSize, boolean showFullPath) {
+	private List<AutoCompleteEntry> suggestFromAssoc(ItemAcceptance acceptance, List<NodeRef> dataListNodeRefs, QName datalistType,
+			QName associationQName, String query, boolean showFullPath) {
 
 		List<AutoCompleteEntry> result = new ArrayList<>();
 		for (NodeRef dataListNodeRef : dataListNodeRefs) {
@@ -434,7 +434,7 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 				}
 			}
 		}
-		return new AutoCompletePage(result, pageNum, pageSize, null);
+		return result;
 	}
 
 	/**

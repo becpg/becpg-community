@@ -1578,11 +1578,11 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	 * @return the legal name before decoration
 	 */
 	private String getBaseLegalIngName(LabelingComponent lblComponent, boolean isPlural) {
-		Locale locale = I18NUtil.getLocale();
-		String ingLegalName = isPlural ? lblComponent.getPluralLegalName(locale) : lblComponent.getLegalName(locale);
+		Locale currentLocale = I18NUtil.getLocale();
+		String ingLegalName = isPlural ? lblComponent.getPluralLegalName(currentLocale) : lblComponent.getLegalName(currentLocale);
 
 		if (isRenamedByRule(lblComponent)) {
-			ingLegalName = renameRules.get(lblComponent.getNodeRef()).getClosestValue(locale, isPlural);
+			ingLegalName = renameRules.get(lblComponent.getNodeRef()).getClosestValue(currentLocale, isPlural);
 		} else if (isShownAsCEECode(lblComponent)) {
 			ingLegalName = ((IngItem) lblComponent).getIngCEECode();
 		}

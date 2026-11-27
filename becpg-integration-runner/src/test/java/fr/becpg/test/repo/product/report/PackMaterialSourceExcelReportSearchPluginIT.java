@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -231,7 +230,7 @@ public class PackMaterialSourceExcelReportSearchPluginIT extends PLMBaseTestCase
 				weights.add(Math.round(row[1] * ROUNDING) / ROUNDING);
 			}
 		}
-		Collections.sort(weights);
+		weights.sort(null);
 		return weights;
 	}
 

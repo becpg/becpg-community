@@ -5,7 +5,6 @@ package fr.becpg.test.repo.product.formulation;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -233,7 +232,7 @@ public class CharactDetailsPackMaterialFormulationIT extends  FormulationPackMat
 				weights.add(Math.round(value.getValue() * ROUNDING) / ROUNDING);
 			}
 		}
-		Collections.sort(weights);
+		weights.sort(null);
 		return weights;
 	}
 

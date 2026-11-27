@@ -77,8 +77,8 @@ public class WUsedListServiceImpl implements WUsedListService {
 	/** {@inheritDoc} */
 	@Override
 	public MultiLevelListData getWUsedEntity(NodeRef entityNodeRef, QName associationName, int maxDepthLevel, PagingRequest pagingRequest) {
-		return getWUsedEntity(Collections.singletonList(entityNodeRef), WUsedOperator.AND, null, Collections.singletonList(associationName), 0,
-				maxDepthLevel, new HashSet<>(), new HashMap<>(), pagingRequest);
+		return findWUsedRoots(Collections.singletonList(entityNodeRef), WUsedOperator.AND,
+				new WUsedTraversal(null, Collections.singletonList(associationName), maxDepthLevel, pagingRequest));
 	}
 
 	/** {@inheritDoc} */
@@ -92,8 +92,8 @@ public class WUsedListServiceImpl implements WUsedListService {
 	@Override
 	public MultiLevelListData getWUsedEntity(List<NodeRef> entityNodeRefs, WUsedOperator operator, WUsedFilter filter, QName associationName,
 			int maxDepthLevel, PagingRequest pagingRequest) {
-		return getWUsedEntity(entityNodeRefs, operator, filter, Collections.singletonList(associationName), 0, maxDepthLevel, new HashSet<>(),
-				new HashMap<>(), pagingRequest);
+		return findWUsedRoots(entityNodeRefs, operator,
+				new WUsedTraversal(filter, Collections.singletonList(associationName), maxDepthLevel, pagingRequest));
 	}
 
 	/** {@inheritDoc} */
@@ -106,38 +106,41 @@ public class WUsedListServiceImpl implements WUsedListService {
 	@Override
 	public MultiLevelListData getWUsedEntity(List<NodeRef> entityNodeRefs, WUsedOperator operator, QName associationName, int maxDepthLevel,
 			PagingRequest pagingRequest) {
-		return getWUsedEntity(entityNodeRefs, operator, null, Collections.singletonList(associationName), 0, maxDepthLevel, new HashSet<>(),
-				new HashMap<>(), pagingRequest);
+		return findWUsedRoots(entityNodeRefs, operator,
+				new WUsedTraversal(null, Collections.singletonList(associationName), maxDepthLevel, pagingRequest));
 	}
 
 	/** {@inheritDoc} */
 	@Override
 	public MultiLevelListData getWUsedEntity(List<NodeRef> entityNodeRefs, WUsedOperator operator, WUsedFilter filter, List<QName> associationNames,
 			int maxDepthLevel) {
-		return getWUsedEntity(entityNodeRefs, operator, filter, associationNames, 0, maxDepthLevel, new HashSet<>(), new HashMap<>(), null);
+		return findWUsedRoots(entityNodeRefs, operator, new WUsedTraversal(filter, associationNames, maxDepthLevel, null));
 	}
 
 	/**
-	 * <p>getWUsedEntity.</p>
+	 * Starts a where-used search at the first level.
 	 *
-	 * @param entityNodeRefs a {@link java.util.List} object
-	 * @param operator a WUsedOperator object
-	 * @param filter a {@link fr.becpg.repo.entity.datalist.WUsedFilter} object
-	 * @param associationNames the datalist associations followed at every level
-	 * @param depthLevel a int
-	 * @param maxDepthLevel a int
-	 * @param parentNodeRefs a {@link java.util.Set} object
-	 * @param permCache a {@link java.util.Map} object
-	 * @param pagingRequest a {@link org.alfresco.query.PagingRequest} object
-	 * @return a {@link fr.becpg.repo.entity.datalist.data.MultiLevelListData} object
+	 * @param entityNodeRefs the used entities
+	 * @param operator whether the items must use all the entities or one of them
+	 * @param traversal the settings shared by every level of the search
+	 * @return the where-used tree
 	 */
-	private MultiLevelListData getWUsedEntity(List<NodeRef> entityNodeRefs, WUsedOperator operator, WUsedFilter filter, List<QName> associationNames,
-			int depthLevel, int maxDepthLevel, Set<NodeRef> parentNodeRefs, Map<NodeRef, Boolean> permCache, PagingRequest pagingRequest) {
+	private MultiLevelListData findWUsedRoots(List<NodeRef> entityNodeRefs, WUsedOperator operator, WUsedTraversal traversal) {
+		return findWUsedLevel(entityNodeRefs, operator, 0, new HashSet<>(), traversal);
+	}
 
-		if (maxDepthLevel == -1) {
-			// Avoid infinite loop
-			maxDepthLevel = MAX_LEVEL;
-		}
+	/**
+	 * Finds the items using the entities at one level, then the levels below.
+	 *
+	 * @param entityNodeRefs the used entities
+	 * @param operator whether the items must use all the entities or one of them
+	 * @param depthLevel the level of the entities
+	 * @param parentNodeRefs the entities already visited on this branch
+	 * @param traversal the settings shared by every level of the search
+	 * @return the where-used tree of this level
+	 */
+	private MultiLevelListData findWUsedLevel(List<NodeRef> entityNodeRefs, WUsedOperator operator, int depthLevel, Set<NodeRef> parentNodeRefs,
+			WUsedTraversal traversal) {
 
 		StopWatch watch = null;
 		if (logger.isDebugEnabled()) {
@@ -150,10 +153,11 @@ public class WUsedListServiceImpl implements WUsedListService {
 		if ((entityNodeRefs != null) && !entityNodeRefs.isEmpty() && !parentNodeRefs.contains(entityNodeRefs.get(0))) {
 			parentNodeRefs.addAll(entityNodeRefs);
 
+			WUsedFilter filter = traversal.filter();
 			List<AssociationCriteriaFilter> criteriaFilters = (filter != null) ? filter.getCriteriaFilters() : null;
-			appendAssocs(ret, findSourceAssocs(entityNodeRefs, associationNames, WUsedOperator.OR.equals(operator), criteriaFilters, pagingRequest),
-					depthLevel, maxDepthLevel, associationNames, filter, parentNodeRefs, permCache, WUsedOperator.OR.equals(operator),
-					pagingRequest);
+			boolean isOrOperator = WUsedOperator.OR.equals(operator);
+			appendAssocs(ret, findSourceAssocs(entityNodeRefs, traversal.associationNames(), isOrOperator, criteriaFilters, traversal.pagingRequest()),
+					depthLevel, parentNodeRefs, isOrOperator, traversal);
 
 		}
 
@@ -191,17 +195,16 @@ public class WUsedListServiceImpl implements WUsedListService {
 	 * @param ret a {@link fr.becpg.repo.entity.datalist.data.MultiLevelListData} object
 	 * @param associationRefs a {@link java.util.List} object
 	 * @param depthLevel a int
-	 * @param maxDepthLevel a int
-	 * @param associationNames the datalist associations followed at every level
-	 * @param filter a {@link fr.becpg.repo.entity.datalist.WUsedFilter} object
 	 * @param parentNodeRefs a {@link java.util.Set} object
-	 * @param permCache a {@link java.util.Map} object
 	 * @param isOrOperator a boolean
-	 * @param pagingRequest a {@link org.alfresco.query.PagingRequest} object
+	 * @param traversal the settings shared by every level of the search
 	 */
-	private void appendAssocs(MultiLevelListData ret, List<EntitySourceAssoc> associationRefs, int depthLevel, int maxDepthLevel, List<QName> associationNames,
-			WUsedFilter filter, Set<NodeRef> parentNodeRefs, Map<NodeRef, Boolean> permCache, boolean isOrOperator,
-			PagingRequest pagingRequest) {
+	private void appendAssocs(MultiLevelListData ret, List<EntitySourceAssoc> associationRefs, int depthLevel, Set<NodeRef> parentNodeRefs,
+			boolean isOrOperator, WUsedTraversal traversal) {
+
+		int maxDepthLevel = traversal.maxDepthLevel();
+		WUsedFilter filter = traversal.filter();
+		Map<NodeRef, Boolean> permCache = traversal.permCache();
 
 		Map<NodeRef, MultiLevelListData> tmp = new HashMap<>();
 
@@ -235,8 +238,8 @@ public class WUsedListServiceImpl implements WUsedListService {
 				MultiLevelListData multiLevelListData;
 				// next level
 				if ((maxDepthLevel < 0) || ((depthLevel + 1) < maxDepthLevel)) {
-					multiLevelListData = getWUsedEntity(Collections.singletonList(rootNodeRef), WUsedOperator.AND, filter, associationNames,
-							depthLevel + 1, maxDepthLevel, curVisitedNodeRef, permCache, pagingRequest);
+					multiLevelListData = findWUsedLevel(Collections.singletonList(rootNodeRef), WUsedOperator.AND, depthLevel + 1, curVisitedNodeRef,
+							traversal);
 				} else {
 					multiLevelListData = new MultiLevelListData(rootNodeRef, depthLevel + 1);
 				}
@@ -266,6 +269,24 @@ public class WUsedListServiceImpl implements WUsedListService {
 			}
 		}
 
+	}
+
+	/**
+	 * Settings shared by every level of a where-used search.
+	 *
+	 * @param filter the filter applied to each level, null for none
+	 * @param associationNames the datalist associations followed at every level
+	 * @param maxDepthLevel the deepest level searched, negative for no limit
+	 * @param permCache the read permission of each entity already checked
+	 * @param pagingRequest the paging of each search, null for none
+	 */
+	private record WUsedTraversal(WUsedFilter filter, List<QName> associationNames, int maxDepthLevel, Map<NodeRef, Boolean> permCache,
+			PagingRequest pagingRequest) {
+
+		private WUsedTraversal(WUsedFilter filter, List<QName> associationNames, int maxDepthLevel, PagingRequest pagingRequest) {
+			// -1 is the "all levels" value of the callers: it is capped to avoid an infinite loop
+			this(filter, associationNames, (maxDepthLevel == -1) ? MAX_LEVEL : maxDepthLevel, new HashMap<>(), pagingRequest);
+		}
 	}
 
 }
