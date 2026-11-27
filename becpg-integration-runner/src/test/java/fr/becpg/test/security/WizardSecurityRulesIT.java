@@ -430,7 +430,7 @@ public class WizardSecurityRulesIT extends RepoBaseTestCase {
 		logger.info("=== Default ReadOnly with skipSecurityRules ===");
 
 		inWriteTx(() -> {
-			NodeRef readOnlyProjectNodeRef = createTestProject();
+			NodeRef readOnlyProjectNodeRef = createTestProject("TestProjectReadOnly");
 			NodeRef aclGroupNodeRef = createProjectSecurityACLGroup(true);
 			if (!nodeService.hasAspect(readOnlyProjectNodeRef, SecurityModel.ASPECT_SECURITY)) {
 				nodeService.addAspect(readOnlyProjectNodeRef, SecurityModel.ASPECT_SECURITY, null);

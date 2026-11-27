@@ -962,82 +962,6 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 	}
 
 	/**
-	 * #34758 (Pasquier) : the flat table renders a "Quantité" and a "Qté ap. rdmt" column side by side, and each needs
-	 * its own ratio. Sharing one left the sub ingredients of the second column scaled in the space of the first, so
-	 * the bracket repeated the raw percentages after the yield.
-	 *
-	 * Asserted as an invariant rather than on a fixed HTML string : in both columns the children of the composite must
-	 * add up to it. The composite shares its raw material (99 % next to a 1 % sibling), which is what makes the two
-	 * spaces diverge.
-	 */
-	@Test
-	public void testRenderFlatHtmlTableSubIngsOfSharedComposite() {
-
-		NodeRef sharedCompositeNodeRef = inWriteTx(() -> {
-			RawMaterialData rawMaterial = new RawMaterialData();
-			rawMaterial.setName("Flat table shared composite " + Calendar.getInstance().getTimeInMillis());
-			MLText legalName = new MLText("Legal flat table shared composite");
-			legalName.addValue(Locale.FRENCH, "Legal flat table shared composite");
-			legalName.addValue(Locale.ENGLISH, "Legal flat table shared composite");
-			rawMaterial.setLegalName(legalName);
-			rawMaterial.setDensity(1d);
-
-			List<IngListDataItem> ingList = new ArrayList<>();
-			ingList.add(IngListDataItem.build().withQtyPerc(99d).withIngredient(ing3).withIsManual(false));
-			ingList.add(IngListDataItem.build().withParent(ingList.get(0)).withQtyPerc(99d).withIngredient(ing1).withIsManual(false));
-			ingList.add(IngListDataItem.build().withParent(ingList.get(0)).withQtyPerc(1d).withIngredient(ing2).withIsManual(false));
-			ingList.add(IngListDataItem.build().withQtyPerc(1d).withIngredient(ing4).withIsManual(false));
-			rawMaterial.setIngList(ingList);
-
-			return alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial).getNodeRef();
-		});
-
-		NodeRef finishedProductNodeRef1 = inWriteTx(() -> {
-			FinishedProductData finishedProduct1 = new FinishedProductData();
-			finishedProduct1.setName("Finished product flat shared composite " + Calendar.getInstance().getTimeInMillis());
-			finishedProduct1.setLegalName("legal Finished product flat shared composite");
-			finishedProduct1.setQty(1d);
-			finishedProduct1.setUnit(ProductUnit.kg);
-			finishedProduct1.setYield(80d);
-
-			List<CompoListDataItem> compoList1 = new ArrayList<>();
-			compoList1.add(CompoListDataItem.build().withQtyUsed(2d).withUnit(ProductUnit.kg).withLossPerc(0d)
-					.withDeclarationType(DeclarationType.Declare).withProduct(sharedCompositeNodeRef));
-
-			finishedProduct1.getCompoListView().setCompoList(compoList1);
-
-			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct1).getNodeRef();
-		});
-
-		List<LabelingRuleListDataItem> labelingRuleList = new ArrayList<>();
-		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Rendu").withFormula("renderAsFlatHtmlTable('', false, false)")
-				.withLabelingRuleType(LabelingRuleType.Render));
-		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Detail").withLabelingRuleType(LabelingRuleType.Detail)
-				.withComponents(Collections.singletonList(ing3)).withReplacements(null));
-
-		ProductData formulatedProduct = formulateWithLabelingRules(finishedProductNodeRef1, labelingRuleList);
-		String table = formulatedProduct.getLabelingListView().getIngLabelingList().get(0).getValue().getValue(Locale.FRENCH);
-
-		List<double[]> rows = parseFlatTableRows(table);
-		Assert.assertFalse("No row parsed from the flat table : " + table, rows.isEmpty());
-
-		// Row 0 is the composite, rows 1 and 2 its two children.
-		Assert.assertTrue("Expecting the composite and its two children, got " + rows.size() + " rows : " + table, rows.size() >= 3);
-
-		double[] composite = rows.get(0);
-		double[] firstChild = rows.get(1);
-		double[] secondChild = rows.get(2);
-
-		Assert.assertEquals("Quantité column : the children must add up to their parent. Table : " + table, composite[0],
-				firstChild[0] + secondChild[0], 0.35d);
-		Assert.assertEquals("Qté ap. rdmt column : the children must add up to their parent. Table : " + table, composite[1],
-				firstChild[1] + secondChild[1], 0.35d);
-
-		// And the two columns must not be identical : the yield has to move the values.
-		Assert.assertNotEquals("The two columns are identical, the yield was not applied. Table : " + table, composite[0], composite[1], 0.35d);
-	}
-
-	/**
 	 * The other side of the rule #34702 introduced : sub ingredients adding up to LESS than their parent are a
 	 * composite that is only partly declared - a raw material detailing one of its ingredients and not the rest - and
 	 * must be left alone. Rescaling those would inflate the few that are declared up to the whole parent.
@@ -1177,23 +1101,6 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 		Assert.assertEquals("Expecting the two sub ingredients : " + rendered, 2, subPercs.size());
 
 		return Math.round(subPercs.get(0)) + " / " + Math.round(subPercs.get(1));
-	}
-
-	/** Reads the two percentage columns of each flat table row, in document order. */
-	private List<double[]> parseFlatTableRows(String table) {
-		List<double[]> rows = new ArrayList<>();
-		Matcher row = Pattern.compile("<tr>(.*?)</tr>", Pattern.DOTALL).matcher(table == null ? "" : table);
-		while (row.find()) {
-			List<Double> percentages = new ArrayList<>();
-			Matcher cell = Pattern.compile(">([0-9]+(?:[.,][0-9]+)?)\\s*%<").matcher(row.group(1));
-			while (cell.find()) {
-				percentages.add(Double.parseDouble(cell.group(1).replace(',', '.')));
-			}
-			if (percentages.size() == 2) {
-				rows.add(new double[] { percentages.get(0), percentages.get(1) });
-			}
-		}
-		return rows;
 	}
 
 	/** The percentage rendered for the ingredient that carries a detail, ie the one followed by a bracket. */

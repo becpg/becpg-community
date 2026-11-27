@@ -239,7 +239,7 @@ public class MultiLevelDataListServiceImpl implements MultiLevelDataListService 
 							if ((parentNodeRef != null) && !parentNodeRef.equals(childRef) && currTmp.containsKey(parentNodeRef)) {
 								MultiLevelListData parent = currTmp.get(parentNodeRef);
 								parent.getTree().put(childRef, tmp);
-							} else if(parentNodeRef == null ){
+							} else if ((parentNodeRef == null) || parentNodeRef.equals(childRef)) {
 								ret.getTree().put(childRef, tmp);
 							
 							}
