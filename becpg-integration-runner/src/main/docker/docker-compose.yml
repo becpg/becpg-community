@@ -76,6 +76,11 @@ services:
       SOLR_SOLR_HOST: solr
       SOLR_SOLR_PORT: 8983
       SOLR_CREATE_ALFRESCO_DEFAULTS: alfresco,archive
+      # The integration tests wait for the index after their writes: tracking every 2 s instead of 10 s
+      # takes the full suite from 51 to 39 minutes (27/11/2026, master).
+      SOLR_TRACKER_CRON: "0/2 * * * * ? *"
+      SOLR_TRACKER_COMMIT_INTERVAL: "500"
+      SOLR_TRACKER_NEW_SEARCHER_INTERVAL: "1000"
       ALFRESCO_SECURE_COMMS: "secret"
       JAVA_TOOL_OPTIONS: "-Dalfresco.secureComms.secret=changethatsecret"
     mem_limit: 2g
