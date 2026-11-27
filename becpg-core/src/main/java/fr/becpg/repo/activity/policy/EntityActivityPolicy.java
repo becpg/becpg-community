@@ -660,6 +660,22 @@ public class EntityActivityPolicy extends AbstractBeCPGPolicy implements NodeSer
 	}
 
 	/**
+	 * Whether the activity of a node is already told by the creation of its entity in the same
+	 * transaction. A new entity gets one creation activity, whatever writes its lists: Share copies
+	 * the lists of the template with activities off, while the remote import writes each list item
+	 * one by one and would otherwise post one activity per item.
+	 *
+	 * @param actionedUponNodeRef the node the activity is about
+	 * @param entityNodeRef the entity that node belongs to, or {@code null}
+	 * @param activityEvent the event, {@code null} when no activity is posted
+	 * @return {@code true} when the node is part of an entity created in the current transaction
+	 */
+	private boolean isCoveredByEntityCreation(NodeRef actionedUponNodeRef, NodeRef entityNodeRef, ActivityEvent activityEvent) {
+		return (activityEvent != null) && (entityNodeRef != null) && !entityNodeRef.equals(actionedUponNodeRef)
+				&& containsNodeInQueue(KEY_QUEUE_CREATED, entityNodeRef);
+	}
+
+	/**
 	 * <p>registerActivity.</p>
 	 *
 	 * @param actionedUponNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
@@ -668,6 +684,13 @@ public class EntityActivityPolicy extends AbstractBeCPGPolicy implements NodeSer
 	 */
 	private void registerActivity(NodeRef actionedUponNodeRef, QName type, ActivityEvent activityEvent) {
 		NodeRef entityNodeRef = entityActivityService.getEntityNodeRefForActivity(actionedUponNodeRef, type);
+
+		if (isCoveredByEntityCreation(actionedUponNodeRef, entityNodeRef, activityEvent)) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("Entity created in the same transaction, no activity for: " + actionedUponNodeRef);
+			}
+			return;
+		}
 
 		if ((entityNodeRef != null) && nodeService.exists(entityNodeRef)) {
 			boolean isEnabledBehaviour = policyBehaviourFilter.isEnabled(ContentModel.ASPECT_AUDITABLE);
