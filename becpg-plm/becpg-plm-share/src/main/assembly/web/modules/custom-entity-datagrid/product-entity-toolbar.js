@@ -401,7 +401,7 @@
 
 								var templateUrl = YAHOO.lang
 									.substitute(
-										Alfresco.constants.URL_SERVICECONTEXT + "components/form?formId=full-screen&showCaption=false&entityNodeRef={entityNodeRef}&itemKind={itemKind}&itemId={itemId}&destination={destination}&mode={mode}&submitType={submitType}&showCancelButton=true&list={list}",
+										Alfresco.constants.URL_SERVICECONTEXT + "components/form?formId=full-screen&showCaption=false&entityNodeRef={entityNodeRef}&entityType={entityType}&itemKind={itemKind}&itemId={itemId}&destination={destination}&mode={mode}&submitType={submitType}&showCancelButton=true&list={list}&siteId={siteId}",
 										{
 											itemKind: "type",
 											itemId: this.datalistMeta.itemType,
@@ -409,8 +409,10 @@
 											mode: "create",
 											submitType: "json",
 											entityNodeRef: this.options.entityNodeRef,
+											entityType: this.entity != null && this.entity.type != null ? encodeURIComponent(this.entity.type) : "",
 											list: encodeURIComponent(this.datalistMeta.name != null ? this.datalistMeta.name
-												: this.options.list)
+												: this.options.list),
+											siteId: this.options.siteId != null ? this.options.siteId : ""
 										});
 
 								YAHOO.Bubbling.on("beforeFormRuntimeInit", onBeforeFormRuntimeInit, this);
