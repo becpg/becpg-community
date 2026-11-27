@@ -67,7 +67,7 @@ public class LabelingDetailsLocalizerTest {
     }
 
     @Test
-    public void returnsATreeFormulatedBeforeTranslationAsStored() throws ParseException {
+    public void returnsATreeFormulatedBeforeTranslationAsStored() {
         JSONObject root = rootWith(translatableNode(wheatFlour, WHEAT_FLOUR_FR));
         root.remove(LabelingDetailsLocalizer.LOCALIZABLE);
 

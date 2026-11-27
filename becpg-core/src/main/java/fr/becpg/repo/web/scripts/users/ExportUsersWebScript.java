@@ -3,7 +3,6 @@ package fr.becpg.repo.web.scripts.users;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import org.alfresco.model.ContentModel;
@@ -220,7 +219,7 @@ public class ExportUsersWebScript extends AbstractWebScript {
 				groups.add(authorityService.getShortName(group));
 			}
 		}
-		Collections.sort(groups);
+		groups.sort(null);
 		return String.join(GROUP_SEPARATOR, groups);
 	}
 

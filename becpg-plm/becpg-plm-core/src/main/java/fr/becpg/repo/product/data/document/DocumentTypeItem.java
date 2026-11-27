@@ -122,13 +122,10 @@ public class DocumentTypeItem extends BeCPGDataObject {
 	 * @param linkedTypes a {@link java.util.List} object
 	 */
 	public void setLinkedTypes(List<String> linkedTypes) {
-		this.linkedTypes = withoutBlankTypes(linkedTypes);
+		this.linkedTypes = (linkedTypes != null) ? withoutBlankTypes(linkedTypes) : null;
 	}
 
 	private static List<String> withoutBlankTypes(List<String> types) {
-		if (types == null) {
-			return null;
-		}
 		List<String> nonBlankTypes = new ArrayList<>(types.size());
 		for (String type : types) {
 			if ((type != null) && !type.isBlank()) {

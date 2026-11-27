@@ -271,42 +271,42 @@ public class PackMaterialListExtractor extends SimpleExtractor {
 			}
 			return sourceRows;
 		}
-	}
 
-	/**
-	 * Whether a list of the entity holds at least one item.
-	 *
-	 * @param listContainer the lists container of the entity
-	 * @param listType the type of the list
-	 * @return {@code true} when the list exists and is not empty
-	 */
-	private boolean hasItems(NodeRef listContainer, QName listType) {
-		NodeRef list = entityListDAO.getList(listContainer, listType);
-		return (list != null) && !entityListDAO.isEmpty(list, listType);
+		/**
+		 * Whether a list of the entity holds at least one item.
+		 *
+		 * @param listContainer the lists container of the entity
+		 * @param listType the type of the list
+		 * @return {@code true} when the list exists and is not empty
+		 */
+		private boolean hasItems(NodeRef listContainer, QName listType) {
+			NodeRef list = entityListDAO.getList(listContainer, listType);
+			return (list != null) && !entityListDAO.isEmpty(list, listType);
+		}
+
+		private Map<String, Object> sourceRow(CharactDetailsValue source) {
+			NodeRef sourceNodeRef = source.getKeyNodeRef();
+			String name = attributeExtractorService.extractPropName(sourceNodeRef);
+			int depth = MATERIAL_DEPTH + 1 + source.getLevel();
+
+			Map<String, Object> itemData = HashMap.newHashMap(5);
+			itemData.put(MATERIAL_KEY, List.of(column(nodeService.getType(sourceNodeRef).getLocalName(), name, sourceNodeRef.toString())));
+			itemData.put(WEIGHT_KEY,
+					column(TYPE_DOUBLE, attributeExtractorService.getPropertyFormats(FormatMode.JSON, false).formatDecimal(source.getValue()),
+							source.getValue()));
+			itemData.put(DEPTH_LEVEL_KEY, column(null, String.valueOf(depth), depth));
+			itemData.put(MultiLevelExtractor.PROP_LEAF, true);
+
+			Map<String, Object> row = HashMap.newHashMap(4);
+			row.put(PROP_TYPE, TYPE_MATERIAL_SOURCE);
+			row.put(PROP_PERMISSIONS, Map.of(PROP_USERACCESS, noUserAccess()));
+			row.put(PROP_NODEDATA, itemData);
+			return row;
+		}
 	}
 
 	private boolean isExport(DataListFilter dataListFilter) {
 		return RepoConsts.FORMAT_CSV.equals(dataListFilter.getFormat()) || RepoConsts.FORMAT_XLSX.equals(dataListFilter.getFormat());
-	}
-
-	private Map<String, Object> sourceRow(CharactDetailsValue source) {
-		NodeRef sourceNodeRef = source.getKeyNodeRef();
-		String name = attributeExtractorService.extractPropName(sourceNodeRef);
-		int depth = MATERIAL_DEPTH + 1 + source.getLevel();
-
-		Map<String, Object> itemData = HashMap.newHashMap(5);
-		itemData.put(MATERIAL_KEY, List.of(column(nodeService.getType(sourceNodeRef).getLocalName(), name, sourceNodeRef.toString())));
-		itemData.put(WEIGHT_KEY,
-				column(TYPE_DOUBLE, attributeExtractorService.getPropertyFormats(FormatMode.JSON, false).formatDecimal(source.getValue()),
-						source.getValue()));
-		itemData.put(DEPTH_LEVEL_KEY, column(null, String.valueOf(depth), depth));
-		itemData.put(MultiLevelExtractor.PROP_LEAF, true);
-
-		Map<String, Object> row = HashMap.newHashMap(4);
-		row.put(PROP_TYPE, TYPE_MATERIAL_SOURCE);
-		row.put(PROP_PERMISSIONS, Map.of(PROP_USERACCESS, noUserAccess()));
-		row.put(PROP_NODEDATA, itemData);
-		return row;
 	}
 
 	private Map<String, Boolean> noUserAccess() {

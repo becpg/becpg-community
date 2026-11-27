@@ -94,9 +94,14 @@ public class RepositoryLabelingDetailsLabels implements LabelingDetailsLabels {
         if (!mlNodeService.exists(nodeRef) || (permissionService.hasReadPermission(nodeRef) != AccessStatus.ALLOWED)) {
             return Optional.empty();
         }
-        Object value = mlNodeService.getProperty(nodeRef, property);
-        String text = (value instanceof MLText mlText) ? MLTextHelper.getClosestValue(mlText, locale) : (value instanceof String s ? s : null);
-        return Optional.ofNullable(text).filter(t -> !t.isBlank());
+        return Optional.ofNullable(toText(mlNodeService.getProperty(nodeRef, property))).filter(t -> !t.isBlank());
+    }
+
+    private String toText(Object value) {
+        if (value instanceof MLText mlText) {
+            return MLTextHelper.getClosestValue(mlText, locale);
+        }
+        return (value instanceof String s) ? s : null;
     }
 
 }
