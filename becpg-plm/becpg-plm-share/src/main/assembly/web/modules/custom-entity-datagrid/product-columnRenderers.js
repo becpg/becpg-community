@@ -2204,7 +2204,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                 if (scope.subCache != null && scope.subCache["idx_" + oColumn.getKeyIndex()] != null) {
                     for (var j = 0; j < scope.subCache["idx_" + oColumn.getKeyIndex()].length; j++) {
                         var path = scope.subCache["idx_" + oColumn.getKeyIndex()][j].path;
-                        if (path == oRecord.getData("itemData")["path"] && scope.subCache["idx_" + oColumn.getKeyIndex()][j].value && scope.subCache["idx_" + oColumn.getKeyIndex()][j].value != null) {
+                        if (path == oRecord.getData("itemData")["path"] && isDefined(scope.subCache["idx_" + oColumn.getKeyIndex()][j].value)) {
                             return beCPG.util.formatNumber(oColumn.numberFormat, scope.subCache["idx_" + oColumn.getKeyIndex()][j].value);
                         }
                     }
@@ -2228,7 +2228,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                     for (z = 0; z < json.comp.length; z++) {
                         var compareItem = json.comp[z];
                         if (compareItem) {
-                            if (compareItem.value) {
+                            if (isDefined(compareItem.value)) {
                                 if (z == 0) {
                                     refValue = beCPG.util.sigFigs(parseFloat(compareItem.value), 4);
                                     ret += '<span>' + beCPG.util.formatNumber(oColumn.numberFormat, compareItem.value) + '</span>';
@@ -2271,7 +2271,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                                 scope.subCache = [];
                             }
                             scope.subCache["idx_" + oColumn.getKeyIndex()] = json.sub;
-                            if (json.value && json.value != null) {
+                            if (isDefined(json.value)) {
                                 return beCPG.util.formatNumber(oColumn.numberFormat, json.value);
                             }
                             return "";
@@ -2288,6 +2288,11 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
 
     });
+
+    // A computed value of 0 is a value to display: test null and undefined, not truthiness
+    function isDefined(value) {
+        return value !== null && value !== undefined;
+    }
 
     function extractComparison(refValue, comparisonItem, oColumn) {
         var currValue = beCPG.util.sigFigs(parseFloat(comparisonItem.value), 4);
