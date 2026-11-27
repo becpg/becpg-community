@@ -628,7 +628,8 @@ public class PurgeActivityIT extends PlmActivityServiceIT {
 			return productData.getNodeRef();
 		});
 
-		assertEquals("Check update Activity", 2, getActivities(productNodeRef, null).size());
+		// One creation activity: the composition line written with its new product posts none of its own
+		assertEquals("Check update Activity", 1, getActivities(productNodeRef, null).size());
 
 		// Add some activities to product
 		inWriteTx(() -> {
@@ -645,12 +646,12 @@ public class PurgeActivityIT extends PlmActivityServiceIT {
 			return null;
 		});
 
-		assertEquals("Check generated Activity", MAX_PAGE + 3, getActivities(productNodeRef, null).size());
+		assertEquals("Check generated Activity", MAX_PAGE + 2, getActivities(productNodeRef, null).size());
 
 		BatchInfo batch =  entityActivityCleaner.cleanActivities(BatchPriority.HIGH);
 		waitForBatchEnd(batch);
 
-		assertEquals("Check generated Activity", MAX_PAGE + 3, getActivities(productNodeRef, null).size());
+		assertEquals("Check generated Activity", MAX_PAGE + 2, getActivities(productNodeRef, null).size());
 
 		for (int i = 0; i < 50; i++) {
 			inWriteTx(() -> {
