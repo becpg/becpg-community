@@ -2223,7 +2223,7 @@ function isHtml(val) {
         var v = row["value" + i];
         if (v != null && v != "") { CMP_NW[i] = toNum(v); }
     }
-} else if (row["propertyQName"] == "bcpg:depthLevel" && row["characteristic"] != null) {
+} else if (row["entityListQName"] == "bcpg:compoList" && row["propertyQName"] == "bcpg:depthLevel" && row["characteristic"] != null) {
     var m = 0;
     for (var j = 1; j <= 8; j++) {
         var d = parseInt(row["value" + j]);
@@ -2234,7 +2234,7 @@ function isHtml(val) {
         var dk = parseInt(row["value" + k]);
         if (!isNaN(dk)) { CMP_DEPTHI[row["characteristic"] + "|" + k] = dk; }
     }
-} else if (row["propertyQName"] == "bcpg:compoListQty" && row["characteristic"] != null) {
+} else if (row["entityListQName"] == "bcpg:compoList" && row["propertyQName"] == "bcpg:compoListQty" && row["characteristic"] != null) {
     for (var q = 1; q <= 8; q++) {
         var vq = row["value" + q];
         if (vq != null && vq != "") { CMP_QTY[row["characteristic"] + "|" + q] = toNum(vq); }
@@ -2337,8 +2337,16 @@ function isHtml(val) {
                     <text-property name="heading">entity8</text-property>
                 </structure>
             </list-property>
-            <list-property name="filter"/>
             <list-property name="parameters"/>
+            <list-property name="filter">
+                <structure>
+                    <property name="operator">eq</property>
+                    <expression name="expr" type="javascript">row["entityListQName"]</expression>
+                    <simple-property-list name="value1">
+                        <value>"bcpg:compoList"</value>
+                    </simple-property-list>
+                </structure>
+            </list-property>
             <structure name="cachedMetaData">
                 <list-property name="resultSet">
                     <structure>
@@ -2434,6 +2442,11 @@ function isHtml(val) {
                     <structure>
                         <property name="position">19</property>
                         <property name="name">entity8</property>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="position">20</property>
+                        <property name="name">entityListQName</property>
                         <property name="dataType">string</property>
                     </structure>
                 </list-property>
@@ -2573,8 +2586,15 @@ function isHtml(val) {
                     <property name="dataType">string</property>
                     <property name="nativeDataType">12</property>
                 </structure>
+                <structure>
+                    <property name="position">20</property>
+                    <property name="name">entityListQName</property>
+                    <property name="nativeName">entityListQName</property>
+                    <property name="dataType">string</property>
+                    <property name="nativeDataType">12</property>
+                </structure>
             </list-property>
-            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entitiesComparison/comparisonRows/comparisonRow]#:#{entity1;STRING;../@entity1},{entity2;STRING;../@entity2},{value1;STRING;/@value1},{value2;STRING;/@value2},{propertyQName;STRING;/@propertyQName},{characteristic;STRING;/@characteristic},{isDifferent;BOOLEAN;/@isDifferent},{value3;STRING;/@value3},{value4;STRING;/@value4},{value5;STRING;/@value5},{value6;STRING;/@value6},{value7;STRING;/@value7},{value8;STRING;/@value8},{entity3;STRING;../@entity3},{entity4;STRING;../@entity4},{entity5;STRING;../@entity5},{entity6;STRING;../@entity6},{entity7;STRING;../@entity7},{entity8;STRING;../@entity8}]]></xml-property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entitiesComparison/comparisonRows/comparisonRow]#:#{entity1;STRING;../@entity1},{entity2;STRING;../@entity2},{value1;STRING;/@value1},{value2;STRING;/@value2},{propertyQName;STRING;/@propertyQName},{characteristic;STRING;/@characteristic},{isDifferent;BOOLEAN;/@isDifferent},{value3;STRING;/@value3},{value4;STRING;/@value4},{value5;STRING;/@value5},{value6;STRING;/@value6},{value7;STRING;/@value7},{value8;STRING;/@value8},{entity3;STRING;../@entity3},{entity4;STRING;../@entity4},{entity5;STRING;../@entity5},{entity6;STRING;../@entity6},{entity7;STRING;../@entity7},{entity8;STRING;../@entity8},{entityListQName;STRING;/@entityListQName}]]></xml-property>
             <xml-property name="designerValues"><![CDATA[<?xml version="1.0" encoding="UTF-8"?>
 <model:DesignValues xmlns:design="http://www.eclipse.org/datatools/connectivity/oda/design" xmlns:model="http://www.eclipse.org/birt/report/model/adapter/odaModel">
   <Version>2.0</Version>
