@@ -22,6 +22,22 @@ if (beCPG.module.EntityDataGridRenderers) {
     var NUMBER_FORMAT = { "maximumFractionDigits": 4 };
     /** Non-breaking space: a value never wraps away from its unit */
     var UNIT_SEPARATOR = "\u00A0";
+
+    /** Decimals of the share of the daily reference intake drawn in its progress bar */
+    var GDA_PERCENT_DIGITS = 1;
+
+    /**
+     * Writes a number in the language of the interface with a fixed number of decimals,
+     * as toFixed does but with the decimal and grouping separators of that language.
+     *
+     * @param value {number} the number
+     * @param digits {number} the decimals shown
+     * @return {String} the localized number
+     */
+    var toLocaleFixed = function(value, digits) {
+        return Number(value).toLocaleString(beCPG.util.getJSLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    };
+
     var NUTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "nutDetails");
 
     /**
@@ -1473,7 +1489,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                 }
 
                 if (oColumn.numberFormat) {
-                    return beCPG.util.formatNumber(oColumn.numberFormat, data.value) + unit;
+                    return beCPG.util.formatNumber(oColumn.numberFormat, qty) + unit;
                 }
 
                 return Alfresco.util.encodeHTML(beCPG.util.sigFigs(qty, sigFig).toLocaleString(beCPG.util.getJSLocale(), { maximumFractionDigits: 20 }) + unit);
@@ -2783,8 +2799,8 @@ if (beCPG.module.EntityDataGridRenderers) {
                 }
 
                 var gdaReminder = null;
-                if (gda !== null && unit !== null) {
-                    gdaReminder = scope.msg("becpg.forms.help.gda-reminder", gda, unit);
+                if (gda != null && unit != null) {
+                    gdaReminder = scope.msg("becpg.forms.help.gda-reminder", Number(gda).toLocaleString(beCPG.util.getJSLocale()), UNIT_SEPARATOR + unit);
                 }
 
                 var reminderColor = "black";
@@ -2793,12 +2809,13 @@ if (beCPG.module.EntityDataGridRenderers) {
                     reminderColor = fontColor;
                 }
 
-                var html = "<div class=\"progress-bar\" " + (emptyBarColor != null ? "style=\"background-color: " + emptyBarColor + ";\" " : "") + " title=\"" + percentValue.toFixed(1) + "% " + gdaReminder + (ulExceeded ? "\n" + scope.msg("becpg.forms.help.ul-exceeded") : "") + "\";\">";
+                var percentLabel = toLocaleFixed(percentValue, GDA_PERCENT_DIGITS) + UNIT_SEPARATOR + "%";
+                var html = "<div class=\"progress-bar\" " + (emptyBarColor != null ? "style=\"background-color: " + emptyBarColor + ";\" " : "") + " title=\"" + percentLabel + (gdaReminder !== null ? " " + gdaReminder : "") + (ulExceeded ? "\n" + scope.msg("becpg.forms.help.ul-exceeded") : "") + "\";\">";
                 if (gdaReminder !== null) {
                     html += "<div class =\"outer-progress-bar\" style=\"float: right; color: " + reminderColor + "\">" + gdaReminder + "</div>";
                 }
                 html += "<div class =\"inner-progress-bar\" style=\"width: " + Math.min(percentValue, 100) + "%; background-color: " + nutColor + (percentValue < 100 ? ";" : "") + ";\">";
-                html += "	<div  style=\"color: " + fontColor + "; white-space: nowrap;\">" + percentValue.toFixed(1) + "%</div>";
+                html += "	<div  style=\"color: " + fontColor + "; white-space: nowrap;\">" + percentLabel + "</div>";
                 html += "</div>";
                 html += "</div>";
 
