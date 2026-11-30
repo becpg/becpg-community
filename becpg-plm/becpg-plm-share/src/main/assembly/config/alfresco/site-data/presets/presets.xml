@@ -67,15 +67,9 @@
             <url>/components/title/user-dashboard-title</url>
          </component>
          <!-- dashboard components -->
-         <component>
-            <scope>page</scope>
-            <region-id>full-width-dashlet</region-id>
-            <source-id>user/${userid}/dashboard</source-id>
-            <url>/components/dashlets/dynamic-welcome</url>
-            <properties>
-               <dashboardType>user</dashboardType>
-            </properties>
-         </component>
+         <!-- No "Get started" panel (full-width-dashlet) by default: its buttons create entities in the
+              user's own space instead of a collaborative site. It can be shown again from "Customise
+              dashboard". -->
           <component>
             <scope>page</scope>
             <region-id>component-1-1</region-id>

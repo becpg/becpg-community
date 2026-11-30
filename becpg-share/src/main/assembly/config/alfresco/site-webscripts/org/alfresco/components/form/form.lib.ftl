@@ -137,6 +137,34 @@
 
 
 
+<#-- Number of fields a dialog really shows, used to pick how many columns it deserves. -->
+<#function countVisibleFields>
+	<#local visibleFields=0>
+	<#list form.fields?keys as fieldKey>
+		<#if !isHiddenField(form.fields[fieldKey])>
+			<#local visibleFields=visibleFields + 1>
+		</#if>
+	</#list>
+	<#return visibleFields>
+</#function>
+
+<#-- Layout hooks of a data list item dialog: neutral class names, themes decide what they look like. -->
+<#function editDialogClasses isTabbed>
+	<#local visibleFields=countVisibleFields()>
+	<#if isTabbed || visibleFields &gt; 5>
+		<#local columns=3>
+	<#elseif visibleFields &gt; 2>
+		<#local columns=2>
+	<#else>
+		<#local columns=1>
+	</#if>
+	<#local classes="bcpg-edit-dialog bcpg-edit-dialog-cols-" + columns>
+	<#if isTabbed>
+		<#local classes=classes + " bcpg-edit-dialog-tabbed">
+	</#if>
+	<#return classes>
+</#function>
+
 <#macro renderField field>
    <#if field.control?? && field.control.template?? && !isHiddenField(field)>
       <#assign fieldHtmlId=args.htmlid?html + "_" + field.id?html >

@@ -16,12 +16,10 @@ USER root
 # 10 to 14 % off the live heap (measured on the full IT suite, same GC pauses).
 # JDK_JAVA_OPTIONS is read by the java launcher whatever JAVA_OPTS or CATALINA_OPTS
 # a deployment sets, so the flag cannot be dropped by an override.
-# -XX:-UseBASE64Intrinsics works around CVE-2026-114938 (Java4Shell, AVX-512 Base64
-# decoder) until docker.jdk.image moves to 25.0.5.1 or later.
 COPY --from=${docker.jdk.image} /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk \
     PATH=/opt/java/openjdk/bin:$PATH \
-    JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders -XX:-UseBASE64Intrinsics"
+    JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders"
 
 RUN dnf update -y && dnf clean all && \
     curl --silent --location \
@@ -39,7 +37,7 @@ RUN dnf update -y && dnf clean all && \
 COPY tomcat/server.xml $TOMCAT_DIR/conf/server.xml 
 COPY becpg/classes $TOMCAT_DIR/shared/classes
 
-RUN printf '\n# No bundled jar declares a TLD or a ServletContainerInitializer, so scanning\n# them on every startup is pure cost. Overrides the default lists above.\n# The OOTBee support tools register a servlet (Share log download) and a filter\n# (repository CSRF) by annotation, so their jars are still scanned.\ntomcat.util.scan.StandardJarScanFilter.jarsToSkip=*\ntomcat.util.scan.StandardJarScanFilter.jarsToScan=support-tools-*.jar\n' >> $TOMCAT_DIR/conf/catalina.properties && \
+RUN printf '\n# Scanning every bundled jar on each startup is pure cost, so all are skipped\n# (overriding the default lists above) except those that declare something\n# Tomcat only finds by scanning:\n# - OOTBee support tools: a servlet (Share log download) and a filter (repository\n#   CSRF) registered by annotation;\n# - AOS module: its web-fragment.xml declares the /aos servlets and filters (WebDAV);\n# - Spring Surf webscripts: its web-fragment.xml declares the file upload cleaner.\ntomcat.util.scan.StandardJarScanFilter.jarsToSkip=*\ntomcat.util.scan.StandardJarScanFilter.jarsToScan=support-tools-*.jar,alfresco-aos-module-*.jar,spring-webscripts-*.jar\n' >> $TOMCAT_DIR/conf/catalina.properties && \
     printf '\n// Spring reads this flag on every CGLIB proxy creation. Grant it globally so that\n// calls whose stack holds code outside the AllPermission code bases do not log an\n// AccessControlException under the Tomcat security manager.\ngrant {\n    permission java.util.PropertyPermission "spring.aot.enabled", "read";\n};\n' >> $TOMCAT_DIR/conf/catalina.policy && \
     rm -rf $TOMCAT_DIR/amps/* && \
     mkdir -p ${TOMCAT_DIR}/data && \

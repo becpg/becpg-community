@@ -134,7 +134,7 @@
          // Select the preferred filter in the ui
          var filter = Alfresco.util.findValueByDotNotation(prefs, this.PREFERENCES_TASKS_DASHLET_FILTER, "activeTasks");
          filter = this.options.filters.hasOwnProperty(filter) ? filter : "activeTasks";
-         this.widgets.filterMenuButton.set("label", this.msg("filter." + filter) + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+         this.widgets.filterMenuButton.set("label", beCPG.util.withMenuArrow(this.msg("filter." + filter)));
          this.widgets.filterMenuButton.value = filter;
          
          /* beCPG */
@@ -251,7 +251,7 @@
             // Otherwise an error can occur if the previous taks page has more pages than the new page
             this.widgets.alfrescoDataTable.currentSkipCount = 0;
             
-            this.widgets.filterMenuButton.set("label", menuItem.cfg.getProperty("text") + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+            this.widgets.filterMenuButton.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
             this.widgets.filterMenuButton.value = menuItem.value;
             
             var parameters = this.substituteParameters(this.options.filters[menuItem.value], {});
@@ -276,19 +276,20 @@
             Dom.setStyle(elCell, "width", oColumn.width + "px");
             Dom.setStyle(elCell.parentNode, "width", oColumn.width + "px");
 
-            desc = '<img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/help-task-bw-32.png" />';
+            desc = '<img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/help-task-bw-32.png" alt="" />';
          }
          else
          {
             var priority = data.properties["bpm_priority"],
                priorityMap = { "1": "high", "2": "medium", "3": "low" },
                priorityKey = priorityMap[priority + ""],
-               pooledTask = data.isPooled;
+               pooledTask = data.isPooled,
+               priorityLabel = $html(this.msg("label.priority", this.msg("priority." + priorityKey)));
 
-            desc = '<img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/priority-' + priorityKey + '-16.png" title="' + this.msg("label.priority", this.msg("priority." + priorityKey)) + '"/>';
+            desc = '<img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/priority-' + priorityKey + '-16.png" title="' + priorityLabel + '" alt="' + priorityLabel + '"/>';
             if (pooledTask)
             {
-               desc += '<br/><img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/pooled-task-16.png" title="' + this.msg("label.pooledTask") + '"/>';
+               desc += '<br/><img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/pooled-task-16.png" title="' + this.msg("label.pooledTask") + '" alt="' + this.msg("label.pooledTask") + '"/>';
             }
          }
 

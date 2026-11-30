@@ -7,6 +7,11 @@
 <#assign AUTOLOGGING=(common.globalConfig("client-debug-autologging", "false") = "true")>
 <#-- allow theme to be specified in url args - helps debugging themes -->
 <#assign theme = (page.url.args.theme!theme)?html />
+<#-- beCPG: a colour variant keeps its own theme id but also carries the skin class of its base theme,
+     so every rule of the base applies and the variant only redefines the colour tokens -->
+<#assign themeBases = { "magoani-cosmechic": "ember-light", "cosmechic-violet": "ember-light" } />
+<#assign themeSkinClasses = "yui-skin-" + theme />
+<#if themeBases[theme]??><#assign themeSkinClasses = themeSkinClasses + " yui-skin-" + themeBases[theme] /></#if>
 <#--
    UTILITY METHODS
    - <@script> & <@link> macros are now directives to improve resource handling
@@ -88,7 +93,15 @@
    Pulls in main template body.
 -->
 <#macro templateBody type="">
-<body id="Share" class="yui-skin-${theme} alfresco-share ${type} claro">
+<#-- beCPG: icon set chosen in Admin Tools > Application, read from the site configuration like the theme,
+     unless the site chose its own in Customize Site, read from the site dashboard page like the site theme.
+     The default set (food) adds no class; see /res/css/beCPG-iconsets.css -->
+<#assign bcpgIconSet=(sitedata.siteConfiguration.properties["iconSet"])!"" />
+<#if (page.url.templateArgs.site)?has_content>
+   <#assign bcpgSiteIconSet=(sitedata.getPage("site/" + page.url.templateArgs.site + "/dashboard").properties["iconSet"])!"" />
+   <#if bcpgSiteIconSet?has_content><#assign bcpgIconSet=bcpgSiteIconSet /></#if>
+</#if>
+<body id="Share" class="${themeSkinClasses} alfresco-share ${type} claro<#if ["cereals", "aromas", "cosmetic"]?seq_contains(bcpgIconSet)> bcpg-iconset-${bcpgIconSet}</#if>">
    <div class="sticky-wrapper">
       <div id="doc3">
 <#-- Template-specific body markup -->

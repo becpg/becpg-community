@@ -248,6 +248,15 @@ public class BeCPGAIMSFilter implements Filter
     private static final Duration TOKEN_EXPIRY_REFRESH_MARGIN = Duration.ofSeconds(60);
 
     /**
+     * Duration past which a call to the repository ticket endpoint is reported: the endpoint answers in a few
+     * milliseconds, and a slow answer leaves the user facing a screen that does not react (#38446).
+     */
+    private static final Duration SLOW_TICKET_CALL = Duration.ofSeconds(5);
+
+    /** Surf factory building the request context bound while the filter refreshes a token or renews a ticket. */
+    private static final String REQUEST_CONTEXT_FACTORY_BEAN = "webframework.factory.requestcontext.servlet";
+
+    /**
      * Identity provider error codes telling the refresh token itself was rejected. Any other failure is treated
      * as transient, so that a temporary problem with the identity provider does not destroy the user session.
      */
@@ -350,22 +359,19 @@ public class BeCPGAIMSFilter implements Filter
                         {
                             // The token refresh below reaches Surf services (connector, authorized-client store)
                             // that expect a RequestContext bound to the thread. Unlike the initial login path,
-                            // the AIMS filter runs before Share establishes it, so bind it here to avoid a
-                            // NullPointerException that would otherwise invalidate the session on every refresh.
-                            this.initRequestContext(request, response);
-                            refreshToken(attribute, session, request);
+                            // the AIMS filter runs before Share establishes it, so bind it for the refresh only.
+                            try (SurfRequestScope scope = this.openSurfRequestScope(request, response))
+                            {
+                                refreshToken(attribute, session, request);
+                            }
                         }
 
-                        if (this.rejectedTicketTracker.isRejected(session))
+                        if (this.rejectedTicketTracker.isRejected(session) && !renewRejectedTicketInScope(attribute, session, request, response))
                         {
-                            this.initRequestContext(request, response);
-                            if (!renewRejectedTicket(attribute, session, request))
-                            {
-                                // Without a ticket the repository accepts, only a new SSO login breaks the reload loop
-                                session.invalidate();
-                                session = request.getSession();
-                                isAuthenticated = false;
-                            }
+                            // Without a ticket the repository accepts, only a new SSO login breaks the reload loop
+                            session.invalidate();
+                            session = request.getSession();
+                            isAuthenticated = false;
                         }
                     }
                     catch (Exception refreshException)
@@ -545,11 +551,9 @@ public class BeCPGAIMSFilter implements Filter
             return;
         }
 
-        if (LOGGER.isDebugEnabled())
-        {
-            LOGGER.debug("Repository refused the Alfresco ticket for URI=" + request.getRequestURI()
-                             + ", renewing it on the next request");
-        }
+        LOGGER.warn("Repository refused the Alfresco ticket for URI=" + request.getRequestURI() + " (session "
+                        + (session.isNew() ? "new" : "created at " + Instant.ofEpochMilli(session.getCreationTime()))
+                        + "), renewing it on the next request");
         this.rejectedTicketTracker.markRejected(request);
     }
 
@@ -735,6 +739,43 @@ public class BeCPGAIMSFilter implements Filter
     }
 
     /**
+     * Binds a Surf request context for a token refresh or a ticket renewal run by the filter. Closing the scope
+     * leaves the request as Share expects it, so that its web scripts initialise their own user (#38446).
+     *
+     * @param request the HTTP request
+     * @param response the HTTP response
+     * @return the scope to close once the refresh is done
+     * @throws org.springframework.extensions.surf.exception.RequestContextException if the context cannot be built
+     */
+    private SurfRequestScope openSurfRequestScope(HttpServletRequest request, HttpServletResponse response)
+        throws RequestContextException
+    {
+        ServletRequestContextFactory factory =
+            (ServletRequestContextFactory) this.context.getBean(REQUEST_CONTEXT_FACTORY_BEAN);
+        return SurfRequestScope.open(request, response, req -> factory.newInstance(new ServletWebRequest(req)));
+    }
+
+    /**
+     * Renews the refused Alfresco ticket of the session within a Surf request scope.
+     *
+     * @param attribute the security context of the session
+     * @param session the HTTP session
+     * @param request the HTTP request
+     * @param response the HTTP response
+     * @return false when the session can no longer be used
+     * @throws org.springframework.extensions.surf.exception.RequestContextException if the context cannot be built
+     */
+    private boolean renewRejectedTicketInScope(SecurityContext attribute, HttpSession session,
+                                               HttpServletRequest request, HttpServletResponse response)
+        throws RequestContextException
+    {
+        try (SurfRequestScope scope = this.openSurfRequestScope(request, response))
+        {
+            return renewRejectedTicket(attribute, session, request);
+        }
+    }
+
+    /**
      * Initialise the request context and request attributes for further use by some web scripts
      * that require authentication
      *
@@ -749,7 +790,7 @@ public class BeCPGAIMSFilter implements Filter
         if (context == null)
         {
             ServletRequestContextFactory factory =
-                (ServletRequestContextFactory) this.context.getBean("webframework.factory.requestcontext.servlet");
+                (ServletRequestContextFactory) this.context.getBean(REQUEST_CONTEXT_FACTORY_BEAN);
             context = factory.newInstance(new ServletWebRequest(request));
             request.setAttribute(RequestContext.ATTR_REQUEST_CONTEXT, context);
         }
@@ -822,7 +863,26 @@ public class BeCPGAIMSFilter implements Filter
         Connector connector = this.connectorService.getConnector(ALFRESCO_API_ENDPOINT_ID, username, session);
         ConnectorContext c = new ConnectorContext(HttpMethod.GET, null, Collections.singletonMap("Authorization", "Bearer " + accessToken));
         c.setContentType("application/json");
-        return connector.call("/-default-/public/authentication/versions/1/tickets/-me-?noCache=" + UUID.randomUUID().toString(), c);
+        Instant start = Instant.now();
+        Response response = connector.call("/-default-/public/authentication/versions/1/tickets/-me-?noCache=" + UUID.randomUUID().toString(), c);
+        reportSlowTicketCall(username, Duration.between(start, Instant.now()), response);
+        return response;
+    }
+
+    /**
+     * Reports a call to the ticket endpoint slower than {@link #SLOW_TICKET_CALL}, with the status it ended on.
+     *
+     * @param username the user the ticket was asked for
+     * @param elapsed the duration of the call
+     * @param response the answer of the repository
+     */
+    private void reportSlowTicketCall(String username, Duration elapsed, Response response)
+    {
+        if (elapsed.compareTo(SLOW_TICKET_CALL) > 0)
+        {
+            LOGGER.warn("The repository took " + elapsed.toMillis() + " ms to answer the Alfresco ticket request of "
+                            + username + " with status " + response.getStatus().getCode());
+        }
     }
 
     /**

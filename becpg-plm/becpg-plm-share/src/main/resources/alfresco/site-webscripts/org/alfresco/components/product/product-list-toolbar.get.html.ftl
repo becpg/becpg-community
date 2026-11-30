@@ -27,6 +27,24 @@
 		   <div id="${el}-headerBar" class="header-bar flat-button theme-bg-2">
 		      <div class="left">   
 		      	 <div id="toolbar-contribs" class="hidden" ></div>
+		      	 <#if createEntities?has_content>
+		      	 <div class="create-content">
+		      	    <span id="${el}-createContent-button" class="yui-button yui-menu-button">
+		      	       <span class="first-child">
+		      	          <button type="button" tabindex="0">${msg("button.create-content")}</button>
+		      	       </span>
+		      	    </span>
+		      	    <div id="${el}-createContent-menu" class="yuimenu">
+		      	       <div class="bd">
+		      	          <ul>
+		      	          <#list createEntities as entity>
+		      	             <li><a href="${url.context}/page/${entity.url?html}"><span style="background-image:url(${url.context}/res/components/images/filetypes/${entity.icon?html}-file-16.png)" class="${entity.icon?html}-file">${msg(entity.label)?html}</span></a></li>
+		      	          </#list>
+		      	          </ul>
+		      	       </div>
+		      	    </div>
+		      	 </div>
+		      	 </#if>
 	              <div class="product-types">  
 		             <span class="align-left yui-button yui-menu-button" id="${el}-types">
 			            <span class="first-child">
@@ -48,14 +66,14 @@
 		         <div class="export-csv">
 		            <span id="${el}-export-csv-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">
-		                  <button name="exportCsv"></button>
+		                  <button name="exportCsv" title="${msg("button.export-csv.description")}"></button>
 		               </span>
 		            </span>
 		         </div>
 		         <div class="show-thumbnails"> 
                     <span id="${el}-show-thumbnails" class="yui-button yui-checkbox-button">
                           <span class="first-child">
-                              <button type="button" ></button>
+                              <button type="button" title="${msg("button.show-thumbnails")}"></button>
                           </span>
                       </span>
                   </div>

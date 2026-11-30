@@ -97,6 +97,18 @@
 
 		},
 
+		/**
+		 * Compares the selected entities, the first of the list being the reference. The lists
+		 * offering the action only hold entities that can be compared (product repository).
+		 */
+		onActionCompareEntities: function EntityDataGrid_onActionCompareEntities(p_items) {
+			var items = YAHOO.lang.isArray(p_items) ? p_items : [p_items], nodeRefs = [];
+			for (var i = 0; i < items.length; i++) {
+				nodeRefs.push(items[i].nodeRef);
+			}
+			beCPG.util.compareEntities(this, nodeRefs);
+		},
+
 		onActionBulkEdit: function EntityDataGrid_onActionBulkEdit(p_items) {
 			var items = YAHOO.lang.isArray(p_items) ? p_items : [p_items], me = this;
 
@@ -567,52 +579,58 @@
 		onActionShowLabelingDetails: function EntityDataGrid_onActionShowLabelingDetails(p_items) {
 			var items = YAHOO.lang.isArray(p_items) ? p_items : [p_items];
 
+			var encode = Alfresco.util.encodeHTML;
+			var DECORATION_TAGS = /&lt;(\/?)(b|i|u|up|lo|sup|sub|strong|em)&gt;/g;
+			var encodeLegal = function onActionShowLabelingDetails_encodeLegal(legal) {
+				return encode(legal).replace(DECORATION_TAGS, "<$1$2>");
+			};
 			var formatTree = function onActionShowLabelingDetails_formatTree(tree) {
 				var html = '<ul><li >';
 				if (tree.name && tree.name != "root") {
+					var legal = encodeLegal(tree.legal), decl = encode(tree.decl);
 					if (tree.nodeRef) {
-						html += '<span class="' + tree.cssClass + '">';
+						html += '<span class="' + encode(tree.cssClass) + '">';
 
 						if (tree.cssClass == "ingType") {
-							html += tree.legal + ':';
+							html += legal + ':';
 						} else {
 							if (!tree.decl) {
-								html += this.msg("label.labeling-details.tree.item.nodec", tree.legal, beCPG.util.sigFigs(tree.qte, 4), beCPG.util.sigFigs(tree.vol, 4));
+								html += this.msg("label.labeling-details.tree.item.nodec", legal, beCPG.util.sigFigs(tree.qte, 4), beCPG.util.sigFigs(tree.vol, 4));
 							} else {
-								html += '<a href=' + beCPG.util.entityURL(tree.siteId, tree.nodeRef) + '>'
-									+ this.msg("label.labeling-details.tree.item", tree.legal, beCPG.util.sigFigs(tree.qte, 4), beCPG.util.sigFigs(tree.vol, 4), tree.decl) + '</a>';
+								html += '<a href="' + encode(beCPG.util.entityURL(tree.siteId, tree.nodeRef)) + '">'
+									+ this.msg("label.labeling-details.tree.item", legal, beCPG.util.sigFigs(tree.qte, 4), beCPG.util.sigFigs(tree.vol, 4), decl) + '</a>';
 							}
 						}
 
 						html += '</span>';
 						if (tree.cssClass != "ingType" && (tree.legal != null && tree.legal.toLowerCase() != tree.name.toLowerCase())) {
-							html += '<p>&nbsp;&nbsp;<i>(' + tree.name + ')</i></p>';
+							html += '<p>&nbsp;&nbsp;<i>(' + encode(tree.name) + ')</i></p>';
 						}
 						if (tree.allergens) {
 							for (var i = 0; i < tree.allergens.length; i++) {
 								html += '&nbsp;<span class="allergen">';
-								html += tree.allergens[i];
+								html += encode(tree.allergens[i]);
 								html += '</span>';
 							}
 						}
 						if (tree.geoOrigins) {
-							for (var i = 0; i < tree.geoOrigins.length; i++) {
+							for (var j = 0; j < tree.geoOrigins.length; j++) {
 								html += '&nbsp;<span class="geoOrigin">';
-								html += tree.geoOrigins[i];
+								html += encode(tree.geoOrigins[j]);
 								html += '</span>';
 							}
 						}
 					} else {
 						html += '<span class="aggregation">';
-						html += this.msg("label.labeling-details.tree.item", tree.legal, beCPG.util.sigFigs(tree.qte, 4), beCPG.util.sigFigs(tree.vol, 4), tree.decl);
+						html += this.msg("label.labeling-details.tree.item", legal, beCPG.util.sigFigs(tree.qte, 4), beCPG.util.sigFigs(tree.vol, 4), decl);
 						html += '</span>';
 					}
 				}
 				if (tree.children) {
 					html += '<ul>';
-					for (var i = 0; i < tree.children.length; i++) {
+					for (var k = 0; k < tree.children.length; k++) {
 						html += '<li>';
-						html += onActionShowLabelingDetails_formatTree.call(this, tree.children[i]);
+						html += onActionShowLabelingDetails_formatTree.call(this, tree.children[k]);
 						html += '</li>';
 					}
 					html += '</ul>';

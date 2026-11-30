@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -30,6 +31,21 @@ public class CarbohydrateWithFiberFormulaPatchTest {
 			+ "']?.value(\"EU\")== null) ? null : nut['" + CARBOHYDRATE + "']?.value(\"EU\") ?: 0.0 + nut['" + FIBER
 			+ "']?.value(\"EU\") ?: 0.0";
 	private static final String CUSTOM_FORMULA = "nut['" + CARBOHYDRATE + "']?.value(\"EU\")";
+
+	@Test
+	public void readsTheNutrientsAddedUpByAShippedFormula() {
+		assertEquals(List.of(CARBOHYDRATE, FIBER), CarbohydrateWithFiberFormulaPatch.findReferencedNutrients(FORMULA_WITHOUT_PARENTHESES));
+	}
+
+	@Test
+	public void readsOneNutrientFromACustomFormula() {
+		assertEquals(List.of(CARBOHYDRATE), CarbohydrateWithFiberFormulaPatch.findReferencedNutrients(CUSTOM_FORMULA));
+	}
+
+	@Test
+	public void readsNoNutrientFromAMissingFormula() {
+		assertEquals(List.of(), CarbohydrateWithFiberFormulaPatch.findReferencedNutrients(null));
+	}
 
 	@Test
 	public void formulaWithoutDefaultIsCorrected() {

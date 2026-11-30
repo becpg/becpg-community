@@ -2745,69 +2745,34 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 			ProductData formulatedProduct = (ProductData) alfrescoRepository.findOne(entityNodeRef);
 			ProductData partProduct = (ProductData) alfrescoRepository.findOne(partProductNodeRef);
 
-			Double currentCost = 0d;
-			Double previousCost = 0d;
-			Double futureCost = 0d;
-			Double totalCurrentCost = 0d;
-			Double totalPreviousCost = 0d;
-			Double totalFutureCost = 0d;
+			String productCurrency = (String) nodeService.getProperty(entityNodeRef, PLMModel.PROP_PRICE_CURRENCY);
+			ComponentCostSums costSums = new ComponentCostSums();
 
 			for (CostListDataItem c : partProduct.getCostList()) {
-
-				Boolean isFixed = (Boolean) nodeService.getProperty(c.getCost(), PLMModel.PROP_COSTFIXED);
-				if ((isFixed == null) || Boolean.FALSE.equals(isFixed)) {
-
-					String costType = (String) nodeService.getProperty(c.getCost(), PLMModel.PROP_COSTTYPE);
-					String costCurrency = (String) nodeService.getProperty(c.getCost(), PLMModel.PROP_COSTCURRENCY);
-					String productCurrency = (String) nodeService.getProperty(entityNodeRef, PLMModel.PROP_PRICE_CURRENCY);
-
-					if ((productCurrency == null) || (costCurrency == null) || productCurrency.equals(costCurrency)) {
-
-						if (type.toString().equals(costType)) {
-
-							if (c.getValue() != null) {
-								currentCost += CostCalculatingHelper.extractValue(formulatedProduct, partProduct, c);
-							}
-
-							if (c.getFutureValue() != null) {
-								futureCost += c.getFutureValue();
-							}
-
-							if (c.getPreviousValue() != null) {
-								previousCost += c.getPreviousValue();
-							}
-
-						} else if ((c.getDepthLevel() == null) || (c.getDepthLevel() == 1)) {
-
-							if (c.getValue() != null) {
-								totalCurrentCost += CostCalculatingHelper.extractValue(formulatedProduct, partProduct, c);
-							}
-
-							if (c.getFutureValue() != null) {
-								totalFutureCost += c.getFutureValue();
-							}
-
-							if (c.getPreviousValue() != null) {
-								totalPreviousCost += c.getPreviousValue();
-							}
-
-						}
-					}
+				if (isVariableCostInCurrency(c, productCurrency)) {
+					Double currentValue = c.getValue() != null ? CostCalculatingHelper.extractValue(formulatedProduct, partProduct, c) : null;
+					costSums.add(c, currentValue, isOfType(c, type) && !isOfType(c.getParent(), type));
 				}
 			}
 
-			if (shouldExtractCost(context)) {
-
-				dataListItemElt.addAttribute("currentCost", Double.toString(currentCost));
-				dataListItemElt.addAttribute("previousCost", Double.toString(previousCost));
-				dataListItemElt.addAttribute("futureCost", Double.toString(futureCost));
-			} else {
-				dataListItemElt.addAttribute("currentCost", Double.toString(totalCurrentCost));
-				dataListItemElt.addAttribute("previousCost", Double.toString(totalPreviousCost));
-				dataListItemElt.addAttribute("futureCost", Double.toString(totalFutureCost));
+			for (Map.Entry<String, Double> attribute : costSums.attributes(shouldExtractCost(context)).entrySet()) {
+				dataListItemElt.addAttribute(attribute.getKey(), Double.toString(attribute.getValue()));
 			}
 		}
 
+	}
+
+	/**
+	 * A cost of the line type whose parent is of the same type is already counted in its parent.
+	 */
+	private boolean isOfType(CostListDataItem cost, CostType type) {
+		return (cost != null) && type.toString().equals(nodeService.getProperty(cost.getCost(), PLMModel.PROP_COSTTYPE));
+	}
+
+	private boolean isVariableCostInCurrency(CostListDataItem cost, String productCurrency) {
+		Boolean isFixed = (Boolean) nodeService.getProperty(cost.getCost(), PLMModel.PROP_COSTFIXED);
+		String costCurrency = (String) nodeService.getProperty(cost.getCost(), PLMModel.PROP_COSTCURRENCY);
+		return !Boolean.TRUE.equals(isFixed) && ((productCurrency == null) || (costCurrency == null) || productCurrency.equals(costCurrency));
 	}
 
 	/** {@inheritDoc} */

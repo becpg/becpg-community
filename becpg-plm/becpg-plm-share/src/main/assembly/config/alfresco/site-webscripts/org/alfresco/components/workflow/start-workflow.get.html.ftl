@@ -5,13 +5,6 @@
    
    <#-- Global Folder Picker (req'd by Copy/Move To) -->
    <@link rel="stylesheet" type="text/css" href="${page.url.context}/res/modules/documentlibrary/global-folder.css" />
-   
-   <#-- Cloud Authentication -->
-   <@link rel="stylesheet" type="text/css" href="${page.url.context}/res/modules/cloud/cloud-auth-form.css" />
-   <#-- Cloud Folder Picker -->
-   <@link rel="stylesheet" type="text/css" href="${page.url.context}/res/modules/cloud/cloud-folder-picker.css" />
-   <#-- Cloud Sync Status -->
-   <@link rel="stylesheet" type="text/css" href="${page.url.context}/res/modules/cloud/cloud-sync-status.css" />
 </@>
 
 <@markup id="js">
@@ -21,9 +14,6 @@
    <@script src="${url.context}/res/modules/documentlibrary/doclib-actions.js" group="workflow" />
    <@script src="${url.context}/res/modules/simple-dialog.js" group="workflow"/>
    <@script src="${url.context}/res/modules/documentlibrary/global-folder.js" group="workflow" />
-   <@script src="${url.context}/res/modules/documentlibrary/cloud-folder.js" group="workflow" />
-   <@script src="${url.context}/res/modules/documentlibrary/cloud-folder.js" group="workflow" />
-   <@script src="${url.context}/res/modules/cloud-auth.js" group="workflow" />
    <@script src="${url.context}/res/components/common/common-component-style-filter-chain.js" group="workflow"/>
 </@>
 
@@ -37,6 +27,8 @@
       <#assign el=args.htmlid?html>
       <div id="${el}-body" class="form-manager start-workflow">
          <div>
+            <h2 class="start-workflow-title">${msg("header")}</h2>
+            <p class="start-workflow-hint">${msg("label.workflowHint")}</p>
             <label for="${el}-workflowDefinitions" class="workflow-definition">${msg("label.workflow")}:</label>
             <#-- Workflow type menu button  -->
             <span class="selected-form-button">

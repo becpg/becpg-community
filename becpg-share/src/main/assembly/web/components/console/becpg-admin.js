@@ -51,9 +51,7 @@
 				 * @property options
 				 * @type object
 				 */
-				options: {
-					memory: 0
-				},
+				options: {},
 
 				/**
 				 * Fired by YUI when parent element is available for scripting. Component initialisation, including
@@ -75,40 +73,65 @@
 					this.widgets.showBatchesButton = Alfresco.util.createYUIButton(this, "show-batches-button",
 						this.onShowBatchesClick);
 
-					this.createGauge();
+					this.bindKpiLink("connected-users-kpi", this.onShowUsersClick);
+					this.bindKpiLink("batch-counts-kpi", this.onShowBatchesClick);
+
+					YAHOO.util.Event.addListener(document, "keydown", this.onDocumentKeyDown, this, true);
 				},
 
-
-				createGauge: function() {
-					var r = 50;
-					var circles = Dom.getElementsByClassName('circle');
-					var total_circles = circles.length;
-					for (var i = 0; i < total_circles; i++) {
-						circles[i].setAttribute('r', r);
+				/**
+				 * Opens a modal detail panel that closes with its cross, the Escape key or a click on the veil.
+				 *
+				 * @method openDetailPanel
+				 * @param {HTMLElement} panelDiv panel markup
+				 * @param {object} config YUI panel configuration
+				 * @return {YAHOO.widget.Panel} the shown panel
+				 */
+				openDetailPanel: function AdminConsole_openDetailPanel(panelDiv, config) {
+					var panel = Alfresco.util.createYUIPanel(panelDiv, config);
+					Dom.addClass(panel.element, "becpg-panel");
+					panel.show();
+					if (panel.mask) {
+						YAHOO.util.Event.addListener(panel.mask, "click", function() {
+							panel.hide();
+						});
 					}
-					var meter_dimension = (r * 2) + 50;
-					var wrapper = Dom.get(this.id + '-gauge-wrapper');
-					wrapper.style.width = meter_dimension + 'px';
-					var cf = 2 * Math.PI * r;
-					var semi_cf = cf / 2;
-					var semi_cf_1by3 = semi_cf / 5;
-					var semi_cf_2by3 = semi_cf_1by3 * 2;
-
-					Dom.get(this.id + '-outline_curves')
-						.setAttribute('stroke-dasharray', semi_cf + ',' + cf);
-					Dom.get(this.id + '-low')
-						.setAttribute('stroke-dasharray', semi_cf + ',' + cf);
-					Dom.get(this.id + '-avg')
-						.setAttribute('stroke-dasharray', semi_cf_2by3 + ',' + cf);
-					Dom.get(this.id + '-high')
-						.setAttribute('stroke-dasharray', semi_cf_1by3 + ',' + cf);
-
-					var precLbl = Dom.get('gauge-percentage');
-					var meter_needle = Dom.get(this.id + '-gauge-meter_needle');
-					var meter_value = semi_cf - ((this.options.memory * semi_cf) / 100);
-					meter_needle.style.transform = 'rotate(' + (270 + ((this.options.memory * 180) / 100)) + 'deg)';
-					precLbl.textContent = this.options.memory + "%";
+					return panel;
 				},
+
+				/**
+				 * Closes the topmost open detail panel when Escape is pressed.
+				 *
+				 * @method onDocumentKeyDown
+				 * @param {object} e DomEvent
+				 */
+				onDocumentKeyDown: function AdminConsole_onDocumentKeyDown(e) {
+					if (e.keyCode !== YAHOO.util.KeyListener.KEY.ESCAPE) {
+						return;
+					}
+					var panels = [this.widgets.errorsPanel, this.widgets.panel];
+					for (var i = 0; i < panels.length; i++) {
+						if (panels[i] && panels[i].cfg && panels[i].cfg.getProperty("visible")) {
+							panels[i].hide();
+							return;
+						}
+					}
+				},
+
+				/**
+				 * Opens a detail panel when its indicator is clicked.
+				 *
+				 * @method bindKpiLink
+				 * @param {string} kpiId id suffix of the indicator link
+				 * @param {function} handler panel opener
+				 */
+				bindKpiLink: function AdminConsole_bindKpiLink(kpiId, handler) {
+					YAHOO.util.Event.addListener(this.id + "-" + kpiId, "click", function(e) {
+						YAHOO.util.Event.preventDefault(e);
+						handler.call(this, e);
+					}, this, true);
+				},
+
 
 				/**
 				 * Initialize repository click event handler
@@ -244,7 +267,7 @@
 							fn: function(response) {
 								if (response.json) {
 									var containerDiv = document.createElement("div");
-									var panelTitle = this.msg("label.connectedUsers").replace(/:$/, "");
+									var panelTitle = this.msg("kpi.connectedUsers");
 
 									var ret = '<div id="' + this.id + '-show-users-panel" class="connected-users-panel">' +
 									          '<div class="bd">' +
@@ -280,11 +303,7 @@
 									containerDiv.innerHTML = ret;
 
 									var panelDiv = Dom.getFirstChild(containerDiv);
-									this.widgets.panel = Alfresco.util.createYUIPanel(panelDiv, { draggable: false, width: "55em" });
-
-									Dom.addClass(this.widgets.panel.element, "becpg-panel");
-
-									this.widgets.panel.show();
+									this.widgets.panel = this.openDetailPanel(panelDiv, { draggable: false, width: "55em" });
 
 								}
 							},
@@ -300,15 +319,11 @@
 				    var panelDiv = this.createBatchPanelHTML();
 
 				    // Initialize YUI Panel
-				    this.widgets.panel = Alfresco.util.createYUIPanel(panelDiv, {
+				    this.widgets.panel = this.openDetailPanel(panelDiv, {
 				        draggable: false,
 				        fixedcenter: true,
 				        width: "55em"
 				    });
-
-				    Dom.addClass(this.widgets.panel.element, "becpg-panel");
-
-				    this.widgets.panel.show();
 				    this.widgets.panel.center();
 
 				    // Get references to list containers
@@ -336,7 +351,7 @@
 
 				createBatchPanelHTML: function() {
 				    var containerDiv = document.createElement("div");
-				    var panelTitle = this.msg("label.batchCounts").replace(/:$/, "");
+				    var panelTitle = this.msg("kpi.batchCounts");
 				    var ret = '<div id="' + this.id + '-show-batches-panel" class="batch-management-panel">' +
 				              '<div class="bd">' +
 				              '<div class="batch-panel-title">' + Alfresco.util.encodeHTML(panelTitle) + '</div>' +
@@ -819,14 +834,11 @@
 				        self.widgets.errorsPanel.destroy();
 				    }
 
-				    self.widgets.errorsPanel = Alfresco.util.createYUIPanel(panelDiv, {
+				    self.widgets.errorsPanel = self.openDetailPanel(panelDiv, {
 				        draggable: false,
 				        fixedcenter: true,
 				        width: "60em"
 				    });
-
-				    Dom.addClass(self.widgets.errorsPanel.element, "becpg-panel");
-				    self.widgets.errorsPanel.show();
 				    self.widgets.errorsPanel.center();
 
 				    var retryAllBtn = panelDiv.querySelector('.batch-errors-retry-all-btn');

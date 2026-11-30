@@ -1,5 +1,6 @@
 package fr.becpg.repo.product.data.document;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -115,11 +116,23 @@ public class DocumentTypeItem extends BeCPGDataObject {
 
 	/**
 	 * <p>Setter for the field <code>linkedTypes</code>.</p>
+	 * Blank values are dropped: an empty cell imported in this multi-valued text property is stored as a list holding
+	 * an empty string, which is no entity type (#38287).
 	 *
 	 * @param linkedTypes a {@link java.util.List} object
 	 */
 	public void setLinkedTypes(List<String> linkedTypes) {
-		this.linkedTypes = linkedTypes;
+		this.linkedTypes = (linkedTypes != null) ? withoutBlankTypes(linkedTypes) : null;
+	}
+
+	private static List<String> withoutBlankTypes(List<String> types) {
+		List<String> nonBlankTypes = new ArrayList<>(types.size());
+		for (String type : types) {
+			if ((type != null) && !type.isBlank()) {
+				nonBlankTypes.add(type.trim());
+			}
+		}
+		return nonBlankTypes;
 	}
 
 	/**
@@ -402,7 +415,7 @@ public class DocumentTypeItem extends BeCPGDataObject {
      * @return this instance for method chaining
      */
     public DocumentTypeItem withLinkedTypes(List<String> linkedTypes) {
-        this.linkedTypes = linkedTypes;
+        setLinkedTypes(linkedTypes);
         return this;
     }
 

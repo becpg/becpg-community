@@ -18,7 +18,7 @@
 <webscript>
 	<shortname>Merge existing branch</shortname>
 	<description>Merge existing branch of entity</description>	
-	<url>/becpg/remote/merge?nodeRef={nodeRef}&amp;branchToNodeRef={branchToNodeRef?}&amp;majorVersion={majorVersion?}&amp;description={description?}&amp;impactWused={impactWused?}</url>
+	<url>/becpg/remote/merge?nodeRef={nodeRef}&amp;branchToNodeRef={branchToNodeRef?}&amp;majorVersion={majorVersion?}&amp;description={description?}&amp;impactWused={impactWused?}&amp;wUsedAssocs={wUsedAssocs?}</url>
 	<format default="json">argument</format>
 	<authentication>user</authentication>
 	<transaction allow="readwrite" >required</transaction>

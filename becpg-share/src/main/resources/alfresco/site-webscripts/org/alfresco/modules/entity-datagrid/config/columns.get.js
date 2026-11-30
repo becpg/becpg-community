@@ -1,4 +1,5 @@
 <import resource="classpath:/alfresco/templates/org/alfresco/import/alfresco-util.js">
+<import resource="classpath:/alfresco/site-webscripts/org/alfresco/modules/entity-datagrid/include/column-prefs.lib.js">
 
 /*******************************************************************************
  *  Copyright (C) 2010-2026 beCPG. 
@@ -24,6 +25,12 @@ var DATAGRID_PREFS = "fr.becpg.formulation.dashlet.custom.datagrid-prefs";
 var PREFS_SCOPE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 var datagridPrefsRoot = DATAGRID_PREFS;
+
+/** Reads the column choices of the entity type of the list first, see ColumnPrefsResolver. */
+var columnPrefsResolver = null;
+
+/** Control parameter of a form field offered in the column chooser but unticked by default. */
+var HIDDEN_BY_DEFAULT_PARAM = "hiddenByDefault";
 
 /**
  * Scopes the column preferences, ignoring any scope that is not a plain preference segment.
@@ -358,7 +365,7 @@ function createPostBody(itemKind, itemId, visibleFields, formConfig, mode, entit
 				if (formConfig.isFieldForced(fieldId) || mode == "datagrid-prefs") {
 					postBodyForcedFields.push(fieldId);
 				} else  {
-					var preferences = getPreference(datagridPrefsRoot + "." + itemId.replace(":", "_") + "." + fieldId.replace(":", "_"));
+					var preferences = columnPrefsResolver.getColumnPreference(itemId.replace(":", "_") + "." + fieldId.replace(":", "_"));
 
 					if(existInPref(preferences) && isChecked(preferences)){
 						postBodyForcedFields.push(fieldId);
@@ -390,6 +397,7 @@ function main() {
 	, prefsScope = getArgument("prefsScope");
 
 	initDatagridPrefsRoot(prefsScope);
+	columnPrefsResolver = new ColumnPrefsResolver(datagridPrefsRoot, entityType, getPreference);
 
 	/*
 	 * withControls=true adds the field's <control> to every column.
@@ -586,7 +594,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 					    prefKey =nestedPrefKey+"_"+fieldId.replace(":", "_");
 				   } 
 				   
-					var preferences = getPreference(datagridPrefsRoot + "." + prefKey);
+					var preferences = columnPrefsResolver.getColumnPreference(prefKey);
 
 				if (fieldId.indexOf("dataList_") == 0) {
 
@@ -676,7 +684,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 								if(existInPref(preferences)){
 									columns[j].checked = isChecked(preferences);
 								} else {
-									if(formConfig.isFieldForced(fieldId) || isDefault(fieldId, loadDefaultColumns())) {
+									if((formConfig.isFieldForced(fieldId) || isDefault(fieldId, loadDefaultColumns())) && !isHiddenByDefault(formConfig.fields[fieldId])) {
 										columns[j].checked = true;
 									} else {
 										columns[j].checked = false;
@@ -685,7 +693,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 								}
 								
 							} else {
-								if (mode != "bulk-edit"  && existInPref(preferences) && !isChecked(preferences)) {
+								if (mode != "bulk-edit" && !isShown(preferences, formConfig.fields[fieldId])) {
 									columns[j].label = "datasource";
 								}
 							}
@@ -1003,6 +1011,35 @@ function isChecked(preferences) {
 	}
 
 	return false;
+}
+
+/**
+ * Whether the form offers the field in the column chooser but unticked, until the user ticks it:
+ * <control><control-param name="hiddenByDefault">true</control-param></control> (#38056).
+ *
+ * @method isHiddenByDefault
+ * @param field a form configuration field, or null
+ * @return boolean
+ */
+function isHiddenByDefault(field) {
+	var control = readControl(field);
+	return control != null && control.params[HIDDEN_BY_DEFAULT_PARAM] === "true";
+}
+
+/**
+ * Whether a column is shown in the grid: the user's choice when there is one, otherwise the
+ * default of the form.
+ *
+ * @method isShown
+ * @param preferences the column preference of the user, or undefined
+ * @param field a form configuration field, or null
+ * @return boolean
+ */
+function isShown(preferences, field) {
+	if (existInPref(preferences)) {
+		return isChecked(preferences);
+	}
+	return !isHiddenByDefault(field);
 }
 
 function existInPref(preferences) {

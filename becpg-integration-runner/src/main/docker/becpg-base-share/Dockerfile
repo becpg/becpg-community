@@ -6,7 +6,7 @@ USER root
 COPY --from=${docker.jdk.image} /opt/java/openjdk /opt/java/openjdk
 ENV JAVA_HOME=/opt/java/openjdk \
     PATH=/opt/java/openjdk/bin:$PATH \
-    JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders -XX:-UseBASE64Intrinsics"
+    JDK_JAVA_OPTIONS="-XX:+UseCompactObjectHeaders"
 
 ENV TOMCAT_DIR=/usr/local/tomcat
 
@@ -32,7 +32,7 @@ RUN mkdir -p ${TOMCAT_DIR}/shared/classes/alfresco/messages/custom && \
 RUN mkdir -p ${TOMCAT_DIR}/data
       
 
-RUN printf '\n# No bundled jar declares a TLD or a ServletContainerInitializer, so scanning\n# them on every startup is pure cost. Overrides the default lists above.\n# The OOTBee support tools register a servlet (Share log download) and a filter\n# (repository CSRF) by annotation, so their jars are still scanned.\ntomcat.util.scan.StandardJarScanFilter.jarsToSkip=*\ntomcat.util.scan.StandardJarScanFilter.jarsToScan=support-tools-*.jar\n' >> $TOMCAT_DIR/conf/catalina.properties && \
+RUN printf '\n# No bundled jar declares a TLD or a ServletContainerInitializer, so scanning\n# them on every startup is pure cost. Overrides the default lists above.\n# The OOTBee support tools register a servlet (Share log download) and a filter\n# (repository CSRF) by annotation, so their jars are still scanned.\n# Static resources under META-INF/resources are only served from scanned jars:\n# becpg-artworks-share ships the annotation and signature document library actions.\ntomcat.util.scan.StandardJarScanFilter.jarsToSkip=*\ntomcat.util.scan.StandardJarScanFilter.jarsToScan=support-tools-*.jar,becpg-artworks-share-*.jar\n' >> $TOMCAT_DIR/conf/catalina.properties && \
          mkdir -p ${TOMCAT_DIR}/conf/Catalina/localhost && \
          groupadd -g ${GROUPID} ${GROUPNAME} && \
          useradd -u ${USERID} -G ${GROUPNAME} ${IMAGEUSERNAME} && \

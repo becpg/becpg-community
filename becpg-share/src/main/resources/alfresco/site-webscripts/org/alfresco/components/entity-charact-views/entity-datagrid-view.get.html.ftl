@@ -39,6 +39,7 @@
 		<@entityDataGrid showDataListTitle=true />
 		<div class="hidden form-datagrid-view" id="${el}-formDatagridView" >
 			<div class="edit-datagrid-form">
+				 <h3 class="form-datagrid-view-title">${msg("label.form-metadata.title")}</h3>
 				 <span class="yui-button yui-push-button" id="${el}-edit-datagrid-form">
 				     <span class="first-child">
 				        <button type="button" tabindex="0" id="${el}-edit-datagrid-form-button" title="${msg("label.form-edit.button")}">&nbsp;</button>

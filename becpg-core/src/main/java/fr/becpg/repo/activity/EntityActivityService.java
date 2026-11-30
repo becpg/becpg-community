@@ -12,6 +12,7 @@ import org.json.JSONObject;
 import fr.becpg.repo.activity.data.ActivityEvent;
 import fr.becpg.repo.activity.data.ActivityListDataItem;
 import fr.becpg.repo.activity.data.ActivityType;
+import fr.becpg.repo.activity.data.DataListStateTransition;
 import fr.becpg.repo.batch.BatchInfo;
 
 /**
@@ -257,6 +258,16 @@ public interface EntityActivityService {
 	 * @param action a {@link java.lang.String} object
 	 */
 	void postDataListCopyActivity(NodeRef entityNodeRef, NodeRef sourceEntityNodeRef, NodeRef sourceListNodeRef, String action);
+
+	/**
+	 * Records that a data list was validated or reopened for validation, on the entity holding the list.
+	 *
+	 * Nothing is recorded when the entity has no activity list or is being deleted.
+	 *
+	 * @param listNodeRef the data list whose state changed
+	 * @param transition the state of the list before and after the change
+	 */
+	void postDataListStateActivity(NodeRef listNodeRef, DataListStateTransition transition);
 
 	/**
 	 * <p>postMoveActivity.</p>

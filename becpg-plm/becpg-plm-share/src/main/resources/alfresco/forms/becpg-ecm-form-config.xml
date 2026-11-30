@@ -30,6 +30,7 @@
 					<show id="ecm:calculatedCharacts" />							
 					<show id="ecm:propertiesToCopy" />
 					<show id="ecm:applyToAll" />
+					<show id="ecm:wUsedAssocs" />
 				</field-visibility>
 				<appearance>
 					<field id="cm:description">
@@ -64,6 +65,11 @@
 						<control template="/org/alfresco/components/form/controls/boolean.ftl">
 						</control>
 					</field>					
+					<field id="ecm:wUsedAssocs" help-id="becpg.forms.help.wUsedAssocs">
+						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+							<control-param name="ds">becpg/autocomplete/wUsedAssocs</control-param>
+						</control>
+					</field>
 				</appearance>
 			</form>
 
@@ -84,6 +90,7 @@
 					<show id="ecm:calculatedCharacts" />							
 					<show id="ecm:propertiesToCopy" />							
 					<show id="ecm:applyToAll" />							
+					<show id="ecm:wUsedAssocs" />
 					
 					<!-- auditable -->
 					<show id="cm:creator" for-mode="view" />
@@ -125,6 +132,11 @@
 						<control template="/org/alfresco/components/form/controls/boolean.ftl">
 						</control>
 					</field>			
+					<field id="ecm:wUsedAssocs" help-id="becpg.forms.help.wUsedAssocs">
+						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+							<control-param name="ds">becpg/autocomplete/wUsedAssocs</control-param>
+						</control>
+					</field>
 				</appearance>
 			</form>
 		</forms>

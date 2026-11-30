@@ -40,7 +40,7 @@
 							 <div id="${el}-entities-field-autocomplete" class="ac-body" >
 										 <span id="${el}-entities-field-toggle-autocomplete" class="ac-toogle"></span>
 										 <span id="${el}-entities-basket" class="viewmode-value current-values"></span>										
-										 <input id="${el}-entities-field" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" type="text" name="-" tabindex="0"  class="yui-ac-input multi-assoc" />
+										 <input id="${el}-entities-field" placeholder="${msg("form.control.autocomplete.placeholder")?html}" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" type="text" name="-" tabindex="0"  class="yui-ac-input multi-assoc" />
 										 <span class="clear" ></span>
 								</div>			
 								<div id="${el}-entities-field-container"></div>
@@ -55,7 +55,7 @@
 							 <div id="${el}-versions-field-autocomplete" class="ac-body" >
 										 <span id="${el}-versions-field-toggle-autocomplete" class="ac-toogle"></span>
 										 <span id="${el}-versions-basket" class="viewmode-value current-values"></span>										
-										 <input id="${el}-versions-field" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" type="text" name="-" tabindex="0"  class="yui-ac-input multi-assoc" />
+										 <input id="${el}-versions-field" placeholder="${msg("form.control.autocomplete.placeholder")?html}" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" type="text" name="-" tabindex="0"  class="yui-ac-input multi-assoc" />
 										 <span class="clear" ></span>
 								</div>			
 								<div id="${el}-versions-field-container"></div>

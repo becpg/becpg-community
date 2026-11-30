@@ -221,10 +221,23 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 			queryBuilder = advSearchService.createSearchQuery(datatype, term, tag, isRepo, siteId, containerId);
 		}
 
-		queryBuilder.andOperator().addSort(sortMap);
+		queryBuilder.andOperator().addSort(sortMap).bulkFetchEnabled(readsEveryResult(req));
 
 		return advSearchService.queryAdvSearch(datatype, queryBuilder, criteriaMap, maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
 
+	}
+
+	/**
+	 * Tells whether the request reads every node the search finds, and not only the page shown.
+	 * The search then loads the nodes in a few batches, instead of leaving each read to load its
+	 * own node. It is not worth it otherwise: batch loading brings the properties of every node
+	 * found, where a page reads a few dozen of them.
+	 *
+	 * @param req the search request
+	 * @return true when every node found is read
+	 */
+	protected boolean readsEveryResult(WebScriptRequest req) {
+		return false;
 	}
 
 	/**

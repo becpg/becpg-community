@@ -2,12 +2,17 @@ package fr.becpg.test.repo.batch;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
+import org.alfresco.model.ContentModel;
 import org.alfresco.repo.batch.BatchProcessor;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.NamespaceService;
+import org.alfresco.service.namespace.QName;
 import org.junit.After;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +27,12 @@ import fr.becpg.repo.batch.EntityListBatchProcessWorkProvider;
 import fr.becpg.test.RepoBaseTestCase;
 
 public class BatchQueueServiceIT extends RepoBaseTestCase {
+
+	private static final String WRITTEN_BEFORE_FAILURE = "written before failure";
+
+	private static final String LEFTOVER_NAME_PREFIX = "batch-leftover-";
+
+	private static final String SIMULATED_FAILURE = "Simulated failure after writing";
 
 	@Autowired
 	private BatchQueueService batchQueueService;
@@ -444,6 +455,39 @@ public class BatchQueueServiceIT extends RepoBaseTestCase {
 	}
 	
 	@Test
+	public void testBatchStepWithErrorHandling_RollsBackFailedEntry() throws InterruptedException {
+		List<NodeRef> testNodes = createTestNodes(2);
+		NodeRef failingNode = testNodes.get(0);
+		List<NodeRef> handledErrors = new CopyOnWriteArrayList<>();
+		BatchInfo batchInfo = new BatchInfo("test.rollback.batch", "test.rollback.batch.desc");
+		batchInfo.setBatchSize(1);
+
+		runBatchWritingThenFailingOn(batchInfo, testNodes, failingNode, handledErrors);
+
+		assertFalse("The writes of the failed entry must be rolled back", hasWrites(failingNode));
+		assertTrue(isFlaggedInError(failingNode, batchInfo));
+		assertEquals(List.of(failingNode), handledErrors);
+		assertTrue(hasAllWrites(testNodes.get(1)));
+		assertFalse(isFlaggedInError(testNodes.get(1), batchInfo));
+	}
+
+	@Test
+	public void testBatchStepWithErrorHandling_FailedEntryKeepsWritesOfItsBatchSiblings() throws InterruptedException {
+		List<NodeRef> testNodes = createTestNodes(3);
+		NodeRef failingNode = testNodes.get(1);
+		List<NodeRef> handledErrors = new CopyOnWriteArrayList<>();
+		BatchInfo batchInfo = new BatchInfo("test.rollback.sibling.batch", "test.rollback.sibling.batch.desc");
+		batchInfo.setBatchSize(3);
+
+		runBatchWritingThenFailingOn(batchInfo, testNodes, failingNode, handledErrors);
+
+		assertFalse("The writes of the failed entry must be rolled back", hasWrites(failingNode));
+		assertTrue(isFlaggedInError(failingNode, batchInfo));
+		assertTrue(hasAllWrites(testNodes.get(0)));
+		assertTrue(hasAllWrites(testNodes.get(2)));
+	}
+
+	@Test
 	public void testRetryBatchInError() throws InterruptedException {
 		// Create test nodes
 		List<NodeRef> testNodes = createTestNodes(3);
@@ -648,10 +692,58 @@ public class BatchQueueServiceIT extends RepoBaseTestCase {
 		// Adjust according to your entity creation method
 		return nodeService.createNode(
 			getTestFolderNodeRef(),
-			org.alfresco.model.ContentModel.ASSOC_CONTAINS,
-			org.alfresco.model.ContentModel.ASSOC_CONTAINS,
-			org.alfresco.model.ContentModel.TYPE_CONTENT
+			ContentModel.ASSOC_CONTAINS,
+			ContentModel.ASSOC_CONTAINS,
+			ContentModel.TYPE_CONTENT
 		).getChildRef();
+	}
+
+	/**
+	 * Queues an error handling batch whose worker writes on every entry and next to it, then fails on one of them.
+	 */
+	private void runBatchWritingThenFailingOn(BatchInfo batchInfo, List<NodeRef> entries, NodeRef failingEntry, List<NodeRef> handledErrors)
+			throws InterruptedException {
+		batchInfo.setRunAsSystem(true);
+		batchInfo.setWorkerThreads(1);
+
+		BatchStep<NodeRef> step = batchQueueService.createBatchStepWithErrorHandling(batchInfo, entries,
+				new BatchProcessor.BatchProcessWorkerAdaptor<NodeRef>() {
+					@Override
+					public void process(NodeRef entry) throws Throwable {
+						nodeService.setProperty(entry, ContentModel.PROP_TITLE, WRITTEN_BEFORE_FAILURE);
+						createLeftover(entry);
+						if (entry.equals(failingEntry)) {
+							throw new IllegalStateException(SIMULATED_FAILURE);
+						}
+					}
+				}, (entry, throwable) -> handledErrors.add(entry));
+
+		batchQueueService.queueBatch(batchInfo, List.of(step));
+		waitForBatchEnd(batchInfo);
+	}
+
+	private void createLeftover(NodeRef entry) {
+		String name = LEFTOVER_NAME_PREFIX + entry.getId();
+		nodeService.createNode(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS,
+				QName.createQName(NamespaceService.CONTENT_MODEL_1_0_URI, name), ContentModel.TYPE_CONTENT,
+				Map.of(ContentModel.PROP_NAME, name));
+	}
+
+	private boolean hasWrites(NodeRef entry) {
+		return inReadTx(() -> (nodeService.getProperty(entry, ContentModel.PROP_TITLE) != null)
+				|| (nodeService.getChildByName(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS, LEFTOVER_NAME_PREFIX + entry.getId()) != null));
+	}
+
+	private boolean hasAllWrites(NodeRef entry) {
+		return inReadTx(() -> (nodeService.getProperty(entry, ContentModel.PROP_TITLE) != null)
+				&& (nodeService.getChildByName(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS, LEFTOVER_NAME_PREFIX + entry.getId()) != null));
+	}
+
+	@SuppressWarnings("unchecked")
+	private boolean isFlaggedInError(NodeRef entry, BatchInfo batchInfo) {
+		String batchFullId = batchInfo.getBatchId() + "|" + batchInfo.getBatchDescId();
+		List<String> errorIds = inReadTx(() -> (List<String>) nodeService.getProperty(entry, BeCPGModel.PROP_BATCH_ERROR_IDS));
+		return (errorIds != null) && errorIds.contains(batchFullId);
 	}
 
 	@Test

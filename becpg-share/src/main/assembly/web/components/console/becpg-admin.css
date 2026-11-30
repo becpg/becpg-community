@@ -9,11 +9,6 @@
    padding: 0.5em;
 }
 
-.becpg-admin-console .section
-{
-	border: 1px solid gray;
-   margin: 16px 16px 10px 10px;
-}
 
 .removeIcon
 {
@@ -186,49 +181,123 @@ a.no-license-user {
     background-color: #ffebee;
 }
 
-.gauge-wrapper {
-	position: relative;
-	margin: auto;
+.becpg-admin-console .kpi-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-bottom: 16px;
 }
 
-.gauge-meter {
-	width: 100%;
+.becpg-admin-console .kpi {
+	flex: 1 1 0;
+	min-width: 96px;
+	padding: 12px 8px;
+	border: 1px solid #e0e0e0;
+	border-radius: 5px;
+	text-align: center;
+}
+
+.becpg-admin-console a.kpi-link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.becpg-admin-console a.kpi-link:hover,
+.becpg-admin-console a.kpi-link:focus-visible {
+	border-color: #2e9e6b;
+}
+
+.becpg-admin-console a.kpi-link:hover .kpi-label {
+	text-decoration: underline;
+}
+
+.becpg-admin-console .kpi-ring-figure {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 84px;
+	height: 84px;
+	margin: 0 auto 8px;
+	border-radius: 50%;
+	background: radial-gradient(closest-side, #fff 78%, transparent 80%), conic-gradient(var(--kpi-color, #2e9e6b) calc(var(--kpi-value, 0) * 1%), #e6ecec 0);
+	font-size: 17px;
+	font-weight: bold;
+}
+
+.becpg-admin-console .kpi-warning {
+	--kpi-color: #e08a00;
+}
+
+.becpg-admin-console .kpi-critical {
+	--kpi-color: #d92d20;
+}
+
+.becpg-admin-console .kpi-figure {
+	height: 84px;
+	margin-bottom: 8px;
+	font-size: 40px;
+	font-weight: bold;
+	line-height: 84px;
+}
+
+.becpg-admin-console .kpi-label {
+	font-weight: bold;
+}
+
+.becpg-admin-console .kpi-detail {
+	padding-top: 2px;
+	color: #6b7b7e;
+	font-size: 11px;
+}
+
+.becpg-admin-console .licences {
+	margin-bottom: 14px;
+}
+
+.becpg-admin-console .licences-title {
+	padding-bottom: 6px;
+	font-weight: bold;
+}
+
+.becpg-admin-console .licence {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 4px 0;
+}
+
+.becpg-admin-console .licence-label {
+	flex: 1 1 auto;
+}
+
+.becpg-admin-console .licence-bar {
+	flex: 0 0 120px;
+	height: 6px;
+	border-radius: 3px;
+	background: #e6ecec;
+	overflow: hidden;
+}
+
+.becpg-admin-console .licence-bar > span {
+	display: block;
 	height: 100%;
-	transform: rotateX(180deg);
+	border-radius: 3px;
+	background: #2e9e6b;
 }
 
-.circle {
-	fill: none;
+.becpg-admin-console .licence-count {
+	flex: 0 0 56px;
+	font-weight: bold;
+	text-align: right;
 }
 
-.outline {
-	stroke: #F1F1F1;
-	stroke-width: 10;
+.becpg-admin-console .licence-exceeded .licence-bar > span {
+	background: #d92d20;
 }
 
-.range {
-	stroke-width: 10;
-}
-
-.gauge-meter_needle {
-	height: 28%;
-	left: 0;
-	margin: auto;
-	position: absolute;
-	right: 0;
-	top: 22%;
-	transform-origin: bottom center;
-	transform: rotate(270deg);
-}
-
-#gauge-percentage {
-	border-radius: 2px;
-	position: absolute;
-	font-family: 'courier new';
-	font-size: 20pt;
-	padding: 1px 2px 0px 2px;
-	right: 25%;
-	top: 55%;
+.becpg-admin-console .licence-exceeded .licence-count {
+	color: #c62828;
 }
 
 /* Batch Management Panel */
@@ -712,4 +781,166 @@ table.batch-errors-table td.col-action {
     background-color: #ffebe0;
     border-color: #f4511e;
     color: #f4511e !important;
+}
+
+/* Console layout: four cards, the indicators, then plain lists of actions and links */
+
+.becpg-admin-console {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	max-width: 1280px;
+	padding: 4px 4px 24px;
+}
+
+.becpg-admin-console > .yui-g {
+	display: contents;
+}
+
+.becpg-admin-console > .yui-g > .yui-u {
+	float: none;
+	width: auto;
+	margin: 0;
+	border: 1px solid #e0e0e0;
+	border-radius: 5px;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+	overflow: hidden;
+}
+
+.becpg-admin-console .header-bar {
+	margin: 0;
+	padding: 12px 18px;
+	border: 0;
+	border-bottom: 1px solid #e0e0e0;
+	background: #fff;
+}
+
+.becpg-admin-console .header-bar .title {
+	margin: 0;
+	padding: 0;
+	color: #333;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 20px;
+}
+
+.becpg-admin-console .section {
+	margin: 0;
+	padding: 14px 18px 16px;
+	border: 0;
+	background: transparent;
+}
+
+.becpg-admin-console .infos {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 6px 16px;
+}
+
+.becpg-admin-console .infos br {
+	display: none;
+}
+
+.becpg-admin-console .infos label {
+	color: #6b7b7e;
+	font-size: 12px;
+	font-weight: normal;
+}
+
+.becpg-admin-console .infos .info,
+.becpg-admin-console .infos .error {
+	justify-self: end;
+	padding: 1px 9px;
+	border-radius: 10px;
+	background: #f4f6f6;
+	color: #333;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 18px;
+}
+
+.becpg-admin-console .infos .error {
+	background: #fde7ea;
+	color: #b42318;
+}
+
+.becpg-admin-console .system-action-container .action {
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0;
+	padding: 8px 0;
+	border-bottom: 1px solid #e0e0e0;
+}
+
+.becpg-admin-console .system-action-container .action:last-child {
+	border-bottom: 0;
+}
+
+.becpg-admin-console .system-action-container .action label {
+	flex: 1 1 auto;
+	color: #333;
+	font-size: 13px;
+}
+
+.becpg-admin-console .system-action-container .action label::first-letter {
+	text-transform: uppercase;
+}
+
+.becpg-admin-console .system-action-container .yui-button {
+	min-width: 92px;
+	text-align: center;
+}
+
+.becpg-admin-console .system-charact-container .section,
+.becpg-admin-console .system-folder-container .section {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: 24px;
+	padding-top: 6px;
+	padding-bottom: 10px;
+}
+
+.becpg-admin-console .system-charact-container .action,
+.becpg-admin-console .system-folder-container .action {
+	margin: 0;
+	padding: 0;
+	border-bottom: 1px solid #e0e0e0;
+	font-size: 0;
+}
+
+.becpg-admin-console .system-charact-container .action a,
+.becpg-admin-console .system-folder-container .action a {
+	display: block;
+	padding: 9px 22px 9px 4px;
+	border-radius: 4px;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a9a9c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") right 4px center no-repeat;
+	color: #333;
+	font-size: 13px;
+	text-decoration: none;
+}
+
+.becpg-admin-console .system-charact-container .action a:hover,
+.becpg-admin-console .system-folder-container .action a:hover {
+	background-color: #f4f6f6;
+	color: #333;
+}
+
+.becpg-admin-console > .yui-g::before,
+.becpg-admin-console > .yui-g::after {
+	display: none;
+	content: none;
+}
+
+.becpg-admin-console span.systemEntity,
+.becpg-admin-console span.systemFolder {
+	display: block;
+	min-height: 20px;
+	padding: 0 0 0 24px;
+	background-position: 0 center;
+	line-height: 20px;
 }

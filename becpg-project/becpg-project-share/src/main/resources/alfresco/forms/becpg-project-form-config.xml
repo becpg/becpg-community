@@ -127,7 +127,9 @@
 					</field>
 					<field id="pjt:projectOrigin" help-id="becpg.forms.help.projectOrigin" set="mainInfo" />
 					<field id="pjt:projectSponsor" help-id="becpg.forms.help.projectSponsor" set="mainInfo" />
-					<field id="pjt:projectManager" help-id="becpg.forms.help.projectManager" set="mainInfo" />
+					<field id="pjt:projectManager" help-id="becpg.forms.help.projectManager" set="mainInfo">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
 					<field id="pjt:projectObservers" help-id="becpg.forms.help.projectObservers" set="mainInfo" />
 					<field id="pjt:observersEvents"  set="mainInfo" />
 					
@@ -241,7 +243,9 @@
 				
 				</field-visibility>
 				<appearance>
-					<field id="pjt:projectManager" help-id="becpg.forms.help.projectManager"/>
+					<field id="pjt:projectManager" help-id="becpg.forms.help.projectManager">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
 					<field id="pjt:projectObservers" help-id="becpg.forms.help.projectObservers" />
 					<field id="pjt:projectEntity" help-id="becpg.forms.help.projectEntity"  />
 					<field id="pjt:projectPlanningMode" help-id="becpg.forms.help.projectPlanningMode"  />
@@ -354,7 +358,9 @@
 				
 					<field id="pjt:projectOrigin" help-id="becpg.forms.help.projectOrigin" set="mainInfo" />
 					<field id="pjt:projectSponsor" help-id="becpg.forms.help.projectSponsor" set="mainInfo" />
-					<field id="pjt:projectManager" help-id="becpg.forms.help.projectManager" set="mainInfo" />
+					<field id="pjt:projectManager" help-id="becpg.forms.help.projectManager" set="mainInfo">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
 					<field id="pjt:projectObservers" help-id="becpg.forms.help.projectObservers" set="mainInfo" />
 					
 					<field id="pjt:observersEvents"  set="mainInfo" />
@@ -585,6 +591,7 @@
 					<show id="pjt:projectEntity" />
 					<show id="pjt:projectDueDate" />	
 					<show id="pjt:projectPriority" />	
+					<show id="fm:commentCount" force="true" />
 				</field-visibility>
 				<appearance>
 					 <field id="bcpg:code"
@@ -605,6 +612,7 @@
 			          <field id="pjt:projectEntity" mandatory="false" read-only="false"/>
 			          <field id="pjt:projectDueDate" mandatory="false" read-only="false"/>
 			          <field id="pjt:projectPriority" mandatory="false" read-only="false"/>	
+			          <field id="fm:commentCount" label="hidden" />
 				</appearance>
 			</form>
 			
@@ -1152,7 +1160,9 @@
 					</field>
 					<field id="pjt:projectOrigin" set="mainInfo" />
 					<field id="pjt:projectSponsor" set="mainInfo" />
-					<field id="pjt:projectManager" set="mainInfo" />
+					<field id="pjt:projectManager" set="mainInfo">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
 					<field id="pjt:projectObservers" set="mainInfo" />
 					<field id="pjt:observersEvents"  set="mainInfo" />
 					
@@ -1356,10 +1366,9 @@
 				<edit-form template="tab-edit" />
 				<field-visibility>
 					<show id="pjt:tlTaskName" />
-					<show id="pjt:tlTaskDescription" />
-					<show id="pjt:tlTaskLegend" />
-					
 					<show id="pjt:tlState" />
+					<show id="pjt:tlTaskLegend" />
+					<show id="pjt:tlTaskDescription" />
 					
 					<show id="pjt:subProjectRef" force="true" />
 					<show id="pjt:tlPrevTasks" />
@@ -1536,10 +1545,9 @@
 				<edit-form template="tab-edit" />
 				<field-visibility>
 					<show id="pjt:tlTaskName" />
-					<show id="pjt:tlTaskDescription" />
-					<show id="pjt:tlTaskLegend" />
-					
 					<show id="pjt:tlState" />
+					<show id="pjt:tlTaskLegend" />
+					<show id="pjt:tlTaskDescription" />
 					
 					<show id="pjt:subProjectRef" force="true" />
 					<show id="pjt:tlPrevTasks" />
@@ -1744,10 +1752,9 @@
 				<edit-form template="tab-edit" />
 				<field-visibility>
 					<show id="pjt:tlTaskName" />
-					<show id="pjt:tlTaskDescription" />
-					<show id="pjt:tlTaskLegend" />
-					
 					<show id="pjt:tlState" />
+					<show id="pjt:tlTaskLegend" />
+					<show id="pjt:tlTaskDescription" />
 					
 					<show id="pjt:subProjectRef" force="true" />
 					<show id="pjt:tlPrevTasks" />

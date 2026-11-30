@@ -24,6 +24,7 @@ import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.constraints.TareUnit;
+import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingListDataItem;
 import fr.becpg.test.PLMBaseTestCase;
@@ -96,6 +97,46 @@ public class PackMaterialListExtractorIT extends PLMBaseTestCase {
 			assertEquals(SOURCE_TYPE, source.get(ITEM_TYPE));
 			assertNull("A computed row is no item of the list", source.get(NODE_REF));
 		}
+	}
+
+	/**
+	 * On a packaging, which brings its materials from no other product, only a composite line can be
+	 * unfolded: it is open at first and folding it hides its components (#38305).
+	 */
+	@Test
+	public void testOnlyACompositeUnfoldsOnAPackaging() {
+		NodeRef packagingNodeRef = createPackagingWithACompositeLid();
+
+		List<Map<String, Object>> unfolded = inReadTx(() -> extractMaterialList(packagingNodeRef));
+		assertEquals("The tray, the lid and its two layers", 4, unfolded.size());
+		assertEquals("The tray has nothing to unfold into", Boolean.TRUE, itemData(unfolded.get(0)).get(IS_LEAF));
+		assertEquals("The lid unfolds into its layers", Boolean.FALSE, itemData(unfolded.get(1)).get(IS_LEAF));
+		assertEquals(Boolean.TRUE, itemData(unfolded.get(1)).get(OPEN));
+		assertEquals(Boolean.TRUE, itemData(unfolded.get(2)).get(IS_LEAF));
+
+		List<Map<String, Object>> folded = inReadTx(() -> {
+			multiLevelDataListService.expandOrColapseNode(new NodeRef((String) unfolded.get(1).get(NODE_REF)), false);
+			return extractMaterialList(packagingNodeRef);
+		});
+		assertEquals("Folding the lid hides its layers", 2, folded.size());
+		assertEquals(Boolean.FALSE, itemData(folded.get(1)).get(OPEN));
+	}
+
+	private NodeRef createPackagingWithACompositeLid() {
+		return inWriteTx(() -> {
+			NodeRef pp = createMaterial("PP");
+			PackMaterialListDataItem lid = PackMaterialListDataItem.build().withMaterial(createMaterial("PET/PE"));
+			PackagingMaterialData packaging = PackagingMaterialData.build().withName("Tray with a composite lid")
+					.withPackMaterialList(List.of(PackMaterialListDataItem.build().withMaterial(pp).withWeight(18d), lid,
+							PackMaterialListDataItem.build().withMaterial(createMaterial("PET")).withWeight(1.5d).withParent(lid),
+							PackMaterialListDataItem.build().withMaterial(createMaterial("PE")).withWeight(2d).withParent(lid)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), packaging).getNodeRef();
+		});
+	}
+
+	private NodeRef createMaterial(String name) {
+		return nodeService.createNode(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS, ContentModel.ASSOC_CONTAINS, PackModel.TYPE_PACKAGING_MATERIAL,
+				Map.of(BeCPGModel.PROP_LV_VALUE, name)).getChildRef();
 	}
 
 	private List<Map<String, Object>> extractMaterialList(NodeRef productNodeRef) {

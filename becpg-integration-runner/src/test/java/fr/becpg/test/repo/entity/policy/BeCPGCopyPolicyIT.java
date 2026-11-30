@@ -5,16 +5,21 @@ package fr.becpg.test.repo.entity.policy;
 
 import java.util.List;
 
+import org.alfresco.repo.node.integrity.IntegrityChecker;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.version.VersionType;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
 import fr.becpg.repo.entity.EntityService;
 import fr.becpg.repo.entity.version.EntityVersionService;
 import fr.becpg.repo.product.data.FinishedProductData;
+import fr.becpg.repo.product.data.constraints.DeclarationType;
+import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.productList.AllergenListDataItem;
+import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.data.productList.NutListDataItem;
 import fr.becpg.test.repo.product.AbstractFinishedProductTest;
@@ -250,5 +255,39 @@ public class BeCPGCopyPolicyIT extends AbstractFinishedProductTest {
 				return null;
 			});
 		}
+	}
+
+	/**
+	 * A mandatory aspect added to a list type after its items were created (e.g. bcpg:depthLevelAspect on
+	 * bcpg:lcaList in 26.1) is missing from those items: creating a branch must still copy them.
+	 */
+	@Test
+	public void testBranchItemMissingMandatoryAspect() {
+		NodeRef productNodeRef = inWriteTx(() -> {
+			FinishedProductData productData = new FinishedProductData();
+			productData.setParentNodeRef(getTestFolderNodeRef());
+			productData.setName("Test Product missing mandatory aspect");
+			productData.getCompoListView().setCompoList(List.of(CompoListDataItem.build().withQtyUsed(1d).withUnit(ProductUnit.kg)
+					.withDeclarationType(DeclarationType.Declare).withProduct(rawMaterial1NodeRef)));
+			return alfrescoRepository.save(productData).getNodeRef();
+		});
+
+		inWriteTx(() -> {
+			FinishedProductData productData = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
+			NodeRef compoListItemNodeRef = productData.getCompoListView().getCompoList().get(0).getNodeRef();
+			IntegrityChecker.setWarnInTransaction();
+			nodeService.removeAspect(compoListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL);
+			assertFalse(nodeService.hasAspect(compoListItemNodeRef, BeCPGModel.ASPECT_DEPTH_LEVEL));
+			return null;
+		});
+
+		NodeRef branchNodeRef = inWriteTx(() -> entityVersionService.createBranch(productNodeRef, getTestFolderNodeRef()));
+
+		inReadTx(() -> {
+			FinishedProductData branchProductData = (FinishedProductData) alfrescoRepository.findOne(branchNodeRef);
+			assertEquals(1, branchProductData.getCompoListView().getCompoList().size());
+			assertEquals(rawMaterial1NodeRef, branchProductData.getCompoListView().getCompoList().get(0).getProduct());
+			return null;
+		});
 	}
 }

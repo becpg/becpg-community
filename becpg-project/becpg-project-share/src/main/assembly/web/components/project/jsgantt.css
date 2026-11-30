@@ -61,11 +61,39 @@ td.ghead.current {
 	background-color: #F5FAFF !important;
 }
 
+/* Task rows hold one cell: weekends and today are painted behind the bars (jsgantt paintGrid) */
+:root {
+	--gantt-weekend: #cfcfcf;
+	--gantt-today: #F5FAFF;
+}
+
+td.ggridrow {
+	background-image: var(--gantt-grid-image, none) !important;
+	background-size: var(--gantt-grid-size, auto) !important;
+	background-position: var(--gantt-grid-position, 0 0) !important;
+	background-repeat: var(--gantt-grid-repeat, no-repeat) !important;
+	background-origin: border-box !important;
+}
+
 
 
 #leftside > table {
     width: 100%;
     table-layout: fixed;
+}
+
+/* A long name ends with an ellipsis: a wrapped one made its row taller than the matching row of the chart */
+#leftside td.ggTaskTitle {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* The name parts flow as text: an inline block too wide for the cell was replaced by the ellipsis as a whole */
+#leftside td.ggTaskTitle span.task-title,
+#leftside td.ggTaskTitle span.task-status,
+#leftside td.ggTaskTitle span.task-title a {
+	display: inline;
 }
 
 col.ggtaskCheckbox{
@@ -236,10 +264,14 @@ td.ggtaskCheckbox {
 	opacity: 0.5;
 }
 
+/* One line per caption: a wrapped one ran into the rule of the next row */
 .gcaption{
 	font-size:12px;
 	position:absolute; 
 	width:360px;
+	overflow:hidden;
+	white-space:nowrap;
+	text-overflow:ellipsis;
 }
 
 .gday {
@@ -351,3 +383,65 @@ div.scroll {
 
 
 
+
+/* Format switch of the chart header, or of the toolbar when the page gives it a place there */
+.gantt-formats {
+	display: inline-block;
+	margin-left: 10px;
+	vertical-align: middle;
+}
+
+/* In the toolbar the switch sits on the middle line of the 28px buttons */
+.project-list-toolbar .project-filters .gantt-formats {
+	margin-top: 6px;
+	vertical-align: top;
+}
+
+.gformats label.gformat {
+	margin-right: 10px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.gformats label.gformat input {
+	margin: 0 3px 0 0;
+	vertical-align: middle;
+}
+
+.gformats label.gformat span {
+	vertical-align: middle;
+}
+
+/* Completion next to the bar, only shown by the themes that do not print it elsewhere */
+.gcaption .gcaption-comp {
+	display: none;
+	margin-right: 6px;
+}
+
+/* Marker of the current date, its label below the rows so that it hides neither the dates nor the bars */
+#rightside {
+	padding-bottom: 18px;
+}
+
+.gtoday {
+	position: absolute;
+	top: 0;
+	bottom: 18px;
+	z-index: 1;
+	width: 0;
+	border-left: 1px dashed #7f7f7f;
+	pointer-events: none;
+}
+
+.gtoday .gtoday-label {
+	position: absolute;
+	bottom: -16px;
+	left: 3px;
+	padding: 0 4px;
+	border-radius: 3px;
+	background-color: #7f7f7f;
+	color: #fff;
+	font-size: 10px;
+	line-height: 14px;
+	white-space: nowrap;
+}

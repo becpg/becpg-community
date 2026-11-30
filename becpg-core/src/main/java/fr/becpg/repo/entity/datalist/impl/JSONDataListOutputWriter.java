@@ -33,6 +33,8 @@ public class JSONDataListOutputWriter implements DataListOutputWriter {
 	/** Constant <code>PARAM_QUERY_EXECUTION_ID="queryExecutionId"</code> */
 	private static final String PARAM_QUERY_EXECUTION_ID = "queryExecutionId";
 
+	private static final String PARAM_HAS_MORE = "hasMore";
+
 	@Autowired
 	private PermissionService permissionService;
 
@@ -48,6 +50,7 @@ public class JSONDataListOutputWriter implements DataListOutputWriter {
 				ret.put("startIndex", dataListFilter.getPagination().getPage());
 				ret.put("pageSize", dataListFilter.getPagination().getPageSize());
 				ret.put("totalRecords", extractedItems.getFullListSize());
+				ret.put(PARAM_HAS_MORE, dataListFilter.getPagination().hasMore(extractedItems.getFullListSize()));
 				if (dataListFilter.getPagination().getQueryExecutionId() != null) {
 					ret.put(PARAM_QUERY_EXECUTION_ID, dataListFilter.getPagination().getQueryExecutionId());
 				}

@@ -9,6 +9,62 @@
     <method name="initialize"><![CDATA[importPackage(Packages.java.util)
 importPackage(Packages.java.text);
 
+var CMP_NW = {};
+var CMP_DEPTH = {};
+var CMP_QTY = {};
+var CMP_DEPTHI = {};
+var CMP_TOT = {};
+var CMP_UNIT = {};
+
+// Numbers of the comparison arrive as text: read them as the composition quantities are
+function toNum(value) {
+    return parseQuantity(value);
+}
+
+function fmtNum(value, qname, charact, idx) {
+    if (value == null) { return value; }
+    var str = String(value);
+    if (!isNumberText(str)) { return value; }
+    var num = toNum(str);
+    if (isNaN(num)) { return value; }
+    var pattern = "###,##0.######";
+    if (qname == "bcpg:toxListValue") { pattern = "###,##0"; }
+    else if (qname == "bcpg:pclValue") { pattern = "###,##0.##"; }
+    else if (qname == "bcpg:costListValue") { pattern = "###,##0.0000"; }
+    num = Math.round(num * 1000000) / 1000000;
+    var res = Formatter.format(num, pattern);
+    if (qname == "bcpg:costListValue" && charact != null) {
+        var unit = CMP_UNIT[charact + "|" + idx];
+        if (unit != null && unit != "") { res = res + " " + unit; }
+    }
+    return res;
+}
+
+// A number as the comparison writes it: digits, thousands grouped by three, one decimal part.
+// Anything else (codes, dates, "1.2.3") is text and is shown as it is.
+function isNumberText(str) {
+    return /^\s*-?(\d+|\d{1,3}([.,\s\u00A0\u202F]\d{3})+)([.,]\d+)?\s*$/.test(str);
+}
+
+function formatPerc(value, idx) {
+    if (value == null || value == "") { return ""; }
+    var qty = toNum(value);
+    if (isNaN(qty)) { return ""; }
+    var nw = CMP_NW[idx];
+    if (nw == null || isNaN(nw) || nw == 0) {
+        // no net weight on this product: show the weight rather than a wrong percentage
+        return formatWeight(qty);
+    }
+    var perc = Math.round(qty / nw * 100 * 1000000) / 1000000;
+    return Formatter.format(perc, "###,##0.######") + " %";
+}
+
+function compoLabel(name) {
+    if (name == null) { return ""; }
+    var d = CMP_DEPTH[name];
+    return (d != null && d > 1) ? "\u00A0\u00A0\u00A0\u00A0" + name : name;
+}
+
 function formatWeight ( value ) {
     if(value == null || isNaN(value)){
         return "0 mg";
@@ -26,16 +82,16 @@ function formatWeight ( value ) {
     }   
 }
 
-// Les quantites arrivent en texte, et pas toujours dans le meme format : soit ecrites
-// dans la langue de l'utilisateur ("2,5"), soit serialisees avec un point
-// ("99.99999999999999"). On reconnait donc le separateur decimal au lieu de le supposer.
+// Quantities arrive as text, written either with the locale of the server that ran the
+// comparison ("2,5", "1,500") or with a plain dot ("99.99999999999999"). That locale may
+// differ from the report's, so the decimal separator is detected rather than assumed.
 function parseQuantity ( value ) {
     if(value == null || value == undefined){
         return NaN;
     }
 
-    // separateurs de milliers : espace, espace insecable, espace fine insecable
-    var str = value.toString().replace(/[\s\u00A0\u202F]/g, "");
+    // thousands separators: space, no-break space, narrow no-break space
+    var str = value.toString().replace(/[\s  ]/g, "");
 
     if(str == ""){
         return NaN;
@@ -45,20 +101,36 @@ function parseQuantity ( value ) {
         commas = str.split(",").length - 1;
 
     if(dots > 0 && commas > 0){
-        // les deux sont presents : le dernier rencontre est le separateur decimal
+        // both are present: the last one is the decimal separator
         var cut = Math.max(str.lastIndexOf("."), str.lastIndexOf(","));
         str = str.substring(0, cut).replace(/[.,]/g, "") + "." + str.substring(cut + 1);
-    } else if(commas == 1){
-        // une seule virgule : c'est le separateur decimal. Le formateur du serveur
-        // separe les milliers par une espace, deja retiree ci-dessus.
-        str = str.replace(",", ".");
-    } else if(commas > 0){
-        str = str.replace(/,/g, "");
-    } else if(dots > 1){
-        str = str.replace(/\./g, "");
+    } else if(dots + commas > 1){
+        // the same separator repeated can only group thousands
+        str = str.replace(/[.,]/g, "");
+    } else if(dots + commas == 1){
+        var separator = (dots == 1) ? "." : ",";
+        str = isThousandsSeparator(str, separator) ? str.replace(separator, "") : str.replace(separator, ".");
     }
 
     return parseFloat(str);
+}
+
+// A lone separator followed by exactly three digits ("1,500", "1.500") is ambiguous: it is
+// read as a thousands separator only when it is the grouping separator of the report locale.
+function isThousandsSeparator ( str, separator ) {
+    if(!/^-?[1-9]\d{0,2}[.,]\d{3}$/.test(str)){
+        return false;
+    }
+    return separator == localeGroupingSeparator();
+}
+
+function localeGroupingSeparator ( ) {
+    try {
+        var symbols = java.text.DecimalFormatSymbols.getInstance(reportContext.getLocale());
+        return String(java.lang.Character.toString(symbols.getGroupingSeparator()));
+    } catch (e) {
+        return null;
+    }
 }
 
 function unescapeQuotes(val) {
@@ -111,6 +183,12 @@ function isHtml(val) {
     </data-sources>
     <data-sets>
         <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="ComparisonDataSet" id="1349">
+            <method name="onFetch"><![CDATA[if (row["propertyQName"] == "bcpg:costListUnit" && row["characteristic"] != null) {
+    for (var u = 1; u <= 8; u++) {
+        var vu = row["value" + u];
+        if (vu != null && vu != "") { CMP_UNIT[row["characteristic"] + "|" + u] = vu; }
+    }
+}]]></method>
             <property name="nullsOrdering">nulls lowest</property>
             <list-property name="columnHints">
                 <structure>
@@ -2140,6 +2218,28 @@ function isHtml(val) {
             </list-property>
         </oda-data-set>
         <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="compositionTable" id="12397">
+            <method name="onFetch"><![CDATA[if (row["propertyQName"] == "bcpg:netWeight") {
+    for (var i = 1; i <= 8; i++) {
+        var v = row["value" + i];
+        if (v != null && v != "") { CMP_NW[i] = toNum(v); }
+    }
+} else if (row["entityListQName"] == "bcpg:compoList" && row["propertyQName"] == "bcpg:depthLevel" && row["characteristic"] != null) {
+    var m = 0;
+    for (var j = 1; j <= 8; j++) {
+        var d = parseInt(row["value" + j]);
+        if (!isNaN(d) && d > m) { m = d; }
+    }
+    CMP_DEPTH[row["characteristic"]] = m;
+    for (var k = 1; k <= 8; k++) {
+        var dk = parseInt(row["value" + k]);
+        if (!isNaN(dk)) { CMP_DEPTHI[row["characteristic"] + "|" + k] = dk; }
+    }
+} else if (row["entityListQName"] == "bcpg:compoList" && row["propertyQName"] == "bcpg:compoListQty" && row["characteristic"] != null) {
+    for (var q = 1; q <= 8; q++) {
+        var vq = row["value" + q];
+        if (vq != null && vq != "") { CMP_QTY[row["characteristic"] + "|" + q] = toNum(vq); }
+    }
+}]]></method>
             <list-property name="columnHints">
                 <structure>
                     <property name="columnName">entity1</property>
@@ -2237,16 +2337,16 @@ function isHtml(val) {
                     <text-property name="heading">entity8</text-property>
                 </structure>
             </list-property>
+            <list-property name="parameters"/>
             <list-property name="filter">
                 <structure>
                     <property name="operator">eq</property>
-                    <expression name="expr" type="javascript">row["propertyQName"]</expression>
+                    <expression name="expr" type="javascript">row["entityListQName"]</expression>
                     <simple-property-list name="value1">
-                        <value>"bcpg:compoListQty"</value>
+                        <value>"bcpg:compoList"</value>
                     </simple-property-list>
                 </structure>
             </list-property>
-            <list-property name="parameters"/>
             <structure name="cachedMetaData">
                 <list-property name="resultSet">
                     <structure>
@@ -2342,6 +2442,11 @@ function isHtml(val) {
                     <structure>
                         <property name="position">19</property>
                         <property name="name">entity8</property>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="position">20</property>
+                        <property name="name">entityListQName</property>
                         <property name="dataType">string</property>
                     </structure>
                 </list-property>
@@ -2481,8 +2586,15 @@ function isHtml(val) {
                     <property name="dataType">string</property>
                     <property name="nativeDataType">12</property>
                 </structure>
+                <structure>
+                    <property name="position">20</property>
+                    <property name="name">entityListQName</property>
+                    <property name="nativeName">entityListQName</property>
+                    <property name="dataType">string</property>
+                    <property name="nativeDataType">12</property>
+                </structure>
             </list-property>
-            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entitiesComparison/comparisonRows/comparisonRow]#:#{entity1;STRING;../@entity1},{entity2;STRING;../@entity2},{value1;STRING;/@value1},{value2;STRING;/@value2},{propertyQName;STRING;/@propertyQName},{characteristic;STRING;/@characteristic},{isDifferent;BOOLEAN;/@isDifferent},{value3;STRING;/@value3},{value4;STRING;/@value4},{value5;STRING;/@value5},{value6;STRING;/@value6},{value7;STRING;/@value7},{value8;STRING;/@value8},{entity3;STRING;../@entity3},{entity4;STRING;../@entity4},{entity5;STRING;../@entity5},{entity6;STRING;../@entity6},{entity7;STRING;../@entity7},{entity8;STRING;../@entity8}]]></xml-property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entitiesComparison/comparisonRows/comparisonRow]#:#{entity1;STRING;../@entity1},{entity2;STRING;../@entity2},{value1;STRING;/@value1},{value2;STRING;/@value2},{propertyQName;STRING;/@propertyQName},{characteristic;STRING;/@characteristic},{isDifferent;BOOLEAN;/@isDifferent},{value3;STRING;/@value3},{value4;STRING;/@value4},{value5;STRING;/@value5},{value6;STRING;/@value6},{value7;STRING;/@value7},{value8;STRING;/@value8},{entity3;STRING;../@entity3},{entity4;STRING;../@entity4},{entity5;STRING;../@entity5},{entity6;STRING;../@entity6},{entity7;STRING;../@entity7},{entity8;STRING;../@entity8},{entityListQName;STRING;/@entityListQName}]]></xml-property>
             <xml-property name="designerValues"><![CDATA[<?xml version="1.0" encoding="UTF-8"?>
 <model:DesignValues xmlns:design="http://www.eclipse.org/datatools/connectivity/oda/design" xmlns:model="http://www.eclipse.org/birt/report/model/adapter/odaModel">
   <Version>2.0</Version>
@@ -2822,7 +2934,13 @@ function isHtml(val) {
                                 </column>
                                 <row id="10561">
                                     <cell id="10562">
-                                        <property name="textAlign">center</property>
+                                        <property name="textAlign">left</property>
+                                        <text id="12486">
+                                            <property name="fontFamily">"arial"</property>
+                                            <property name="fontSize">8pt</property>
+                                            <property name="contentType">html</property>
+                                            <text-property name="content"><![CDATA[<VALUE-OF>(reportContext.getMessage("label.generatedOn", reportContext.getLocale()) || "Generated on") + " " + new java.text.SimpleDateFormat("dd/MM/yyyy").format(new java.util.Date())</VALUE-OF>]]></text-property>
+                                        </text>
                                     </cell>
                                     <cell id="10566">
                                         <property name="fontSize">8pt</property>
@@ -3060,7 +3178,7 @@ function isHtml(val) {
                 </structure>
                 <structure>
                     <property name="operator">is-true</property>
-                    <expression name="expr" type="javascript">row["propertyQName"] == "bcpg:code" || row["propertyQName"] == "erp:code" || row["propertyQName"] == "cm:description" ||  row["propertyQName"] == "bcpg:productComments"</expression>
+                    <expression name="expr" type="javascript">row["propertyQName"] == "bcpg:code" || ((row["propertyQName"] == "erp:code" || row["propertyQName"] == "cm:description" || row["propertyQName"] == "bcpg:productComments") &amp;&amp; ((row["value1"] != null &amp;&amp; row["value1"] != "") || (row["value2"] != null &amp;&amp; row["value2"] != "") || (row["value3"] != null &amp;&amp; row["value3"] != "") || (row["value4"] != null &amp;&amp; row["value4"] != "") || (row["value5"] != null &amp;&amp; row["value5"] != "") || (row["value6"] != null &amp;&amp; row["value6"] != "") || (row["value7"] != null &amp;&amp; row["value7"] != "") || (row["value8"] != null &amp;&amp; row["value8"] != "")))</expression>
                     <property name="updateAggregation">true</property>
                 </structure>
             </list-property>
@@ -3492,7 +3610,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3538,7 +3656,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#FFE0CC</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3586,7 +3704,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3632,7 +3750,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3678,7 +3796,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3723,7 +3841,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3764,7 +3882,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3805,7 +3923,7 @@ function isHtml(val) {
                             </structure>
                             <structure>
                                 <property name="operator">eq</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2</expression>
                                 <simple-property-list name="value1">
                                     <value type="javascript">1</value>
@@ -3823,14 +3941,8 @@ function isHtml(val) {
         <label id="3620"/>
         <table id="12398">
             <property name="fontSize">9pt</property>
-            <property name="fontWeight">bold</property>
-            <list-property name="highlightRules">
-                <structure>
-                    <property name="operator">is-true</property>
-                    <property name="fontWeight">bold</property>
-                    <expression name="testExpr" type="javascript">row["isDifferent"]</expression>
-                </structure>
-            </list-property>
+            <property name="fontWeight">normal</property>
+            
             <property name="dataSet">compositionTable</property>
             <list-property name="boundDataColumns">
                 <structure>
@@ -3848,14 +3960,14 @@ function isHtml(val) {
                 <structure>
                     <property name="name">value1</property>
                     <text-property name="displayName">value1</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value1"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value1"], 1)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
                 <structure>
                     <property name="name">value2</property>
                     <text-property name="displayName">value2</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value2"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value2"], 2)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -3868,7 +3980,7 @@ function isHtml(val) {
                 <structure>
                     <property name="name">characteristic</property>
                     <text-property name="displayName">characteristic</text-property>
-                    <expression name="expression" type="javascript">dataSetRow["characteristic"]</expression>
+                    <expression name="expression" type="javascript">compoLabel(dataSetRow["characteristic"])</expression>
                     <property name="dataType">string</property>
                 </structure>
                 <structure>
@@ -3916,42 +4028,42 @@ function isHtml(val) {
                 <structure>
                     <property name="name">value3</property>
                     <text-property name="displayName">value3</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value3"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value3"], 3)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
                 <structure>
                     <property name="name">value4</property>
                     <text-property name="displayName">value4</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value4"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value4"], 4)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
                 <structure>
                     <property name="name">value5</property>
                     <text-property name="displayName">value5</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value5"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value5"], 5)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
                 <structure>
                     <property name="name">value6</property>
                     <text-property name="displayName">value6</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value6"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value6"], 6)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
                 <structure>
                     <property name="name">value7</property>
                     <text-property name="displayName">value7</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value7"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value7"], 7)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
                 <structure>
                     <property name="name">value8</property>
                     <text-property name="displayName">value8</text-property>
-                    <expression name="expression" type="javascript">formatWeight(parseQuantity(dataSetRow["value8"]))</expression>
+                    <expression name="expression" type="javascript">formatPerc(dataSetRow["value8"], 8)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -3967,11 +4079,13 @@ function isHtml(val) {
                     <property name="allowExport">true</property>
                 </structure>
             </list-property>
-            <list-property name="sort">
+            <list-property name="filter">
                 <structure>
-                    <expression name="key" type="javascript">row["characteristic"]</expression>
-                    <property name="direction">asc</property>
-                    <property name="strength">-1</property>
+                    <property name="operator">eq</property>
+                    <expression name="expr" type="javascript">row["propertyQName"]</expression>
+                    <simple-property-list name="value1">
+                        <value>"bcpg:compoListQty"</value>
+                    </simple-property-list>
                 </structure>
             </list-property>
             <column id="12435"/>
@@ -4039,6 +4153,7 @@ entityNumber == null || entityNumber == ""</expression>
             </column>
             <header>
                 <row id="12399">
+                    <property name="fontWeight">bold</property>
                     <property name="style">beCPG-Group</property>
                     <property name="backgroundColor">#004254</property>
                     <property name="verticalAlign">middle</property>
@@ -4246,6 +4361,13 @@ entityNumber == null || entityNumber == ""</expression>
             <detail>
                 <row id="12410">
                     <property name="verticalAlign">middle</property>
+                    <list-property name="highlightRules">
+                        <structure>
+                            <property name="operator">is-true</property>
+                            <property name="fontWeight">bold</property>
+                            <expression name="testExpr" type="javascript">row["isDifferent"] == true || row["isDifferent"] == "true"</expression>
+                        </structure>
+                    </list-property>
                     <cell id="12433">
                         <property name="borderBottomColor">#004254</property>
                         <property name="borderBottomStyle">solid</property>
@@ -4288,7 +4410,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4322,7 +4444,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4356,7 +4478,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4390,7 +4512,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4424,7 +4546,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4458,7 +4580,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4492,7 +4614,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4526,7 +4648,7 @@ entityNumber == null || entityNumber == ""</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
@@ -4546,7 +4668,7 @@ entityNumber == null || entityNumber == ""</expression>
         <table id="3437">
             <property name="style">beCPG-Table-border</property>
             <property name="fontSize">9pt</property>
-            <property name="fontWeight">bold</property>
+            <property name="fontWeight">normal</property>
             <property name="borderBottomColor">#004254</property>
             <property name="borderBottomStyle">solid</property>
             <property name="borderBottomWidth">thin</property>
@@ -4644,8 +4766,7 @@ entityNumber == null || entityNumber == ""</expression>
                     <text-property name="displayName">value1</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value1"]))
-else
-dataSetRow["value1"]</expression>
+else fmtNum(dataSetRow["value1"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 1)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -4654,8 +4775,7 @@ dataSetRow["value1"]</expression>
                     <text-property name="displayName">value2</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value2"]))
-else
-dataSetRow["value2"]</expression>
+else fmtNum(dataSetRow["value2"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 2)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -4664,8 +4784,7 @@ dataSetRow["value2"]</expression>
                     <text-property name="displayName">value3</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value3"]))
-else
-dataSetRow["value3"]</expression>
+else fmtNum(dataSetRow["value3"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 3)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -4674,8 +4793,7 @@ dataSetRow["value3"]</expression>
                     <text-property name="displayName">value4</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value4"]))
-else
-dataSetRow["value4"]</expression>
+else fmtNum(dataSetRow["value4"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 4)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -4684,8 +4802,7 @@ dataSetRow["value4"]</expression>
                     <text-property name="displayName">value5</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value5"]))
-else
-dataSetRow["value5"]</expression>
+else fmtNum(dataSetRow["value5"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 5)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -4694,8 +4811,7 @@ dataSetRow["value5"]</expression>
                     <text-property name="displayName">value6</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value6"]))
-else
-dataSetRow["value6"]</expression>
+else fmtNum(dataSetRow["value6"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 6)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -4704,8 +4820,7 @@ dataSetRow["value6"]</expression>
                     <text-property name="displayName">value7</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value7"]))
-else
-dataSetRow["value7"]</expression>
+else fmtNum(dataSetRow["value7"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 7)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -4714,8 +4829,7 @@ dataSetRow["value7"]</expression>
                     <text-property name="displayName">value8</text-property>
                     <expression name="expression" type="javascript">if(dataSetRow["propertyQName"]=="bcpg:compoListQty")
 formatWeight(parseQuantity(dataSetRow["value8"]))
-else
-dataSetRow["value8"]</expression>
+else fmtNum(dataSetRow["value8"], dataSetRow["propertyQName"], dataSetRow["characteristic"], 8)</expression>
                     <property name="dataType">string</property>
                     <property name="allowExport">true</property>
                 </structure>
@@ -5387,6 +5501,13 @@ dataSetRow["value8"]</expression>
             <detail>
                 <row id="3568">
                     <property name="verticalAlign">middle</property>
+                    <list-property name="highlightRules">
+                        <structure>
+                            <property name="operator">is-true</property>
+                            <property name="fontWeight">bold</property>
+                            <expression name="testExpr" type="javascript">row["isDifferent"] == true || row["isDifferent"] == "true"</expression>
+                        </structure>
+                    </list-property>
                     <cell id="3770">
                         <property name="fontSize">9pt</property>
                         <property name="borderBottomColor">#004254</property>
@@ -5413,7 +5534,7 @@ dataSetRow["value8"]</expression>
                             </structure>
                         </list-property>
                         <data id="3773">
-                            <property name="fontWeight">bold</property>
+                            <property name="fontWeight">normal</property>
                             <property name="paddingTop">2pt</property>
                             <property name="paddingLeft">2pt</property>
                             <property name="paddingBottom">2pt</property>
@@ -5485,12 +5606,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12192">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value1"] != null &amp;&amp; row["value1"] != "" &amp;&amp; toNum(row["value1"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>
@@ -5541,12 +5669,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12193">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value2"] != null &amp;&amp; row["value2"] != "" &amp;&amp; toNum(row["value2"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>
@@ -5597,12 +5732,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12194">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value3"] != null &amp;&amp; row["value3"] != "" &amp;&amp; toNum(row["value3"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>
@@ -5649,12 +5791,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12195">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value4"] != null &amp;&amp; row["value4"] != "" &amp;&amp; toNum(row["value4"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>
@@ -5701,12 +5850,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12196">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value5"] != null &amp;&amp; row["value5"] != "" &amp;&amp; toNum(row["value5"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>
@@ -5748,12 +5904,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12197">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value6"] != null &amp;&amp; row["value6"] != "" &amp;&amp; toNum(row["value6"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>
@@ -5795,12 +5958,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#C7FFF0</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12198">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value7"] != null &amp;&amp; row["value7"] != "" &amp;&amp; toNum(row["value7"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>
@@ -5842,12 +6012,19 @@ dataSetRow["value8"]</expression>
                             </structure>
                             <structure>
                                 <property name="operator">is-true</property>
-                                <property name="backgroundColor">#FFE0CD</property>
+                                <property name="backgroundColor">#F2F7FA</property>
                                 <expression name="testExpr" type="javascript">row["Aggregation"]%2==1</expression>
                             </structure>
                         </list-property>
                         <text-data id="12199">
                             <property name="color">black</property>
+                            <list-property name="highlightRules">
+                                <structure>
+                                    <property name="operator">is-true</property>
+                                    <property name="color">#C00000</property>
+                                    <expression name="testExpr" type="javascript">row["propertyQName"] == "bcpg:toxListValue" &amp;&amp; row["value8"] != null &amp;&amp; row["value8"] != "" &amp;&amp; toNum(row["value8"]) &lt; 100</expression>
+                                </structure>
+                            </list-property>
                             <list-property name="visibility">
                                 <structure>
                                     <property name="format">all</property>

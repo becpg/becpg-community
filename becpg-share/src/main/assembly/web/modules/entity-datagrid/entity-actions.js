@@ -271,9 +271,7 @@
                                                 YAHOO.Bubbling.fire("dirtyDataTable");
 
 
-                                                Alfresco.util.PopupManager.displayMessage({
-                                                    text: me.msg("message.new-row.success")
-                                                });
+                                                beCPG.util.displaySuccessMessage(me.msg("message.new-row.success"));
 
                                                 // recall edit for next item
 
@@ -294,9 +292,7 @@
 
                                     YAHOO.Bubbling.fire("refreshFloatingHeader");
 
-                                    Alfresco.util.PopupManager.displayMessage({
-                                        text: me.msg("message.new-row.success")
-                                    });
+                                    beCPG.util.displaySuccessMessage(me.msg("message.new-row.success"));
 
                                     // recall edit for next item
 
@@ -489,6 +485,103 @@
             }
         },
         /**
+          * Moves an item one level deeper in a multi-level list: the item above it, at the same
+          * level, becomes its parent.
+          *
+          * @method onActionIndent
+          * @param p_items
+          *           {Object | Array} the Data Item to move, or an Array of them (the first one is moved)
+          */
+        onActionIndent: function EntityDataGrid_onActionIndent(p_items) {
+            var item = YAHOO.lang.isArray(p_items) ? p_items[0] : p_items, depth = this._getDepthLevel(item);
+            var parent = depth != null ? this._findRecordAbove(item, depth) : null;
+            if (parent == null) {
+                Alfresco.util.PopupManager.displayMessage({ text: this.msg("message.indent.no-parent") });
+                return;
+            }
+            this._saveParentLevel(item, parent.getData("nodeRef"));
+        },
+
+        /**
+          * Moves an item one level up in a multi-level list: it becomes a sibling of its parent.
+          *
+          * @method onActionOutdent
+          * @param p_items
+          *           {Object | Array} the Data Item to move, or an Array of them (the first one is moved)
+          */
+        onActionOutdent: function EntityDataGrid_onActionOutdent(p_items) {
+            var item = YAHOO.lang.isArray(p_items) ? p_items[0] : p_items, depth = this._getDepthLevel(item);
+            if (depth == null || depth < 2) {
+                Alfresco.util.PopupManager.displayMessage({ text: this.msg("message.outdent.top-level") });
+                return;
+            }
+            var grandParent = depth > 2 ? this._findRecordAbove(item, depth - 2) : null;
+            this._saveParentLevel(item, grandParent != null ? grandParent.getData("nodeRef") : "");
+        },
+
+        /**
+          * @param item {Object} a Data Item
+          * @return {number|null} its level in a multi-level list, null in a flat list
+          */
+        _getDepthLevel: function EntityDataGrid__getDepthLevel(item) {
+            var depthLevel = item != null && item.itemData != null ? item.itemData["prop_bcpg_depthLevel"] : null;
+            return depthLevel != null && depthLevel.value != null ? parseInt(depthLevel.value, 10) : null;
+        },
+
+        /**
+          * Finds the closest row above an item that sits at the given level, without leaving
+          * the branch of the item: a row of a higher level ends the search.
+          *
+          * @param item {Object} the Data Item to start from
+          * @param depth {number} the level looked for
+          * @return {YAHOO.widget.Record|null} the record found, if any
+          */
+        _findRecordAbove: function EntityDataGrid__findRecordAbove(item, depth) {
+            var records = this.widgets.dataTable.getRecordSet().getRecords(), index = -1;
+            for (var i = 0; i < records.length; i++) {
+                if (records[i].getData("nodeRef") === item.nodeRef) {
+                    index = i;
+                    break;
+                }
+            }
+            for (var j = index - 1; j >= 0; j--) {
+                var recordDepth = this._getDepthLevel(records[j].getData());
+                if (recordDepth === depth) {
+                    return records[j];
+                }
+                if (recordDepth == null || recordDepth < depth) {
+                    return null;
+                }
+            }
+            return null;
+        },
+
+        /**
+          * Saves the parent of an item, an empty one putting the item at the first level, then
+          * reloads the list: the repository recomputes the levels and the order of the branch.
+          */
+        _saveParentLevel: function EntityDataGrid__saveParentLevel(item, parentNodeRef) {
+            var me = this;
+            Alfresco.util.Ajax.jsonPost({
+                url: Alfresco.constants.PROXY_URI + "api/node/" + item.nodeRef.replace(":/", "") + "/formprocessor",
+                dataObj: { "prop_bcpg_parentLevel": parentNodeRef },
+                successCallback: {
+                    fn: function EntityDataGrid__saveParentLevel_success() {
+                        me.queryExecutionId = null;
+                        me._updateDataGrid.call(me, { page: me.currentPage });
+                    },
+                    scope: this
+                },
+                failureCallback: {
+                    fn: function EntityDataGrid__saveParentLevel_failure() {
+                        Alfresco.util.PopupManager.displayMessage({ text: me.msg("message.details.failure") });
+                    },
+                    scope: this
+                }
+            });
+        },
+
+        /**
           * Sort item(s) in server side
           * 
           * @param items
@@ -594,6 +687,9 @@
                                 me._displayActionFailure(me.msg("message.delete.failure"), response);
                             }
                         }
+                    },
+                    wait: {
+                        message: this.msg("message.delete.in-progress")
                     },
                     webscript: {
                         method: Alfresco.util.Ajax.DELETE,
@@ -799,17 +895,20 @@
                         this.widgets.okBkButton = Alfresco.util.createYUIButton(this, "bulk-edit-ok", function() {
                             var prefsValue = updateSelection();
                             YAHOO.Bubbling.fire("changeSelectedColumns", {
-                                selectedColumns: prefsValue
+                                selectedColumns: prefsValue,
+                                datagridId: this.id
                             });
 
                             this.widgets.columnsListPanel.hide();
 
 
+                            // the list is the same, only its columns change: the filter in place stays
                             setTimeout(function() {
                                 YAHOO.Bubbling.fire("activeDataListChanged",
                                     {
                                         clearCache: true,
-                                        cacheTimeStamp: timeStamp
+                                        cacheTimeStamp: timeStamp,
+                                        keepFilter: true
                                     }
                                 );
                             }, 1000);

@@ -57,6 +57,7 @@ import fr.becpg.repo.security.SecurityService;
 import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteEntityService;
 import fr.becpg.repo.entity.remote.RemoteRateLimiter;
+import fr.becpg.repo.entity.remote.extractor.RemoteFieldReadAccess;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.system.SystemConfigurationService;
@@ -350,7 +351,8 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 				advSearchMaxResults = RepoConsts.MAX_RESULTS_5000; // unlimited in advSearch
 			}
 			
-			List<NodeRef> advSearchResults = advSearchService.queryAdvSearch(type, queryBuilder, criteria, advSearchMaxResults);
+			List<NodeRef> advSearchResults = queriedFieldsReadFilter(query, criteria)
+					.readable(advSearchService.queryAdvSearch(type, queryBuilder, criteria, advSearchMaxResults));
 			int advSearchResultsSize = advSearchResults.size();
 			List<NodeRef> pagingNodes;
 			int startIndex = isMaxResultsQuery ? 0 : (page - 1) * pageSize;
@@ -397,7 +399,7 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 				if (logger.isDebugEnabled()) {
 					logger.debug("Returning " + refs.getTotalResultCount() + " entities");
 				}
-				return withKnownTotalCount(refs, queryBuilder);
+				return queriedFieldsReadFilter(query, null).readable(withKnownTotalCount(refs, queryBuilder));
 			}
 			
 			if (logger.isDebugEnabled()) {
@@ -406,6 +408,19 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		}
 		return new EmptyPagingResults<>();
 
+	}
+
+	/**
+	 * Leaves out the entities matched through a field the current user may not read, so that a search
+	 * filtered on a field hidden by a security rule does not tell its value (#37820).
+	 *
+	 * @param query the full text query, may be null
+	 * @param criteria the advanced search criteria, may be null
+	 * @return the filter of the results
+	 */
+	private QueriedFieldsReadFilter queriedFieldsReadFilter(String query, Map<String, String> criteria) {
+		RemoteFieldReadAccess fieldReadAccess = new RemoteFieldReadAccess(securityService, nodeService, namespaceService);
+		return new QueriedFieldsReadFilter(QueriedFieldsReadFilter.queriedFields(query, criteria, namespaceService), fieldReadAccess::canRead);
 	}
 
 	/**

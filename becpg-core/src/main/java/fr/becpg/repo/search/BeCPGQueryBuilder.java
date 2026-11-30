@@ -1914,6 +1914,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		builder.excludePath = this.excludePath;
 		builder.membersPath = this.membersPath;
 		builder.queryConsistancy = this.queryConsistancy;
+		builder.isBulkFetchEnabled = this.isBulkFetchEnabled;
 		builder.isExactType = this.isExactType;
 		builder.searchTemplate = this.searchTemplate;
 		builder.operator = this.operator;

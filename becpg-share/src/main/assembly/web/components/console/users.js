@@ -614,7 +614,11 @@
             //Show total number of search result
             parent.widgets.pagingDataTable.widgets.dataSource.doBeforeParseData = function PeopleFinder_doBeforeParseData(oRequest, oFullResponse)
             {
-               me._setResultsMessage("message.results", $html(parent.searchTerm), oFullResponse.paging.totalItems);
+               // No result count before the first search: there is no search term to report on yet
+               if (parent.searchTerm)
+               {
+                  me._setResultsMessage("message.results", $html(parent.searchTerm), oFullResponse.paging.totalItems);
+               }
                
                return oFullResponse;
             };
@@ -830,7 +834,7 @@
             var isPasswordSecureValidator = function(field, args) {
                var pw = field.value;
                if (!pw) return true;
-               if (pw.length < 14) return false;
+               if (pw.length < 14 || /\s/.test(pw)) return false;
                var hasUpper = false, hasLower = false, hasDigit = false, hasSpecial = false;
                for (var i = 0; i < pw.length; i++) {
                   var c = pw.charAt(i);
@@ -2485,7 +2489,7 @@
                return;
             }
              var isPasswordSecure = function(pw) {
-                if (!pw || pw.length < 14) return false;
+                if (!pw || pw.length < 14 || /\s/.test(pw)) return false;
                 var hasUpper = false, hasLower = false, hasDigit = false, hasSpecial = false;
                 for (var i = 0; i < pw.length; i++) {
                    var c = pw.charAt(i);

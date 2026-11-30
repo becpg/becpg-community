@@ -214,7 +214,7 @@
 	             <#if field.control.params.size??>size="${field.control.params.size}"</#if> 
 	             <#if field.disabled && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true")>disabled="true"</#if> />
 				 <#if currUnits?has_content && (!field.disabled || (field.control.params.forceEditable?? && field.control.params.forceEditable == "true"))>	             
-	        <select id="${fieldHtmlId}-unit" name="-" tabindex="0" class="number-unit"
+	        <select id="${fieldHtmlId}-unit" name="-" tabindex="0" class="number-unit" aria-label="${msg("form.control.number-unit.unit", field.label?replace("\\s*\\(.*\\)","","r"))?html}"
 	         <#if field.disabled && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true")>disabled="true"</#if> >
 	               <#list currUnits?split(",") as nameValue>
 	                  <option value="${nameValue?html}"<#if nameValue == currUnit?string> selected="selected"</#if>>${msg("becpg.forms.unit."+nameValue?replace("-","empty"))}</option>

@@ -32,6 +32,12 @@
    </filter>
 
    <filter>
+      <description>Caches resources whose URL carries a content checksum for a year.</description>
+      <filter-name>VersionedResourceCacheFilter</filter-name>
+      <filter-class>fr.becpg.web.filter.VersionedResourceCacheFilter</filter-class>
+   </filter>
+
+   <filter>
       <description>Redirects view and service URLs to the dispatcher servlet.</description>
       <filter-name>UrlRewriteFilter</filter-name>
       <filter-class>org.tuckey.web.filters.urlrewrite.UrlRewriteFilter</filter-class>
@@ -74,6 +80,11 @@
    <filter-mapping>
       <filter-name>ResourcePathValidationFilter</filter-name>
       <url-pattern>/page/resource/*</url-pattern>
+   </filter-mapping>
+
+   <filter-mapping>
+      <filter-name>VersionedResourceCacheFilter</filter-name>
+      <url-pattern>/res/*</url-pattern>
    </filter-mapping>
 
    <!-- MTAuthenticationFilter mappings -->

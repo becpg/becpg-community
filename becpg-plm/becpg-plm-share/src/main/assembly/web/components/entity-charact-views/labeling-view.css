@@ -78,9 +78,48 @@
 	border-right: 0px;
 }
 
-.compoList .datagrid .scrollableList,
-.labelingRuleList .datagrid .scrollableList {
-	 min-height: 355px;
+/* The view fills the window height that dashlet-view-layout.js gives it: the upper list keeps the height of its
+   resize handle, the lower row takes the rest and its lists scroll inside their cards down to the footer */
+.labeling-view {
+	display: flex;
+	flex-direction: column;
+}
+
+.labeling-view > div {
+	flex: none;
+}
+
+.labeling-view > .yui-g {
+	display: flex;
+	flex: 1 1 0;
+	min-height: 200px;
+	justify-content: space-between;
+}
+
+.labeling-view > .yui-g::after {
+	display: none;
+}
+
+.labeling-view > .yui-g > .yui-u,
+.labeling-view > .yui-g > .yui-u > div,
+.labeling-view > .yui-g .dashlet.datagrid,
+.labeling-view > .yui-g .dashlet.datagrid > .scrollableList {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.labeling-view > .yui-g > .yui-u > div,
+.labeling-view > .yui-g .dashlet.datagrid {
+	flex: 1 1 auto;
+}
+
+.labeling-view > .yui-g .dashlet.datagrid > .scrollableList,
+.labeling-view > .yui-g .dashlet.datagrid > .scrollableList > .grid {
+	flex: 1 1 0;
+	height: auto;
+	min-height: 0;
+	max-height: none;
 }
 
 

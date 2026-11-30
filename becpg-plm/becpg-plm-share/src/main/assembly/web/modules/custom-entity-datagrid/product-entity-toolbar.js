@@ -17,6 +17,54 @@
  *   If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 (function() {
+	var Dom = YAHOO.util.Dom;
+
+	var FULL_SCREEN_ACTION = "full-screen", FULL_SCREEN_FORM_ELEMENT = "full-screen-form", FULL_SCREEN_TITLE_ELEMENT = "full-screen-title",
+		FULL_SCREEN_ACTIVE_CLASS = "full-screen-active", HIDDEN_CLASS = "hidden", FULL_SCREEN_ENTER_MSG = "button.full-screen.description",
+		FULL_SCREEN_EXIT_MSG = "button.full-screen.exit";
+
+	/**
+	 * Shows the title of the list above the quick add form, created on first use.
+	 *
+	 * @param toolbar the data list toolbar
+	 * @param isOn whether the full screen layout is on
+	 */
+	var showFullScreenTitle = function(toolbar, isOn) {
+		var title = Dom.get(FULL_SCREEN_TITLE_ELEMENT), formContainer = Dom.get(FULL_SCREEN_FORM_ELEMENT);
+		if (title === null && formContainer !== null) {
+			title = document.createElement("h2");
+			title.id = FULL_SCREEN_TITLE_ELEMENT;
+			formContainer.parentNode.insertBefore(title, formContainer);
+		}
+		if (title !== null) {
+			title.innerHTML = Alfresco.util.encodeHTML(toolbar.datalistMeta.title || toolbar.datalistMeta.name || "");
+			if (isOn) {
+				Dom.removeClass(title, HIDDEN_CLASS);
+			} else {
+				Dom.addClass(title, HIDDEN_CLASS);
+			}
+		}
+	};
+
+	/**
+	 * Turns the full screen button into an exit button while the full screen layout is on.
+	 *
+	 * @param toolbar the data list toolbar
+	 * @param isOn whether the full screen layout is on
+	 */
+	var showFullScreenState = function(toolbar, isOn) {
+		var button = toolbar.widgets.actionButtons ? toolbar.widgets.actionButtons[FULL_SCREEN_ACTION] : null;
+		if (button) {
+			button.set("title", toolbar.msg(isOn ? FULL_SCREEN_EXIT_MSG : FULL_SCREEN_ENTER_MSG));
+			if (isOn) {
+				Dom.addClass(button.get("element"), FULL_SCREEN_ACTIVE_CLASS);
+			} else {
+				Dom.removeClass(button.get("element"), FULL_SCREEN_ACTIVE_CLASS);
+			}
+		}
+		showFullScreenTitle(toolbar, isOn);
+	};
+
 	if (beCPG.component.EntityDataListToolbar) {
 
 		YAHOO.Bubbling
@@ -291,6 +339,7 @@
 								me.fullScreen = null;
 							}
 							Dom.addClass("full-screen-form", "hidden");
+							showFullScreenState(me, false);
 
 							YAHOO.Bubbling.fire("refreshFloatingHeader");
 						};
@@ -352,7 +401,7 @@
 
 								var templateUrl = YAHOO.lang
 									.substitute(
-										Alfresco.constants.URL_SERVICECONTEXT + "components/form?formId=full-screen&showCaption=false&entityNodeRef={entityNodeRef}&itemKind={itemKind}&itemId={itemId}&destination={destination}&mode={mode}&submitType={submitType}&showCancelButton=true&list={list}",
+										Alfresco.constants.URL_SERVICECONTEXT + "components/form?formId=full-screen&showCaption=false&entityNodeRef={entityNodeRef}&entityType={entityType}&itemKind={itemKind}&itemId={itemId}&destination={destination}&mode={mode}&submitType={submitType}&showCancelButton=true&list={list}&siteId={siteId}",
 										{
 											itemKind: "type",
 											itemId: this.datalistMeta.itemType,
@@ -360,8 +409,10 @@
 											mode: "create",
 											submitType: "json",
 											entityNodeRef: this.options.entityNodeRef,
+											entityType: this.entity != null && this.entity.type != null ? encodeURIComponent(this.entity.type) : "",
 											list: encodeURIComponent(this.datalistMeta.name != null ? this.datalistMeta.name
-												: this.options.list)
+												: this.options.list),
+											siteId: this.options.siteId != null ? this.options.siteId : ""
 										});
 
 								YAHOO.Bubbling.on("beforeFormRuntimeInit", onBeforeFormRuntimeInit, this);
@@ -402,6 +453,7 @@
 								marginLeft: Dom.getStyle("alf-content", "margin-left"),
 								lock: false
 							};
+							showFullScreenState(me, true);
 
 
 							Dom.setStyle("alf-content", "margin-left", null);
@@ -416,7 +468,7 @@
 			actionName: "ai-suggestion-entity",
 			right: false,
 			evaluate: function(asset, entity) {
-				return beCPG.constants.AI_ENABLED === true && entity != null && asset.name != null;
+				return beCPG.constants.AI_ENABLED === true && entity != null && entity.userAccess.edit && asset.name != null;
 			},
 			createWidget: function(containerDiv, instance) {
 

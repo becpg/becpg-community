@@ -5,6 +5,14 @@
 
 		var $html = Alfresco.util.encodeHTML;
 
+		/**
+		 * Renders a cell with a helper of the project components. These renderers are also loaded
+		 * by grids that do not carry those helpers (the product list), which show the plain value.
+		 */
+		var renderWithProjectHelper = function(scope, helperName, argument, data) {
+			return typeof scope[helperName] === "function" ? scope[helperName](argument) : $html(data.displayValue);
+		};
+
 		YAHOO.Bubbling.fire("registerDataGridRenderer", {
 		   propertyName : [ "pjt:projectEntity", "pjt:parentProjectRef" ],
 		   renderer : function(oRecord, data, label, scope, i, ii, elCell, oColumn) {
@@ -127,16 +135,18 @@
                     var html = "";
                     if (alData != null && alData.title) {
                         html += '<div class="project-activity-details">';
-                        html += '   <div class="icon" title="' + user.displayValue + '">' + Alfresco.Share.userAvatar(user.value, 32) + '</div>';
-                        html += '   <div class="details">';
+                        html += '   <div class="icon" title="' + $html(user.displayValue) + '">' + Alfresco.Share.userAvatar(user.value, 32) + '</div>';
+                        // An activity without content gets no bubble, the avatar alone says who acted
                         if (alData.content) {
+                            html += '   <div class="details">';
+                            html += '      <div class="activity-author">' + $html(user.displayValue) + '</div>';
                             if (oColumn.tooltip) {
                                 html += '      <div class="activity-content" >' + beCPG.util.createTextTooltip(alData.content, oColumn.tooltip) + '</div>';
                             } else {
                                 html += '      <div class="activity-content">' + (alData.content) + '</div>';
                             }
+                            html += '   </div>';
                         }
-                        html += '   </div>';
                         html += '   <div class="clear"></div>';
                         html += '</div>';
                     }
@@ -200,7 +210,7 @@
 		YAHOO.Bubbling.fire("registerDataGridRenderer", {
 		   propertyName : "pjt:projectPriority",
 		   renderer : function(oRecord, data, label, scope) {
-			   return scope.getPriorityImg(oRecord.getData(), false);
+			   return renderWithProjectHelper(scope, "getPriorityLabel", oRecord.getData(), data);
 		   }
 
 		});
@@ -245,8 +255,7 @@
 		YAHOO.Bubbling.fire("registerDataGridRenderer", {
 			   propertyName : "pjt:projectOverdue",
 			   renderer : function(oRecord, data, label, scope) {
-				   var overdue = data.displayValue != null ? $html(data.displayValue)+ '&nbsp;' + scope.msg("overdue.day") : '';
-				   return '<span class="center ' + scope.getOverdueClass(oRecord.getData(), 32) + '" title="'+overdue+'">' + overdue + '</span>';
+				   return renderWithProjectHelper(scope, "getOverduePill", oRecord.getData(), data);
 			   }
 			});
 		
@@ -279,7 +288,11 @@
 		      			className="score-green";
 		      		}
 		      	}
-		      	return '<span class="' + className + '" >' + Alfresco.util.encodeHTML(data.displayValue) + '</span>';         
+		      	if (className.length > 0) {
+		      		// The score class stays first: generic datagrid styles match on the start of the class attribute
+		      		className += " project-score";
+		      	}
+		      	return '<span class="' + className + '" >' + Alfresco.util.encodeHTML(data.displayValue) + '</span>';
 		      }
 		   });
 
@@ -287,7 +300,7 @@
 		   YAHOO.Bubbling.fire("registerDataGridRenderer", {
 				propertyName : [ "pjt:completionPercent" ],
 				renderer : function(oRecord, data, label, scope) {
-					return "<progress max='100' value='"+data.value+"' >'"+$html(data.displayValue)+ "&nbsp; %</progress>";
+					return renderWithProjectHelper(scope, "getProgressBar", data.value, data);
 				}
 			});
 		   
@@ -307,7 +320,8 @@
 		   YAHOO.Bubbling.fire("registerDataGridRenderer", {
 		        propertyName : [ "pjt:tlState", "pjt:dlState" ],
 		        renderer : function(oRecord, data, label, scope) {
-		           return '<span class="' + "task-" + data.value.toLowerCase() + '" title="' + data.displayValue + '" />';
+		           return '<span class="task-state ' + "task-" + $html(data.value.toLowerCase()) + '" title="' + $html(data.displayValue) + '"></span>'
+		                 + '<span class="task-state-label">' + $html(data.displayValue) + '</span>';
 		        }
 
 		     });

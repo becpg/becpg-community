@@ -64,6 +64,26 @@
                   <input type="checkbox" id="${el}-impact-wused-checkbox" name="impactWused" value="true" />
                </div>
             </div>
+            <div class="yui-gd">
+               <div class="yui-u first">
+                  <label for="${el}-wUsedAssocs-field">${msg("label.wUsedAssocs")}</label>
+               </div>
+               <div class="yui-u">
+                  <div id="${el}-wUsedAssocs" class="object-finder">
+                     <div class="yui-ac">
+                        <div id="${el}-wUsedAssocs-field-autocomplete" class="ac-body">
+                           <span id="${el}-wUsedAssocs-field-toggle-autocomplete" class="ac-toogle"></span>
+                           <span id="${el}-wUsedAssocs-basket" class="viewmode-value current-values"></span>
+                           <input id="${el}-wUsedAssocs-field" type="text" name="-" tabindex="0" class="yui-ac-input multi-assoc hidden" />
+                           <span class="clear"></span>
+                        </div>
+                        <div id="${el}-wUsedAssocs-field-container"></div>
+                        <input type="hidden" id="${el}-wUsedAssocs-added" name="wUsedAssocs" />
+                     </div>
+                  </div>
+                  <div class="help-text">${msg("help.wUsedAssocs")}</div>
+               </div>
+            </div>
              <div class="yui-gd">
                <div class="yui-u first">
                   <label for="${el}-renameOnMerge-checkbox">${msg("label.renameOnMerge")}</label>

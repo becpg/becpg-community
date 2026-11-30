@@ -156,7 +156,8 @@ public class NutritionFactsDataBuilder {
 		}
 		Locale secondary = languages.get(1);
 		return new NutritionFactsTranslation(NutritionFactsLabelResolver.panelLabels(options.regulationKey(), secondary),
-				secondaryServingSize(product, languages, options.figureSeparator()), NutritionFactsLabelResolver.footNote(options.regulationKey(), secondary));
+				secondaryServingSize(product, languages, servingWeight(product, languages, options)),
+				NutritionFactsLabelResolver.footNote(options.regulationKey(), secondary));
 	}
 
 	/**
@@ -237,16 +238,22 @@ public class NutritionFactsDataBuilder {
 	/**
 	 * Locale the figures of a panel are formatted with. A regulated panel states its numbers the
 	 * way the regulation does: an American label writes "0.5g" and never "0,5g", whatever the
-	 * language the reader browses in. The wording keeps following the content locale.
+	 * language the reader browses in. Canada writes its figures the way each official language
+	 * does, "0.6 µg" in English and "0,6 µg" in French; a bilingual table states them once, in the
+	 * convention of its first language. The wording keeps following the content locale.
 	 */
 	private Locale numberLocale(String regulationKey, Locale contentLocale) {
 		if (NutritionFactsOptions.US_REGULATION_KEY.equals(regulationKey)) {
 			return Locale.US;
 		}
 		if (NutritionFactsOptions.CA_REGULATION_KEY.equals(regulationKey)) {
-			return Locale.CANADA;
+			return isFrench(contentLocale) ? Locale.CANADA_FRENCH : Locale.CANADA;
 		}
 		return contentLocale;
+	}
+
+	private boolean isFrench(Locale locale) {
+		return (locale != null) && Locale.FRENCH.getLanguage().equals(locale.getLanguage());
 	}
 
 	private void addNutrient(NutListDataItem nutListItem, CollectedNutrients collected, Locale locale, NutritionFactsOptions options,
@@ -502,7 +509,7 @@ public class NutritionFactsDataBuilder {
 			NutritionFactsOptions options) {
 		Locale panelLocale = languages.get(0);
 		return new NutritionFactsServing(servingsPerContainer(product, panelLocale, labels),
-				servingSize(product, panelLocale, options.figureSeparator()));
+				servingSize(product, panelLocale, servingWeight(product, languages, options)));
 	}
 
 	/**
@@ -517,9 +524,9 @@ public class NutritionFactsDataBuilder {
 	}
 
 	/** Serving wording of the second language, left out when it reads the same as the first. */
-	private String secondaryServingSize(ProductData product, List<Locale> languages, String separator) {
-		String panelServingSize = servingSize(product, languages.get(0), separator);
-		String secondary = servingSize(product, languages.get(1), separator);
+	private String secondaryServingSize(ProductData product, List<Locale> languages, String weight) {
+		String panelServingSize = servingSize(product, languages.get(0), weight);
+		String secondary = servingSize(product, languages.get(1), weight);
 		return Objects.equals(panelServingSize, secondary) ? null : secondary;
 	}
 
@@ -528,37 +535,48 @@ public class NutritionFactsDataBuilder {
 	 * wording, and falling back on the serving size itself so that the line is never printed empty
 	 * on a product that only carries a quantity.
 	 */
-	private String servingSize(ProductData product, Locale locale, String separator) {
+	private String servingSize(ProductData product, Locale locale, String weight) {
 		String servingSizeText = closestValue(product, PLMModel.PROP_PRODUCT_SERVING_SIZE_TEXT, locale);
 		if ((servingSizeText != null) && !servingSizeText.isBlank()) {
-			return withWeight(servingSizeText, product, separator);
+			return withWeight(servingSizeText, weight);
 		}
 
 		String byCountry = MLTextHelper.getClosestValue(product.getServingSizeByCountry(), locale);
 		if ((byCountry != null) && !byCountry.isBlank()) {
-			return withWeight(byCountry, product, separator);
+			return withWeight(byCountry, weight);
 		}
 
-		return formatServingSize(product, separator);
+		return weight;
 	}
 
 	/**
 	 * The regulation states the household measure and its metric weight together, "2/3 cup (55g)",
 	 * so the weight is appended to a wording that does not carry it already.
 	 */
-	private String withWeight(String wording, ProductData product, String separator) {
-		String weight = formatServingSize(product, separator);
+	private String withWeight(String wording, String weight) {
 		if ((weight == null) || wording.contains(weight) || wording.contains("(")) {
 			return wording;
 		}
 		return wording + " (" + weight + ")";
 	}
 
-	private String formatServingSize(ProductData product, String separator) {
+	/**
+	 * Metric weight of the serving, written once for the whole panel so that both languages of a
+	 * bilingual table state the very same figure. A Canadian panel writes it in the convention of its
+	 * first language, every other one the American way.
+	 */
+	private String servingWeight(ProductData product, List<Locale> languages, NutritionFactsOptions options) {
+		Locale weightLocale = NutritionFactsOptions.CA_REGULATION_KEY.equals(options.regulationKey())
+				? numberLocale(options.regulationKey(), languages.get(0))
+				: Locale.US;
+		return formatServingSize(product, options.figureSeparator(), weightLocale);
+	}
+
+	private String formatServingSize(ProductData product, String separator, Locale numberLocale) {
 		if (product.getServingSize() == null) {
 			return null;
 		}
-		String figure = new DecimalFormat(SERVING_SIZE_PATTERN, DecimalFormatSymbols.getInstance(Locale.US)).format(product.getServingSize());
+		String figure = new DecimalFormat(SERVING_SIZE_PATTERN, DecimalFormatSymbols.getInstance(numberLocale)).format(product.getServingSize());
 		return product.getServingSizeUnit() != null ? figure + separator + product.getServingSizeUnit() : figure;
 	}
 

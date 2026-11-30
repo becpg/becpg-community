@@ -34,6 +34,7 @@ function createDashlet(dashletId, dashletName, dashletTitle, itemType, disableRe
             sortable : true,
             sortUrl : page.url.context+"/proxy/alfresco/becpg/entity/datalists/sort/node",
             itemType : itemType ? itemType : null,
+            showBlankRows : !itemType,
             saveFieldUrl : page.url.context+"/proxy/alfresco/becpg/bulkedit/save",
             hiddenColumns : ["prop_bcpg_depthLevel"],
             initHistoryManager : false,

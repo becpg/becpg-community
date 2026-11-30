@@ -38,6 +38,57 @@
         return lockCount;
     };
 
+    /**
+     * Browser storage key prefix of the Excel mode of the data grids, followed by the user name
+     */
+    var EXCEL_MODE_STORAGE_PREFIX = "fr.becpg.entityDataGrid.excelMode.", EXCEL_MODE_ON = "true", EXCEL_MODE_OFF = "false";
+
+    var getExcelModeStorageKey = function() {
+        return EXCEL_MODE_STORAGE_PREFIX + Alfresco.constants.USERNAME;
+    };
+
+    /**
+     * Tells whether the user switched the data grids to Excel mode. The choice is plain
+     * interface state: it stays in the browser, per user.
+     *
+     * @return {boolean} true when the Excel mode is on, false when it is off or cannot be read
+     */
+    beCPG.util.isExcelModeStored = function() {
+        try {
+            return window.localStorage.getItem(getExcelModeStorageKey()) === EXCEL_MODE_ON;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    /**
+     * Remembers the Excel mode of the data grids for the user, in the browser.
+     *
+     * @param enabled {boolean} true to switch the Excel mode on
+     */
+    beCPG.util.storeExcelMode = function(enabled) {
+        try {
+            window.localStorage.setItem(getExcelModeStorageKey(), enabled ? EXCEL_MODE_ON : EXCEL_MODE_OFF);
+        } catch (e) {
+            Alfresco.logger.warn("Excel mode cannot be stored in this browser");
+        }
+    };
+
+    /**
+     * Builds the doclib thumbnail URL of a node. The thumbnail web script lets the browser cache
+     * the image only when the URL carries lastModified, so pass the node modification date whenever
+     * the caller has it.
+     *
+     * @param pNodeRef {string} node reference
+     * @param lastModified {string|number} modification date or time of the node, optional
+     * @return {string} the thumbnail URL
+     */
+    beCPG.util.thumbnailURL = function(pNodeRef, lastModified) {
+        return Alfresco.constants.PROXY_URI + "api/node/" + new Alfresco.util.NodeRef(pNodeRef).uri
+            + "/content/thumbnails/doclib?c=queue&ph=true"
+            + (lastModified ? "&lastModified=" + encodeURIComponent(lastModified) : "");
+    };
+
 
     beCPG.util.entityURL = function(siteId, pNodeRef, type, context, list) {
 
@@ -151,6 +202,50 @@
 
     beCPG.util.getJSLocale = function getJSLocale() {
         return Alfresco.constants.JS_LOCALE.replace("_", "-");
+    };
+
+    var DECIMAL_POINT = ".", DECIMAL_COMMA = ",";
+
+    /**
+     * Returns the decimal separator of the interface locale. Only the comma and the point are
+     * supported: a locale writing its numbers with other digits keeps the point.
+     *
+     * @return {String} "," or "."
+     */
+    beCPG.util.getDecimalSeparator = function getDecimalSeparator() {
+        return (1.5).toLocaleString(beCPG.util.getJSLocale()).indexOf(DECIMAL_COMMA) >= 0 ? DECIMAL_COMMA : DECIMAL_POINT;
+    };
+
+    /**
+     * Writes a decimal number held with a point ("0.09", as the repository sends it) with the
+     * decimal separator of the interface locale ("0,09" in French). Any other text is returned unchanged.
+     *
+     * @param value {String|Number} the value to display
+     * @return {String} the value written with the locale separator
+     */
+    beCPG.util.localizeDecimal = function localizeDecimal(value) {
+        var text = value != null ? String(value) : "";
+        if (/^[-+]?\d*\.\d+(e[-+]?\d+)?$/i.test(text)) {
+            return text.replace(DECIMAL_POINT, beCPG.util.getDecimalSeparator());
+        }
+        return text;
+    };
+
+    /**
+     * Turns a decimal number typed with a comma or a point, and possibly grouped with spaces
+     * ("1 234,5"), into the point notation the repository expects ("1234.5"), whatever the locale.
+     * Any text that is not such a number is returned unchanged, so that validation still rejects it.
+     *
+     * @param value {String} the typed value
+     * @return {String} the value with a point as decimal separator
+     */
+    beCPG.util.normalizeDecimal = function normalizeDecimal(value) {
+        var text = value != null ? String(value) : "",
+            compact = text.replace(/[\s  ]/g, "");
+        if (/^[-+]?\d*[.,]?\d+(e[-+]?\d+)?$/i.test(compact) || /^[-+]?\d+[.,]$/.test(compact)) {
+            return compact.replace(DECIMAL_COMMA, DECIMAL_POINT);
+        }
+        return text;
     };
 
     /**
@@ -598,6 +693,176 @@
         "pjt:project": "project",
         "rep:reportTpl": "rptdesign",
         "{http://www.bcpg.fr/model/report/1.0}reportTpl": "rptdesign"
+    };
+
+    var TINYMCE_REPOSITION_EVENT = "ResizeWindow";
+
+    /**
+     * Keeps a TinyMCE contextual toolbar (e.g. the table toolbar) inside the editing area, so it
+     * never covers the menu bar nor the editor toolbar.
+     *
+     * Used as the TinyMCE inline_toolbar_position_handler setting.
+     *
+     * @param rects {object} elementRect, contentAreaRect and panelRect, as client rectangles
+     * @return {object} the panel rectangle, moved inside the content area when needed
+     */
+    beCPG.util.constrainInlineToolbar = function(rects) {
+        var panelRect = rects.panelRect, contentAreaRect = rects.contentAreaRect;
+        var top = Math.min(panelRect.top, contentAreaRect.bottom - panelRect.height);
+        top = Math.max(top, contentAreaRect.top);
+
+        return {
+            left : panelRect.left,
+            top : top,
+            width : panelRect.width,
+            height : panelRect.height,
+            right : panelRect.right,
+            bottom : top + panelRect.height
+        };
+    };
+
+    /**
+     * Repositions the TinyMCE contextual toolbars when the editor enters or leaves full screen, and
+     * while it is in full screen whenever the page scrolls behind it: TinyMCE positions them in page
+     * coordinates and only follows the scroll of the editing area, so they drift over the menu bar.
+     *
+     * Used as the TinyMCE setup setting.
+     *
+     * @param editor {tinymce.Editor} the editor being set up
+     */
+    beCPG.util.followFullscreenInlineToolbars = function(editor) {
+        var repositionToolbars = function() {
+            editor.fire(TINYMCE_REPOSITION_EVENT);
+        };
+
+        editor.on("FullscreenStateChanged", function(e) {
+            if (e.state) {
+                YAHOO.util.Event.addListener(window, "scroll", repositionToolbars);
+            } else {
+                YAHOO.util.Event.removeListener(window, "scroll", repositionToolbars);
+            }
+            repositionToolbars();
+        });
+
+        editor.on("remove", function() {
+            YAHOO.util.Event.removeListener(window, "scroll", repositionToolbars);
+        });
+    };
+
+    /**
+     * Comparison of entities: the "Compare..." action of the selection menus (search results,
+     * document library, product repository) and the "Compare with..." action of an entity share the
+     * same dialog. A selection compares between 2 and 10 entities, the first one being the reference.
+     */
+    var COMPARE_ENTITIES_ACTION = "onActionCompareEntities", COMPARE_MIN_ENTITIES = 2, COMPARE_MAX_ENTITIES = 10;
+
+    /**
+     * Opens the compare dialog of an entity, the entities to compare it with already picked.
+     *
+     * @param component {object} the component opening the dialog, its id prefixes the dialog
+     * @param referenceNodeRef {string} the entity the others are compared with
+     * @param otherNodeRefs {Array} the entities picked in the dialog, may be empty
+     */
+    beCPG.util.showEntityCompareDialog = function(component, referenceNodeRef, otherNodeRefs) {
+        var dialogId = component.id + "-entityCompare",
+            actionUrl = Alfresco.constants.PROXY_URI + "becpg/entity/compare/" + referenceNodeRef.replace(":/", "") + "/",
+            templateUrl = Alfresco.constants.URL_SERVICECONTEXT + "modules/entity-compare/entity-compare?entityNodeRef=" + referenceNodeRef
+                + (otherNodeRefs.length > 0 ? "&entities=" + encodeURIComponent(otherNodeRefs.join(",")) : "");
+
+        var getPickedEntities = function() {
+            return beCPG.util.joinNonEmpty([ YAHOO.util.Dom.get(dialogId + "-entities-added").value, YAHOO.util.Dom.get(dialogId + "-versions-added").value ]);
+        };
+
+        var dialog = new Alfresco.module.SimpleDialog(dialogId).setOptions({
+            width: "33em",
+            templateUrl: templateUrl,
+            actionUrl: actionUrl,
+            validateOnSubmit: false,
+            firstFocus: dialogId + "-entities-field",
+            doSetupFormsValidation: {
+                // the report is refused beyond the limit: say it in the dialog rather than on an error page
+                fn: function(form) {
+                    form.addValidation(dialogId + "-entities-field", function() {
+                        return beCPG.util.countValues(getPickedEntities()) <= COMPARE_MAX_ENTITIES;
+                    }, null, "submit", Alfresco.util.message("message.compare-entities.too-many", null, COMPARE_MAX_ENTITIES));
+                },
+                scope: component
+            },
+            doBeforeFormSubmit: {
+                fn: function() {
+                    dialog.form.setAJAXSubmit(false);
+                    dialog.hide();
+                    var reportSelect = YAHOO.util.Dom.get(dialogId + "-reportTemplate"),
+                        fileName = reportSelect.options[reportSelect.selectedIndex].getAttribute("fileName");
+
+                    window.location.href = actionUrl + fileName + "?entities=" + getPickedEntities() + "&tplNodeRef=" + reportSelect.value
+                        + "&noCache=" + new Date().getTime();
+                },
+                scope: component
+            }
+        });
+
+        dialog.show();
+    };
+
+    /**
+     * Counts the values of a list separated by commas.
+     *
+     * @param joined {string} the values separated by commas, may be empty
+     * @return {number} the number of values
+     */
+    beCPG.util.countValues = function(joined) {
+        return joined === "" ? 0 : joined.split(",").length;
+    };
+
+    /**
+     * Joins the non empty values with a comma.
+     *
+     * @param values {Array} the values
+     * @return {string} the joined values
+     */
+    beCPG.util.joinNonEmpty = function(values) {
+        var kept = [];
+        for (var i = 0; i < values.length; i++) {
+            if (values[i] != null && values[i] !== "") {
+                kept.push(values[i]);
+            }
+        }
+        return kept.join(",");
+    };
+
+    /**
+     * Compares the selected entities: the first one is the reference, the others are picked in the
+     * compare dialog. Tells the user when the selection holds too few or too many entities.
+     *
+     * @param component {object} the component holding the selection
+     * @param nodeRefs {Array} the selected entities, in the order of the list
+     */
+    beCPG.util.compareEntities = function(component, nodeRefs) {
+        if (nodeRefs.length < COMPARE_MIN_ENTITIES || nodeRefs.length > COMPARE_MAX_ENTITIES) {
+            Alfresco.util.PopupManager.displayMessage({
+                text: Alfresco.util.message("message.compare-entities.selection-size", null, COMPARE_MIN_ENTITIES, COMPARE_MAX_ENTITIES)
+            });
+            return;
+        }
+        beCPG.util.showEntityCompareDialog(component, nodeRefs[0], nodeRefs.slice(1));
+    };
+
+    /**
+     * Disables the "Compare..." entry of a selection menu while the selection holds fewer than two
+     * entities that can be compared. An entry the permissions already disabled stays disabled.
+     *
+     * @param menu {YAHOO.widget.Menu} the selection menu
+     * @param comparableCount {number} the number of selected entities that can be compared
+     */
+    beCPG.util.updateCompareMenuItem = function(menu, comparableCount) {
+        var menuItems = menu.getItems();
+        for (var i = 0; i < menuItems.length; i++) {
+            var link = menuItems[i].element.firstChild, action = link ? link.firstChild : null;
+            if (action != null && action.className === COMPARE_ENTITIES_ACTION && comparableCount < COMPARE_MIN_ENTITIES) {
+                menuItems[i].cfg.setProperty("disabled", true);
+            }
+        }
     };
 
 })();

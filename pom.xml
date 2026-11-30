@@ -117,6 +117,9 @@
 
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
+		<!-- JS minification runs by default; run.sh passes true to skip it on local builds -->
+		<maven.yuicompressor.skip>false</maven.yuicompressor.skip>
+
         <!-- Properties used in dependency declarations, you don't need to change these -->
         <alfresco.groupId>org.alfresco</alfresco.groupId>
         <alfresco.bomDependencyArtifactId>acs-community-packaging</alfresco.bomDependencyArtifactId>
@@ -143,7 +146,7 @@
         <docker.acs.image>alfresco/alfresco-content-repository-community</docker.acs.image>
         <docker.share.image>alfresco/alfresco-share</docker.share.image>
         <!-- JDK copied into the core and Share images in place of the JDK 21 Alfresco ships -->
-        <docker.jdk.image>eclipse-temurin:25.0.4.1_1-jdk</docker.jdk.image>
+        <docker.jdk.image>eclipse-temurin:25.0.5.1_2-jdk</docker.jdk.image>
         
           <keystore.settings>-Dencryption.keystore.type=JCEKS
             -Dencryption.cipherAlgorithm=AES/CBC/PKCS5Padding
@@ -181,7 +184,7 @@
 		<sonar.scm.disabled>true</sonar.scm.disabled>
 		<sonar.scanner.socketTimeout>3600</sonar.scanner.socketTimeout>
 		<sonar.language>java</sonar.language>
-		<becpg.artworks.version>25.3.0.14</becpg.artworks.version>
+		<becpg.artworks.version>25.3.0.16</becpg.artworks.version>
 		<becpg.i18n.version>1.0.180</becpg.i18n.version>
 		<becpg.supporttools.version>25.2.0.8-beCPG</becpg.supporttools.version>
 		
@@ -619,7 +622,7 @@
 		<dependency>
 		    <groupId>org.mockito</groupId>
 		    <artifactId>mockito-core</artifactId>
-		    <version>5.24.0</version>
+		    <version>5.25.0</version>
 		    <scope>test</scope>
 		</dependency>
 		<dependency>

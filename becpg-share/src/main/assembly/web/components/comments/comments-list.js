@@ -181,7 +181,7 @@
        */
       setupCommentList: function CommentsList_setupCommentList()
       {
-         var url = Alfresco.constants.URL_SERVICECONTEXT + "components/node/" + this.options.nodeRef.replace(":/", "") + "/comments?reverse=true";
+         var url = Alfresco.constants.URL_SERVICECONTEXT + "components/node/" + this.options.nodeRef.replace(":/", "") + "/comments?reverse=true&threaded=true";
          this.widgets.alfrescoDataTable = new Alfresco.util.DataTable(
          {
             dataSource:
@@ -234,6 +234,7 @@
          // Display the hr lines once the data has been loaded
          this.widgets.alfrescoDataTable.getDataTable().subscribe("beforeRenderEvent", function()
          {
+            this.commentEntries = {};
             Dom.removeClass(Selector.query("hr.hidden"), "hidden");
          }, this, this);         // Display the hr lines once the data has been loaded
          this.widgets.alfrescoDataTable.getDataTable().subscribe("renderEvent", function()
@@ -251,6 +252,7 @@
       {
          // Examine the user permissions on the parent node
          var permissions = oFullResponse.nodePermissions || {};
+         this.canReply = permissions["create"] === true;
          if (permissions["create"])
          {
             Dom.removeClass(this.id + "-actions", "hidden");
@@ -282,8 +284,9 @@
        * @param rowId {string} The dom id in which the comment widgets are placed
        * @param nodeRef {string} The comments id/nodeRef
        * @param editMode {string} Set to true oif form shall be rendered in edit mode, false is create mode
+       * @param replyTo {string} The nodeRef of the comment answered by the new comment, if any
        */
-      setupCommentForm: function CommentsList_setupCommentForm(rowId, nodeRef, editMode)
+      setupCommentForm: function CommentsList_setupCommentForm(rowId, nodeRef, editMode, replyTo)
       {
          var formId = rowId + '-form',
             formContainer = Dom.get(rowId + '-form-container'),
@@ -303,7 +306,7 @@
          {
             type: "submit"
          });
-         submitButton.set("label", this.msg(editMode ? 'button.save' : 'button.addComment'));
+         submitButton.set("label", this.msg(editMode ? 'button.save' : (replyTo ? 'button.reply' : 'button.addComment')));
          submitButton.addClass("alf-primary-button");
 
          // register the cancel button
@@ -411,6 +414,10 @@
 			   if (restrictedAccessCheckbox) {
 	               config.dataObj.restricted = restrictedAccessCheckbox ? restrictedAccessCheckbox.checked : false;
 			   }
+               if (replyTo)
+               {
+                  config.dataObj.replyTo = replyTo;
+               }
                if (this.options.activity)
                {
                   config.dataObj.itemTitle = this.options.activity.itemTitle;
@@ -461,6 +468,7 @@
                Dom.addClass(this.widgets.editFormWrapper, "hidden");
             }
          }
+         this.closeReplyForm();
          Dom.addClass(this.id + "-add-form-container", "hidden");
          Dom.removeClass(this.widgets.onAddCommentClick.get("element"), "hidden");
          
@@ -482,16 +490,53 @@
        */
       renderCellComment: function CommentsList_renderCellComment(elCell, oRecord, oColumn, oData)
       {
-         // todo: Move this to use js templating when we have it
          var data = oRecord.getData(),
-             html = '',
-             rowId = this.id + '-' + oRecord.getId(),
-             permissions = data.permissions,
-             restrictedAccess = data.node && data.node.properties ? data.node.properties["bcpg:restrictedAccess"] : data.restricted,
-             isRestricted = restrictedAccess === true || restrictedAccess === "true";
+            recordId = oRecord.getId(),
+            replies = data.replies || [],
+            html = this.renderCommentEntry(recordId, data, false);
 
-         // Display comment
-         html += '<div id="' + rowId + '-comment-container" class="comment-details' + (isRestricted ? ' comment-restricted' : '') + '">';
+         if (replies.length > 0)
+         {
+            html += '<div class="comment-replies">';
+            for (var i = 0; i < replies.length; i++)
+            {
+               html += this.renderCommentEntry(recordId + '-reply' + i, replies[i], true);
+            }
+            html += '</div>';
+         }
+         if (this.canReply)
+         {
+            html += '<div class="comment-reply-action">';
+            html += '   <a href="#" name=".onReplyCommentClick" rel="' + recordId + '" class="' + this.id + ' reply-comment theme-color-1">' + this.msg("link.replyComment") + '</a>';
+            html += '</div>';
+            html += '<div id="' + this.id + '-' + recordId + '-reply-container" class="comment-reply-form hidden"></div>';
+         }
+
+         // Note! we will initialize form when somebody clicks edit or reply
+         elCell.innerHTML = html;
+      },
+
+      /**
+       * Renders a root comment or a reply, and remembers it for the edit and delete actions
+       *
+       * @method renderCommentEntry
+       * @param entryId {string} The datatable record id, suffixed for a reply
+       * @param data {object} The comment
+       * @param isReply {boolean} Whether the comment is a reply
+       * @return {string} The comment markup
+       */
+      renderCommentEntry: function CommentsList_renderCommentEntry(entryId, data, isReply)
+      {
+         var html = '',
+            rowId = this.id + '-' + entryId,
+            permissions = data.permissions,
+            cssClass = 'comment-details' + (this.isRestrictedComment(data) ? ' comment-restricted' : '') + (isReply ? ' comment-reply' : '');
+
+         this.commentEntries = this.commentEntries || {};
+         this.commentEntries[entryId] = data;
+
+         html += '<div class="comment-entry">';
+         html += '<div id="' + rowId + '-comment-container" class="' + cssClass + '">';
          html += '   <div class="icon">' + $userAvatar(data.author.username) + '</div>';
          html += '   <div class="details">';
          html += '      <span class="info">';
@@ -510,11 +555,11 @@
          html += '      <span class="comment-actions">';
          if (permissions["edit"])
          {
-            html += '       <a href="#" name=".onEditCommentClick" rel="' + oRecord.getId() + '" title="' + this.msg("link.editComment") + '" class="' + this.id + ' edit-comment">&nbsp;</a>';
+            html += '       <a href="#" name=".onEditCommentClick" rel="' + entryId + '" title="' + this.msg("link.editComment") + '" class="' + this.id + ' edit-comment">&nbsp;</a>';
          }
          if (permissions["delete"])
          {
-            html += '       <a href="#" name=".onConfirmDeleteCommentClick" rel="' + oRecord.getId() + '" title="' + this.msg("link.deleteComment") + '" class="' + this.id + ' delete-comment">&nbsp;</a>';
+            html += '       <a href="#" name=".onConfirmDeleteCommentClick" rel="' + entryId + '" title="' + this.msg("link.deleteComment") + '" class="' + this.id + ' delete-comment">&nbsp;</a>';
          }
          html += '      </span>';
          html += '      <div class="comment-content">' + (data.content || "") + '</div>';
@@ -524,9 +569,34 @@
          html += '<div id="' + rowId + '-form-container" class="comment-form hidden">';
          html += '   &nbsp;<!-- EMPTY SPACE FOR FLOATING COMMENT FORM -->';
          html += '</div>';
+         html += '</div>';
+         return html;
+      },
 
-         // Note! we will initialize form when somebody clicks edit
-         elCell.innerHTML = html;
+      /**
+       * Tells whether a comment is hidden from external users
+       *
+       * @method isRestrictedComment
+       * @param data {object} The comment
+       * @return {boolean} true when the comment is restricted
+       */
+      isRestrictedComment: function CommentsList_isRestrictedComment(data)
+      {
+         var restrictedAccess = data.node && data.node.properties ? data.node.properties["bcpg:restrictedAccess"] : data.restricted;
+         return restrictedAccess === true || restrictedAccess === "true";
+      },
+
+      /**
+       * Returns a rendered root comment or reply
+       *
+       * @method getCommentEntry
+       * @param entryId {string} The datatable record id, suffixed for a reply
+       * @return {object} The comment
+       */
+      getCommentEntry: function CommentsList_getCommentEntry(entryId)
+      {
+         var entries = this.commentEntries || {};
+         return entries[entryId] || this.widgets.alfrescoDataTable.getData(entryId);
       },
 
       /**
@@ -537,13 +607,14 @@
        * @param userName {string} The username whose avatar should be displayed
        * @param comment {string} The actual comment
        * @param externalUser {boolean} Flag indicating if the user is an external user
+       * @param reply {object} Set for a reply form: { restricted: whether the answered comment is restricted }
        */
-      formMarkup: function CommentsList_formMarkup(rowId, userName, comment, externalUser)
+      formMarkup: function CommentsList_formMarkup(rowId, userName, comment, externalUser, reply)
       {
          // todo: Move this to use js templating when we have it
          var html = '';
          html += '<div id="' + rowId + '-actual-form-container" class="comment-form">';
-         html += '   <h2 class="thin dark">' + this.msg(comment ? "header.edit" : "header.add") + '</h2>';
+         html += '   <h2 class="thin dark">' + this.msg(comment ? "header.edit" : (reply ? "header.reply" : "header.add")) + '</h2>';
          html += $userAvatar(userName);
          html += '   <form id="' + rowId + '-form" method="POST" action="">';
          if (this.options.siteId)
@@ -553,7 +624,8 @@
          html += '      <textarea name="content" id="' + rowId + '-content" style="width: 100%">' + (comment || '') + '</textarea>';
          if (!externalUser) {
 			 html += '      <div class="comment-restricted-option" title="' + this.msg("label.restrictedaccess.description") + '">';
-	         html += '         <label for="' + rowId + '-restricted-access"><input type="checkbox" name="restricted" style="position: static; opacity: 1;" id="' + rowId + '-restricted-access" value="true" />' + this.msg("label.restrictedaccess") + '</label>';
+	         var inheritedRestriction = reply && reply.restricted ? ' checked="checked" disabled="disabled"' : '';
+	         html += '         <label for="' + rowId + '-restricted-access"><input type="checkbox" name="restricted" style="position: static; opacity: 1;" id="' + rowId + '-restricted-access" value="true"' + inheritedRestriction + ' />' + this.msg("label.restrictedaccess") + '</label>';
 	         html += '      </div>';
 		 }
          html += '      <div id="' + rowId + '-help" class="help-text hidden">' + this.msg("link.help") + '</div>';
@@ -675,7 +747,7 @@
          // Hide previously opened form and restore row
          this.restoreEditForm();
 
-         var comment =  this.widgets.alfrescoDataTable.getData(recordId),
+         var comment = this.getCommentEntry(recordId),
             rowId = this.id + '-' + recordId,
             formContainer = Dom.get(rowId + '-form-container'),
             commentEl = Dom.get(rowId + '-comment-container');
@@ -690,11 +762,10 @@
          // Create form markup inside the absolute positioned div
          this.widgets.editFormWrapper.innerHTML = this.formMarkup(rowId, comment.author.username, comment.content, this.options.externalUser);
 
-         var restrictedAccessCheckbox = Dom.get(rowId + "-restricted-access"),
-            restrictedAccess = comment.node && comment.node.properties ? comment.node.properties["bcpg:restrictedAccess"] : comment.restricted;
+         var restrictedAccessCheckbox = Dom.get(rowId + "-restricted-access");
          if (restrictedAccessCheckbox)
          {
-            restrictedAccessCheckbox.checked = restrictedAccess === true || restrictedAccess === "true";
+            restrictedAccessCheckbox.checked = this.isRestrictedComment(comment);
          }
 
          // Initialize form with editor
@@ -714,6 +785,47 @@
          }
          
          this.widgets.editCommentEditor.focus();
+      },
+
+      /**
+       * Called when the "onReplyCommentClick" link was clicked.
+       * Displays the reply form under the thread of the comment.
+       *
+       * @method onReplyCommentClick
+       * @param recordId {string} The datatable record id of the root comment
+       */
+      onReplyCommentClick: function CommentsList_onReplyCommentClick(recordId)
+      {
+         this.restoreEditForm();
+
+         var comment = this.widgets.alfrescoDataTable.getData(recordId),
+            rowId = this.id + '-' + recordId + '-reply',
+            container = Dom.get(rowId + '-container');
+
+         container.innerHTML = this.formMarkup(rowId, Alfresco.constants.USERNAME, null, this.options.externalUser,
+         {
+            restricted: this.isRestrictedComment(comment)
+         });
+         Dom.removeClass(container, "hidden");
+         this.currentReplyContainerId = container.id;
+         this.widgets.replyCommentEditor = this.setupCommentForm(rowId, this.options.nodeRef, false, comment.nodeRef).editor;
+         this.widgets.replyCommentEditor.focus();
+      },
+
+      /**
+       * Hides the reply form currently opened, if any
+       *
+       * @method closeReplyForm
+       */
+      closeReplyForm: function CommentsList_closeReplyForm()
+      {
+         var container = this.currentReplyContainerId ? Dom.get(this.currentReplyContainerId) : null;
+         if (container)
+         {
+            container.innerHTML = "";
+            Dom.addClass(container, "hidden");
+         }
+         this.currentReplyContainerId = null;
       },
 
       /**
@@ -743,7 +855,7 @@
        */
       onConfirmDeleteCommentClick: function CommentsList_onConfirmDeleteCommentClick(recordId)
       {
-         var comment =  this.widgets.alfrescoDataTable.getData(recordId),
+         var comment = this.getCommentEntry(recordId),
             me = this;
          Alfresco.util.PopupManager.displayPrompt(
          {

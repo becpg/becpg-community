@@ -9,6 +9,20 @@
    var COMMENT_EVENTCLASS = Alfresco.util.generateDomId(null, "comment");
    var COMMENT_PROJECTEVENTCLASS = Alfresco.util.generateDomId(null, "commentProject");
 
+   var OVERDUE_LEVEL_AHEAD = "ahead", OVERDUE_LEVEL_OK = "ok", OVERDUE_LEVEL_WARN = "warn", OVERDUE_LEVEL_ALERT = "alert";
+   // From this number of days late, the delay pill switches from the hourglass to the alert icon
+   var OVERDUE_ALERT_DAYS = 30;
+   var LEGEND_COLOR_PATTERN = /^[0-9a-fA-F]{3,8}$/;
+   // Colours given to the task legends that have none, picked from the legend sort order (or its id when it has none)
+   // so neighbouring legends differ and a legend keeps its colour from one view to the other;
+   // red and grey are left out, the Gantt bars use them for late and finished tasks
+   var LEGEND_FALLBACK_COLORS = [ "00A884", "3B82F6", "F59E0B", "8B5CF6", "EC4899", "0EA5E9", "F97316", "84CC16", "6366F1", "14B8A6" ];
+   var PRIORITY_KEYS = {
+      "1" : "high",
+      "2" : "medium",
+      "3" : "low"
+   };
+
    beCPG.component.ProjectCommons = {};
    beCPG.component.ProjectCommons.prototype = {
 
@@ -201,6 +215,91 @@
 
           return "overdue-negative" + suffix;
        },
+       /**
+        * @param project {object} project record
+        * @return {Number} days late, 0 when the project is on time or when the delay is unknown
+        */
+       getOverdueDays : function ProjectCommons_getOverdueDays(project) {
+          var overdue = (project && project.itemData) ? project.itemData["prop_pjt_projectOverdue"] : null;
+          return (overdue && overdue.value != null && !isNaN(overdue.value)) ? Number(overdue.value) : 0;
+       },
+
+       /**
+        * @param days {Number} days late, negative when the project is ahead of schedule
+        * @return {String} ahead, ok, warn or alert
+        */
+       getOverdueLevel : function ProjectCommons_getOverdueLevel(days) {
+          if (days < 0) {
+             return OVERDUE_LEVEL_AHEAD;
+          }
+          if (days === 0) {
+             return OVERDUE_LEVEL_OK;
+          }
+          return days >= OVERDUE_ALERT_DAYS ? OVERDUE_LEVEL_ALERT : OVERDUE_LEVEL_WARN;
+       },
+
+       /**
+        * Delay of a project as a pill: icon (ahead, on time, late, very late) and number of days.
+        *
+        * @param project {object} project record
+        * @return {String} html, empty when the project has no delay information
+        */
+       getOverduePill : function ProjectCommons_getOverduePill(project) {
+          var overdue = (project && project.itemData) ? project.itemData["prop_pjt_projectOverdue"] : null;
+          if (!overdue || overdue.value == null) {
+             return "";
+          }
+          var days = this.getOverdueDays(project);
+          return '<span class="overdue-pill overdue-pill-' + this.getOverdueLevel(days) + '" title="' + this.msg("overdue.title") + '">'
+                + '<span class="overdue-pill-icon"></span>' + $html(overdue.displayValue != null ? overdue.displayValue : days)
+                + '&nbsp;' + this.msg("overdue.day") + '</span>';
+       },
+
+       /**
+        * @param task {object} task record
+        * @return {Number} days spent beyond the planned duration, 0 when the task is on time
+        */
+       getTaskOverdueDays : function ProjectCommons_getTaskOverdueDays(task) {
+          var real = task.itemData["prop_pjt_tlRealDuration"], planned = task.itemData["prop_pjt_tlDuration"];
+          if (real && real.value != null && planned && planned.value != null && real.value > planned.value) {
+             return real.value - planned.value;
+          }
+          return 0;
+       },
+
+       /**
+        * Completion as a filled bar followed by the percentage.
+        *
+        * @param percent {Number} completion percentage
+        * @return {String} html
+        */
+       getProgressBar : function ProjectCommons_getProgressBar(percent) {
+          var value = Math.round(Number(percent));
+          if (isNaN(value)) {
+             value = 0;
+          }
+          value = Math.max(0, Math.min(100, value));
+          return '<span class="project-progress" title="' + this.msg("completion.title") + '">'
+                + '<span class="project-progress-track"><span class="project-progress-fill" style="width:' + value + '%"></span></span>'
+                + '<span class="project-progress-value">' + value + '&nbsp;%</span></span>';
+       },
+
+       /**
+        * Priority of a project as its icon followed by its label.
+        *
+        * @param record {object} project record
+        * @return {String} html, empty when the project has no priority
+        */
+       getPriorityLabel : function ProjectCommons_getPriorityLabel(record) {
+          var priority = record.itemData["prop_pjt_projectPriority"];
+          var priorityKey = priority ? PRIORITY_KEYS[priority.value + ""] : null;
+          if (!priorityKey) {
+             return "";
+          }
+          return '<span class="project-priority project-priority-' + priorityKey + '">' + this.getPriorityImg(record, false)
+                + '<span class="project-priority-label">' + $html(this.msg("priority." + priorityKey)) + '</span></span>';
+       },
+
        extractDates : function(record, start, isTask) {
 
           var startDate = null, endDate = null, dueDate = null,targetStartDate = null, targetEndDate= null;
@@ -492,11 +591,7 @@
 
        getPriorityImg: function PL_getPriorityImg(record, large) {
            if (record.itemData["prop_pjt_projectPriority"]) {
-               var priority = record.itemData["prop_pjt_projectPriority"].value, priorityMap = {
-                   "1": "high",
-                   "2": "medium",
-                   "3": "low"
-               }, priorityKey = priorityMap[priority + ""];
+               var priority = record.itemData["prop_pjt_projectPriority"].value, priorityKey = PRIORITY_KEYS[priority + ""];
                if (priorityKey) {
                    return '<img class="priority" src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/priority-' + priorityKey + '-16.png" title="' + this
                        .msg("label.priority", this.msg("priority." + priorityKey)) + '"/>';
@@ -542,7 +637,7 @@
     	  
 
           var title = record.itemData["prop_cm_name"].displayValue, code = record.itemData["prop_bcpg_code"]!=null ? record.itemData["prop_bcpg_code"].displayValue : "", 
-          overdue = '', ret = "", state = record.itemData["prop_pjt_projectState"].value;
+          ret = "", state = record.itemData["prop_pjt_projectState"].value;
 
           var size = oColumn.tooltip!=null ? oColumn.tooltip : 100;
           
@@ -606,37 +701,16 @@
             	  }
         	 }	  
         		  
-        	  var dates = this.extractDates(record), end = dates.due;
-              var  dateLine = (dates.start ? Alfresco.util.formatDate(dates.start, "shortDate") : scope
-                    .msg("label.none"));
+        	  var dates = this.extractDates(record), end = dates.end != null ? dates.end : dates.due;
+              var dateLine = (dates.start ? Alfresco.util.formatDate(dates.start, "shortDate") : this.msg("label.none"))
+                    + " - " + (end ? Alfresco.util.formatDate(end, "shortDate") : this.msg("label.none"));
 
-              if (dates.end != null) {
-                 end = dates.end;
-              }
-              dateLine += " - ";
-              
-              dateLine += (dates.start ? Alfresco.util.formatDate(end, "shortDate") : scope
-                    .msg("label.none"));
-    		   
-              ret+="<li>";
-              
-              overdue = record.itemData["prop_pjt_projectOverdue"];
-              if(overdue!=null && overdue.value!=null){
-            	  ret +=  '<span class="small ' + this.getOverdueClass(record,32) + '" title="'+$html(overdue.value)+ '&nbsp;' + this.msg("overdue.day")+'"></span>';
-              }
-              
-              ret += '<span class="project-date">' + dateLine + '</span>';    
-              
-             
-              if(overdue!=null && overdue.value!=null  && overdue.value > 0){ 
-            	 ret += '&nbsp;<span class="project-overdue">('+ $html(overdue.value)+ '&nbsp;' + this.msg("overdue.day")+')</span>';
-              }
-              ret += '</li>';
-              var progress =record.itemData["prop_pjt_completionPercent"];
-              if(progress!=null){
-              
-            	  ret += "<li><progress max='100' value='"+progress.value+"' >'"+$html(progress.value)+ "&nbsp; %</progress></li>";
-   			
+              ret += '<li class="project-planning">' + this.getOverduePill(record)
+                    + '<span class="project-date">' + dateLine + '</span></li>';
+
+              var progress = record.itemData["prop_pjt_completionPercent"];
+              if (progress != null) {
+                 ret += '<li class="project-completion">' + this.getProgressBar(progress.value) + '</li>';
               }
               ret +="</ul>"
 
@@ -644,6 +718,49 @@
           
           return ret;
        },
+
+      /**
+       * Returns the colour of a task legend: its colour property when it is a valid hexadecimal colour,
+       * otherwise a colour of the fallback palette chosen by the legend sort order, the same one for a given
+       * legend in every view.
+       *
+       * @method getLegendColor
+       * @param legend {Object} legend returned by the project info webscript
+       * @return {String} hexadecimal colour without the leading #
+       */
+      getLegendColor : function PL_getLegendColor(legend) {
+         var color = legend.color != null ? legend.color.toString().replace('#', '') : "";
+         if (LEGEND_COLOR_PATTERN.test(color)) {
+            return color;
+         }
+         var rank = typeof legend.sort === "number" ? Math.abs(Math.round(legend.sort)) : this._hashLegendId(String(legend.nodeRef));
+         return LEGEND_FALLBACK_COLORS[rank % LEGEND_FALLBACK_COLORS.length];
+      },
+
+      /**
+       * Returns the label of a task legend. A legend saved without a title is named after its node id by the
+       * repository: a technical id means nothing to the user, the generic label is shown instead.
+       *
+       * @method getLegendLabel
+       * @param legend {Object} legend returned by the project info webscript
+       * @return {String} label to display, not encoded
+       */
+      getLegendLabel : function PL_getLegendLabel(legend) {
+         var label = legend.label != null ? String(legend.label) : "";
+         var nodeId = legend.nodeRef != null ? String(legend.nodeRef).split("/").pop() : null;
+         if (label.length === 0 || label === nodeId) {
+            return this.msg("legend.unnamed");
+         }
+         return label;
+      },
+
+      _hashLegendId : function PL__hashLegendId(id) {
+         var hash = 0;
+         for (var i = 0; i < id.length; i++) {
+            hash = (hash * 31 + id.charCodeAt(i)) % 2147483647;
+         }
+         return hash;
+      },
 
       getTaskColor : function PL_getTaskColor(task) {
       	if(task["itemData"]["assoc_pjt_tlTaskLegend"][0] != null){

@@ -7,10 +7,10 @@
 <div class="form-field">
    <div class="viewmode-field">
       <span class="viewmode-label">${field.label?html}:</span>
-      <#-- Only attempt the eval on a non empty value: "?eval" on an empty string throws, and
-           FreeMarker logs the failure of an #attempt block even when #recover handles it. -->
+      <#-- Only attempt the eval on a JSON object: "?eval" on anything else throws, and FreeMarker
+           logs the failure of an #attempt block even when #recover handles it. -->
       <#assign nutrientDetails = "">
-      <#if fieldValue?trim?has_content>
+      <#if fieldValue?trim?starts_with("{") && fieldValue?trim?ends_with("}")>
          <#attempt>
             <#assign nutrientDetails = fieldValue?eval>
          <#recover>

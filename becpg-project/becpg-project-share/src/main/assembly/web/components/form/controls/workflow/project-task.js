@@ -247,11 +247,12 @@
 
 									countCatalog++;
 
-									const hiddenClass = countCatalog > 1 ? "-" + countCatalog : "";
+									var hiddenClass = "hidden" + (countCatalog > 1 ? "-" + countCatalog : "");
 
-									YAHOO.util.Event.onAvailable(validateButtonId, function() {
-										Dom.addClass(validateButtonId, "hidden" + hiddenClass);
-									}, this);
+									// The class is passed as the callback argument so that each catalog keeps its own value
+									YAHOO.util.Event.onAvailable(validateButtonId, function(p_hiddenClass) {
+										Dom.addClass(validateButtonId, p_hiddenClass);
+									}, hiddenClass);
 
 									Alfresco.util.Ajax.request({
 										url: Alfresco.constants.PROXY_URI + "becpg/entity/catalog/node/" + wizardNodeRef.replace(":/", "") + "?catalogId=" + catalogId,

@@ -43,6 +43,21 @@
         },
 
         /**
+         * Mark the chat frame as loading until its iframe has loaded, so that the theme
+         * shows a spinner instead of an empty window
+         *
+         * @param chatFrame {HTMLElement} The element holding the chat iframe
+         */
+        showLoadingUntilLoaded: function(chatFrame) {
+            var iframe = chatFrame.getElementsByTagName("iframe")[0];
+
+            Dom.addClass(chatFrame, "loading");
+            Event.addListener(iframe, "load", function() {
+                Dom.removeClass(chatFrame, "loading");
+            });
+        },
+
+        /**
          * Initialize resize handle functionality
          */
         initResizeHandle: function() {
@@ -179,6 +194,7 @@
 
                         // Load iframe with chat URL including current URL
                         chatFrame.innerHTML = '<iframe src="' + Alfresco.constants.URL_CONTEXT + 'proxy/ai/watson/chat?ticket=' + me.options.ticket + '&referer=' + encodeURIComponent(currentUrl) + '&locale=' + me.options.locale + '" referrerpolicy="origin"></iframe>';
+                        me.showLoadingUntilLoaded(chatFrame);
                         me.isIFrameLoaded = true;
                     }
                 }

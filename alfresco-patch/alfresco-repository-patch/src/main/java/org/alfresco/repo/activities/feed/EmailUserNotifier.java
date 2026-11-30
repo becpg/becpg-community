@@ -26,9 +26,11 @@
 package org.alfresco.repo.activities.feed;
 
 import java.io.Serializable;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.action.executer.MailActionExecuter;
@@ -63,8 +65,37 @@ public class EmailUserNotifier extends AbstractUserNotifier implements Initializ
 	private MutableAuthenticationService authenticationService;
 	private PersonService personService;
 	
+	/** beCPG - Name of the mail action parameter holding the extra headers, read by MailActionExecuter. */
+	private static final String PARAM_HEADERS = "headers";
+
+	// beCPG
+	private static final String LIST_UNSUBSCRIBE_HEADER = "List-Unsubscribe";
+
+	// beCPG
+	private static final String LIST_UNSUBSCRIBE_POST_HEADER = "List-Unsubscribe-Post";
+
+	// beCPG
+	private static final String ONE_CLICK_UNSUBSCRIBE = "List-Unsubscribe=One-Click";
+
+	/** beCPG - Template model entry holding the unsubscribe URL of the recipient. */
+	private static final String MODEL_UNSUBSCRIBE_URL = "unsubscribeUrl";
+
+	// beCPG
+	private Function<String, String> unsubscribeUrlProvider;
+
 	public void setPersonService(PersonService personService) {
 		this.personService = personService;
+	}
+
+	/**
+	 * beCPG - Gives the one-click unsubscribe URL of a recipient (RFC 8058). Without it, the activity emails carry no
+	 * unsubscribe header and their footer button opens the Share notification settings.
+	 *
+	 * @param unsubscribeUrlProvider
+	 *            maps a user name to the absolute unsubscribe URL of that user
+	 */
+	public void setUnsubscribeUrlProvider(Function<String, String> unsubscribeUrlProvider) {
+		this.unsubscribeUrlProvider = unsubscribeUrlProvider;
 	}
 
 	public void setAuthenticationService(MutableAuthenticationService authenticationService) {
@@ -239,8 +270,48 @@ public class EmailUserNotifier extends AbstractUserNotifier implements Initializ
         //mail.setParameterValue(MailActionExecuter.PARAM_TEXT, buildMailText(emailTemplateRef, model));
         mail.setParameterValue(MailActionExecuter.PARAM_TEMPLATE, templateNodeRef);
         mail.setParameterValue(MailActionExecuter.PARAM_TEMPLATE_MODEL, (Serializable)model);
-        
+
+        // beCPG
+        offerUnsubscribe(mail, userName, model);
+
         actionService.executeAction(mail, null);
+    }
+
+    /**
+     * beCPG - Adds the one-click unsubscribe link (RFC 8058) to the mail headers and to the template model. A failure
+     * to build the link must not cost the user the email: it is then sent without it.
+     *
+     * @param mail
+     *            the mail action being prepared
+     * @param userName
+     *            the recipient
+     * @param model
+     *            the template model of the caller, left untouched
+     */
+    private void offerUnsubscribe(Action mail, String userName, Map<String, Object> model)
+    {
+        if (unsubscribeUrlProvider == null)
+        {
+            return;
+        }
+        try
+        {
+            String unsubscribeUrl = unsubscribeUrlProvider.apply(userName);
+
+            HashMap<String, String> headers = new HashMap<>();
+            headers.put(LIST_UNSUBSCRIBE_HEADER, "<" + unsubscribeUrl + ">");
+            headers.put(LIST_UNSUBSCRIBE_POST_HEADER, ONE_CLICK_UNSUBSCRIBE);
+
+            HashMap<String, Object> mailModel = new HashMap<>(model);
+            mailModel.put(MODEL_UNSUBSCRIBE_URL, unsubscribeUrl);
+
+            mail.setParameterValue(PARAM_HEADERS, headers);
+            mail.setParameterValue(MailActionExecuter.PARAM_TEMPLATE_MODEL, mailModel);
+        }
+        catch (RuntimeException e)
+        {
+            logger.error("Cannot build the activities unsubscribe link for user " + userName + ", email sent without it", e);
+        }
     }
 
 }

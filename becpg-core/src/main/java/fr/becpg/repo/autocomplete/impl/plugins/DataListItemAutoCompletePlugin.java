@@ -113,6 +113,7 @@ import fr.becpg.repo.search.BeCPGQueryBuilder;
  *
  * ds:  becpg/autocomplete/ParentValue?className={className}&amp;attributeName={attributeName}&amp;extra.showFullPath=false
  * param: {showFullPath} false, show fullpath
+ * param: {rootOnly} true, only suggest the items without a parent, limiting the hierarchy to one level
  * param: {className} type of dataListItem to retrieve exclude current item
  * param: {attributeName} attribute names coma separated list that is used to filter on and display title
  * control-param: {urlParamsToPass} itemId
@@ -132,6 +133,8 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 	private static final String FILTER_PARENT_AS_ENTITY = "parentAsEntity";
 	/** Constant <code>FILTER_ITEM_AS_ENTITY="itemAsEntity"</code> */
 	private static final String FILTER_ITEM_AS_ENTITY = "itemAsEntity";
+	/** Extra parameter limiting the suggestions to the items without a parent. */
+	private static final String EXTRA_PARAM_ROOT_ONLY = "rootOnly";
 
 	@Autowired
 	private EntityListDAO entityListDAO;
@@ -151,6 +154,7 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 		NodeRef itemId = null;
 		String listName = null;
 		boolean showFullPath = false;
+		boolean rootOnly = false;
 
 		@SuppressWarnings("unchecked")
 		Map<String, String> extras = (HashMap<String, String>) props.get(AutoCompleteService.EXTRA_PARAM);
@@ -165,6 +169,7 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 			if (extras.get("showFullPath") != null) {
 				showFullPath = "true".equalsIgnoreCase(extras.get("showFullPath"));
 			}
+			rootOnly = Boolean.parseBoolean(extras.get(EXTRA_PARAM_ROOT_ONLY));
 		}
 		String parent = (String) props.get(AutoCompleteService.PROP_PARENT);
 
@@ -251,13 +256,16 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 					}
 				}
 
+				ItemAcceptance acceptance = new ItemAcceptance(sourceType, itemId, rootOnly);
 				PropertyDefinition propertyDef = dictionaryService.getProperty(attributeQNames.iterator().next());
 				if ((attributeQNames.size() == 1) && isListOfValues(propertyDef) && (queryFilter == null || queryFilter.isBlank()) && (parent == null)) {
-					return suggestFromListOfValues(sourceType, dataListNodeRefs, itemId, type, propertyDef, query, pageNum, pageSize);
+					return suggestFromListOfValues(acceptance, dataListNodeRefs, type, propertyDef, query, pageNum, pageSize);
 				} else if (propertyDef != null) {
 					return suggestFromProp(dataListNodeRefs, itemId, type, attributeQNames, query, queryFilter, parent, pageNum, pageSize);
 				} else {
-					return suggestFromAssoc(sourceType, dataListNodeRefs, itemId, type, attributeQNames.iterator().next(), query, pageNum, pageSize, showFullPath);
+					return new AutoCompletePage(
+							suggestFromAssoc(acceptance, dataListNodeRefs, type, attributeQNames.iterator().next(), query, showFullPath), pageNum,
+							pageSize, null);
 				}
 			}
 
@@ -358,9 +366,8 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 	 * search nor the label the user types can find it in the index. The items of the entity lists are
 	 * few, so they are matched in memory on their translated label, which is also what is displayed.
 	 *
-	 * @param sourceType the autocomplete source type
+	 * @param acceptance which items may be suggested
 	 * @param dataListNodeRefs the lists to read
-	 * @param itemId the item being edited, excluded with its descendants, may be <code>null</code>
 	 * @param datalistType the type of the list items
 	 * @param propertyDef the list-of-values property used to match and display the items
 	 * @param query the text typed by the user
@@ -368,7 +375,7 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 	 * @param pageSize the page size
 	 * @return the matching items, labelled with their translated value
 	 */
-	private AutoCompletePage suggestFromListOfValues(String sourceType, List<NodeRef> dataListNodeRefs, NodeRef itemId, QName datalistType,
+	private AutoCompletePage suggestFromListOfValues(ItemAcceptance acceptance, List<NodeRef> dataListNodeRefs, QName datalistType,
 			PropertyDefinition propertyDef, String query, Integer pageNum, Integer pageSize) {
 		PropertyFormats propertyFormats = new PropertyFormats(false);
 		List<AutoCompleteEntry> result = new ArrayList<>();
@@ -376,7 +383,7 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 			for (NodeRef dataListItemNodeRef : entityListDAO.getListItems(dataListNodeRef, datalistType)) {
 				String label = attributeExtractorService.getStringValue(propertyDef,
 						nodeService.getProperty(dataListItemNodeRef, propertyDef.getName()), propertyFormats);
-				if ((label != null) && isQueryMatch(query, label) && accepts(dataListItemNodeRef, itemId, sourceType)) {
+				if ((label != null) && isQueryMatch(query, label) && accepts(dataListItemNodeRef, acceptance)) {
 					result.add(new AutoCompleteEntry(dataListItemNodeRef.toString(), label, datalistType.getLocalName()));
 				}
 			}
@@ -387,24 +394,21 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 	/**
 	 * <p>suggestFromAssoc.</p>
 	 *
-	 * @param sourceType a {@link java.lang.String} object
+	 * @param acceptance which items may be suggested
 	 * @param dataListNodeRefs a {@link java.util.List} object
-	 * @param itemId a {@link org.alfresco.service.cmr.repository.NodeRef} object
 	 * @param datalistType a {@link org.alfresco.service.namespace.QName} object
 	 * @param associationQName a {@link org.alfresco.service.namespace.QName} object
 	 * @param query a {@link java.lang.String} object
-	 * @param pageNum a {@link java.lang.Integer} object
-	 * @param pageSize a {@link java.lang.Integer} object
 	 * @param showFullPath a boolean
-	 * @return a {@link fr.becpg.repo.autocomplete.AutoCompletePage} object
+	 * @return the matching suggestions, not paginated
 	 */
-	private AutoCompletePage suggestFromAssoc(String sourceType, List<NodeRef> dataListNodeRefs, NodeRef itemId, QName datalistType,
-			QName associationQName, String query, Integer pageNum, Integer pageSize, boolean showFullPath) {
+	private List<AutoCompleteEntry> suggestFromAssoc(ItemAcceptance acceptance, List<NodeRef> dataListNodeRefs, QName datalistType,
+			QName associationQName, String query, boolean showFullPath) {
 
 		List<AutoCompleteEntry> result = new ArrayList<>();
 		for (NodeRef dataListNodeRef : dataListNodeRefs) {
 			for (NodeRef dataListItemNodeRef : entityListDAO.getListItems(dataListNodeRef, datalistType)) {
-				if (accepts(dataListItemNodeRef, itemId, sourceType)) {
+				if (accepts(dataListItemNodeRef, acceptance)) {
 					NodeRef targetNode = associationService.getTargetAssoc(dataListItemNodeRef, associationQName);
 
 					if (targetNode != null) {
@@ -415,7 +419,7 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 							String cssClass = attributeExtractorService.extractMetadata(type, targetNode);
 						
 							
-							if (SOURCE_TYPE_DATA_LIST_CHARACT.equals(sourceType)) {
+							if (SOURCE_TYPE_DATA_LIST_CHARACT.equals(acceptance.sourceType())) {
 								result.add(new AutoCompleteEntry(targetNode.toString(), name, cssClass));
 							} else {
 								if(showFullPath) {
@@ -430,7 +434,7 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 				}
 			}
 		}
-		return new AutoCompletePage(result, pageNum, pageSize, null);
+		return result;
 	}
 
 	/**
@@ -468,24 +472,37 @@ public class DataListItemAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 	}
 
 	/**
-	 * <p>accepts.</p>
+	 * <p>Tells whether a list item may be suggested.</p>
 	 *
-	 * @param dataListItemNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param itemId a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param sourceType a {@link java.lang.String} object
-	 * @return a boolean
+	 * @param dataListItemNodeRef the candidate list item
+	 * @param acceptance which items may be suggested
+	 * @return true when the item may be suggested
 	 */
-	private boolean accepts(NodeRef dataListItemNodeRef, NodeRef itemId, String sourceType) {
+	private boolean accepts(NodeRef dataListItemNodeRef, ItemAcceptance acceptance) {
 
-		if (dataListItemNodeRef.equals(itemId)) {
+		if (dataListItemNodeRef.equals(acceptance.itemId())) {
 			return false;
 		}
 
-		if (SOURCE_TYPE_PARENT_VALUE.equals(sourceType)) {
-			return !isChildOf(dataListItemNodeRef, itemId);
+		if (acceptance.rootOnly() && (nodeService.getProperty(dataListItemNodeRef, BeCPGModel.PROP_PARENT_LEVEL) != null)) {
+			return false;
+		}
+
+		if (SOURCE_TYPE_PARENT_VALUE.equals(acceptance.sourceType())) {
+			return !isChildOf(dataListItemNodeRef, acceptance.itemId());
 		}
 
 		return true;
+	}
+
+	/**
+	 * <p>Which list items may be suggested.</p>
+	 *
+	 * @param sourceType the autocomplete source type
+	 * @param itemId the item being edited, excluded with its descendants for a ParentValue, may be <code>null</code>
+	 * @param rootOnly whether only the items without a parent may be suggested
+	 */
+	private record ItemAcceptance(String sourceType, NodeRef itemId, boolean rootOnly) {
 	}
 
 	/**

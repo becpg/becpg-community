@@ -26,6 +26,7 @@ import java.text.Format;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -55,7 +56,6 @@ import org.json.simple.JSONObject;
 import org.springframework.expression.Expression;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.extensions.surf.util.I18NUtil;
-import org.springframework.util.StringUtils;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
@@ -1539,24 +1539,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			return null;
 		}
 
-		boolean isPlural = (lblComponent.isPlural() || (plural && (lblComponent instanceof IngTypeItem)));
-
-		String ingLegalName = isPlural ? lblComponent.getPluralLegalName(I18NUtil.getLocale()) : lblComponent.getLegalName(I18NUtil.getLocale());
-
-		if (renameRules.containsKey(lblComponent.getNodeRef())) {
-			RenameRule renameRule = renameRules.get(lblComponent.getNodeRef());
-			if (renameRule.matchLocale(I18NUtil.getLocale())) {
-				ingLegalName = renameRule.getClosestValue(I18NUtil.getLocale(), isPlural);
-			}
-		} else if (showIngCEECode && (lblComponent instanceof IngItem ingItem)
-				&& ((ingItem.getIngCEECode() != null) && !ingItem.getIngCEECode().isEmpty())) {
-			ingLegalName = ingItem.getIngCEECode();
-
-		}
-
-		if (uncapitalizeLegalName) {
-			ingLegalName = uncapitalize(ingLegalName);
-		}
+		String ingLegalName = getBaseLegalIngName(lblComponent, isPluralLegalName(lblComponent, plural));
 
 		if (!lblComponent.getAllergens().isEmpty()) {
 			ingLegalName = createAllergenAwareLabel(ingLegalName, lblComponent.getAllergens(),
@@ -1572,6 +1555,81 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		}
 
 		return ingLegalName;
+	}
+
+	/**
+	 * Tells whether the plural legal name of a component is used.
+	 *
+	 * @param lblComponent the labeling component
+	 * @param plural whether the plural is asked for an ingredient type
+	 * @return true when the plural legal name is used
+	 */
+	private boolean isPluralLegalName(LabelingComponent lblComponent, boolean plural) {
+		return lblComponent.isPlural() || (plural && (lblComponent instanceof IngTypeItem));
+	}
+
+	/**
+	 * Returns the legal name of a component in the current locale, after the
+	 * rename rules, the CEE code option and the uncapitalize option, but before
+	 * any allergen, footnote or percentage decoration.
+	 *
+	 * @param lblComponent the labeling component
+	 * @param isPlural whether the plural legal name is used
+	 * @return the legal name before decoration
+	 */
+	private String getBaseLegalIngName(LabelingComponent lblComponent, boolean isPlural) {
+		Locale currentLocale = I18NUtil.getLocale();
+		String ingLegalName = isPlural ? lblComponent.getPluralLegalName(currentLocale) : lblComponent.getLegalName(currentLocale);
+
+		if (isRenamedByRule(lblComponent)) {
+			ingLegalName = renameRules.get(lblComponent.getNodeRef()).getClosestValue(currentLocale, isPlural);
+		} else if (isShownAsCEECode(lblComponent)) {
+			ingLegalName = ((IngItem) lblComponent).getIngCEECode();
+		}
+
+		if (uncapitalizeLegalName) {
+			ingLegalName = uncapitalize(ingLegalName);
+		}
+		return ingLegalName;
+	}
+
+	/**
+	 * Tells whether a rename rule of the current locale applies to a component.
+	 *
+	 * @param lblComponent the labeling component
+	 * @return true when a rename rule replaces its legal name
+	 */
+	private boolean isRenamedByRule(LabelingComponent lblComponent) {
+		RenameRule renameRule = renameRules.get(lblComponent.getNodeRef());
+		return (renameRule != null) && renameRule.matchLocale(I18NUtil.getLocale());
+	}
+
+	/**
+	 * Tells whether an ingredient is labeled with its CEE code.
+	 *
+	 * @param lblComponent the labeling component
+	 * @return true when the CEE code replaces its legal name
+	 */
+	private boolean isShownAsCEECode(LabelingComponent lblComponent) {
+		return showIngCEECode && !renameRules.containsKey(lblComponent.getNodeRef()) && (lblComponent instanceof IngItem ingItem)
+				&& (ingItem.getIngCEECode() != null) && !ingItem.getIngCEECode().isEmpty();
+	}
+
+	/**
+	 * A legal name can be translated when rendering the labeling details only
+	 * when it is the legal name of the node itself: a rename rule, whatever its
+	 * locales, a CEE code, an aggregate label or a node created by the labeling
+	 * itself (aggregates, ingredient type copies) keeps the name computed at
+	 * formulation.
+	 *
+	 * @param lblComponent the labeling component
+	 * @return true when the details may show the legal name of the node in the
+	 *         locale of the reader
+	 */
+	private boolean hasTranslatableLegalName(LabelingComponent lblComponent) {
+		NodeRef nodeRef = lblComponent.getNodeRef();
+		return (nodeRef != null) && !renameRules.containsKey(nodeRef) && !isShownAsCEECode(lblComponent) && mlNodeService.exists(nodeRef)
+				&& Objects.equals(lblComponent.getLegalName(), mlNodeService.getProperty(nodeRef, BeCPGModel.PROP_LEGAL_NAME));
 	}
 
 	/**
@@ -1857,14 +1915,17 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	 * @return a {@link java.lang.String} object
 	 */
 	private String uncapitalize(String legalName) {
-		if ((legalName == null) || legalName.isEmpty() || Pattern.compile("^([A-Z]{2}|[A-Z][1-9]|[A-Z]\\-|[A-Z]_).*$").matcher(legalName).find()) {
-			return legalName;
-		}
-		return StringUtils.uncapitalize(legalName);
+		return LabelingLegalNames.uncapitalize(legalName);
 	}
 
 	/** Constant <code>ESCAPED_ALLERGEN_TAGS</code> */
 	private static final String[] ESCAPED_ALLERGEN_TAGS = { "<b>", "</b>", "<u>", "</u>", "<i>", "</i>", "<up>", "</up>" };
+
+	/** CSS class of the ingredient type nodes of the labeling details. */
+	private static final String JSON_ING_TYPE_CSS_CLASS = "ingType";
+
+	/** Message key prefix of the declaration type labels. */
+	public static final String DECLARATION_TYPE_MESSAGE_PREFIX = "listconstraint.bcpg_declarationTypes.";
 
 	/** Constant <code>ING_TYPE_PREFIX="ingType-"</code> */
 	private static final String ING_TYPE_PREFIX = "ingType-";
@@ -3828,10 +3889,59 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	 * @return a {@link java.lang.String} object.
 	 */
 	public String createJsonLog(boolean mergedLabeling) {
-		if (!mergedLabeling) {
-			return createJsonLog(lblCompositeContext, null, DEFAULT_RATIO, new HashSet<>()).toString();
+		JSONObject root = createJsonLog(mergedLabeling ? mergedLblCompositeContext : lblCompositeContext, null, DEFAULT_RATIO, new HashSet<>());
+		root.put(LabelingDetailsLocalizer.LOCALIZABLE, true);
+		if (uncapitalizeLegalName) {
+			root.put(LabelingDetailsLocalizer.UNCAPITALIZE, true);
 		}
-		return createJsonLog(mergedLblCompositeContext, null, DEFAULT_RATIO, new HashSet<>()).toString();
+		return root.toString();
+	}
+
+	/**
+	 * Puts the decorated legal name of a component in the details tree, with
+	 * what the labeling details need to translate it for the reader.
+	 *
+	 * @param json the node of the details tree
+	 * @param component the labeling component
+	 * @param plural whether the plural is asked for an ingredient type
+	 */
+	@SuppressWarnings("unchecked")
+	private void putLegalName(JSONObject json, LabelingComponent component, boolean plural) {
+		String legal = decorate(getLegalIngName(component, null, plural, false));
+		json.put(LabelingDetailsLocalizer.LEGAL, legal);
+		if (legal.isEmpty() || !hasTranslatableLegalName(component)) {
+			json.put(LabelingDetailsLocalizer.FIXED_LEGAL, true);
+		} else {
+			boolean isPlural = isPluralLegalName(component, plural);
+			if (isPlural) {
+				json.put(LabelingDetailsLocalizer.PLURAL, true);
+			}
+			String base = getBaseLegalIngName(component, isPlural);
+			if ((base != null) && !base.equals(legal)) {
+				json.put(LabelingDetailsLocalizer.BASE_LEGAL, base);
+			}
+		}
+	}
+
+	/**
+	 * Puts the names of characteristics (allergens, origins) in the details
+	 * tree, with their node ids so that they can be translated for the reader.
+	 *
+	 * @param json the node of the details tree
+	 * @param characts the characteristics
+	 * @param namesKey the key of the names
+	 * @param refsKey the key of the node ids
+	 */
+	@SuppressWarnings("unchecked")
+	private void putCharacts(JSONObject json, Collection<NodeRef> characts, String namesKey, String refsKey) {
+		JSONArray names = new JSONArray();
+		JSONArray refs = new JSONArray();
+		for (NodeRef charact : characts) {
+			names.add(getCharactName(charact));
+			refs.add(charact.getId());
+		}
+		json.put(namesKey, names);
+		json.put(refsKey, refs);
 	}
 
 	/**
@@ -3873,12 +3983,12 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		if (component != null) {
 
 			if ((component.getNodeRef() != null) && mlNodeService.exists(component.getNodeRef())) {
-				tree.put("nodeRef", component.getNodeRef().toString());
-				tree.put("cssClass", mlNodeService.getType(component.getNodeRef()).getLocalName());
+				tree.put(LabelingDetailsLocalizer.NODE_REF, component.getNodeRef().toString());
+				tree.put(LabelingDetailsLocalizer.CSS_CLASS, mlNodeService.getType(component.getNodeRef()).getLocalName());
 			}
 
-			tree.put("name", getName(component));
-			tree.put("legal", decorate(getLegalIngName(component, null, component.isPlural(), false)));
+			tree.put(LabelingDetailsLocalizer.NAME, getName(component));
+			putLegalName(tree, component, component.isPlural());
 
 			Double qtyPerc = roundedDouble(computeQtyPerc(parent, component, ratio));
 			Double volumePerc = roundedDouble(computeVolumePerc(parent, component, ratio));
@@ -3901,37 +4011,26 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			}
 			if (!component.getAllergens().isEmpty()
 					&& (!(component instanceof CompositeLabeling) || ((CompositeLabeling) component).getIngList().isEmpty())) {
-				JSONArray tmp = new JSONArray();
-				for (NodeRef allergen : component.getAllergens()) {
-					tmp.add(getCharactName(allergen));
-				}
-				tree.put("allergens", tmp);
+				putCharacts(tree, component.getAllergens(), LabelingDetailsLocalizer.ALLERGENS, LabelingDetailsLocalizer.ALLERGEN_REFS);
 			}
 
 			Set<NodeRef> geos = component.getGeoOriginsByPlaceOfActivity().computeIfAbsent(PlaceOfActivityTypeCode.LAST_PROCESSING,
 					a -> new HashSet<>());
 
 			if (!geos.isEmpty() && (!(component instanceof CompositeLabeling) || ((CompositeLabeling) component).getIngList().isEmpty())) {
-				JSONArray geoOrigins = new JSONArray();
-
-				for (NodeRef geoOrigin : geos) {
-					geoOrigins.add(getCharactName(geoOrigin));
-				}
-				tree.put("geoOrigins", geoOrigins);
+				putCharacts(tree, geos, LabelingDetailsLocalizer.GEO_ORIGINS, LabelingDetailsLocalizer.GEO_ORIGIN_REFS);
 			}
 
 			if (!component.getBioOrigins().isEmpty()
 					&& (!(component instanceof CompositeLabeling) || ((CompositeLabeling) component).getIngList().isEmpty())) {
-				JSONArray bioOrigins = new JSONArray();
-				for (NodeRef bioOrigin : component.getBioOrigins()) {
-					bioOrigins.add(getCharactName(bioOrigin));
-				}
-				tree.put("bioOrigins", bioOrigins);
+				putCharacts(tree, component.getBioOrigins(), LabelingDetailsLocalizer.BIO_ORIGINS, LabelingDetailsLocalizer.BIO_ORIGIN_REFS);
 			}
 
 			if (component instanceof CompositeLabeling composite) {
 				if (composite.getDeclarationType() != null) {
-					tree.put("decl", I18NUtil.getMessage("listconstraint.bcpg_declarationTypes." + composite.getDeclarationType().toString()));
+					tree.put(LabelingDetailsLocalizer.DECLARATION,
+							I18NUtil.getMessage(DECLARATION_TYPE_MESSAGE_PREFIX + composite.getDeclarationType().toString()));
+					tree.put(LabelingDetailsLocalizer.DECLARATION_TYPE, composite.getDeclarationType().toString());
 				}
 
 				JSONArray children = new JSONArray();
@@ -3940,11 +4039,11 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 					if ((kv.getKey() != null) && (getLegalIngName(kv.getKey(), null, false, false) != null)) {
 
 						JSONObject ingTypeJson = new JSONObject();
-						ingTypeJson.put("nodeRef", kv.getKey().getNodeRef().toString());
-						ingTypeJson.put("cssClass", "ingType");
-						ingTypeJson.put("name", getName(kv.getKey()));
-						ingTypeJson.put("legal", decorate(getLegalIngName(kv.getKey(), null,
-								(kv.getValue().size() > 1) || (!kv.getValue().isEmpty() && kv.getValue().get(0).isPlural()), false)));
+						ingTypeJson.put(LabelingDetailsLocalizer.NODE_REF, kv.getKey().getNodeRef().toString());
+						ingTypeJson.put(LabelingDetailsLocalizer.CSS_CLASS, JSON_ING_TYPE_CSS_CLASS);
+						ingTypeJson.put(LabelingDetailsLocalizer.NAME, getName(kv.getKey()));
+						putLegalName(ingTypeJson, kv.getKey(),
+								(kv.getValue().size() > 1) || (!kv.getValue().isEmpty() && kv.getValue().get(0).isPlural()));
 
 						qtyPerc = roundedDouble(computeQtyPerc((CompositeLabeling) component, kv.getKey(), ratio));
 						volumePerc = roundedDouble(computeVolumePerc((CompositeLabeling) component, kv.getKey(), ratio));
@@ -3967,7 +4066,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 						for (LabelingComponent childComponent : kv.getValue()) {
 							ingTypeJsonChildren.add(createJsonLog(childComponent, composite, ratio, visited));
 						}
-						ingTypeJson.put("children", ingTypeJsonChildren);
+						ingTypeJson.put(LabelingDetailsLocalizer.CHILDREN, ingTypeJsonChildren);
 						children.add(ingTypeJson);
 					} else {
 
@@ -3978,7 +4077,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 
 				}
 
-				tree.put("children", children);
+				tree.put(LabelingDetailsLocalizer.CHILDREN, children);
 
 			}
 

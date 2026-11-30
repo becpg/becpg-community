@@ -14,7 +14,10 @@ set -e
 
 export COMPOSE_FILE_PATH=${PWD}/becpg-integration-runner/target/docker-compose.yml
 export MVN_EXEC="${PWD}/mvnw"
-export BECPG_VERSION_PROFILE=becpg_26_1_0
+# One compose project, hence one set of volumes, per beCPG line: a newer MySQL upgrades its volume in place
+# and an older line can no longer start on it.
+BECPG_LINE_VERSION=$(sed -n 's:.*<becpg.version>\(.*\)</becpg.version>.*:\1:p' pom.xml | head -1)
+export BECPG_VERSION_PROFILE="becpg_${BECPG_LINE_VERSION//./_}"
 export EXTRA_ENV="-T 8 -Dmaven.threads.useForkedJvm=false -Dmaven.yuicompressor.skip=true"
 
 

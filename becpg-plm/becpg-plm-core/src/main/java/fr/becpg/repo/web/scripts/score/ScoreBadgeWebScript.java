@@ -33,6 +33,9 @@ public class ScoreBadgeWebScript extends StreamContent {
 	/** Constant <code>PARAM_SCORE_CLASS="scoreClass"</code> */
 	private static final String PARAM_SCORE_CLASS = "scoreClass";
 
+	/** Constant <code>PARAM_VERSION="version"</code> */
+	private static final String PARAM_VERSION = "version";
+
 	/** Constant <code>NO_BADGE_FOUND="No badge found for score "</code> */
 	private static final String NO_BADGE_FOUND = "No badge found for score ";
 
@@ -53,7 +56,7 @@ public class ScoreBadgeWebScript extends StreamContent {
 		String code = req.getServiceMatch().getTemplateVars().get(PARAM_CODE);
 		String scoreClass = req.getServiceMatch().getTemplateVars().get(PARAM_SCORE_CLASS);
 
-		Optional<NodeRef> badge = scoreBadgeService.findBadge(code, scoreClass);
+		Optional<NodeRef> badge = scoreBadgeService.findBadge(code, req.getParameter(PARAM_VERSION), scoreClass);
 
 		if (badge.isEmpty()) {
 			throw new WebScriptException(Status.STATUS_NOT_FOUND, NO_BADGE_FOUND + code);

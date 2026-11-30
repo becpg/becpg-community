@@ -1,0 +1,42 @@
+<config>
+   <page-size>20</page-size>
+   <!-- Rendition shown on the cards, then the one tried when it is not available yet -->
+   <thumbnail name="imgpreview" fallback="doclib" />
+   <filters>
+      <filter type="all" />
+      <filter type="Simulation" />
+      <filter type="ToValidate" />
+      <filter type="Valid" />
+      <filter type="Refused" />
+      <filter type="Stopped" />
+      <filter type="Archived" />
+      <filter type="favourites" />
+   </filters>
+   <types>
+      <type name="finishedProduct" />
+      <type name="semiFinishedProduct" />
+      <type name="rawMaterial" />
+      <type name="packagingMaterial" />
+      <type name="packagingKit" />
+      <type name="resourceProduct" />
+   </types>
+   <sorts>
+      <sort id="modified" field="cm:modified" ascending="false" />
+      <sort id="created" field="cm:created" ascending="false" />
+      <sort id="name" field="cm:name" ascending="true" />
+   </sorts>
+   <!--
+      Criteria the user can save. "key" is the advanced search criterion sent to the repository,
+      "ds" the autocomplete data source listing the values, where {type} is the selected type.
+   -->
+   <criteria>
+      <criterion id="family" key="prop_bcpg_productHierarchy1"
+         ds="becpg/autocomplete/linkedvalue/values/System/ProductHierarchy/bcpg:entityLists/{type}_Hierarchy" />
+      <criterion id="subFamily" key="prop_bcpg_productHierarchy2"
+         ds="becpg/autocomplete/allLinkedvalue/values/System/ProductHierarchy/bcpg:entityLists/{type}_Hierarchy?extra.depthLevel=2" />
+      <criterion id="brand" key="assoc_bcpg_trademarkRef_added"
+         ds="becpg/autocomplete/targetassoc/associations/bcpg:trademark" />
+      <criterion id="template" key="assoc_bcpg_entityTplRef_added"
+         ds="becpg/autocomplete/targetassoc/associations/bcpg:{type}?classNames=bcpg:entityTplAspect&amp;excludeProps=bcpg:entityTplEnabled%7Cfalse" />
+   </criteria>
+</config>

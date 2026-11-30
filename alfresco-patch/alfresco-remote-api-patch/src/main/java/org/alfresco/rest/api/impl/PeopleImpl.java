@@ -983,10 +983,10 @@ public class PeopleImpl implements People
 
     private void validatePasswordStrength(String password)
     {
-        if (password == null || password.length() < 14)
+        if (password == null || password.length() < 14 || containsWhitespace(password))
         {
             throw new InvalidArgumentException(
-                    "Password does not match the security policy (at least 14 characters, one uppercase, one lowercase, one digit and one special character).");
+                    "Password does not match the security policy (at least 14 characters, one uppercase, one lowercase, one digit and one special character, no whitespace).");
         }
         boolean hasUpper = false;
         boolean hasLower = false;
@@ -1015,7 +1015,7 @@ public class PeopleImpl implements People
         if (!hasUpper || !hasLower || !hasDigit || !hasSpecial)
         {
             throw new InvalidArgumentException(
-                    "Password does not match the security policy (at least 14 characters, one uppercase, one lowercase, one digit and one special character).");
+                    "Password does not match the security policy (at least 14 characters, one uppercase, one lowercase, one digit and one special character, no whitespace).");
         }
     }
 
@@ -1026,6 +1026,15 @@ public class PeopleImpl implements People
     private static boolean isVisibleAsciiSymbol(char c)
     {
         return c >= '!' && c <= '~' && !Character.isLetterOrDigit(c);
+    }
+
+    /**
+     * Whitespace is rejected, it is invisible in the mail that carries the password. Same rule as
+     * fr.becpg.repo.authentication.PasswordStrengthRule, duplicated because this patch cannot depend on becpg-core.
+     */
+    private static boolean containsWhitespace(String password)
+    {
+        return password.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
 
     private boolean isGuestAuthority(String authorityName)

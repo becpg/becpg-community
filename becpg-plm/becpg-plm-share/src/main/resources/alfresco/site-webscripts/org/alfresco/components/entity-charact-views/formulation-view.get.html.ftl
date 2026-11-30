@@ -25,6 +25,7 @@
    <@script src="${url.context}/res/modules/custom-entity-datagrid/product-entity-toolbar.js" group="entity-datalists"/>
   
    <@script src="${url.context}/res/components/entity-charact-views/dashlet-resizer.js" group="entity-datalists"/>
+   <@script src="${url.context}/res/components/entity-charact-views/dashlet-view-layout.js" group="entity-datalists"/>
    <@script src="${url.context}/res/components/entity-charact-views/formulation-view.js" group="entity-datalists"/>
 
 
@@ -64,14 +65,9 @@
 								dashletId="dynamicCharactList-${el}" 
 								dashletTitle=msg("dashlet.dynamicCharactList.title") 
 								itemType="bcpg:dynamicCharactList" 
-								hideTitle="true"
-								  />
-							<div class="dynamicCharactList-prop-panel">
-  					   			<span>
-					   				<input  id="dynamicCharactList-${el}-colCheckbox" type="checkbox"/>
-					   				<label  for="dynamicCharactList-${el}-colCheckbox">${msg("dashlet.dynamicCharactList.colCheckbox")}</label>
-								</span>
-					   		</div>
+								hideTitle="true" >
+								<div class="dynamic-columns-toggle" id="${el}-dynamicColumns"></div>
+							</@dataGridDashlet>
 						</div>
 					   <div class="yui-u ">
 					   		<div class="customList">

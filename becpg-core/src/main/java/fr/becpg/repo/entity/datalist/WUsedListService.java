@@ -108,5 +108,18 @@ public interface WUsedListService {
 	MultiLevelListData getWUsedEntity(List<NodeRef> entityNodeRefs, WUsedOperator operator, QName associationName, int maxDepthLevel,
 			PagingRequest pagingRequest);
 
-    
+	/**
+	 * Calculates the where used entities of the items through several associations: every association is followed at
+	 * every level, so an entity used in one list can be found through another list at the next level.
+	 *
+	 * @param entityNodeRefs the items whose where used entities are calculated
+	 * @param operator whether the entities must use all the items or one of them
+	 * @param filter the filter applied to every level, null for none
+	 * @param associationNames the datalist associations followed at every level
+	 * @param maxDepthLevel the maximum depth, -1 for no limit
+	 * @return the where used tree
+	 */
+	MultiLevelListData getWUsedEntity(List<NodeRef> entityNodeRefs, WUsedOperator operator, WUsedFilter filter, List<QName> associationNames,
+			int maxDepthLevel);
+
 }

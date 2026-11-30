@@ -138,3 +138,8 @@
 }
 
 
+
+.project-list-toolbar .left .project-filters
+{
+   float: left;
+}

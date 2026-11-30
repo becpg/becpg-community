@@ -142,6 +142,8 @@ if (beCPG.module.EntityDataGridRenderers) {
 					title = '<span class="'+data.entityType+'"><a  href="'+beCPG.util.entityURL(oRecord.getData("siteId"),data.entityNodeRef)+'">'
 					+Alfresco.util.encodeHTML(data.title)+"</a></span>";
 					title = scope.msg("entity.activity.datalist.deleteFromTemplate", scope.msg("data.list."+className), title);
+				} else if(activityType == "DatalistState"){
+					title = scope.msg("entity.activity.datalist.state." + data.afterState.toLowerCase(), Alfresco.util.encodeHTML(data.title));
 				}
 
 				html += '<div class="entity-activity-details">';

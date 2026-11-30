@@ -112,6 +112,7 @@ function getEntityItem(container, node)
    var item =
          {
             nodeRef: node.nodeRef.toString(),
+            type: node.typeShort,
             name: node.name,
             title: node.properties["cm:title"],
             description: node.properties["cm:description"],

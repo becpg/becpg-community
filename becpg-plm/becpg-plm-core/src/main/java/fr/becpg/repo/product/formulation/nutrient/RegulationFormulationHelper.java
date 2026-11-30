@@ -298,7 +298,7 @@ public class RegulationFormulationHelper {
 		Double value = extractValue(roundedValue, locKey);
 		Double valuePerServing = extractValuePerServing(roundedValue, locKey);
 		Double valuePerContainer = extractValuePerContainer(roundedValue, locKey);
-		RoundedNutrientDisplay display = new RoundedNutrientDisplay(hasCustomRounding(roundedValue, locKey), nutCode, precision, locale, locKey);
+		RoundedNutrientDisplay display = new RoundedNutrientDisplay(extractRoundingStep(roundedValue, locKey), nutCode, precision, locale, locKey);
 
 		return new RegulatedNutrient(nutCode, toDisplayRule(getRegulation(locKey).getNutrientDefinition(nutCode)), value, valuePerServing,
 				valuePerContainer, extractGDAPerc(roundedValue, locKey), extractGDAPercPerContainer(roundedValue, locKey),
@@ -325,7 +325,18 @@ public class RegulationFormulationHelper {
 	 * @return {@code true} when a custom step was applied for that regulation
 	 */
 	public static boolean hasCustomRounding(String roundedValue, String locKey) {
-		return extractValueByKey(roundedValue, KEY_ROUNDING_STEP, locKey) != null;
+		return extractRoundingStep(roundedValue, locKey) != null;
+	}
+
+	/**
+	 * The rounding step declared by the product that was applied to the rounded values.
+	 *
+	 * @param roundedValue the rounded value blob of the nutrient line
+	 * @param locKey the regulation key
+	 * @return the step, or {@code null} when the rule of the regulation was applied
+	 */
+	public static Double extractRoundingStep(String roundedValue, String locKey) {
+		return extractValueByKey(roundedValue, KEY_ROUNDING_STEP, locKey);
 	}
 
 	/**
@@ -502,7 +513,7 @@ public class RegulationFormulationHelper {
 							}
 						}
 
-						RoundedNutrientDisplay display = new RoundedNutrientDisplay(hasCustomRounding(roundedValue, locKey), nutCode,
+						RoundedNutrientDisplay display = new RoundedNutrientDisplay(extractRoundingStep(roundedValue, locKey), nutCode,
 								measurementPrecision, locale, locKey);
 
 						if ((nutListValue != null) && (!nutListValue.isBlank())) {
@@ -666,7 +677,8 @@ public class RegulationFormulationHelper {
 			JSONObject gdaPerContainer = new JSONObject();
 			Map<String, JSONObject> variants = new HashMap<>();
 
-			Double roundingStep = formulatedProduct.getNutrientRoundingSteps().get(nutCode);
+			Number declaredStep = formulatedProduct.getNutrientRoundingSteps().get(nutCode);
+			Double roundingStep = declaredStep != null ? declaredStep.doubleValue() : null;
 			JSONObject customRoundingStep = new JSONObject();
 
 			for (String key : getAvailableRegulations()) {
@@ -702,11 +714,11 @@ public class RegulationFormulationHelper {
 					secondaryTmin.put(key, tolerances.getSecond());
 				}
 
-				if (n instanceof VariantAwareDataItem) {
+				if (n instanceof VariantAwareDataItem variantAware) {
 					for (int i = 1; i <= VariantAwareDataItem.VARIANT_COLUMN_SIZE; i++) {
-						if (((VariantAwareDataItem) n).getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i) != null) {
+						if (variantAware.getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i) != null) {
 							JSONObject variant = new JSONObject();
-							variant.put(key, rounding.round(((VariantAwareDataItem) n).getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i)));
+							variant.put(key, rounding.round(variantAware.getValue(VariantAwareDataItem.VARIANT_COLUMN_NAME + i)));
 							variants.put(VariantAwareDataItem.VARIANT_COLUMN_NAME + i, variant);
 						}
 					}

@@ -71,6 +71,7 @@
 					  		<span id="${controlId}-basket" class="viewmode-value current-values"></span>										
 					  </#if>
 				      <input id="${fieldHtmlId}" type="text" name="-" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" tabindex="0"
+				             placeholder="${msg("form.control.autocomplete.placeholder")?html}"
 				             <#if field.description??>title="${field.description}"</#if>
 				             <#if field.control.params.maxLength??>maxlength="${field.control.params.maxLength}"</#if> 
 				             <#if field.control.params.size??>size="${field.control.params.size}"</#if> 

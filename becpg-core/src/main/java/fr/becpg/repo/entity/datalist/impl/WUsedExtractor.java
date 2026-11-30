@@ -150,15 +150,21 @@ public class WUsedExtractor extends MultiLevelExtractor {
 		props.put(PROP_REVERSE_ASSOC, assocName);
 		props.put(PROP_DISABLE_TREE, true);
 
-		int pageSize = dataListFilter.getPagination().getPageSize();
-		int startIndex = (dataListFilter.getPagination().getPage() - 1) * dataListFilter.getPagination().getPageSize();
+		int pageSize = dataListFilter.getPagination().getWindowSize();
+		int startIndex = dataListFilter.getPagination().getWindowStart();
 
 		MultiLevelListData wUsedData = paginatedSearchCache.getSearchMultiLevelResults(dataListFilter.getPagination().getQueryExecutionId());
 
 		if (wUsedData == null) {
 
-			wUsedData = wUsedListService.getWUsedEntity(getWusedNodeRefs(dataListFilter), getWUsedOperator(dataListFilter),
+			WUsedOperator operator = getWUsedOperator(dataListFilter);
+			wUsedData = wUsedListService.getWUsedEntity(getWusedNodeRefs(dataListFilter), operator,
 					getWUsedFilter(dataListFilter, associationName), associationName, dataListFilter.getMaxDepth());
+
+			// With the OR operator the first level holds the searched entities, not the rows
+			if (WUsedOperator.AND.equals(operator)) {
+				new WUsedRowTypeFilter(nodeService, entityDictionaryService).retainRowsOfEntityType(wUsedData, dataListFilter.getDataType());
+			}
 
 			dataListFilter.getPagination().setQueryExecutionId(paginatedSearchCache.storeMultiLevelSearchResults(wUsedData));
 

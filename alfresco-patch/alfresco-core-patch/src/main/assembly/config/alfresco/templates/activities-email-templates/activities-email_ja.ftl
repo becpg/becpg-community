@@ -223,7 +223,7 @@ margin-top:3px;
                            </tr>
                            <tr>
                               <td style="padding: 0px 30px; font-size: 13px;">
-                                 <br /><a href="${shareUrl}/page/user/${personProps["cm:userName"]}/user-notifications"><button ><b>通知を無効にする</b></button></a>
+                                 <br /><a href="${unsubscribeUrl!(shareUrl + "/page/user/" + ((personProps["cm:userName"])!"") + "/user-notifications")}"><button ><b>通知を無効にする</b></button></a>
                               </td>
                            </tr>
                            <tr>

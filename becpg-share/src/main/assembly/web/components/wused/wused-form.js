@@ -19,6 +19,11 @@
 (function() {
 
 	/**
+	 * Id suffix of the message shown until the first search
+	 */
+	var EMPTY_SEARCH_SUFFIX = "-emptySearch";
+
+	/**
 	 * WUsedForm constructor.
 	 * 
 	 * @param htmlId
@@ -81,7 +86,7 @@
 
 					var menuItem = p_aArgs[1];
 					if (menuItem) {
-						this.widgets.operators.set("label", menuItem.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+						this.widgets.operators.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
 						this.widgets.operators.value = menuItem.value;
 					}
 				}, {
@@ -92,7 +97,7 @@
 
 				this.widgets.operators.value = me.options.searchQuery ? "OR" : "AND";
 
-				this.widgets.operators.set("label", this.msg("operator." + this.widgets.operators.value.toLowerCase())+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+				this.widgets.operators.set("label", beCPG.util.withMenuArrow(this.msg("operator." + this.widgets.operators.value.toLowerCase())));
 
 				this.widgets.typeSelect = Alfresco.util.createYUIButton(this, "itemTypeSelect-button", this.onTypeSelect, {
 					type : "menu",
@@ -103,7 +108,7 @@
 				this.widgets.typeSelect.getMenu().subscribe("click", function(p_sType, p_aArgs) {
 					var menuItem = p_aArgs[1];
 					if (menuItem) {
-						me.widgets.typeSelect.set("label", menuItem.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+						me.widgets.typeSelect.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
 					}
 				});
 				
@@ -117,7 +122,7 @@
 				this.widgets.typeFilterSelect.getMenu().subscribe("click", function(p_sType, p_aArgs) {
 					var menuItem = p_aArgs[1];
 					if (menuItem) {
-						me.widgets.typeFilterSelect.set("label", menuItem.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+						me.widgets.typeFilterSelect.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
 					}
 				});
 
@@ -189,6 +194,7 @@
 							entityName : me._getNames(),
 						}
 					});
+					YAHOO.util.Dom.addClass(me.id + EMPTY_SEARCH_SUFFIX, "hidden");
 
 				};
 
@@ -213,7 +219,7 @@
 				for ( var i in items) {
 					var typeSelected = items[i];
 					if (typeSelected) {
-						me.widgets.typeSelect.set("label", typeSelected.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+						me.widgets.typeSelect.set("label", beCPG.util.withMenuArrow(typeSelected.cfg.getProperty("text")));
 						var className = typeSelected._oAnchor.children[0].attributes[0].nodeValue;
 						this._extractValues(className);
 						if (className.indexOf("selected") > -1) {

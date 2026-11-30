@@ -63,10 +63,12 @@ div.entity-versions div.nav h6
         display: block;
 } */
 
+/* A version label wraps between words, and inside a word only when it does not fit on its own */
 .entity-versions div.entity-branches {
 	margin-right : 0;
 	padding: 4px 0 10px;
-    word-break: break-all;
+	word-break: normal;
+	overflow-wrap: anywhere;
 }
 
 .entity-versions div.entity-branches.current {

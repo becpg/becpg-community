@@ -46,9 +46,18 @@
    background-image: url(../images/basket-action-16.png);
 }
 
-div[id$="-createContent-menu"]
+.toolbar .onActionCompareEntities
 {
-   max-height: 80vh;
+   background-image: url(actions/compare-16.png);
+}
+
+/*
+ * Only the content types scroll: the "from template" entries stay visible under them, and their
+ * submenus are not clipped by a scrolling ancestor. The height keeps the menu above the page footer.
+ */
+div[id$="-createContent-menu"] .bd > ul.first-of-type
+{
+   max-height: calc(100vh - 300px);
    overflow-y: auto;
    overflow-x: hidden;
 }

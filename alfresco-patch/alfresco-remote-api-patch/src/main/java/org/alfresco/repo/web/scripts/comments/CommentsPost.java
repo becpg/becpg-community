@@ -37,6 +37,7 @@ import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
 import org.springframework.extensions.webscripts.Cache;
 import org.springframework.extensions.webscripts.Status;
+import org.springframework.extensions.webscripts.WebScriptException;
 import org.springframework.extensions.webscripts.WebScriptRequest;
 
 import org.alfresco.model.ContentModel;
@@ -62,6 +63,11 @@ import org.alfresco.service.namespace.RegexQNamePattern;
 public class CommentsPost extends AbstractCommentsWebScript
 {
     private static final String JSON_KEY_RESTRICTED = "restricted";
+
+    // beCPG - a reply carries the comment it answers
+    private static final String JSON_KEY_REPLY_TO = "replyTo";
+
+    private static final QName ASSOC_COMMENT_REPLY_TO = QName.createQName("http://www.bcpg.fr/model/becpg/1.0", "commentReplyTo");
 
 	/**
      * Overrides AbstractCommentsWebScript to add comment
@@ -158,7 +164,36 @@ public class CommentsPost extends AbstractCommentsWebScript
         writer.setMimetype(MimetypeMap.MIMETYPE_HTML);
         writer.putContent(contentString);
 
+        linkReply(commentNodeRef, getOrNull(json, JSON_KEY_REPLY_TO));
+
         return commentNodeRef;
+    }
+
+    /**
+     * beCPG - links the new comment to the comment it answers. The thread rules (same node, one level,
+     * restricted access) are enforced by the beCPG comment reply policy.
+     *
+     * @param commentNodeRef the new comment
+     * @param replyTo the nodeRef of the answered comment, or null for a root comment
+     */
+    private void linkReply(NodeRef commentNodeRef, String replyTo)
+    {
+        if (StringUtils.isBlank(replyTo))
+        {
+            return;
+        }
+        if (!NodeRef.isNodeRef(replyTo))
+        {
+            throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Invalid replyTo: " + replyTo);
+        }
+        try
+        {
+            nodeService.createAssociation(commentNodeRef, new NodeRef(replyTo), ASSOC_COMMENT_REPLY_TO);
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new WebScriptException(Status.STATUS_BAD_REQUEST, e.getMessage(), e);
+        }
     }
 
     /**

@@ -22,7 +22,9 @@
     vertical-align: middle;
 }
 
-/* The server marking is sized in points; it is shown at the height of the browser drawing. */
+/* The server marking is sized in points. Until it loads it takes the height of the browser
+   drawing; once loaded, score-badge.js shows it at one drawing unit per pixel, so a marking with
+   a caption and footnotes (traffic lights per portion) gets taller instead of shrinking its lights. */
 .score-badge .score-badge-marking {
     height: 78px;
     width: auto;

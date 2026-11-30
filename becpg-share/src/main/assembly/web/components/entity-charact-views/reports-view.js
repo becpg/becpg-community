@@ -99,24 +99,14 @@
                                     }
                                 });
 
-                                if (this.options.report.isSelected)
+                                var displayedReportItem = this.findReportMenuItem(this.options.report.nodeRef);
+                                if (displayedReportItem)
                                 {
-                                    var menuItems = me.widgets.entityReportPicker.getMenu().getItems();
-                                    for ( var index in menuItems)
+                                    me.widgets.entityReportPicker.set("label", displayedReportItem.cfg.getProperty("text"));
+                                    if (this.options.report.isSelected)
                                     {
-                                        if (menuItems.hasOwnProperty(index))
-                                        {
-                                            if (menuItems[index].value === this.options.report.nodeRef)
-                                            {
-                                                me.widgets.entityReportPicker.set("label", menuItems[index].cfg
-                                                        .getProperty("text"));
-                                                me.onEntityReportPickerClicked.call(me, menuItems[index]);
-                                                break;
-                                            }
-                                        }
-
+                                        me.onEntityReportPickerClicked.call(me, displayedReportItem);
                                     }
-
                                 }
 
                               
@@ -147,6 +137,28 @@
 
                             beCPG.component.ReportViewer.superclass.onReady.call(this);
 
+                        },
+
+                        /**
+                         * Finds the report picker menu item of a report, so the picker can be labelled
+                         * with the report shown instead of its generic prompt
+                         *
+                         * @method findReportMenuItem
+                         * @param reportNodeRef
+                         *            {String} NodeRef of the report
+                         * @return {YAHOO.widget.MenuItem} The menu item, or null when the report is not listed
+                         */
+                        findReportMenuItem : function ReportViewer_findReportMenuItem(reportNodeRef)
+                        {
+                            var menuItems = this.widgets.entityReportPicker.getMenu().getItems();
+                            for (var i = 0; i < menuItems.length; i++)
+                            {
+                                if (menuItems[i].value === reportNodeRef)
+                                {
+                                    return menuItems[i];
+                                }
+                            }
+                            return null;
                         },
 
                         onPrintClick : function (scope){

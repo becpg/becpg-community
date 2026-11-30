@@ -2,26 +2,41 @@ package fr.becpg.test.repo.repository;
 
 import java.io.Serializable;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.repo.cache.SimpleCache;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.junit.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
+import fr.becpg.repo.helper.AssociationService;
+import fr.becpg.repo.helper.impl.AssociationCacheRegion;
+import fr.becpg.repo.helper.impl.ChildAssocCacheEntry;
 import fr.becpg.repo.product.data.ProductSpecificationData;
 import fr.becpg.repo.product.data.ing.IngItem;
+import fr.becpg.test.BeCPGPLMTestHelper;
 import fr.becpg.test.PLMBaseTestCase;
 
 public class AlfrescoRepositoryCacheIT extends PLMBaseTestCase {
 	
 	private static Log logger = LogFactory.getLog(AlfrescoRepositoryCacheIT.class);
-	
+
+	@Autowired
+	private AssociationService associationService;
+
+	@Autowired
+	@Qualifier("becpgChildAssocsCache")
+	private SimpleCache<AssociationCacheRegion, ChildAssocCacheEntry> childsAssocsCache;
+
 	@Test
 	public void testRepositoryCache() {
 		inWriteTx(() -> {
@@ -108,6 +123,44 @@ public class AlfrescoRepositoryCacheIT extends PLMBaseTestCase {
 
 		inReadTx(() -> {
 			assertNull(((IngItem) alfrescoRepository.findOne(nodes[1])).getIngType());
+			return null;
+		});
+	}
+
+	/**
+	 * A concurrent transaction can push back into the child association cache a data list read
+	 * before an item was deleted. Loading the list must skip the deleted item and evict the stale
+	 * entry, instead of failing on the deleted node (#38421: every formulation of the product failed
+	 * until the caches were cleared).
+	 */
+	@Test
+	public void testDataListOnStaleChildAssocCache() {
+		NodeRef costListNodeRef = inWriteTx(() -> {
+			NodeRef rawMaterialNodeRef = BeCPGPLMTestHelper.createRawMaterial(getTestFolderNodeRef(), name + " - Stale cost list");
+			NodeRef listContainerNodeRef = entityListDAO.getListContainer(rawMaterialNodeRef);
+			return entityListDAO.getList(listContainerNodeRef, PLMModel.TYPE_COSTLIST);
+		});
+		AssociationCacheRegion cacheKey = new AssociationCacheRegion(costListNodeRef, ContentModel.ASSOC_CONTAINS);
+
+		ChildAssocCacheEntry staleEntry = inReadTx(() -> associationService.getChildAssocsByType(costListNodeRef, ContentModel.ASSOC_CONTAINS));
+		List<NodeRef> itemNodeRefs = inReadTx(() -> entityListDAO.getListItems(costListNodeRef, PLMModel.TYPE_COSTLIST));
+		assertTrue("the raw material needs at least two cost items", itemNodeRefs.size() > 1);
+
+		inWriteTx(() -> {
+			nodeService.deleteNode(itemNodeRefs.get(0));
+			return null;
+		});
+		inWriteTx(() -> {
+			childsAssocsCache.put(cacheKey, staleEntry);
+			return null;
+		});
+
+		inWriteTx(() -> {
+			assertEquals(itemNodeRefs.size() - 1, alfrescoRepository.loadDataList(costListNodeRef, PLMModel.TYPE_COSTLIST).size());
+			return null;
+		});
+		inReadTx(() -> {
+			assertFalse(entityListDAO.getListItems(costListNodeRef, PLMModel.TYPE_COSTLIST).contains(itemNodeRefs.get(0)));
 			return null;
 		});
 	}

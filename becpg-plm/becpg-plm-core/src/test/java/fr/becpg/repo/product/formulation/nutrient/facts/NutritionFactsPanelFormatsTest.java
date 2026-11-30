@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.junit.Test;
@@ -44,6 +45,24 @@ public class NutritionFactsPanelFormatsTest {
 		assertTrue(NutritionFactsPanelFormats.declaresSupplementalIngredients("canadaSupplementedBilingual"));
 		assertFalse(NutritionFactsPanelFormats.declaresSupplementalIngredients("canada"));
 		assertFalse(NutritionFactsPanelFormats.declaresSupplementalIngredients(null));
+	}
+
+	@Test
+	public void testCanadianHorizontalFormatIsAlwaysStatedInBothOfficialLanguages() {
+		assertEquals("B.01.454 figures the horizontal table in both languages only", List.of(Locale.ENGLISH, Locale.FRENCH),
+				NutritionFactsPanelFormats.options("CA", "canadaHorizontal", false).languages(Locale.CANADA_FRENCH));
+	}
+
+	@Test
+	public void testCanadianHorizontalBilingualFormatKeepsBothOfficialLanguages() {
+		assertEquals(List.of(Locale.ENGLISH, Locale.FRENCH),
+				NutritionFactsPanelFormats.options("CA", "canadaHorizontalBilingual", false).languages(Locale.CANADA));
+	}
+
+	@Test
+	public void testCanadianStandardFormatStaysInTheLanguageOfTheLabel() {
+		assertEquals("A unilingual standard table is what an exempted product falls back on", List.of(Locale.CANADA_FRENCH),
+				NutritionFactsPanelFormats.options("CA", "canada", false).languages(Locale.CANADA_FRENCH));
 	}
 
 	@Test

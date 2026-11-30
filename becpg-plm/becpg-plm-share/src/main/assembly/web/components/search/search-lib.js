@@ -34,6 +34,17 @@
        $msg = Alfresco.util.message;
 
    /**
+    * A document without rendition (as told by its aspects, like the document library reads
+    * "lastThumbnailModification") shows the file type icon of Share without asking the repository, with the
+    * "bc-thumb-missing" class a theme may restyle. An entity always has a thumbnail, its picture or the icon of its
+    * type: once loaded, a square of at most 64 pixels is that type icon and gets the "bc-thumb-icon" class.
+    */
+   var THUMBNAIL_MISSING_CLASS = "bc-thumb-missing",
+       RENDITION_ASPECTS = ["rn:renditioned", "cm:thumbnailModification"],
+       FILE_TYPE_ICON_SIZE = 48,
+       ENTITY_ICON_HANDLER = "if(this.naturalWidth>0&&this.naturalWidth===this.naturalHeight&&this.naturalWidth<=64){this.className+=' bc-thumb-icon';}";
+
+   /**
     * Alfresco.component.SearchBase constructor.
     *
     * @param {String} htmlId The HTML id of the parent element
@@ -302,6 +313,8 @@
             container: record.getData("container"),
             modifiedOn: moddate,
             mimetype: record.getData("mimetype"),
+            itemType: record.getData("itemType"),
+            hasRendition: this.hasRendition(record),
             width: width,
             height: height
          };
@@ -338,6 +351,30 @@
          return html;
       },
       
+      /**
+       * Tells whether a search result has a thumbnail to ask the repository for: an entity always has one (its picture
+       * or the icon of its type), a document only once rendered. Without aspects in the data, it is assumed rendered.
+       *
+       * @param {object} record The search result record
+       * @return {boolean} False for a document known to have no rendition
+       */
+      hasRendition: function(record)
+      {
+         var aspects = record.getData("aspects");
+         if (record.getData("type") !== "document" || record.getData("lastThumbnailModification") || !YAHOO.lang.isArray(aspects))
+         {
+            return true;
+         }
+         for (var i = 0; i < RENDITION_ASPECTS.length; i++)
+         {
+            if (Alfresco.util.arrayContains(aspects, RENDITION_ASPECTS[i]))
+            {
+               return true;
+            }
+         }
+         return false;
+      },
+
       _buildThumbnailHtml: function(config)
       {
          var url, isImage = (config.mimetype && config.mimetype.match("^image/"));
@@ -351,9 +388,20 @@
          }
          
          var imageUrl = this.buildThumbnailUrl(config.type, config.nodeRef, config.modifiedOn),
+             imageAttributes = "",
              htmlName = $html(config.displayName);
+
+         if (config.hasRendition === false)
+         {
+            imageUrl = Alfresco.constants.URL_RESCONTEXT + "components/images/filetypes/" + Alfresco.util.getFileIcon(config.name, "cm:content", FILE_TYPE_ICON_SIZE);
+            imageAttributes = ' class="' + THUMBNAIL_MISSING_CLASS + '"';
+         }
+         else if (config.type === "entity")
+         {
+            imageAttributes = ' onload="' + ENTITY_ICON_HANDLER + '" data-item-type="' + $html(config.itemType || "") + '"';
+         }
          
-         var html = '<span><a href="' + url + '"' + (isImage ? ' onclick="Alfresco.Lightbox.show(this);return false;"' : "") + '><img src="' + imageUrl + '" alt="' + htmlName + '" title="' + htmlName + '"' + (config.width ? ' width="' + config.width + '"' : "") + (config.height ? ' height="' + config.height + '"' : "") + '/></a></span>';
+         var html = '<span><a href="' + url + '"' + (isImage ? ' onclick="Alfresco.Lightbox.show(this);return false;"' : "") + '><img src="' + imageUrl + '"' + imageAttributes + ' alt="' + htmlName + '" title="' + htmlName + '"' + (config.width ? ' width="' + config.width + '"' : "") + (config.height ? ' height="' + config.height + '"' : "") + '/></a></span>';
          
          return html;
       }

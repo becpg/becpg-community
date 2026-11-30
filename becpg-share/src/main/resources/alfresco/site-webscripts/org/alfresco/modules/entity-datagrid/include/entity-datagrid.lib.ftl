@@ -30,6 +30,7 @@
 			<div id="${toolbarId}-filterform-panel"  class="yuimenu filterform-panel" >
 						<div class="bd">
 							    <div class="filterButtonsBar">
+										<h3 class="filterButtonsBar-title">${msg("filterform.title")}</h3>
 								 		<button id="${toolbarId}-filterform-clear"   >${msg("filterform.clear")}</button>
 								  		<button id="${toolbarId}-filterform-submit"  >${msg("filterform.submit")}</button>
 								  	</div>
@@ -66,6 +67,7 @@
          <#if showToolBar><@dataGridToolbar  toolbarId=el /></#if>
       </div>
       <div class="yui-u align-right">
+         <span id="${el}-rowCount" class="datagrid-row-count hidden"></span>
 		 <#if pagination?? && pagination>
         	 <div id="${el}-paginator" class="paginator hidden"></div>
           </#if>

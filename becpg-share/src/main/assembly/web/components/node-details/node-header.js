@@ -427,7 +427,7 @@
                             spanEl.innerHTML = html;
 
                             YAHOO.util.Event.addListener(spanEl, "click", function(e) {
-                                aiSuggestionService.showSuggestions(record, e);
+                                aiSuggestionService.showSuggestions(record, e, { docked: true });
                                 YAHOO.util.Event.preventDefault(e);
                             }, null, me);
                         }

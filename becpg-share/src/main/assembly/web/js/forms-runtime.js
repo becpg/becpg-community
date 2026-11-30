@@ -19,6 +19,42 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
       KeyListener = YAHOO.util.KeyListener;
 
    /**
+    * beCPG: class of the text inputs rendered by the number controls, and attribute flagging the
+    * multi-valued ones, whose values are comma separated and therefore never use a decimal comma.
+    */
+   var NUMBER_FIELD_CLASS = "number",
+      REPEATING_FIELD_ATTR = "data-repeating",
+      FORM_FIELD_CLASS = "form-field",
+      INLINE_MESSAGE_CLASS = "form-field-validation-message",
+      INLINE_MESSAGE_STYLE_CLASS = "error",
+      INLINE_MESSAGE_ID_SUFFIX = "-validation-message";
+
+   /**
+    * beCPG: tells whether a form element is a single-valued number field, typed and displayed with
+    * the decimal separator of the user locale.
+    *
+    * @param element {HTMLElement} the form element
+    * @return {boolean} true for a decimal number input
+    */
+   var isDecimalField = function isDecimalField(element)
+   {
+      return element.tagName.toLowerCase() === "input" && element.type === "text" &&
+            Dom.hasClass(element, NUMBER_FIELD_CLASS) && !element.hasAttribute(REPEATING_FIELD_ATTR);
+   };
+
+   /**
+    * beCPG: returns the value of a form element as the repository expects it, ie. a decimal number
+    * typed with a comma is sent with a point.
+    *
+    * @param element {HTMLElement} the form element
+    * @return {String} the value to submit
+    */
+   var getSubmitValue = function getSubmitValue(element)
+   {
+      return isDecimalField(element) ? beCPG.util.normalizeDecimal(element.value) : element.value;
+   };
+
+   /**
     * Constructor for a form.
     * 
     * @param {String} formId The HTML id of the form to be managed
@@ -292,6 +328,8 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
          var form = Dom.get(this.formId);
          if (form !== null)
          {
+            this._localizeDecimalFields(form);
+
             if (form.getAttribute("forms-runtime") != "listening")
             {
                // add the event to the form and make the scope of the handler this form.
@@ -935,7 +973,7 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
                   });
                }
 
-               if (YAHOO.util.Dom.hasClass(fieldId, "invalid"))
+               if (YAHOO.util.Dom.hasClass(fieldId, "invalid") && !this._hasInlineMessage(fieldId))
                {
                   if (this._fieldEvents[fieldId + ":" + "focus"] != this._FIELD_EVENT_VALIDATE)
                   {
@@ -1188,6 +1226,8 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
                   if (Alfresco.logger.isDebugEnabled())
                      Alfresco.logger.debug("Submitting data in form: ", form.enctype);
 
+                  this._normalizeDecimalFields(form);
+
                   // set up specific config
                   config.dataForm = form;
                   Alfresco.util.Ajax.request(config);
@@ -1195,6 +1235,8 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
             }
             else
             {
+               this._normalizeDecimalFields(form);
+
                if (form.enctype && form.enctype == "multipart/form-data" && Alfresco.util.CSRFPolicy.isFilterEnabled())
                {
                   // We are submitting the form as  multipart/form-data and leaving the page, make sure the CSRF token is set
@@ -1242,7 +1284,7 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
                {
                   name = element.id;
                }
-               var value = element.value;
+               var value = getSubmitValue(element);
                if (name)
                {
                   // check whether the input element is an array value
@@ -1298,6 +1340,116 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
             
             return formData;
          }
+      },
+
+      /**
+       * beCPG: writes the values of the decimal number fields with the decimal separator of the
+       * user locale, the controls rendering them with a point.
+       *
+       * @method _localizeDecimalFields
+       * @param form {HTMLFormElement} The form holding the fields
+       * @private
+       */
+      _localizeDecimalFields: function(form)
+      {
+         for (var i = 0, ii = form.elements.length; i < ii; i++)
+         {
+            var element = form.elements[i];
+            if (isDecimalField(element))
+            {
+               element.value = beCPG.util.localizeDecimal(element.value);
+            }
+         }
+      },
+
+      /**
+       * beCPG: rewrites the values of the decimal number fields with a point before the browser
+       * serialises the form itself, the repository only parsing that notation.
+       *
+       * @method _normalizeDecimalFields
+       * @param form {HTMLFormElement} The form holding the fields
+       * @private
+       */
+      _normalizeDecimalFields: function(form)
+      {
+         for (var i = 0, ii = form.elements.length; i < ii; i++)
+         {
+            var element = form.elements[i];
+            if (isDecimalField(element))
+            {
+               element.value = getSubmitValue(element);
+            }
+         }
+      },
+
+      /**
+       * beCPG: shows the validation message of the invalid fields under them, so that it stays
+       * visible once the focus has left the field, and removes the message of the valid ones.
+       * Fields rendered outside a form field container keep the balloon only.
+       *
+       * @method _updateInlineMessages
+       * @param fieldIds {object} The ids of the validated fields, as keys
+       * @private
+       */
+      _updateInlineMessages: function(fieldIds)
+      {
+         for (var fieldId in fieldIds)
+         {
+            if (fieldIds.hasOwnProperty(fieldId))
+            {
+               var field = Dom.get(fieldId),
+                  container = field ? Dom.getAncestorByClassName(field, FORM_FIELD_CLASS) : null;
+               if (container)
+               {
+                  this._renderInlineMessage(field, container);
+               }
+            }
+         }
+      },
+
+      /**
+       * beCPG: renders or removes the validation message of one field at the end of its container.
+       *
+       * @method _renderInlineMessage
+       * @param field {HTMLElement} The validated field
+       * @param container {HTMLElement} The form field container of the field
+       * @private
+       */
+      _renderInlineMessage: function(field, container)
+      {
+         var messageEl = Dom.get(field.id + INLINE_MESSAGE_ID_SUFFIX),
+            message = Dom.hasClass(field, "invalid") ? field.getAttribute(this._VALIDATION_MSG_ATTR) : null;
+         if (!message)
+         {
+            if (messageEl)
+            {
+               messageEl.parentNode.removeChild(messageEl);
+            }
+            return;
+         }
+         if (!messageEl)
+         {
+            messageEl = document.createElement("div");
+            messageEl.id = field.id + INLINE_MESSAGE_ID_SUFFIX;
+            messageEl.className = INLINE_MESSAGE_CLASS + " " + INLINE_MESSAGE_STYLE_CLASS;
+            messageEl.setAttribute("role", "alert");
+            container.appendChild(messageEl);
+         }
+         messageEl.innerHTML = message;
+      },
+
+      /**
+       * beCPG: tells whether the validation message of a field is already shown under it, in which
+       * case the balloon would only repeat it.
+       *
+       * @method _hasInlineMessage
+       * @param fieldId {String} The id of the field
+       * @return {boolean} true when the message is shown under the field
+       * @private
+       */
+      _hasInlineMessage: function(fieldId)
+      {
+         return Dom.get(fieldId + INLINE_MESSAGE_ID_SUFFIX) !== null;
       },
 
       /**
@@ -1631,6 +1783,11 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
             }
          }
 
+         if (notificationLevel >= Alfresco.forms.Form.NOTIFICATION_LEVEL_FIELD)
+         {
+            this._updateInlineMessages(errorsByField);
+         }
+
          // Use focused field as context for the error container ...
          var errorFieldId = (document.activeElement && document.activeElement.id ? document.activeElement.id : null);
          if (notificationLevel >= Alfresco.forms.Form.NOTIFICATION_LEVEL_CONTAINER)
@@ -1668,7 +1825,7 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
                      }
                   }
                   */
-                  if (errorsByField[errorFieldId].length > 0)
+                  if (errorsByField[errorFieldId].length > 0 && !this._hasInlineMessage(errorFieldId))
                   {
                      if (!this.tooltips[errorFieldId])
                      {
@@ -2066,7 +2223,8 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
       }
       else
       {
-         valid = (isNaN(field.value) == false);
+         // beCPG: a single value may be typed with the decimal comma of the user locale
+         valid = (isNaN(beCPG.util.normalizeDecimal(field.value)) == false);
       }
 
       return valid;
@@ -2100,6 +2258,12 @@ Alfresco.forms.validation = Alfresco.forms.validation || {};
 
       if (value.length > 0)
       {
+         if (!(args !== null && args.repeating))
+         {
+            // beCPG: compare a value typed with a decimal comma as a number
+            value = beCPG.util.normalizeDecimal(value);
+         }
+
          if (!Alfresco.forms.validation.number(field, args, null, null, true, null))
          {
             valid = false;

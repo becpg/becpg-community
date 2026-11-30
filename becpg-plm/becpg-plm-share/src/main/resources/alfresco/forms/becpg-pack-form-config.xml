@@ -239,7 +239,7 @@
 				<appearance>
 					<field id="bcpg:parentLevel" force="true">
 						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
-							<control-param name="ds">becpg/autocomplete/ParentValue?className=pack:packMaterialList&#38;attributeName=pack:pmlMaterial</control-param>
+							<control-param name="ds">becpg/autocomplete/ParentValue?className=pack:packMaterialList&#38;attributeName=pack:pmlMaterial&#38;extra.rootOnly=true</control-param>
 						</control>
 					</field>
 					<field id="bcpg:isManualListItem">
@@ -368,7 +368,7 @@
 				<appearance>
 					<field id="bcpg:parentLevel" force="true">
 						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
-							<control-param name="ds">becpg/autocomplete/ParentValue?className=pack:packMaterialList&#38;attributeName=pack:pmlMaterial</control-param>
+							<control-param name="ds">becpg/autocomplete/ParentValue?className=pack:packMaterialList&#38;attributeName=pack:pmlMaterial&#38;extra.rootOnly=true</control-param>
 							<control-param name="urlParamsToPass">itemId</control-param>
 						</control>
 					</field>

@@ -64,39 +64,7 @@
 	YAHOO.Bubbling.fire("registerAction", {
 		actionName: "onActionCompareEntity",
 		fn: function onActionCompareEntity(p_record) {
-			var actionUrl = Alfresco.constants.PROXY_URI + 'becpg/entity/compare/' + p_record.nodeRef.replace(":/", "") + "/";
-
-			// Always create a new instance
-			this.modules.entityCompare = new Alfresco.module.SimpleDialog(this.id + "-entityCompare").setOptions({
-				width: "33em",
-				templateUrl: Alfresco.constants.URL_SERVICECONTEXT + "modules/entity-compare/entity-compare?entityNodeRef=" + p_record.nodeRef,
-				actionUrl: actionUrl,
-				validateOnSubmit: false,
-				firstFocus: this.id + "-entityCompare-entities-field",
-				doBeforeFormSubmit: {
-					fn: function(form) {
-						this.modules.entityCompare.form.setAJAXSubmit(false);
-						this.modules.entityCompare.hide();
-						var reportSelect = YAHOO.util.Dom.get(this.id + "-entityCompare-reportTemplate");
-						var fileName = reportSelect.options[reportSelect.selectedIndex].getAttribute("fileName");
-						
-						var entityList = YAHOO.util.Dom.get(this.id + "-entityCompare-entities-added").value;
-						var versionList = YAHOO.util.Dom.get(this.id + "-entityCompare-versions-added").value;
-						var commonList = "";
-						
-						if (entityList != "" && versionList != "") {
-							commonList = entityList + "," + versionList;
-						} else {
-							commonList = entityList + versionList;
-						}
-						
-						window.location.href = actionUrl + fileName + "?entities=" + commonList + "&tplNodeRef=" + reportSelect.value + "&noCache=" + new Date().getTime();
-					},
-					scope: this
-				}
-			});
-
-			this.modules.entityCompare.show();
+			beCPG.util.showEntityCompareDialog(this, p_record.nodeRef, []);
 		}
 	});
 

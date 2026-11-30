@@ -21,6 +21,7 @@ package fr.becpg.repo.web.scripts.entity;
 import java.io.IOException;
 import java.net.SocketException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -147,6 +148,25 @@ public class CompareEntityReportWebScript extends AbstractWebScript {
 		this.nodeService = nodeService;
 	}
 
+	/**
+	 * Reads the entities the reference is compared with: at most {@value #MAX_ENTITIES}, so that one
+	 * request cannot ask for a report over any number of entities.
+	 *
+	 * @param entities the node references separated by commas, may be null or empty
+	 * @return the entities, empty when none is given
+	 * @throws WebScriptException 400 when more entities are given
+	 */
+	static List<NodeRef> parseEntities(String entities) {
+		if ((entities == null) || entities.isEmpty()) {
+			return List.of();
+		}
+		String[] values = entities.split(",");
+		if (values.length > MAX_ENTITIES) {
+			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Too many entities to compare, at most " + MAX_ENTITIES);
+		}
+		return Arrays.stream(values).map(NodeRef::new).toList();
+	}
+
 	/** {@inheritDoc} */
 	@Override
 	public void execute(WebScriptRequest req, WebScriptResponse res) throws IOException {
@@ -185,13 +205,7 @@ public class CompareEntityReportWebScript extends AbstractWebScript {
 
 		} else {
 			entity1NodeRef = entityNodeRef;
-			String entities = req.getParameter(PARAM_ENTITIES);
-			if ((entities != null) && !entities.isEmpty()) {
-				for (String entity : entities.split(",")) {
-					entityNodeRefs.add(new NodeRef(entity));
-				}
-
-			}
+			entityNodeRefs.addAll(parseEntities(req.getParameter(PARAM_ENTITIES)));
 
 			if (entityNodeRefs.isEmpty()) {
 				for (int i = 1; i <= MAX_ENTITIES; i++) {

@@ -4,11 +4,19 @@
 package fr.becpg.repo.web.scripts.search;
 
 import java.io.IOException;
+import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 
+import org.alfresco.repo.dictionary.constraint.ListOfValuesConstraint;
 import org.alfresco.service.ServiceRegistry;
+import org.alfresco.service.cmr.dictionary.ConstraintDefinition;
+import org.alfresco.service.cmr.dictionary.PropertyDefinition;
+import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.namespace.NamespaceService;
+import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.json.JSONArray;
@@ -44,6 +52,15 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(SearchWebScript.class);
+
+	/** Properties to count over the whole result list, comma separated prefixed names */
+	static final String PARAM_FACET_FIELDS = "facetFields";
+
+	private static final int FIRST_PAGE = 1;
+
+	private static final String FACET_FIELD_SEPARATOR = ",";
+
+	private static final int MAX_FACET_VALUES = 15;
 
 	private ServiceRegistry serviceRegistry;
 
@@ -110,17 +127,18 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			}
 
 			if (results == null) {
-				results = new java.util.ArrayList<>();
+				results = new ArrayList<>();
 			}
 
 			if (page == null) {
-				page = 1;
+				page = FIRST_PAGE;
 			}
 
 			if (pageSize == null) {
 				pageSize = 25;
 			}
 			int size = results.size();
+			JSONArray facets = page == FIRST_PAGE ? facetsToJson(countFacets(results, req.getParameter(PARAM_FACET_FIELDS))) : null;
 
 			// Pagination
 			if (size > 0) {
@@ -133,6 +151,9 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			ret.put("fullListSize", size);
 			if (queryExecutionId != null) {
 				ret.put("queryExecutionId", queryExecutionId);
+			}
+			if (facets != null) {
+				ret.put("facets", facets);
 			}
 
 			res.setContentType("application/json");
@@ -152,6 +173,86 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 		}
 
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * The facets of the first page read a property on every node found.
+	 */
+	@Override
+	protected boolean readsEveryResult(WebScriptRequest req) {
+		String facetFields = req.getParameter(PARAM_FACET_FIELDS);
+		Integer page = getNumParameter(req, PARAM_PAGE);
+		return facetFields != null && !facetFields.isBlank() && (page == null || page == FIRST_PAGE);
+	}
+
+	/**
+	 * Counts the values of the requested properties over the whole result list, not only the page.
+	 *
+	 * @param results the nodes found
+	 * @param facetFields the requested properties, comma separated prefixed names, may be null
+	 * @return the facets, empty when none was requested
+	 */
+	private List<SearchFacetCounter.Facet> countFacets(List<NodeRef> results, String facetFields) {
+		if (facetFields == null || facetFields.isBlank()) {
+			return List.of();
+		}
+		NodeService nodeService = serviceRegistry.getNodeService();
+		SearchFacetCounter counter = new SearchFacetCounter(
+				(nodeRef, field) -> nodeService.exists(nodeRef) ? nodeService.getProperty(nodeRef, field) : null, this::getFacetValueLabel,
+				MAX_FACET_VALUES);
+		return counter.count(results, parseFacetFields(facetFields));
+	}
+
+	private List<QName> parseFacetFields(String facetFields) {
+		List<QName> fields = new ArrayList<>();
+		NamespaceService namespaceService = serviceRegistry.getNamespaceService();
+		for (String field : facetFields.split(FACET_FIELD_SEPARATOR)) {
+			QName qName = QName.createQName(field.trim(), namespaceService);
+			if (serviceRegistry.getDictionaryService().getProperty(qName) != null) {
+				fields.add(qName);
+			}
+		}
+		return fields;
+	}
+
+	/**
+	 * Gives a facet value as the user reads it: the name of a node, the label of a list of
+	 * values, the value itself otherwise.
+	 */
+	private String getFacetValueLabel(QName field, Serializable value) {
+		if (value instanceof NodeRef nodeRef) {
+			return serviceRegistry.getNodeService().exists(nodeRef) ? attributeExtractorService.extractPropName(nodeRef) : null;
+		}
+		PropertyDefinition propertyDef = serviceRegistry.getDictionaryService().getProperty(field);
+		for (ConstraintDefinition constraintDef : propertyDef.getConstraints()) {
+			if (constraintDef.getConstraint() instanceof ListOfValuesConstraint listConstraint) {
+				return listConstraint.getDisplayLabel(value.toString(), serviceRegistry.getDictionaryService());
+			}
+		}
+		return null;
+	}
+
+	private JSONArray facetsToJson(List<SearchFacetCounter.Facet> facets) throws JSONException {
+		JSONArray json = new JSONArray();
+		for (SearchFacetCounter.Facet facet : facets) {
+			PropertyDefinition propertyDef = serviceRegistry.getDictionaryService().getProperty(facet.field());
+			JSONObject jsonFacet = new JSONObject();
+			jsonFacet.put("field", facet.field().toPrefixString(serviceRegistry.getNamespaceService()));
+			jsonFacet.put("label", propertyDef.getTitle(serviceRegistry.getDictionaryService()));
+			JSONArray values = new JSONArray();
+			for (SearchFacetCounter.FacetValue value : facet.values()) {
+				JSONObject jsonValue = new JSONObject();
+				jsonValue.put("value", value.value());
+				jsonValue.put("label", value.label());
+				jsonValue.put("count", value.count());
+				values.put(jsonValue);
+			}
+			jsonFacet.put("values", values);
+			json.put(jsonFacet);
+		}
+		return json;
 	}
 
 	/**

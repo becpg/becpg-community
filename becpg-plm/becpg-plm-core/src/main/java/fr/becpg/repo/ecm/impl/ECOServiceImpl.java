@@ -20,15 +20,17 @@ package fr.becpg.repo.ecm.impl;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.Objects;
 import java.util.Set;
 
 import org.alfresco.model.ContentModel;
@@ -47,6 +49,7 @@ import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.cmr.version.Version;
 import org.alfresco.service.cmr.version.VersionType;
+import org.alfresco.service.namespace.NamespaceException;
 import org.alfresco.service.namespace.NamespacePrefixResolver;
 import org.alfresco.service.namespace.QName;
 import org.alfresco.service.transaction.TransactionService;
@@ -66,7 +69,6 @@ import fr.becpg.common.BeCPGException;
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.ECMGroup;
 import fr.becpg.model.ECMModel;
-import fr.becpg.model.MPMModel;
 import fr.becpg.model.PLMModel;
 import fr.becpg.model.SystemState;
 import fr.becpg.repo.RepoConsts;
@@ -1095,7 +1097,7 @@ public class ECOServiceImpl implements ECOService {
 
 					ecoData.getWUsedList().add(parent);
 
-					List<QName> associationQNames = evaluateWUsedAssociations(replacements);
+					List<QName> associationQNames = evaluateWUsedAssociations(ecoData, replacements);
 
 					List<String> wUsedStatesList = getWUsedStates(ecoData);
 					WUsedFilter filter = new WUsedFilter() {
@@ -1118,15 +1120,11 @@ public class ECOServiceImpl implements ECOService {
 						}
 					};
 
-					for (QName associationQName : associationQNames) {
-						MultiLevelListData wUsedData = wUsedListService.getWUsedEntity(replacements, WUsedOperator.AND, filter, associationQName,
-								RepoConsts.MAX_DEPTH_LEVEL);
+					MultiLevelListData wUsedData = wUsedListService.getWUsedEntity(replacements, WUsedOperator.AND, filter, associationQNames,
+							RepoConsts.MAX_DEPTH_LEVEL);
 
-						QName datalistQName = evaluateListFromAssociation(associationQName);
-						sort = calculateWUsedList(ecoData, wUsedData, datalistQName, parent,
-								ChangeOrderType.Merge.equals(ecoData.getEcoType()) || isWUsedImpacted, sort, replacementListDataItem.getTargetItem(),
-								applyToAll);
-					}
+					sort = calculateWUsedList(ecoData, wUsedData, parent, ChangeOrderType.Merge.equals(ecoData.getEcoType()) || isWUsedImpacted,
+							sort, replacementListDataItem.getTargetItem(), applyToAll);
 				}
 			}
 		}
@@ -1167,15 +1165,54 @@ public class ECOServiceImpl implements ECOService {
 		return ret;
 	}
 
-	// Keep only common assocs
 	/**
-	 * <p>evaluateWUsedAssociations.</p>
+	 * Lists the associations the where used is calculated through: the default association common to the replaced
+	 * items, then the propagation lists selected on the change order.
 	 *
-	 * @param sourceList a {@link java.util.List} object
-	 * @return a {@link java.util.List} object
+	 * @param ecoData the change order
+	 * @param sourceList the replaced items
+	 * @return the associations followed at every level of the where used
 	 */
-	private List<QName> evaluateWUsedAssociations(List<NodeRef> sourceList) {
-		return wUsedAssociationResolver.evaluateWUsedAssociations(sourceList);
+	private List<QName> evaluateWUsedAssociations(ChangeOrderData ecoData, List<NodeRef> sourceList) {
+		Set<QName> associations = new LinkedHashSet<>(wUsedAssociationResolver.evaluateWUsedAssociations(sourceList));
+		associations.addAll(getPropagationAssociations(ecoData));
+		return new ArrayList<>(associations);
+	}
+
+	/**
+	 * Reads the propagation lists selected on the change order, ignoring those a change order cannot update.
+	 *
+	 * @param ecoData the change order
+	 * @return the eligible selected associations, empty for none
+	 */
+	private List<QName> getPropagationAssociations(ChangeOrderData ecoData) {
+		List<QName> associations = new ArrayList<>();
+		if (ecoData.getWUsedAssocs() != null) {
+			List<QName> eligibleAssociations = wUsedAssociationResolver.getEligibleWUsedAssociations();
+			for (String prefixedAssociation : ecoData.getWUsedAssocs()) {
+				QName association = resolveAssociation(prefixedAssociation);
+				if ((association != null) && eligibleAssociations.contains(association)) {
+					associations.add(association);
+				} else {
+					logger.warn("Where used cannot be propagated through " + prefixedAssociation + ", ignored on change order " + ecoData.getNodeRef());
+				}
+			}
+		}
+		return associations;
+	}
+
+	/**
+	 * Resolves the prefixed name of an association stored on the change order.
+	 *
+	 * @param prefixedAssociation the prefixed name of the association
+	 * @return the association, null when its name cannot be resolved
+	 */
+	private QName resolveAssociation(String prefixedAssociation) {
+		try {
+			return QName.resolveToQName(namespacePrefixResolver, prefixedAssociation);
+		} catch (NamespaceException | IllegalArgumentException e) {
+			return null;
+		}
 	}
 
 	/**
@@ -1183,7 +1220,6 @@ public class ECOServiceImpl implements ECOService {
 	 *
 	 * @param ecoData a {@link fr.becpg.repo.ecm.data.ChangeOrderData} object
 	 * @param wUsedData a {@link fr.becpg.repo.entity.datalist.data.MultiLevelListData} object
-	 * @param dataListQName a {@link org.alfresco.service.namespace.QName} object
 	 * @param parent a {@link fr.becpg.repo.ecm.data.dataList.WUsedListDataItem} object
 	 * @param isWUsedImpacted a boolean
 	 * @param sort a int
@@ -1191,8 +1227,8 @@ public class ECOServiceImpl implements ECOService {
 	 * @param applyToAll a boolean
 	 * @return a int
 	 */
-	private int calculateWUsedList(ChangeOrderData ecoData, MultiLevelListData wUsedData, QName dataListQName, WUsedListDataItem parent,
-			boolean isWUsedImpacted, int sort, NodeRef targetItem, boolean applyToAll) {
+	private int calculateWUsedList(ChangeOrderData ecoData, MultiLevelListData wUsedData, WUsedListDataItem parent, boolean isWUsedImpacted,
+			int sort, NodeRef targetItem, boolean applyToAll) {
 
 		List<NodeRef> sortedKeys = new ArrayList<>(wUsedData.getTree().keySet());
 
@@ -1223,7 +1259,7 @@ public class ECOServiceImpl implements ECOService {
 				WUsedListDataItem wUsedListDataItem = new WUsedListDataItem();
 				wUsedListDataItem.setLink(key);
 				wUsedListDataItem.setParent(parent);
-				wUsedListDataItem.setImpactedDataList(dataListQName);
+				wUsedListDataItem.setImpactedDataList(nodeService.getType(key));
 				wUsedListDataItem.setIsWUsedImpacted(isWUsedImpacted || applyToAll);
 				wUsedListDataItem.setSort(sort++);
 				wUsedListDataItem.setTargetItem(targetItem);
@@ -1232,7 +1268,7 @@ public class ECOServiceImpl implements ECOService {
 				ecoData.getWUsedList().add(wUsedListDataItem);
 
 				// recursive
-				sort = calculateWUsedList(ecoData, wUsedLevel, dataListQName, wUsedListDataItem, isWUsedImpacted, sort, targetItem, applyToAll);
+				sort = calculateWUsedList(ecoData, wUsedLevel, wUsedListDataItem, isWUsedImpacted, sort, targetItem, applyToAll);
 			}
 		}
 
@@ -1460,7 +1496,13 @@ public class ECOServiceImpl implements ECOService {
 	}
 
 	/**
-	 * <p>applyToList.</p>
+	 * Applies the replacements of the change order to one list of the product.
+	 *
+	 * The source lines are tracked by identity, since their hash changes when the
+	 * change order sets their effectivity. The new lines are deduplicated per
+	 * source line only: a replacement listed twice in the change order gives one
+	 * new line, while two identical source lines each give their own, the copies
+	 * being equal as they have no node reference yet.
 	 *
 	 * @param ecoData a {@link fr.becpg.repo.ecm.data.ChangeOrderData} object
 	 * @param productData a {@link fr.becpg.repo.product.data.ProductData} object
@@ -1469,7 +1511,7 @@ public class ECOServiceImpl implements ECOService {
 	 */
 	private <T extends CompositionDataItem> void applyToList(ChangeOrderData ecoData, ProductData productData, List<T> items) {
 
-		Map<T, WUsedListDataItem> itemToWUsedData = new HashMap<>();
+		Map<T, WUsedListDataItem> itemToWUsedData = new IdentityHashMap<>();
 
 		// map each item to the WUsed item
 		items.forEach(item -> {
@@ -1482,9 +1524,9 @@ public class ECOServiceImpl implements ECOService {
 
 		Date ecoEffectiveDate = ecoData.getEffectiveDate();
 
-		Set<T> newItems = new HashSet<>();
+		List<T> newItems = new ArrayList<>();
 
-		Set<T> toRemoveItems = new HashSet<>();
+		Set<T> toRemoveItems = Collections.newSetFromMap(new IdentityHashMap<>());
 		
 		for (ReplacementListDataItem replacement : ecoData.getReplacementList()) {
 			checkForItemsToDelete(ecoData, items, itemToWUsedData, replacement, toRemoveItems);
@@ -1521,6 +1563,8 @@ public class ECOServiceImpl implements ECOService {
 								|| ecoData.getReplacementList().stream().anyMatch(r -> !r.equals(itemReplacements.get(0))
 										&& getSourceItems(ecoData, r).contains(itemReplacements.get(0).getTargetItem()));
 
+						Set<T> itemNewItems = new LinkedHashSet<>();
+
 						for (ReplacementListDataItem itemReplacement : itemReplacements) {
 
 							NodeRef target = null;
@@ -1538,22 +1582,23 @@ public class ECOServiceImpl implements ECOService {
 
 							    if (newItem != null) {
 							        newItem.setStartEffectivity(effectiveDate);
-							        newItems.add(newItem);
+							        itemNewItems.add(newItem);
 							    }
 							} else {
 							    if (newItem != null) {
-							        newItems.add(newItem);
+							        itemNewItems.add(newItem);
 							    }
 							    toRemoveItems.add(item);
 							}
 						}
+
+						newItems.addAll(itemNewItems);
 					}
 				}
 			}
 		}
 		
-		List<T> removalList = new ArrayList<>(toRemoveItems);
-		items.removeAll(removalList);
+		items.removeIf(toRemoveItems::contains);
 		items.addAll(newItems);
 		
 	}
@@ -1633,113 +1678,28 @@ public class ECOServiceImpl implements ECOService {
 	}
 
 	/**
-	 * <p>calculateUnitFactor.</p>
+	 * Sums the quantity of the source lines taken over by the replacing line, read
+	 * from the entity the where used line was raised on.
 	 *
-	 * @param unit1 a {@link fr.becpg.repo.product.data.constraints.ProductUnit} object
-	 * @param unit2 a {@link fr.becpg.repo.product.data.constraints.ProductUnit} object
-	 * @return a {@link java.lang.Double} object
+	 * @param item the line being replaced
+	 * @param sources the source components of the replacement
+	 * @param wUsed the where used line of the replaced line
+	 * @param target the target component of the replacement
+	 * @return the quantity and its unit, or <code>null</code> when the entity or the type of line is unknown
 	 */
-	private Double calculateUnitFactor(ProductUnit unit1, ProductUnit unit2) {
-		if (Objects.equals(unit1, unit2)) {
-			return 1d;
-		} else if ((unit1 == null) || (unit2 == null)) {
+	private Pair<Double, ProductUnit> sumReplacedQuantity(CompositionDataItem item, List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target) {
+		ProductData wUsedEntity = resolveWUsedEntity(wUsed);
+
+		if (wUsedEntity == null) {
 			return null;
-		} else if (ProductUnit.kg.equals(unit1) && ProductUnit.g.equals(unit2)) {
-			return 0.001d;
-		} else if (ProductUnit.g.equals(unit1) && ProductUnit.kg.equals(unit2)) {
-			return 1000d;
 		}
-		
+		if (item instanceof CompoListDataItem compoListDataItem) {
+			return ReplacementQuantityCalculator.sumCompo(sources, compoListDataItem, wUsedEntity.getCompoList(), target);
+		}
+		if (item instanceof PackagingListDataItem packagingListDataItem) {
+			return ReplacementQuantityCalculator.sumPackaging(sources, packagingListDataItem, wUsedEntity.getPackagingList());
+		}
 		return null;
-	}
-	
-	/**
-	 * <p>getQtySumCompo.</p>
-	 *
-	 * @param sources a {@link java.util.List} object
-	 * @param wUsed a {@link fr.becpg.repo.ecm.data.dataList.WUsedListDataItem} object
-	 * @param target a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @return a {@link org.alfresco.util.Pair} object
-	 */
-	private Pair<Double, ProductUnit> getQtySumCompo(List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target) {
-	    double qty = 0;
-	    double densityFactor = 1;
-	    ProductUnit targetUnit = ProductUnit.kg;
-	    ProductData wUsedEntity = resolveWUsedEntity(wUsed);
-
-	    if (wUsedEntity == null) {
-	        return null;
-	    }
-	    
-        for (NodeRef source : sources) {
-            for (CompositionDataItem compoItem : wUsedEntity.getCompoList()) {
-                if (compoItem.getComponent().equals(source)) {
-                    if (compoItem instanceof CompoListDataItem compoListDataItem) {
-                        Double itemQty = compoListDataItem.getQty();
-                        Double itemQtySubFormula = compoListDataItem.getQtySubFormula();
-
-                        if (itemQty != null) {
-                            qty += itemQty;
-                        }
-
-                        if (compoItem.getComponent().equals(target)) {
-                        	if ((itemQty != null) && (itemQty != 0d) && (itemQtySubFormula != null)) {
-                        		densityFactor = itemQtySubFormula / itemQty;
-                        	}
-                        	
-                        	targetUnit = compoListDataItem.getCompoListUnit();
-                        }
-                    }
-                }
-            }
-        }
-
-	    return new Pair<>(qty * densityFactor, targetUnit);
-	}
-	
-	/**
-	 * <p>getQtySumPackaging.</p>
-	 *
-	 * @param sources a {@link java.util.List} object
-	 * @param wUsed a {@link fr.becpg.repo.ecm.data.dataList.WUsedListDataItem} object
-	 * @param target a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param currentUnit a {@link fr.becpg.repo.product.data.constraints.ProductUnit} object
-	 * @return a {@link org.alfresco.util.Pair} object
-	 */
-	private Pair<Double, ProductUnit> getQtySumPackaging(List<NodeRef> sources, WUsedListDataItem wUsed, NodeRef target, ProductUnit currentUnit) {
-	    double qty = 0;
-	    
-	    ProductUnit targetUnit = ProductUnit.kg;
-	    
-	    ProductData wUsedEntity = resolveWUsedEntity(wUsed);
-
-	    if (wUsedEntity == null) {
-	        return null;
-	    }
-
-        for (NodeRef source : sources) {
-            for (CompositionDataItem compoItem : wUsedEntity.getPackagingList()) {
-                if (compoItem.getComponent().equals(source)) {
-                	if (compoItem instanceof PackagingListDataItem packagingListDataItem) {
-                		ProductUnit packagingListUnit = packagingListDataItem.getPackagingListUnit();
-                		Double unitFactor = calculateUnitFactor(currentUnit, packagingListUnit);
-                		if ((unitFactor != null) && (packagingListDataItem.getQty() != null)) {
-                			qty += (packagingListDataItem.getQty() * unitFactor);
-                			
-                			targetUnit = packagingListUnit;
-                		} else if (unitFactor != null) {
-                			logger.warn("Packaging line without quantity, left out of the replacement quantity: "
-                					+ packagingListDataItem.getNodeRef());
-                		} else {
-                			logger.warn("Cannot convert a packaging quantity from " + packagingListUnit + " to " + currentUnit
-                					+ ", the line is left out of the replacement quantity: " + packagingListDataItem.getNodeRef());
-                		}
-                	}
-                }
-            }
-        }
-
-	    return new Pair<>(qty, targetUnit);
 	}
 
 
@@ -1762,23 +1722,8 @@ public class ECOServiceImpl implements ECOService {
 		Double newQuantity = wUsedData.getQty();
 		ProductUnit newUnit = null;
 		
-		ProductUnit currentUnit = null;
-		if (item instanceof CompoListDataItem compoListDataItem) {
-			currentUnit = compoListDataItem.getCompoListUnit();
-		} else if (item instanceof PackagingListDataItem packagingListDataItem) {
-			currentUnit = packagingListDataItem.getPackagingListUnit();
-		}
-		
 		if (newQuantity == null) {
-            Pair<Double, ProductUnit> itemQty = null;
-            QName impactedDataList = wUsedData.getImpactedDataList();
-            if (impactedDataList != null) {
-            	if (impactedDataList.equals(PLMModel.TYPE_COMPOLIST)) {
-            		itemQty = getQtySumCompo(replacement.getSourceItems(), wUsedData, target);
-            	} else if (impactedDataList.equals(PLMModel.TYPE_PACKAGINGLIST)) {
-            		itemQty = getQtySumPackaging(replacement.getSourceItems(), wUsedData, target, currentUnit);
-            	}
-            }
+            Pair<Double, ProductUnit> itemQty = sumReplacedQuantity(item, replacement.getSourceItems(), wUsedData, target);
             
             if (itemQty != null && (replacement.getQtyPerc() != null)) {
                 newQuantity = (replacement.getQtyPerc() / 100d) * itemQty.getFirst();
@@ -2011,27 +1956,6 @@ public class ECOServiceImpl implements ECOService {
 		changeUnitDataItem.setReqDetails(reqDetails.isEmpty() ? null : reqDetails);
 		changeUnitDataItem.setEntityScore(entityScore);
 
-	}
-
-	/**
-	 * <p>evaluateListFromAssociation.</p>
-	 *
-	 * @param associationName a {@link org.alfresco.service.namespace.QName} object
-	 * @return a {@link org.alfresco.service.namespace.QName} object
-	 */
-	private QName evaluateListFromAssociation(QName associationName) {
-
-		QName listQName = null;
-
-		if (associationName.equals(PLMModel.ASSOC_COMPOLIST_PRODUCT)) {
-			listQName = PLMModel.TYPE_COMPOLIST;
-		} else if (associationName.equals(PLMModel.ASSOC_PACKAGINGLIST_PRODUCT)) {
-			listQName = PLMModel.TYPE_PACKAGINGLIST;
-		} else if (associationName.equals(MPMModel.ASSOC_PL_RESOURCE)) {
-			listQName = MPMModel.TYPE_PROCESSLIST;
-		}
-
-		return listQName;
 	}
 
 	/**

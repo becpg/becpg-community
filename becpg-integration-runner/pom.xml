@@ -13,7 +13,7 @@
 		<version>26.2.0</version>
 		<relativePath>../</relativePath>
 	</parent>
-    <version>26.2.0.0-SNAPSHOT</version>
+    <version>26.2.0.8-SNAPSHOT</version>
 	<dependencies>
 		<dependency>
 			<groupId>fr.becpg</groupId>

@@ -142,8 +142,8 @@ public class MultiLevelExtractor extends SimpleExtractor {
 			dataListFilter.updateMaxDepth(depth);
 		}
 
-		int pageSize = dataListFilter.getPagination().getPageSize();
-		int startIndex = (dataListFilter.getPagination().getPage() - 1) * dataListFilter.getPagination().getPageSize();
+		int pageSize = dataListFilter.getPagination().getWindowSize();
+		int startIndex = dataListFilter.getPagination().getWindowStart();
 
 		PaginatedExtractedItems ret = new PaginatedExtractedItems(pageSize);
 

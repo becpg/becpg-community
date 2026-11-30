@@ -66,6 +66,9 @@
 				<#elseif row.item.typeShort == "bcpg:compoList" >				
 				"name": "${row.item.assocs["bcpg:compoListProduct"][0].properties.name!""}",
 				"title": "${row.item.assocs["bcpg:compoListProduct"][0].properties.name!""}",	
+				<#elseif row.item.typeShort == "pack:packMaterialList" && row.item.assocs["pack:pmlMaterial"]?? >
+				"name": "${row.item.assocs["pack:pmlMaterial"][0].properties["bcpg:lvValue"]!""}",
+				"title": "${row.item.assocs["pack:pmlMaterial"][0].properties["bcpg:lvValue"]!""}",
 				<#elseif row.item.typeShort == "bcpg:productList" >				
 				"name": "${row.item.assocs["bcpg:productListProduct"][0].properties.name!""}",
 				"title": "${row.item.assocs["bcpg:productListProduct"][0].properties.name!""}",	
@@ -98,7 +101,11 @@
 				"title": "${row.item.properties["pjt:blItem"]!""}",	
 				<#elseif row.item.properties["bcpg:charactName"]?? >
 				"name": "${row.item.properties["bcpg:charactName"]!""}",
-				"title": "${row.item.properties.title!""}",				
+				"title": "${row.item.properties.title!""}",
+				<#elseif row.item.hasAspect("bcpg:entityTplAspect") && (row.item.properties.title!"")?trim?has_content >
+				<#-- An entity template is shown under its multilingual title, as the autocomplete does -->
+				"name": "${row.item.properties.title}",
+				"title": "${row.item.properties.title}",
 				<#else>
 				"name": "${row.item.properties.name!""}",
 				"title":<#if row.item.properties["lnk:title"]??>"${row.item.properties["lnk:title"]}",

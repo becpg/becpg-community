@@ -73,9 +73,9 @@
 									instructionKey = entityClassName;
 								} 
 
-								instructions = "<img  src='" + Alfresco.constants.PROXY_URI + "/api/node/"
-										+ metadata.parent.nodeRef.replace(':/', '')
-										+ "/content/thumbnails/doclib?c=queue&ph=true' class='node-thumbnail' width='48'>";
+								var parentModified = metadata.parent.properties ? metadata.parent.properties["cm:modified"] : null;
+								instructions = "<img  src='" + beCPG.util.thumbnailURL(metadata.parent.nodeRef, parentModified ? parentModified.iso8601 : null)
+										+ "' class='node-thumbnail' width='48'>";
 								instructions += "<span >" + Alfresco.util.message("page.documentlibrary.instructions." + instructionKey) + "</span>";
 
 								div.innerHTML = instructions;
@@ -945,7 +945,7 @@
 			elCell.innerHTML = '<span class="folder-small">' + (isExternalLink ? '<span class="link"></span>' : '')
 					+ (scope.dragAndDropEnabled ? '<span class="droppable"></span>' : '')
 					+ Alfresco.DocumentList.generateFileFolderLinkMarkup(scope, record) + '<img id="' + imgId + '" src="'
-					+ this.getFolderIcon(record.node) + '" /></a>';
+					+ this.getFolderIcon(record.node) + '" alt="' + $html(name) + '" /></a>';
 			containerTarget = new YAHOO.util.DDTarget(imgId); // Make the
 																// folder a
 																// target
@@ -1014,7 +1014,7 @@
 			elCell.innerHTML = '<span class="folder">' + (isLink ? '<span class="link"></span>' : '')
 					+ (scope.dragAndDropEnabled ? '<span class="droppable"></span>' : '')
 					+ Alfresco.DocumentList.generateFileFolderLinkMarkup(scope, record) + '<img id="' + imgId + '" src="'
-					+ this.getFolderIcon(record.node) + '" /></a>';
+					+ this.getFolderIcon(record.node) + '" alt="' + $html(name) + '" /></a>';
 			containerTarget = new YAHOO.util.DDTarget(imgId); // Make the
 																// folder a
 																// target

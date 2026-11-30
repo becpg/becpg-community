@@ -147,6 +147,12 @@ public class MailActionExecuter extends ActionExecuterAbstractBase
     /** beCPG - Mailjet echoes this header in its webhook events, which tells status.becpg.fr the sending instance. */
     private static final String MAILJET_CUSTOM_ID_HEADER = "X-MJ-CustomID";
 
+    /** beCPG - Extra headers of the message, as a {@code Map<String, String>} of header values by header name. */
+    private static final String PARAM_HEADERS = "headers";
+
+    /** beCPG - Headers a caller may add through {@link #PARAM_HEADERS}: the one-click unsubscribe ones (RFC 8058). */
+    private static final Set<String> ALLOWED_EXTRA_HEADERS = Set.of("List-Unsubscribe", "List-Unsubscribe-Post");
+
     /**
      * The java mail sender
      */
@@ -629,6 +635,62 @@ public class MailActionExecuter extends ActionExecuterAbstractBase
         return messages;
     }
 
+    /**
+     * beCPG - Sets the extra headers requested by the caller. Only the one-click unsubscribe headers are accepted, so
+     * that the parameter cannot add recipients or change the sender of a message.
+     *
+     * @param mimeMessage
+     *            the message being prepared
+     * @param headers
+     *            the header values by header name, may be null
+     * @throws MessagingException
+     *             if a header cannot be set
+     */
+    static void applyHeaders(MimeMessage mimeMessage, Map<String, String> headers) throws MessagingException
+    {
+        if (headers == null)
+        {
+            return;
+        }
+        for (Map.Entry<String, String> header : headers.entrySet())
+        {
+            if (isAllowedHeader(header.getKey(), header.getValue()))
+            {
+                mimeMessage.setHeader(header.getKey(), header.getValue());
+            }
+            else
+            {
+                logger.warn("Mail header refused: " + String.valueOf(header.getKey()).replaceAll("[\\r\\n]", " "));
+            }
+        }
+    }
+
+    /**
+     * beCPG - Tells whether a caller may set a header: an unsubscribe header whose value cannot inject further headers.
+     *
+     * @param name
+     *            the header name
+     * @param value
+     *            the header value
+     * @return true if the header can be set
+     */
+    private static boolean isAllowedHeader(String name, String value)
+    {
+        return ALLOWED_EXTRA_HEADERS.contains(name) && !hasLineBreak(value);
+    }
+
+    /**
+     * beCPG - A line break in a header would let its value inject further headers.
+     *
+     * @param text
+     *            a header name or value
+     * @return true if the text holds a carriage return or a line feed
+     */
+    private static boolean hasLineBreak(String text)
+    {
+        return text == null || text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0;
+    }
+
     public MimeMessageHelper prepareEmail(final Action ruleAction, final NodeRef actionedUponNodeRef, final Pair<String, Locale> recipient, final Pair<InternetAddress, Locale> sender)
     {
         // Create the mime mail message.
@@ -658,6 +720,9 @@ public class MailActionExecuter extends ActionExecuterAbstractBase
                 {
                     mimeMessage.setHeader(MAILJET_CUSTOM_ID_HEADER, sysAdminParams.getAlfrescoHost());
                 }
+
+                // beCPG
+                applyHeaders(mimeMessage, (Map<String, String>) ruleAction.getParameterValue(PARAM_HEADERS));
 
                 // set recipient
                 String to = (String) ruleAction.getParameterValue(PARAM_TO);

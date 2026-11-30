@@ -68,6 +68,9 @@ function main()
       var count = nodeDetails.item.node.properties["fm:commentCount"];
       model.commentCount = (count != undefined ? count : null);
       model.thumbnailUrl= "/share/proxy/alfresco/api/node/" + model.nodeRef.replace(':/','') + "/content/thumbnails/doclib?c=queue&ph=true";
+      if (nodeDetails.item.node.properties["cm:modified"] != null) {
+         model.thumbnailUrl += "&lastModified=" + encodeURIComponent(nodeDetails.item.node.properties["cm:modified"].iso8601);
+      }
       model.productState = BeCPGUtil.getProductState(nodeDetails.item.node);
       model.lock = (nodeDetails.item.node.properties["cm:lockType"] != undefined ? nodeDetails.item.node.properties["cm:lockType"] : null);
 

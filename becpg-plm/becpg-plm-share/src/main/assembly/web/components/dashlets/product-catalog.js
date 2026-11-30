@@ -66,7 +66,7 @@
                      });
 
                      // Select the preferred type in the ui
-                     this.widgets.type.set("label", this.msg("type." + this.options.catalogType)+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                     this.widgets.type.set("label", beCPG.util.withMenuArrow(this.msg("type." + this.options.catalogType)));
                      this.widgets.type.value = this.options.catalogType;
 
                      // Detailed/Simple List button
@@ -101,8 +101,7 @@
                      });
                      this.widgets.previewTooltip.contextTriggerEvent
                            .subscribe(function(type, args) {
-                              var context = args[0], record = me.widgets.alfrescoDataTable.getData(context.id), thumbnailUrl = Alfresco.constants.PROXY_URI + "api/node/" + record.nodeRef
-                                    .replace(":/", "") + "/content/thumbnails/doclib?c=queue&ph=true";
+                              var context = args[0], record = me.widgets.alfrescoDataTable.getData(context.id), thumbnailUrl = beCPG.util.thumbnailURL(record.nodeRef, record.modifiedOn);
 
                               this.cfg.setProperty("text", '<img src="' + thumbnailUrl + '" />');
                            });
@@ -225,7 +224,7 @@
                   onFilterChange : function BeCPGCatalog_onFilterChange(p_sType, p_aArgs) {
                      var menuItem = p_aArgs[1];
                      if (menuItem) {
-                        this.widgets.filter.set("label", menuItem.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                        this.widgets.filter.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
                         this.widgets.filter.value = menuItem.value;
                         
                         this.services.preferences.set(this.substitute(PREFERENCES_BECPGCATALOG_DASHLET_FILTER),
@@ -251,7 +250,7 @@
 	
 						this.updateFilterMenu(menuItem.value);
 							
-                        this.widgets.type.set("label", menuItem.cfg.getProperty("text")+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                        this.widgets.type.set("label", beCPG.util.withMenuArrow(menuItem.cfg.getProperty("text")));
                         this.widgets.type.value = menuItem.value;
 						
                         this.services.preferences.set(this.substitute(PREFERENCES_BECPGCATALOG_DASHLET_TYPE),
@@ -309,7 +308,7 @@
 					// Select the preferred filter in the ui
                      var filter = this.options.filter;
                      filter = Alfresco.util.arrayContains(validFilters, filter) ? filter : validFilters[0];
-                     this.widgets.filter.set("label", this.msg("filter." + filter)+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+                     this.widgets.filter.set("label", beCPG.util.withMenuArrow(this.msg("filter." + filter)));
                      this.widgets.filter.value = filter;
 
 					this.services.preferences.set(this.substitute(PREFERENCES_BECPGCATALOG_DASHLET_FILTER), filter);
@@ -362,8 +361,7 @@
                         desc = '<img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/help-docs-bw-32.png" />';
                      } else {
                         var thumbName = record.fileName, recordSiteName = $isValueSet(record.location.site) ? record.location.site
-                              : null, extn = record.nodeType.substring(record.nodeType.lastIndexOf(":")+1), nodeRef = new Alfresco.util.NodeRef(
-                              record.nodeRef), docDetailsUrl = beCPG.util.entityURL(recordSiteName,
+                              : null, extn = record.nodeType.substring(record.nodeType.lastIndexOf(":")+1), docDetailsUrl = beCPG.util.entityURL(recordSiteName,
                               record.nodeRef, record.nodeType);
 
                         if (this.options.simpleView) {
@@ -382,7 +380,7 @@
                             * Detailed View
                             */
                            columnWidth = 100;
-                           desc = '<span class="thumbnail"><a href="' + docDetailsUrl + '"><img src="' + Alfresco.constants.PROXY_URI + 'api/node/' + nodeRef.uri + '/content/thumbnails/doclib?c=queue&ph=true" alt="' + extn + '" title="' + $html(thumbName) + '" /></a></span>';
+                           desc = '<span class="thumbnail"><a href="' + docDetailsUrl + '"><img src="' + beCPG.util.thumbnailURL(record.nodeRef, record.modifiedOn) + '" alt="' + extn + '" title="' + $html(thumbName) + '" /></a></span>';
                         }
                      }
 
@@ -423,8 +421,8 @@
                         return "";
                      }
 
-                     return ' <span class="product-state entity-' + $html(record.entityState) + '">[' + $html(this
-                           .getStateLabel(record.entityState)) + ']</span>';
+                     return ' <span class="product-state entity-' + $html(record.entityState) + '"><span class="state-bracket">[</span>' + $html(this
+                           .getStateLabel(record.entityState)) + '<span class="state-bracket">]</span></span>';
                   },
 
                   /**

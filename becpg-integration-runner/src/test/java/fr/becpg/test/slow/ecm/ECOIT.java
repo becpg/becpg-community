@@ -47,6 +47,7 @@ import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.MPMModel;
 import fr.becpg.model.PLMModel;
 import fr.becpg.model.SystemState;
 import fr.becpg.repo.activity.data.ActivityListDataItem;
@@ -69,6 +70,7 @@ import fr.becpg.repo.product.ProductService;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.RawMaterialData;
+import fr.becpg.repo.product.data.ResourceProductData;
 import fr.becpg.repo.product.data.SemiFinishedProductData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
@@ -77,6 +79,7 @@ import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.CostListDataItem;
 import fr.becpg.repo.product.data.productList.NutListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingListDataItem;
+import fr.becpg.repo.product.data.productList.ProcessListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.RepositoryEntity;
 import fr.becpg.repo.system.SystemConfigurationService;
@@ -91,6 +94,8 @@ import fr.becpg.test.repo.product.AbstractFinishedProductTest;
 public class ECOIT extends AbstractFinishedProductTest {
 
 	private static final Log logger = LogFactory.getLog(ECOIT.class);
+
+	private static final String COMPO_LIST_PRODUCT = "bcpg:compoListProduct";
 
 	/** The product service. */
 	@Autowired
@@ -857,6 +862,66 @@ public class ECOIT extends AbstractFinishedProductTest {
 			FinishedProductData productData = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
 			assertEquals(componentNodeRef, productData.getCompoList().get(0).getProduct());
 			return null;
+		});
+	}
+
+	/**
+	 * Two identical composition lines replaced at a future date each get their
+	 * own replacing line, carrying the quantity of the line it replaces.
+	 */
+	@Test
+	public void testIdenticalCompoLinesReplacedInFutureKeepOneLineEach() throws InterruptedException {
+
+		final NodeRef componentNodeRef = createRawMaterial("RM identical lines");
+		final NodeRef replacementNodeRef = createRawMaterial("RM identical lines replacement");
+		final NodeRef productNodeRef = createProductUsingTwice(componentNodeRef, "PF identical lines");
+
+		Calendar nextMonth = Calendar.getInstance();
+		nextMonth.add(Calendar.MONTH, 1);
+
+		final NodeRef ecoNodeRef = inWriteTx(() -> {
+			ChangeOrderData changeOrderData = new ChangeOrderData("ECO identical lines", ECOState.ToCalculateWUsed, ChangeOrderType.Replacement,
+					new ArrayList<>());
+			changeOrderData.setEffectiveDate(nextMonth.getTime());
+			changeOrderData.setReplacementList(
+					Collections.singletonList(new ReplacementListDataItem(RevisionType.NoRevision, Arrays.asList(componentNodeRef), replacementNodeRef, 100)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), changeOrderData).getNodeRef();
+		});
+
+		waitForBatchEnd(ecoService.calculateWUsedList(ecoNodeRef, true, false));
+		waitForBatchEnd(ecoService.apply(ecoNodeRef, false, false, false));
+
+		inReadTx(() -> {
+			FinishedProductData productData = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
+			List<CompoListDataItem> replacingLines = productData.getCompoList().stream()
+					.filter(line -> replacementNodeRef.equals(line.getProduct())).toList();
+
+			assertEquals("Check each identical line gets its own replacing line", 2, replacingLines.size());
+			for (CompoListDataItem replacingLine : replacingLines) {
+				assertEquals(0.5d, replacingLine.getQtySubFormula(), 0.0001d);
+			}
+			return null;
+		});
+	}
+
+	private NodeRef createProductUsingTwice(NodeRef componentNodeRef, String name) {
+		return inWriteTx(() -> {
+
+			FinishedProductData finishedProduct = new FinishedProductData();
+			finishedProduct.setName(name);
+			finishedProduct.setUnit(ProductUnit.kg);
+			finishedProduct.setQty(1d);
+
+			List<CompoListDataItem> compoList = new ArrayList<>();
+			for (int i = 0; i < 2; i++) {
+				CompoListDataItem line = CompoListDataItem.build().withQtyUsed(0.5d).withUnit(ProductUnit.kg).withLossPerc(0d)
+						.withDeclarationType(DeclarationType.Detail).withProduct(componentNodeRef);
+				line.setQty(0.5d);
+				compoList.add(line);
+			}
+			finishedProduct.getCompoListView().setCompoList(compoList);
+
+			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
 		});
 	}
 
@@ -2224,6 +2289,112 @@ public class ECOIT extends AbstractFinishedProductTest {
 				return null;
 			});
 		}
+	}
+
+	/**
+	 * A resource used in the process of a product, itself used in the composition of another product: the where used
+	 * reaches the second product once the composition is selected as a propagation list (#33403).
+	 */
+	@Test
+	public void testWUsedPropagatedThroughSelectedList() throws InterruptedException {
+		ResourceUsage usage = createResourceUsage();
+
+		NodeRef ecoNodeRef = createResourceChangeOrder(usage, List.of(COMPO_LIST_PRODUCT));
+		waitForBatchEnd(ecoService.calculateWUsedList(ecoNodeRef, false, false));
+
+		WUsedListDataItem processLine = findWUsedLine(ecoNodeRef, usage.productUsingResource());
+		WUsedListDataItem compoLine = findWUsedLine(ecoNodeRef, usage.productUsingProduct());
+		assertNotNull("No where used line for the product using the resource", processLine);
+		assertNotNull("No where used line for the product using the product", compoLine);
+		assertEquals(MPMModel.TYPE_PROCESSLIST, processLine.getImpactedDataList());
+		assertEquals(Integer.valueOf(3), compoLine.getDepthLevel());
+		assertEquals(PLMModel.TYPE_COMPOLIST, compoLine.getImpactedDataList());
+	}
+
+	/**
+	 * Without propagation list, the where used of a resource stops at the products using it in their process, as
+	 * before #33403.
+	 */
+	@Test
+	public void testWUsedNotPropagatedWithoutSelectedList() throws InterruptedException {
+		ResourceUsage usage = createResourceUsage();
+
+		NodeRef ecoNodeRef = createResourceChangeOrder(usage, List.of());
+		waitForBatchEnd(ecoService.calculateWUsedList(ecoNodeRef, false, false));
+
+		assertNotNull(findWUsedLine(ecoNodeRef, usage.productUsingResource()));
+		assertNull(findWUsedLine(ecoNodeRef, usage.productUsingProduct()));
+	}
+
+	/**
+	 * Applying the change order gives a new version to the product reached through the propagation list (#33403).
+	 */
+	@Test
+	public void testProductReachedThroughSelectedListGetsNewVersion() throws InterruptedException {
+		ResourceUsage usage = createResourceUsage();
+		String versionBefore = inReadTx(() -> getVersionLabel(usage.productUsingProduct()));
+
+		NodeRef ecoNodeRef = createResourceChangeOrder(usage, List.of(COMPO_LIST_PRODUCT));
+		waitForBatchEnd(ecoService.apply(ecoNodeRef, false, true, false));
+
+		assertNotEquals(versionBefore, inReadTx(() -> getVersionLabel(usage.productUsingProduct())));
+	}
+
+	private record ResourceUsage(NodeRef resource, NodeRef replacement, NodeRef productUsingResource, NodeRef productUsingProduct) {
+	}
+
+	private ResourceUsage createResourceUsage() {
+		NodeRef resource = createResource("Resource to replace");
+		NodeRef replacement = createResource("Resource replacement");
+		NodeRef productUsingResource = inWriteTx(() -> {
+			FinishedProductData product = newFinishedProduct("PF using resource", rawMaterial1NodeRef);
+			product.getProcessListView().setProcessList(
+					Collections.singletonList(new ProcessListDataItem(null, 1d, 1d, 1d, ProductUnit.kg, null, null, null, null, resource)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), product).getNodeRef();
+		});
+		NodeRef productUsingProduct = inWriteTx(
+				() -> alfrescoRepository.create(getTestFolderNodeRef(), newFinishedProduct("PF using PF", productUsingResource)).getNodeRef());
+		return new ResourceUsage(resource, replacement, productUsingResource, productUsingProduct);
+	}
+
+	private NodeRef createResource(String name) {
+		return inWriteTx(() -> {
+			ResourceProductData resource = new ResourceProductData();
+			resource.setName(name);
+			return alfrescoRepository.create(getTestFolderNodeRef(), resource).getNodeRef();
+		});
+	}
+
+	private FinishedProductData newFinishedProduct(String name, NodeRef componentNodeRef) {
+		FinishedProductData product = new FinishedProductData();
+		product.setName(name);
+		product.setUnit(ProductUnit.kg);
+		product.setQty(1d);
+		product.getCompoListView().setCompoList(Collections.singletonList(CompoListDataItem.build().withQtyUsed(1d).withUnit(ProductUnit.kg)
+				.withLossPerc(0d).withDeclarationType(DeclarationType.Detail).withProduct(componentNodeRef)));
+		return product;
+	}
+
+	private NodeRef createResourceChangeOrder(ResourceUsage usage, List<String> wUsedAssocs) {
+		return inWriteTx(() -> {
+			ChangeOrderData changeOrderData = new ChangeOrderData("ECO resource", ECOState.ToCalculateWUsed, ChangeOrderType.Replacement,
+					new ArrayList<>());
+			changeOrderData.setWUsedAssocs(wUsedAssocs);
+			changeOrderData.setReplacementList(Collections.singletonList(
+					new ReplacementListDataItem(RevisionType.Minor, Arrays.asList(usage.resource()), usage.replacement(), 100)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), changeOrderData).getNodeRef();
+		});
+	}
+
+	private WUsedListDataItem findWUsedLine(NodeRef ecoNodeRef, NodeRef productNodeRef) {
+		return inReadTx(() -> {
+			ChangeOrderData ecoData = (ChangeOrderData) alfrescoRepository.findOne(ecoNodeRef);
+			return ecoData.getWUsedList().stream().filter(line -> isLineOf(line, productNodeRef)).findFirst().orElse(null);
+		});
+	}
+
+	private boolean isLineOf(WUsedListDataItem line, NodeRef productNodeRef) {
+		return (line.getLink() != null) && (line.getSourceItems() != null) && line.getSourceItems().contains(productNodeRef);
 	}
 
 	private NodeRef findCompoListItemNodeRef(NodeRef semiFinishedProductNodeRef, NodeRef productNodeRef) {

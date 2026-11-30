@@ -16,8 +16,8 @@
   You should have received a copy of the GNU Lesser General Public License along with beCPG. If not, see <http://www.gnu.org/licenses/>.
 -->
 <webscript>
-    <shortname>beCPG OLAP Chart</shortname>
-    <description>beCPG OLAP Chart</description>
+    <shortname>Business Intelligence</shortname>
+    <description>Charts of the saved beCPG BI queries</description>
     <family>dashlet</family>
     <url>/components/dashlets/my-olapchart</url>
     <!-- for backward compatibility -->

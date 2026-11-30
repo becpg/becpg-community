@@ -201,6 +201,9 @@ public class BeCPGTestRunner extends SpringJUnit4ClassRunner {
 		} catch (Exception e) {
 			logger.error("Unexpected error while executing proxied test: " + className, e);
 			notifier.fireTestFailure(new Failure(desc, e));
+		} finally {
+			// JUnit requires every started test to finish, failed or not: the JUnit Platform provider drops it otherwise
+			notifier.fireTestFinished(desc);
 		}
 	}
 
@@ -353,9 +356,7 @@ public class BeCPGTestRunner extends SpringJUnit4ClassRunner {
 			}
 
 			String result = results.item(0).getFirstChild().getNodeValue();
-			if (SUCCESS.equals(result)) {
-				notifier.fireTestFinished(desc);
-			} else {
+			if (!SUCCESS.equals(result)) {
 				handleTestFailure(root, notifier, desc);
 			}
 		} catch (ParserConfigurationException | SAXException e) {

@@ -19,7 +19,7 @@
 if (beCPG.module.EntityDataGridRenderers) {
 
     YAHOO.Bubbling.on("dirtyDataTable", function(event, args) {
-        if (args && args.length > 1) {
+        if (args && args.length > 1 && args[1].column) {
             var field = args[1].column.field;
             if (field == "prop_pjt_tlState" || field == "prop_pjt_tlDuration" || field == "prop_pjt_tlWork" || field == "prop_pjt_blBudgetedExpense" || field == "prop_pjt_blBudgetedInvoice" || field == "prop_pjt_ltlTime") {
                 YAHOO.Bubbling.fire("refreshDataGrids", { updateOnly: true });
@@ -87,7 +87,8 @@ if (beCPG.module.EntityDataGridRenderers) {
     YAHOO.Bubbling.fire("registerDataGridRenderer", {
         propertyName: ["pjt:tlState", "pjt:dlState"],
         renderer: function(oRecord, data, label, scope) {
-            return '<span class="' + "task-" + data.value.toLowerCase() + '" title="' + data.displayValue + '" />';
+            return '<span class="task-state task-' + Alfresco.util.encodeHTML(data.value.toLowerCase()) + '" title="' + Alfresco.util.encodeHTML(data.displayValue) + '"></span>'
+                + '<span class="task-state-label">' + Alfresco.util.encodeHTML(data.displayValue) + '</span>';
         }
 
     });

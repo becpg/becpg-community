@@ -26,7 +26,7 @@
 		<div class="wused-form form-container"> 
 			<#if wusedTypes??>
 			 <div class="form-fields item-type-select">
-				<button id="${el}-wusedTypeSelect-button" name="wusedType-itemSelect-button">${msg("menu.select.type")}&nbsp;&#9662;</button>
+				<button id="${el}-wusedTypeSelect-button" name="wusedType-itemSelect-button">${msg("menu.select.type")} <span class="menu-button-arrow">&#9662;</span></button>
 				<div id="${el}-wusedTypeSelect-menu" class="yuimenu" style="visibility:hidden;">
 				         <div class="bd">
 				             <ul>
@@ -46,7 +46,7 @@
 										 <div id="${el}-entities-field-autocomplete" class="ac-body" >
 													 <span id="${el}-entities-field-toggle-autocomplete" class="ac-toogle"></span>
 													 <span id="${el}-entities-basket" class="viewmode-value current-values"></span>										
-													 <input id="${el}-entities-field" type="text" name="-" tabindex="0"  class="yui-ac-input multi-assoc" />
+													 <input id="${el}-entities-field" placeholder="${msg("form.control.autocomplete.placeholder")?html}" type="text" name="-" tabindex="0"  class="yui-ac-input multi-assoc" />
 													 <span class="clear" ></span>
 											</div>			
 										<div id="${el}-entities-field-container"></div>
@@ -58,7 +58,7 @@
 				  </div>
 				</#if>  
 			      <div class="form-fields item-type-select">
-				        <button id="${el}-itemTypeSelect-button" name="bulk-edit-itemSelect-button">${msg("menu.select.type")}&nbsp;&#9662;</button>
+				        <button id="${el}-itemTypeSelect-button" name="bulk-edit-itemSelect-button">${msg("menu.select.type")} <span class="menu-button-arrow">&#9662;</span></button>
 				   	    <div id="${el}-itemTypeSelect-menu" class="yuimenu" style="visibility:hidden;">
 				               <div class="bd">
 				                  <ul>
@@ -77,7 +77,7 @@
 							<option value="OR" >${msg("operator.or")}</option>
 							<option value="AND" >${msg("operator.and")}</option>
 						 </select>
-						 <button id="${el}-typeFilterSelect-button" name="type-filter-itemSelect-button">${msg("menu.select.type")}&nbsp;&#9662;</button>
+						 <button id="${el}-typeFilterSelect-button" name="type-filter-itemSelect-button">${msg("menu.select.type")} <span class="menu-button-arrow">&#9662;</span></button>
 				   	     <div id="${el}-typeFilterSelect-menu" class="yuimenu" style="visibility:hidden;">
 				               <div class="bd">
 				                  <ul>
@@ -93,5 +93,8 @@
 				    </div>
 			</#if>
 		</div>
+		<#if !wusedTypes??>
+			<div id="${el}-emptySearch" class="wused-empty-search">${msg("message.empty-search")}</div>
+		</#if>
 		</@>
 	</@>

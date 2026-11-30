@@ -46,7 +46,7 @@ public class CompositeIngredientYieldBalancerTest {
 	public void subIngredientRateAppliesWhenNoAncestorCarriesOne() {
 		IngListDataItem puree = ing(40d, 40d, null, false);
 		IngListDataItem tomato = ing(39.6d, 39.6d, puree, true);
-		IngListDataItem oil = ing(0.4d, 0.4d, puree, false);
+		ing(0.4d, 0.4d, puree, false);
 
 		CompositeIngredientYieldBalancer balancer = balancer();
 
@@ -152,8 +152,8 @@ public class CompositeIngredientYieldBalancerTest {
 	@Test
 	public void compositeWithoutRateIsTheSumOfItsSubIngredients() {
 		IngListDataItem puree = ing(40d, 42.1d, null, false);
-		IngListDataItem tomato = ing(39.6d, 36d, puree, true);
-		IngListDataItem oil = ing(0.4d, 0.42d, puree, false);
+		ing(39.6d, 36d, puree, true);
+		ing(0.4d, 0.42d, puree, false);
 		CompositeIngredientYieldBalancer balancer = balancer();
 
 		balancer.aggregateParentQtyPercWithYield();

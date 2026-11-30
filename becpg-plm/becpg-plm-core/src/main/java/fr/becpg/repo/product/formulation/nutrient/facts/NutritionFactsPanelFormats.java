@@ -58,6 +58,13 @@ public final class NutritionFactsPanelFormats {
 	/** Format of the supplemented food facts table, the only one declaring supplemental ingredients. */
 	private static final String CANADIAN_SUPPLEMENTED_FORMAT = "canadaSupplemented";
 
+	/**
+	 * Format B.01.454 only allows in both official languages: the directory of formats figures the
+	 * horizontal table as bilingual alone, and an exempted product falls back on the standard or the
+	 * linear table of its language, never on a unilingual horizontal one.
+	 */
+	private static final String CANADIAN_HORIZONTAL_FORMAT = "canadaHorizontal";
+
 	private NutritionFactsPanelFormats() {
 		// Do nothing
 	}
@@ -96,7 +103,8 @@ public final class NutritionFactsPanelFormats {
 	}
 
 	/**
-	 * <p>Options of the model of a panel.</p>
+	 * <p>Options of the model of a panel. A format the regulation only allows in both official
+	 * languages is stated in both, whether or not its code asks for it.</p>
 	 *
 	 * @param regulation the regulation key, "US" or "CA"
 	 * @param format the panel format code
@@ -108,7 +116,7 @@ public final class NutritionFactsPanelFormats {
 		if (showOptionalNutrients) {
 			options = options.withOptionalNutrients();
 		}
-		return isBilingual(format) ? options.withBothOfficialLanguages() : options;
+		return isBilingual(format) || isBilingualOnly(format) ? options.withBothOfficialLanguages() : options;
 	}
 
 	/**
@@ -129,6 +137,10 @@ public final class NutritionFactsPanelFormats {
 
 	private static boolean isBilingual(String format) {
 		return format.endsWith(BILINGUAL_FORMAT_SUFFIX);
+	}
+
+	private static boolean isBilingualOnly(String format) {
+		return templateName(format).equals(templateName(CANADIAN_HORIZONTAL_FORMAT));
 	}
 
 }

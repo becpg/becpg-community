@@ -149,6 +149,10 @@
 		<property name="commentPermissionService" ref="commentPermissionService" />
 		<property name="commentService" ref="commentService" />
 	</bean>
+
+	<bean id="commentReplyPolicy" class="fr.becpg.repo.comment.policy.CommentReplyPolicy" parent="abstractBeCPGPolicy">
+		<property name="commentThreadService" ref="commentThreadService" />
+	</bean>
 	
 	<!-- Documents -->
 	

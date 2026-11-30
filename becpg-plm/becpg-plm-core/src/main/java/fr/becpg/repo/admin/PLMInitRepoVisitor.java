@@ -209,6 +209,12 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 	/** Constant <code>COMPARE_PRODUCTS_REPORT_PATH="beCPG/birt/system/CompareProducts.rptde"{trunked}</code> */
 	private static final String COMPARE_PRODUCTS_REPORT_PATH = "beCPG/birt/system/CompareProducts.rptdesign";
 
+	/** Constant <code>COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH="beCPG/birt/system/CompareProductsMultiLevel.rptdesign"</code> */
+	private static final String COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH = "beCPG/birt/system/CompareProductsMultiLevel.rptdesign";
+
+	/** Message bundles of the comparison reports, which carry their labels in every language */
+	private static final String COMPARE_REPORT_MESSAGES_PATTERN = "classpath*:beCPG/birt/system/*.properties";
+
 	/** Constant <code>PRODUCT_REPORT_SUPPLIER_PATH="beCPG/birt/document/product/default/Sup"{trunked}</code> */
 	private static final String PRODUCT_REPORT_SUPPLIER_PATH = "beCPG/birt/document/product/default/SupplierReport.rptdesign";
 	/** Constant <code>PRODUCT_REPORT_SUPPLIER_NAME="path.productreportsuppliertemplate"</code> */
@@ -1418,7 +1424,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 		entityTplService.createView(entityTplNodeRef, BeCPGModel.TYPE_ENTITYLIST_ITEM, RepoConsts.VIEW_PROPERTIES);
 		entityTplService.createView(entityTplNodeRef, BeCPGModel.TYPE_ENTITYLIST_ITEM, RepoConsts.VIEW_DOCUMENTS);
 		entityTplService.createView(entityTplNodeRef, BeCPGModel.TYPE_ENTITYLIST_ITEM, RepoConsts.VIEW_REPORTS);
-		
+		entityTplService.createWUsedList(entityTplNodeRef, PLMModel.TYPE_PRODUCT, PLMModel.ASSOC_SUPPLIERS);
+
 		entityTplService.createOrUpdateList(entityTplNodeRef, BeCPGModel.TYPE_ACTIVITY_LIST);
 
 		
@@ -1686,6 +1693,7 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 		for (QName productType : productTypes) {
 
 			subFolders.remove(RepoConsts.PATH_SUPPLIER_DOCUMENTS);
+			subFolders.remove(RepoConsts.PATH_ARTWORK);
 
 			// datalists
 			Set<QName> dataLists = new LinkedHashSet<>();
@@ -1793,6 +1801,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 				dataLists.add(PackModel.PACK_MATERIAL_LIST_TYPE);
 
 				wusedQName = PLMModel.TYPE_COMPOLIST;
+
+				subFolders.add(RepoConsts.PATH_ARTWORK);
 
 			} else if (productType.equals(PLMModel.TYPE_PACKAGINGKIT)) {
 
@@ -2465,9 +2475,23 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 			reportTplInformation.setSystemTpl(false);
 
 			NodeRef compareProductFolderNodeRef = visitFolder(reportsNodeRef, RepoConsts.PATH_REPORTS_COMPARE_ENTITIES);
+			List<NodeRef> compareReportMessages = contentHelper.addFilesResources(compareProductFolderNodeRef, COMPARE_REPORT_MESSAGES_PATTERN);
+			reportTplInformation.setResources(compareReportMessages);
 
 			reportTplService.createTplRptDesign(compareProductFolderNodeRef,
 					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_SIMPLIFIED_COMPARISON_REPORT), COMPARE_PRODUCTS_REPORT_PATH,
+					reportTplInformation, false);
+
+			reportTplInformation = new ReportTplInformation();
+			reportTplInformation.setReportType(ReportType.Compare);
+			reportTplInformation.setReportFormat(ReportFormat.XLSX);
+			reportTplInformation.setNodeType(null);
+			reportTplInformation.setDefaultTpl(false);
+			reportTplInformation.setSystemTpl(false);
+			reportTplInformation.setResources(compareReportMessages);
+
+			reportTplService.createTplRptDesign(compareProductFolderNodeRef,
+					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_MULTILEVEL_COMPARISON_REPORT), COMPARE_PRODUCTS_MULTILEVEL_REPORT_PATH,
 					reportTplInformation, false);
 
 		} catch (IOException e) {

@@ -27,7 +27,7 @@
     /**
      * YUI Library aliases
      */
-    var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Selector = YAHOO.util.Selector, Bubbling = YAHOO.Bubbling;
+    var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Bubbling = YAHOO.Bubbling;
 
     /**
      * Alfresco Slingshot aliases
@@ -45,6 +45,189 @@
      * repository, computed over the rows of the page.
      */
     var COMPUTED_TOTAL_ITEM_TYPE = "total";
+
+    /**
+     * Toolbar holding the Excel mode switch: without it on the page the mode stays off
+     */
+    var EXCEL_MODE_TOOLBAR = "beCPG.component.EntityDataListToolbar";
+
+    var EXCEL_MODE_CLASS = "excel-mode", TOTAL_ROW_CLASS = "datagrid-total-row";
+
+    /**
+     * Column choices: saved per item type under the entity type carrying the list, read back by
+     * the column definitions (ColumnPrefsResolver) with a fallback on the choices of the item type
+     */
+    var COLUMN_PREFS_ROOT = "fr.becpg.formulation.dashlet.custom.datagrid-prefs",
+        COLUMN_PREFS_ENTITY_TYPE_SEGMENT = "entityType",
+        COLUMN_PREFS_ENTITY_TYPE_PATTERN = /^[A-Za-z0-9]+:[A-Za-z0-9_-]+$/;
+
+    /**
+     * Excel mode: the columns come with their form control, which tells how a cell is edited, and
+     * with their default value, which a blank row starts with
+     */
+    var EXCEL_MODE_COLUMNS_PARAM = "&withControls=true&withDefaults=true";
+
+    /**
+     * Excel mode: class of the one cell the keyboard acts on, and the keys opening its editor
+     * when it is closed
+     */
+    var ACTIVE_CELL_CLASS = "excel-active-cell", STICKY_CELL_CLASS = "sticky", STICKY_OFFSET_PROPERTY = "--datagrid-sticky-offset", KEY_TAB = 9, KEY_ENTER = 13, KEY_F2 = 113,
+        KEY_DOWN_EVENT = "keydown", EDITOR_BLUR_EVENT = "editorBlurEvent", TABLE_BLUR_EVENT = "tableBlurEvent";
+
+    var CellNavigation = beCPG.module.EntityDataGridCellNavigation;
+
+    /**
+     * Names shared with the cell editors, which save through the same form service
+     */
+    var GridConstants = beCPG.module.EntityDataGridConstants, NODE_REF_FIELD = GridConstants.NODE_REF_FIELD,
+        ITEM_TYPE_FIELD = "itemType", CHECKBOX_ID_PREFIX = "checkbox-", ROW_ADD_EVENT = "rowAddEvent", RESIZE_EVENT = "resize", SCROLL_EVENT = "scroll";
+
+    /**
+     * Excel mode: number of blank rows kept ready under the rows of the list, and the most
+     * the grid ever holds once the user scrolled down for more
+     */
+    var BLANK_ROW_COUNT = 20, MAX_BLANK_ROWS = 500;
+
+    /**
+     * Record fields of a blank row: the flag telling it has no node yet, and the item being
+     * created from it while its first value is saved
+     */
+    var BLANK_ROW_FLAG = "blankRow", BLANK_ROW_CREATION = "blankRowCreation";
+
+    /**
+     * Record field of a blank row holding the values typed so far, keyed by form field name,
+     * until every mandatory column has one and the row can become an item
+     */
+    var BLANK_ROW_PENDING = "blankRowPending", ITEM_DATA_FIELD = "itemData", PROPERTY_TYPE = "property", LIST_CONSTRAINT = "LIST",
+        LIST_LABEL_SEPARATOR = "|";
+
+    var BLANK_ROW_CLASS = "datagrid-blank-row", BLANK_ROW_SAVING_CLASS = "datagrid-blank-row-saving",
+        BLANK_ROW_PENDING_CLASS = "datagrid-blank-row-pending";
+
+    /**
+     * Class of the "Add" button shown in the message of an empty list the user can add rows to
+     */
+    var EMPTY_ADD_BUTTON_CLASS = "datagrid-empty-add", BODY_SUFFIX = "-body", GRID_SUFFIX = "-grid";
+
+    /**
+     * Class of the selection cell of a row the user can drag to reorder, and class of the card of a
+     * list that shows such rows, so that a theme can line the header up with the drag handles
+     */
+    var SORT_HANDLE_CLASS = "datagrid-sort-handle", SORTABLE_GRID_CLASS = "datagrid-sortable";
+
+    /**
+     * Class of the header and cells of numeric property columns, so that a theme can align them
+     * consistently, and the numeric data types it applies to (with or without the "d:" prefix)
+     */
+    var NUMBER_COLUMN_CLASS = "bcpg-col-number", NUMBER_DATA_TYPES = ["int", "long", "float", "double"],
+        DATA_TYPE_PREFIX = "d:";
+
+    /**
+     * Distance to the bottom of the grid, in pixels, under which more blank rows are added,
+     * and the gap left between the grid and the bottom of the window in Excel mode
+     */
+    var SCROLL_END_MARGIN = 60, VIEWPORT_BOTTOM_MARGIN = 16;
+
+    /**
+     * Class of the card of a view holding a grid, which sets the height of that grid
+     */
+    var DASHLET_CLASS = "dashlet";
+
+    /**
+     * Form service calls creating a list item and updating it, the ones the create and edit dialogs submit to
+     */
+    var TYPE_FORM_URL = "api/type/{itemType}/formprocessor", NODE_FORM_URL = GridConstants.NODE_FORM_URL,
+        DESTINATION_FIELD = "alf_destination", ADDED_SUFFIX = GridConstants.ADDED_SUFFIX, ASSOCIATION_TYPE = GridConstants.ASSOCIATION_TYPE;
+
+    /**
+     * Create dialog of the grid and the parts of its form a value is written to
+     */
+    var CREATE_DIALOG_SUFFIX = "-editDetails", FORM_SUFFIX = "-form", FIELD_SEPARATOR = "_",
+        ASSOCIATION_PICKER_SUFFIX = "-cntrl-added", PROPERTY_PICKER_SUFFIX = "-added", PICKER_REFRESH_EVENT = "refreshContent";
+
+    var ROW_NEEDS_FORM_MSG = "message.excel-mode.row-needs-form", SAVE_FAILURE_MSG = GridConstants.SAVE_FAILURE_MSG;
+
+    /**
+     * Accessible names of the row checkboxes and of the selection menu of the first column
+     */
+    var SELECT_ROW_MSG = "label.select-row", SELECT_MENU_MSG = "menu.select";
+
+    /**
+     * Counter of the rows of the list, shown in its bar since the rows load on scroll without paginator
+     */
+    var ROW_COUNT_SUFFIX = "-rowCount", ROW_COUNT_ONE_MSG = "label.row-count.one", ROW_COUNT_MSG = "label.row-count",
+        ROW_COUNT_PARTIAL_MSG = "label.row-count.partial", HIDDEN_CLASS = "hidden";
+
+    /**
+     * Delay after which the values kept for a create dialog are dropped: its form did not load
+     */
+    var CREATE_DIALOG_PREFILL_TIMEOUT = 10000;
+
+    var toggleClass = function(el, className, enabled) {
+        Dom[enabled ? "addClass" : "removeClass"](el, className);
+    };
+
+    var hasEntries = function(object) {
+        for (var key in object) {
+            if (object.hasOwnProperty(key)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    /**
+     * Rows a grid loads first when nothing else is configured, the largest first load that can be
+     * configured, and the most rows one scroll to the end of the list adds to the loaded ones
+     */
+    var DEFAULT_PAGE_SIZE = 50, MAX_PAGE_SIZE = 500, MAX_LOADED_ROWS_STEP = 1000;
+
+    /**
+     * Column widths dragged by the user: browser storage key prefix, DataTable event, smallest
+     * width taken back from the storage, and starting width of the characteristic column
+     */
+    var COLUMN_WIDTHS_STORAGE_PREFIX = "fr.becpg.entityDataGrid.columnWidths.", COLUMN_RESIZE_EVENT = "columnResizeEvent",
+        MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 220, ASSOCIATION_KEY_PREFIX = "assoc_";
+
+    /**
+     * Frozen characteristic column: DataTable event telling the mouse entered a cell, attribute
+     * giving its cut name in full, and tag of the links a click follows without editing the cell
+     */
+    var CELL_MOUSEOVER_EVENT = "cellMouseoverEvent", TITLE_ATTRIBUTE = "title", LINK_TAG = "a";
+
+    /**
+     * Each scroll to the end of the list loads that many times the rows already shown: the list is
+     * asked again from its first row, so a few large requests are cheaper than many small ones
+     */
+    var LOADED_ROWS_GROWTH = 2;
+
+    /**
+     * Gives the number of rows to ask for once the end of the loaded rows is reached: the loaded
+     * rows are doubled, by MAX_LOADED_ROWS_STEP rows at most, so that a long list is loaded to its
+     * last row without asking for thousands of rows more than the scroll calls for.
+     *
+     * @param loadedRows {number} the rows asked for so far
+     * @return {number} the rows to ask for next
+     */
+    var nextLoadedRows = function(loadedRows) {
+        return Math.min(loadedRows * LOADED_ROWS_GROWTH, loadedRows + MAX_LOADED_ROWS_STEP);
+    };
+
+    /**
+     * Key of the instance wide page size among the configured page sizes, the other keys being list names
+     */
+    var GLOBAL_PAGE_SIZE_KEY = "";
+
+    /**
+     * Reads a page size coming from the configuration or from the browser storage.
+     *
+     * @param value {string|number} the raw page size
+     * @return {number|null} the page size, null when it is missing or out of bounds
+     */
+    var toPageSize = function(value) {
+        var pageSize = parseInt(value, 10);
+        return (isNaN(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) ? null : pageSize;
+    };
 
     /**
      * Entity DataGrid constructor.
@@ -96,6 +279,8 @@
         Bubbling.on("refreshDataGrids", this.onDataGridRefresh, this);
         Bubbling.on("versionChangeFilter", this.onChangeFilter, this);
         Bubbling.on("changeSelectedColumns", this.onChangeSelectedColumns, this);
+        Bubbling.on("excelModeChanged", this.onExcelModeChanged, this);
+        Bubbling.on("afterFormRuntimeInit", this.onCreateFormReady, this);
 
         Bubbling.on(this.scopeId + "columnRenamed", this.onColumnRenamed, this);
 
@@ -380,6 +565,16 @@
                     forceLoad: false,
 
                     /**
+                     * Excel mode: keeps blank rows under the rows of the list. Off for the side
+                     * grids of a view (formulation, labeling), the main grid holds them.
+                     *
+                     * @property showBlankRows
+                     * @type boolean
+                     * @default true
+                     */
+                    showBlankRows: true,
+
+                    /**
                      * Use post method
                      */
                     postMethod: true,
@@ -408,9 +603,9 @@
                     configurableColumns: true,
 
                     /**
-                     * Allow to store pageSize in prefs
+                     * Set by a view whose extra drawing after an update skips the blank rows of the Excel mode
                      */
-                    storePageSizeInPrefs: false,
+                    blankRowsWithExtraUpdates: false,
 
                     readOnly: false
                 },
@@ -643,15 +838,54 @@
                         if (scope.options.sortable) {
 
                             if (userAccess.sort) {
-                                YAHOO.util.Dom.addClass(elCell.parentNode, "datagrid-sort-handle");
+                                YAHOO.util.Dom.addClass(elCell.parentNode, SORT_HANDLE_CLASS);
                             }
                         }
                         if (userAccess.select === undefined || userAccess.select === null || userAccess.select) {
-                            elCell.innerHTML = '<input class="dt-check" id="checkbox-' + oRecord.getId() + '" type="checkbox" name="fileChecked" value="' + oData + '"' + (scope.selectedItems[oData] ? ' checked="checked">'
+                            elCell.innerHTML = '<input class="dt-check" id="' + CHECKBOX_ID_PREFIX + oRecord.getId() + '" type="checkbox" name="fileChecked" value="' + oData + '"'
+                                + ' aria-label="' + $html(scope.msg(SELECT_ROW_MSG, scope._getRowLabel(oRecord))) + '"' + (scope.selectedItems[oData] ? ' checked="checked">'
                                 : '>') +
-                                '<label class="dt-check" for="checkbox-' + oRecord.getId() + '"></label>';
+                                '<label class="dt-check" for="' + CHECKBOX_ID_PREFIX + oRecord.getId() + '"></label>';
                         }
                     };
+                },
+
+                /**
+                 * Name of a row for assistive technologies: the text of the first column holding a value
+                 * other than a number (a level or a quantity names no row), else of the first column
+                 * holding any value, else the position of the row.
+                 *
+                 * @method _getRowLabel
+                 * @param oRecord {YAHOO.widget.Record} the row
+                 * @return {string} the plain text naming the row
+                 */
+                _getRowLabel: function EntityDataGrid__getRowLabel(oRecord) {
+                    var itemData = oRecord.getData("itemData") || {};
+                    var label = this._findFieldText(itemData, false);
+                    if (label === "") {
+                        label = this._findFieldText(itemData, true);
+                    }
+                    return label !== "" ? label : String(this.widgets.dataTable.getRecordIndex(oRecord) + 1);
+                },
+
+                /**
+                 * Display value of the first column of a row holding one, the first value of a
+                 * multi-valued column.
+                 *
+                 * @method _findFieldText
+                 * @param itemData {object} the fields of the row
+                 * @param acceptNumbers {boolean} true to take a numeric value too
+                 * @return {string} the display value, empty when no column holds one
+                 */
+                _findFieldText: function EntityDataGrid__findFieldText(itemData, acceptNumbers) {
+                    for (var i = 0, ii = this.dataResponseFields.length; i < ii; i++) {
+                        var field = itemData[this.dataResponseFields[i]], value = YAHOO.lang.isArray(field) ? field[0] : field;
+                        if (value != null && value.displayValue != null && value.displayValue !== ""
+                            && (acceptNumbers || typeof value.value !== "number")) {
+                            return String(value.displayValue);
+                        }
+                    }
+                    return "";
                 },
 
                 fnRenderCellThumbnail: function EntityDataGrid_fnRenderCellThumbnail() {
@@ -675,11 +909,11 @@
                         record.jsNode = {};
                         record.jsNode.type = record.nodeType;
 
-                        var thumbName = record.itemData["prop_cm_name"].value, nodeRef = new Alfresco.util.NodeRef(record.nodeRef), extn = thumbName
+                        var thumbName = record.itemData["prop_cm_name"].value, extn = thumbName
                             .substring(thumbName.lastIndexOf("."));
 
-                        desc = '<span class="thumbnail"><img src="' + Alfresco.constants.PROXY_URI + 'api/node/' + nodeRef.uri
-                            + '/content/thumbnails/doclib?c=queue&ph=true" alt="' + extn + '" title="' + $html(thumbName) + '" /></span>';
+                        desc = '<span class="thumbnail"><img src="' + beCPG.util.thumbnailURL(record.nodeRef, record.modifiedTime || record.modifiedOn)
+                            + '" alt="' + extn + '" title="' + $html(thumbName) + '" /></span>';
 
                         oColumn.width = columnWidth;
 
@@ -754,17 +988,32 @@
                         Dom.setStyle(elCell, "width", oColumn.width + "px");
                         Dom.setStyle(elCell.parentNode, "width", oColumn.width + "px");
 
-                        elCell.innerHTML = '<div id="' + scope.id + '-actions-' + oRecord.getId() + '" class="hidden"></div>';
+                        elCell.innerHTML = scope.isBlankRow(oRecord) ? "" : '<div id="' + scope.id + '-actions-' + oRecord.getId() + '" class="hidden"></div>';
                     };
                 },
                 /**
-                 * Add color to row
+                 * Add color to row, and mark the rows the Excel mode lays out on their own: the
+                 * blank rows and the total row computed by the repository
                  */
                 rowFormatter: function EntityDataGrid_rowFormatter(elTr, oRecord) {
                     if (oRecord.getData("color") && oRecord.getData("color").length > 0 && oRecord.getData("color") != "000000") {
                         Dom.setStyle(elTr, 'background-color', oRecord.getData("color"));
                     }
+                    toggleClass(elTr, BLANK_ROW_CLASS, oRecord.getData(BLANK_ROW_FLAG) === true);
+                    toggleClass(elTr, BLANK_ROW_SAVING_CLASS, oRecord.getData(BLANK_ROW_CREATION) != null);
+                    toggleClass(elTr, BLANK_ROW_PENDING_CLASS, oRecord.getData(BLANK_ROW_PENDING) != null);
+                    toggleClass(elTr, TOTAL_ROW_CLASS, oRecord.getData(ITEM_TYPE_FIELD) === COMPUTED_TOTAL_ITEM_TYPE);
                     return true;
+                },
+
+                /**
+                 * Releases the listeners the grid holds outside of its own elements.
+                 *
+                 * @method destroy
+                 */
+                destroy: function EntityDataGrid_destroy() {
+                    Event.removeListener(window, RESIZE_EVENT, this._fitGridToViewport);
+                    beCPG.module.EntityDataGrid.superclass.destroy.call(this);
                 },
 
                 /**
@@ -796,8 +1045,8 @@
                 onReady: function EntityDataGrid_onReady() {
                     var me = this;
 
-                    // new row button
-                    if (!(this.options.readOnly == "true" || this.options.readOnly === true) ){
+                    // new row button, left out of the toolbar of some lists
+                    if (!(this.options.readOnly == "true" || this.options.readOnly === true) && Dom.get(this.id + "-newRowButton") !== null) {
                         this.widgets.newRowButton = Alfresco.util.createYUIButton(this, "newRowButton",
                             this.onActionCreate,
                             {
@@ -808,6 +1057,10 @@
 
                           this.widgets.newRowButton.set("disabled", true);
                      }
+
+                    Event.on(window, RESIZE_EVENT, this._fitGridToViewport, this, true);
+                    // On the card, not on the grid: building the YUI DataTable purges the listeners of its container
+                    Event.on(this.id + BODY_SUFFIX, "click", this._onEmptyMessageClick, this, true);
 
                     // Selected Items menu button
                     this.widgets.selectedItems = Alfresco.util.createYUIButton(this, "selectedItems-button",
@@ -843,10 +1096,6 @@
                     };
                     Bubbling.addDefaultAction(me.id + "-action-link", fnActionHandler);
                     Bubbling.addDefaultAction(me.id + "-show-more", fnActionHandler);
-
-                    if (this.options.storePageSizeInPrefs) {
-                        this.pageSize = Alfresco.util.findValueByDotNotation(this.services.preferences.get(), "fr.becpg.entityDataGrid." + this._getDataListName() + ".pageSize");
-                    }
 
                     // DataList Actions module
                     this.modules.actions = new Alfresco.module.DataListActions();
@@ -1016,6 +1265,9 @@
 
                     this.renderDataListMeta();
 
+                    // Read once per build of the grid: columns, editors and rows must all follow the same mode
+                    this.excelMode = this._readExcelMode();
+
                     // Query the visible columns for this list's item
                     // type. The token pins the response to the list that was
                     // active when the request was fired.
@@ -1023,7 +1275,7 @@
 
                     Alfresco.util.Ajax.jsonGet(
                         {
-                            url: this._getColumnUrl(this.options.columnFormId),
+                            url: this._getColumnUrl(this.options.columnFormId) + (this.isExcelMode() ? EXCEL_MODE_COLUMNS_PARAM : ""),
                             successCallback:
                             {
                                 fn: this.onDatalistColumns,
@@ -1045,6 +1297,1430 @@
                                 scope: this
                             }
                         });
+                },
+
+                /**
+                 * Tells whether the grid is in Excel mode: one click opens the cell editor and
+                 * associations and list values are picked from an autocomplete inside the cell.
+                 * The mode is the one the grid was built with, whatever was switched since in another tab.
+                 *
+                 * @method isExcelMode
+                 * @return {boolean} true when the Excel mode is on for an editable grid of an entity page
+                 */
+                isExcelMode: function EntityDataGrid_isExcelMode() {
+                    return this.excelMode === true;
+                },
+
+                /**
+                 * Reads the Excel mode the user chose, kept in the browser as plain interface state.
+                 *
+                 * @method _readExcelMode
+                 * @private
+                 * @return {boolean} true when the Excel mode is on and the grid is an editable grid of an entity page
+                 */
+                _readExcelMode: function EntityDataGrid__readExcelMode() {
+                    return this.options.saveFieldUrl != null && Alfresco.util.ComponentManager.find({ name: EXCEL_MODE_TOOLBAR }).length > 0
+                        && beCPG.util.isExcelModeStored();
+                },
+
+                /**
+                 * Rebuilds the grid when the Excel mode is switched from the toolbar: building it reads the mode again.
+                 *
+                 * @method onExcelModeChanged
+                 */
+                onExcelModeChanged: function EntityDataGrid_onExcelModeChanged() {
+                    if (this.options.saveFieldUrl != null && this.widgets.dataTable) {
+                        this.populateDataGrid();
+                    }
+                },
+
+                /**
+                 * Reloads one row from the repository, so that a cell saved in place shows what
+                 * the repository computed (display values, formulated columns).
+                 *
+                 * @method reloadRecord
+                 * @param record {YAHOO.widget.Record} the row to reload
+                 * @param column {YAHOO.widget.Column} the column that was saved, told to the listeners of the change
+                 */
+                reloadRecord: function EntityDataGrid_reloadRecord(record, column) {
+                    Alfresco.util.Ajax.jsonPost(
+                        {
+                            url: this._getItemUrl(record.getData(NODE_REF_FIELD)),
+                            dataObj: this._buildDataGridParams(),
+                            successCallback:
+                            {
+                                fn: function EntityDataGrid_reloadRecord_success(response) {
+                                    var reloaded = (response.json && response.json.item) ? this._replaceRecord(record, response.json.item) : null;
+                                    Bubbling.fire("dirtyDataTable", { "record": reloaded !== null ? reloaded : record, "column": column });
+                                },
+                                scope: this
+                            },
+                            failureCallback:
+                            {
+                                fn: function EntityDataGrid_reloadRecord_failure() {
+                                    this._updateDataGrid.call(this, { page: this.currentPage });
+                                },
+                                scope: this
+                            }
+                        });
+                },
+
+                /**
+                 * Gives the URL loading one item of the list as a row of the grid.
+                 *
+                 * @method _getItemUrl
+                 * @private
+                 * @param nodeRef {String} the nodeRef of the item
+                 * @return {String} the URL to post the grid parameters to
+                 */
+                _getItemUrl: function EntityDataGrid__getItemUrl(nodeRef) {
+                    return this.options.itemUrl + new Alfresco.util.NodeRef(nodeRef).uri
+                        + ((this.options.entityNodeRef != null && this.options.entityNodeRef.length > 0) ? "?entityNodeRef=" + this.options.entityNodeRef + "&" : "?")
+                        + "itemType=" + encodeURIComponent(this._getItemType()) + "&dataListName=" + encodeURIComponent(this._getDataListName())
+                        + "&site=" + this.options.siteId;
+                },
+
+                /**
+                 * Replaces the data of a row and keeps the open cell editor on it: the DataTable
+                 * swaps the record of an updated row for a new one, which an editor opened on the
+                 * row meanwhile would otherwise keep saving to the record that left the table.
+                 *
+                 * @method _replaceRecord
+                 * @private
+                 * @param record {YAHOO.widget.Record} the row to update
+                 * @param item {Object} the item loaded from the repository
+                 * @return {YAHOO.widget.Record} the record now holding the item, null when the row left the table
+                 */
+                _replaceRecord: function EntityDataGrid__replaceRecord(record, item) {
+                    var dataTable = this.widgets.dataTable, index = dataTable.getRecordIndex(record), editor = dataTable.getCellEditor();
+                    if (!YAHOO.lang.isNumber(index)) {
+                        return null;
+                    }
+                    dataTable.updateRow(index, item);
+                    if (editor && editor.isActive && editor.getRecord() === record) {
+                        editor._oRecord = dataTable.getRecord(index);
+                    }
+                    if (this.activeCell != null && this.activeCell.record === record) {
+                        this.activeCell.record = dataTable.getRecord(index);
+                    }
+                    return dataTable.getRecord(index);
+                },
+
+                /**
+                 * Shows the item created from a blank row above the blank rows, so that the items
+                 * stay together whichever blank row was typed in. The item is drawn even when its
+                 * blank row left the table, the page having been reloaded while it was created.
+                 *
+                 * @method _showCreatedItem
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row the item was typed in
+                 * @param item {Object} the item loaded from the repository
+                 */
+                _showCreatedItem: function EntityDataGrid__showCreatedItem(record, item) {
+                    var dataTable = this.widgets.dataTable, index = dataTable.getRecordIndex(record);
+                    if (record === this._findRecordByParameter(true, BLANK_ROW_FLAG)) {
+                        this._replaceRecord(record, item);
+                        return;
+                    }
+                    if (YAHOO.lang.isNumber(index)) {
+                        dataTable.deleteRow(index);
+                    }
+                    if (this._findRecordByParameter(item.nodeRef, NODE_REF_FIELD) === null) {
+                        dataTable.addRow(item, this._getCreatedItemIndex(null));
+                    }
+                    this._moveCellEditor(record, this._findRecordByParameter(item.nodeRef, NODE_REF_FIELD));
+                },
+
+                /**
+                 * Moves the cell editor open on a row that left the table, and the active cell of
+                 * the Excel mode, to the row that took its place.
+                 *
+                 * @method _moveCellEditor
+                 * @private
+                 * @param oldRecord {YAHOO.widget.Record} the row that left the table
+                 * @param newRecord {YAHOO.widget.Record} the row showing the same item, may be null
+                 */
+                _moveCellEditor: function EntityDataGrid__moveCellEditor(oldRecord, newRecord) {
+                    var me = this, dataTable = this.widgets.dataTable, editor = dataTable.getCellEditor(), active = this.activeCell,
+                        movesEditor = editor != null && editor.isActive && editor.getRecord() === oldRecord,
+                        movesActiveCell = active != null && active.record === oldRecord;
+                    if (newRecord === null || (!movesEditor && !movesActiveCell)) {
+                        return;
+                    }
+                    var column = movesEditor ? editor.getColumn() : active.column;
+                    var placeEditor = function EntityDataGrid__moveCellEditor_placeEditor() {
+                        var elTd = dataTable.getTdEl({ record: newRecord, column: column });
+                        if (elTd && movesActiveCell) {
+                            me._setActiveCell(elTd);
+                        }
+                        if (elTd && movesEditor && editor.isActive && editor.getRecord() === newRecord) {
+                            editor._elTd = elTd;
+                            editor.move();
+                        }
+                        return elTd != null;
+                    };
+                    if (movesEditor) {
+                        editor._oRecord = newRecord;
+                    }
+                    if (!placeEditor()) {
+                        // The row of an added record is drawn later, by the render chain of the DataTable
+                        var onRowAdded = function EntityDataGrid__moveCellEditor_onRowAdded(oArgs) {
+                            if (oArgs.record === newRecord) {
+                                dataTable.unsubscribe(ROW_ADD_EVENT, onRowAdded);
+                                placeEditor();
+                            }
+                        };
+                        dataTable.subscribe(ROW_ADD_EVENT, onRowAdded);
+                    }
+                },
+
+                /**
+                 * Excel mode: makes a cell the active cell and opens its editor, closing the one
+                 * open on another cell. The cell is first scrolled clear of what would cover its
+                 * editor: the frozen columns, the header and the total row.
+                 *
+                 * @method activateCell
+                 * @param elCell {HTMLElement} the cell, or an element inside it
+                 * @return {boolean} true when the editor of the cell is open
+                 */
+                activateCell: function EntityDataGrid_activateCell(elCell) {
+                    var dataTable = this.widgets.dataTable, elTd = dataTable.getTdEl(elCell), editor;
+                    if (!elTd) {
+                        return false;
+                    }
+                    this._revealCell(elTd);
+                    dataTable.showCellEditor(elTd);
+                    editor = dataTable.getCellEditor();
+                    if (editor && editor.isActive && editor.getTdEl() === elTd) {
+                        this._setActiveCell(elTd);
+                        return true;
+                    }
+                    this._clearActiveCell();
+                    return false;
+                },
+
+                /**
+                 * Excel mode: opens the editor of a cell the user clicks, or enters with Enter or
+                 * F2, with the caret at the end of its text so that it can be completed. Typing
+                 * over a cell or moving to it with the arrows still selects the whole text.
+                 *
+                 * @method _openCellEditorAtEnd
+                 * @private
+                 * @param elCell {HTMLElement} the cell, or an element inside it
+                 */
+                _openCellEditorAtEnd: function EntityDataGrid__openCellEditorAtEnd(elCell) {
+                    if (this.activateCell(elCell)) {
+                        // Deferred: the editor takes the focus and selects its text in a timeout
+                        YAHOO.lang.later(0, this, this._moveCaretToEnd, this.widgets.dataTable.getCellEditor());
+                    }
+                },
+
+                /**
+                 * Puts the caret after the text of an open cell editor typed into: text, number or
+                 * association (autocomplete) editor.
+                 *
+                 * @method _moveCaretToEnd
+                 * @private
+                 * @param editor {YAHOO.widget.BaseCellEditor} the cell editor
+                 */
+                _moveCaretToEnd: function EntityDataGrid__moveCaretToEnd(editor) {
+                    var input = editor ? (editor.textbox || editor.textarea || null) : null, end;
+                    if (input !== null && editor.isActive && editor === this.widgets.dataTable.getCellEditor()) {
+                        end = input.value.length;
+                        input.setSelectionRange(end, end);
+                    }
+                },
+
+                /**
+                 * Excel mode: the grid has one active cell of its own instead of the cell
+                 * selection of the DataTable, whose arrow keys move a highlight without editing.
+                 *
+                 * @method _setupActiveCell
+                 * @private
+                 */
+                _setupActiveCell: function EntityDataGrid__setupActiveCell() {
+                    var dataTable = this.widgets.dataTable;
+                    this.activeCell = null;
+                    dataTable._handleSingleCellSelectionByKey = function EntityDataGrid_ignoreSelectionKey() {
+                        return;
+                    };
+                    Event.on(dataTable.getTbodyEl(), KEY_DOWN_EVENT, this.onTableKeyDown, this, true);
+                    dataTable.subscribe(EDITOR_BLUR_EVENT, this.onCellEditorBlur, this, true);
+                    dataTable.subscribe(TABLE_BLUR_EVENT, this.onTableBlur, this, true);
+                },
+
+                _setActiveCell: function EntityDataGrid__setActiveCell(elTd) {
+                    var dataTable = this.widgets.dataTable;
+                    this._clearActiveCell();
+                    Dom.addClass(elTd, ACTIVE_CELL_CLASS);
+                    this.activeCell = { el: elTd, record: dataTable.getRecord(elTd), column: dataTable.getColumn(elTd) };
+                },
+
+                /**
+                 * Tells whether a click landed on a link of a cell (details of a characteristic,
+                 * entity page): the link is followed and the cell is not edited.
+                 *
+                 * @method _isLinkClick
+                 * @private
+                 * @param event {Event} the click event
+                 * @return {boolean} true when the click target is a link or inside one
+                 */
+                _isLinkClick: function EntityDataGrid__isLinkClick(event) {
+                    var target = Event.getTarget(event);
+                    return target.tagName.toLowerCase() === LINK_TAG || Dom.getAncestorByTagName(target, LINK_TAG) !== null;
+                },
+
+                /**
+                 * Frozen characteristic column: gives a name cut by the column width in full in
+                 * the tooltip of its cell, and of its links, which would show their own instead.
+                 *
+                 * @method _showCutPivotName
+                 * @private
+                 * @param oArgs {Object} the DataTable event: target is the cell the mouse entered
+                 */
+                _showCutPivotName: function EntityDataGrid__showCutPivotName(oArgs) {
+                    var elTd = oArgs.target, liner = elTd.firstChild, links, fullName;
+                    if (!Dom.hasClass(elTd, STICKY_CELL_CLASS) || liner === null || !this._isTextCut(liner)) {
+                        return;
+                    }
+                    fullName = YAHOO.lang.trim(liner.textContent.replace(/\s+/g, " "));
+                    liner.setAttribute(TITLE_ATTRIBUTE, fullName);
+                    links = liner.getElementsByTagName(LINK_TAG);
+                    for (var i = 0; i < links.length; i++) {
+                        links[i].setAttribute(TITLE_ATTRIBUTE, fullName);
+                    }
+                },
+
+                /**
+                 * Tells whether an element, or one of the elements inside it, is too narrow for
+                 * its text: each level of the characteristic label cuts it with its own ellipsis.
+                 *
+                 * @method _isTextCut
+                 * @private
+                 * @param el {HTMLElement} the outermost element
+                 * @return {boolean} true when some text is hidden
+                 */
+                _isTextCut: function EntityDataGrid__isTextCut(el) {
+                    var nodes = [el].concat(Dom.getElementsBy(function() {
+                        return true;
+                    }, "*", el));
+                    for (var i = 0; i < nodes.length; i++) {
+                        if (nodes[i].clientWidth > 0 && nodes[i].scrollWidth > nodes[i].clientWidth) {
+                            return true;
+                        }
+                    }
+                    return false;
+                },
+
+                _clearActiveCell: function EntityDataGrid__clearActiveCell() {
+                    if (this.activeCell != null) {
+                        Dom.removeClass(this.activeCell.el, ACTIVE_CELL_CLASS);
+                        this.activeCell = null;
+                    }
+                },
+
+                /**
+                 * Gives the element of the active cell. It is looked up from its record, the row
+                 * may have been drawn again since the cell was activated.
+                 *
+                 * @method _getActiveCellEl
+                 * @private
+                 * @return {HTMLElement} the active cell, null when there is none or its row left the table
+                 */
+                _getActiveCellEl: function EntityDataGrid__getActiveCellEl() {
+                    var active = this.activeCell, dataTable = this.widgets.dataTable, elTd;
+                    if (active == null) {
+                        return null;
+                    }
+                    elTd = dataTable.getTdEl({ record: active.record, column: active.column });
+                    if (elTd === null && Dom.inDocument(active.el)) {
+                        elTd = active.el;
+                        active.record = dataTable.getRecord(elTd);
+                    }
+                    return elTd;
+                },
+
+                /**
+                 * Scrolls the grid so that a cell is fully visible.
+                 *
+                 * @method _revealCell
+                 * @private
+                 * @param elTd {HTMLElement} the cell
+                 */
+                _revealCell: function EntityDataGrid__revealCell(elTd) {
+                    var grid = Dom.get(this.id + "-grid"), cell = elTd.getBoundingClientRect(), view = this._getCellViewport(grid, elTd);
+                    if (cell.left < view.left) {
+                        grid.scrollLeft -= view.left - cell.left;
+                    } else if (cell.right > view.right) {
+                        grid.scrollLeft += Math.min(cell.right - view.right, cell.left - view.left);
+                    }
+                    if (cell.top < view.top) {
+                        grid.scrollTop -= view.top - cell.top;
+                    } else if (cell.bottom > view.bottom) {
+                        grid.scrollTop += Math.min(cell.bottom - view.bottom, cell.top - view.top);
+                    }
+                },
+
+                /**
+                 * Gives the part of the grid a cell is not covered in: under the header, right of
+                 * the frozen columns of its row and above the total row.
+                 *
+                 * @method _getCellViewport
+                 * @private
+                 * @param grid {HTMLElement} the scrolling box of the grid
+                 * @param elTd {HTMLElement} the cell
+                 * @return {Object} left, top, right and bottom, in window coordinates
+                 */
+                _getCellViewport: function EntityDataGrid__getCellViewport(grid, elTd) {
+                    var dataTable = this.widgets.dataTable, box = grid.getBoundingClientRect(), row = elTd.parentNode,
+                        headerRow = dataTable.getTheadEl().rows[0], totalRecord = this._findRecordByParameter(COMPUTED_TOTAL_ITEM_TYPE, ITEM_TYPE_FIELD),
+                        totalRow = totalRecord !== null ? dataTable.getTrEl(totalRecord) : null,
+                        view = { left: box.left, top: box.top, right: box.left + grid.clientWidth, bottom: box.top + grid.clientHeight };
+                    if (headerRow && headerRow.cells.length > 0) {
+                        view.top = headerRow.cells[0].getBoundingClientRect().bottom;
+                    }
+                    for (var i = 0; !Dom.hasClass(elTd, STICKY_CELL_CLASS) && i < row.cells.length; i++) {
+                        if (Dom.hasClass(row.cells[i], STICKY_CELL_CLASS)) {
+                            view.left = Math.max(view.left, row.cells[i].getBoundingClientRect().right);
+                        }
+                    }
+                    if (totalRow && totalRow !== row && this.isExcelMode()) {
+                        view.bottom -= totalRow.offsetHeight;
+                    }
+                    return view;
+                },
+
+                /**
+                 * Keeps the open cell editor of the Excel mode over its cell when the grid scrolls
+                 * or the window is resized: the editor lives outside of the grid.
+                 *
+                 * @method _repositionCellEditor
+                 * @private
+                 */
+                _repositionCellEditor: function EntityDataGrid__repositionCellEditor() {
+                    var editor = this.widgets.dataTable != null ? this.widgets.dataTable.getCellEditor() : null;
+                    if (editor && editor.isActive && this.isExcelMode()) {
+                        editor.move();
+                    }
+                },
+
+                /**
+                 * Excel mode keys of the grid itself, when the active cell has no editor open
+                 * (after Escape, or once a picked value is saved): the arrows and Tab edit the
+                 * neighbour cell, Enter and F2 edit the active cell, a character types over its value.
+                 *
+                 * @method onTableKeyDown
+                 * @param event {HTMLEvent} the keydown event
+                 */
+                onTableKeyDown: function EntityDataGrid_onTableKeyDown(event) {
+                    var dataTable = this.widgets.dataTable, elTd = dataTable.getCellEditor() ? null : this._getActiveCellEl(), move, neighbour;
+                    if (elTd === null || event.ctrlKey || event.metaKey || event.altKey) {
+                        return;
+                    }
+                    move = event.keyCode === KEY_TAB ? (event.shiftKey ? CellNavigation.MOVE_LEFT : CellNavigation.MOVE_RIGHT) : CellNavigation.getArrowMove(event.keyCode);
+                    if (move !== null) {
+                        neighbour = CellNavigation.findNeighbour(dataTable, elTd, move);
+                        if (neighbour !== null) {
+                            Event.preventDefault(event);
+                            this.activateCell(neighbour);
+                        }
+                    } else if (event.keyCode === KEY_ENTER || event.keyCode === KEY_F2) {
+                        Event.preventDefault(event);
+                        this._openCellEditorAtEnd(elTd);
+                    } else if (event.key != null && event.key.length === 1) {
+                        this._typeOverCell(elTd);
+                    }
+                },
+
+                /**
+                 * Opens the editor of a cell for a character being typed: the input takes the
+                 * focus right away, so that the character lands in it and replaces its content.
+                 *
+                 * @method _typeOverCell
+                 * @private
+                 * @param elTd {HTMLElement} the cell
+                 */
+                _typeOverCell: function EntityDataGrid__typeOverCell(elTd) {
+                    var editor = this.activateCell(elTd) ? this.widgets.dataTable.getCellEditor() : null, input = editor ? (editor.textbox || editor.textarea) : null;
+                    if (input) {
+                        input.focus();
+                        input.select();
+                    }
+                },
+
+                /**
+                 * Excel mode: a click out of the grid, or on a cell that is not edited, leaves no
+                 * active cell. A click on an editable cell activates it right after.
+                 *
+                 * @method onCellEditorBlur
+                 */
+                onCellEditorBlur: function EntityDataGrid_onCellEditorBlur() {
+                    this._clearActiveCell();
+                },
+
+                /**
+                 * A click out of the grid. The flag lasts for the click only: the grid does not
+                 * take the keyboard back to a blank row the user is leaving.
+                 *
+                 * @method onTableBlur
+                 */
+                onTableBlur: function EntityDataGrid_onTableBlur() {
+                    if (!this.widgets.dataTable.getCellEditor()) {
+                        this._clearActiveCell();
+                    }
+                    this.leavingTable = true;
+                    YAHOO.lang.later(0, this, function EntityDataGrid_onTableBlur_done() {
+                        this.leavingTable = false;
+                    });
+                },
+
+                /**
+                 * Tells whether a row is one of the blank rows of the Excel mode: a row without
+                 * node, whose first value creates the item.
+                 *
+                 * @method isBlankRow
+                 * @param record {YAHOO.widget.Record} the row
+                 * @return {boolean} true for a blank row
+                 */
+                isBlankRow: function EntityDataGrid_isBlankRow(record) {
+                    return record != null && record.getData(BLANK_ROW_FLAG) === true;
+                },
+
+                /**
+                 * Tells whether the page shown takes blank rows: in Excel mode, at the end of a
+                 * flat list the user may add items to. A view drawing over the rows (e.g. the
+                 * Gantt chart) or showing a thumbnail per row is left alone, it reads every row
+                 * as an item, and so is a side grid (option showBlankRows).
+                 *
+                 * @method _acceptsBlankRows
+                 * @private
+                 * @return {boolean} true when blank rows are to be kept under the rows of the list
+                 */
+                _acceptsBlankRows: function EntityDataGrid__acceptsBlankRows() {
+                    var readOnly = this.options.readOnly == "true" || this.options.readOnly === true;
+                    return this.widgets.dataTable != null && this.options.showBlankRows !== false && this.canCreateRows === true && !readOnly && this.options.groupBy == null
+                        && !this.options.showThumbnails && this._extraUpdatesAcceptBlankRows() && this._getBlankRowDestination() !== null
+                        && this._isLastPage() && this.isExcelMode();
+                },
+
+                /**
+                 * Makes a column resizable and gives it the width the user last dragged it to,
+                 * the characteristic column starting at a fixed width.
+                 *
+                 * @param colDef {Object} the column definition handed to the DataTable
+                 * @param columnKey {string} the key of the column
+                 * @param storedWidths {Object} the widths kept in this browser, by column key
+                 */
+                _applyColumnWidth: function EntityDataGrid__applyColumnWidth(colDef, columnKey, storedWidths) {
+                    var storedWidth = parseInt(storedWidths[columnKey], 10);
+                    if (colDef.resizeable === undefined) {
+                        colDef.resizeable = true;
+                    }
+                    if (!isNaN(storedWidth) && storedWidth >= MIN_COLUMN_WIDTH) {
+                        colDef.width = storedWidth;
+                    } else if (colDef.width === undefined && colDef.className === STICKY_CELL_CLASS && columnKey.indexOf(ASSOCIATION_KEY_PREFIX) === 0) {
+                        colDef.width = CHARACT_COLUMN_WIDTH;
+                    }
+                },
+
+                /**
+                 * Browser storage key of the column widths, per user and per list: the widths
+                 * belong to the screen they were set on, so they stay out of the user preferences.
+                 */
+                _getColumnWidthsStorageKey: function EntityDataGrid__getColumnWidthsStorageKey() {
+                    var listName = this._getDataListName();
+                    return listName != null ? COLUMN_WIDTHS_STORAGE_PREFIX + Alfresco.constants.USERNAME + "." + listName : null;
+                },
+
+                /**
+                 * @return {Object} the widths kept in this browser for the list, by column key
+                 */
+                _readColumnWidths: function EntityDataGrid__readColumnWidths() {
+                    var storageKey = this._getColumnWidthsStorageKey();
+                    try {
+                        return (storageKey != null && YAHOO.lang.JSON.parse(window.localStorage.getItem(storageKey))) || {};
+                    } catch (e) {
+                        return {};
+                    }
+                },
+
+                /**
+                 * Keeps the width a column was dragged to.
+                 *
+                 * @param event {Object} the DataTable resize event: column (YAHOO.widget.Column) and width (pixels)
+                 */
+                _onColumnResize: function EntityDataGrid__onColumnResize(event) {
+                    var storageKey = this._getColumnWidthsStorageKey(), widths = this._readColumnWidths();
+                    widths[event.column.getKey()] = event.width;
+                    try {
+                        if (storageKey != null) {
+                            window.localStorage.setItem(storageKey, YAHOO.lang.JSON.stringify(widths));
+                        }
+                    } catch (e) {
+                        Alfresco.logger.warn("Column widths cannot be stored in this browser");
+                    }
+                },
+
+                /**
+                 * Tells the style sheet how wide the selection column is, so that the sticky
+                 * column that follows stays right after it while the grid scrolls sideways.
+                 */
+                _offsetStickyColumn: function EntityDataGrid__offsetStickyColumn() {
+                    var grid = Dom.get(this.id + "-grid"), firstCell = this.widgets.dataTable.getFirstTdEl();
+                    var offset = firstCell != null && Dom.hasClass(firstCell, STICKY_CELL_CLASS) ? firstCell.offsetWidth : 0;
+                    grid.style.setProperty(STICKY_OFFSET_PROPERTY, offset + "px");
+                },
+
+                /**
+                 * Marks the card when its rows show drag handles. A class set once per render
+                 * replaces a ":has()" selector, which restyled the whole grid on every row insertion.
+                 *
+                 * @method _markSortableGrid
+                 */
+                _markSortableGrid: function EntityDataGrid__markSortableGrid() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    toggleClass(this.id + BODY_SUFFIX, SORTABLE_GRID_CLASS, grid != null && grid.querySelector("td." + SORT_HANDLE_CLASS) != null);
+                },
+
+                /**
+                 * Remembers how far the grid is scrolled sideways before it is built again with other
+                 * columns: the table is narrower while it is drawn again, so the browser clamps the
+                 * position and the user loses the columns he was looking at.
+                 * A position already kept is not replaced, the grid may still be building.
+                 *
+                 * @method _keepGridScrollLeft
+                 */
+                _keepGridScrollLeft: function EntityDataGrid__keepGridScrollLeft() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    if (grid != null && this.keptGridScrollLeft == null) {
+                        this.keptGridScrollLeft = grid.scrollLeft;
+                    }
+                },
+
+                /**
+                 * Scrolls the rebuilt grid back to the position kept by _keepGridScrollLeft, once.
+                 *
+                 * @method _restoreGridScrollLeft
+                 */
+                _restoreGridScrollLeft: function EntityDataGrid__restoreGridScrollLeft() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    if (grid != null && this.keptGridScrollLeft != null) {
+                        grid.scrollLeft = this.keptGridScrollLeft;
+                    }
+                    this.keptGridScrollLeft = null;
+                },
+
+                /**
+                 * Listens once to the scroll of the grid and of the page, whichever page hosts the grid.
+                 */
+                _listenToScroll: function EntityDataGrid__listenToScroll() {
+                    if (this.listeningToScroll) {
+                        return;
+                    }
+                    this.listeningToScroll = true;
+                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
+                    // Native listener: YUI does not relay the scroll of the window on every page
+                    var me = this;
+                    window.addEventListener(SCROLL_EVENT, function() {
+                        me._loadMoreRowsAtListEnd();
+                    });
+                },
+
+                /**
+                 * A view drawing something else from the rows (a Gantt chart) has to say that it
+                 * copes with blank rows, which are records without an item behind them.
+                 *
+                 * @return {boolean} true when nothing drawn after an update is disturbed by blank rows
+                 */
+                _extraUpdatesAcceptBlankRows: function EntityDataGrid__extraUpdatesAcceptBlankRows() {
+                    return this.extraAfterDataGridUpdate.length === 0 || this.options.blankRowsWithExtraUpdates === true;
+                },
+
+                /**
+                 * @return {boolean} true when every row of the list is loaded
+                 */
+                _isLastPage: function EntityDataGrid__isLastPage() {
+                    return !this.options.usePagination || this.totalRecords == null || this._getPageSize() >= this.totalRecords;
+                },
+
+                /**
+                 * Counts the rows holding an item: neither the blank rows of the Excel mode nor the total row.
+                 *
+                 * @method _countItemRows
+                 * @private
+                 * @return {number} the number of item rows drawn
+                 */
+                _countItemRows: function EntityDataGrid__countItemRows() {
+                    var recordSet = this.widgets.dataTable.getRecordSet(), count = 0, record;
+                    for (var i = 0, ii = recordSet.getLength(); i < ii; i++) {
+                        record = recordSet.getRecord(i);
+                        if (!this.isBlankRow(record) && record.getData(ITEM_TYPE_FIELD) !== COMPUTED_TOTAL_ITEM_TYPE) {
+                            count++;
+                        }
+                    }
+                    return count;
+                },
+
+                /**
+                 * Builds the text of the row counter: the rows of the list and, while scrolling has
+                 * not loaded them all, how many of them are shown.
+                 *
+                 * @method _getRowCountLabel
+                 * @private
+                 * @param loaded {number} the item rows drawn
+                 * @param total {number} the rows of the list
+                 * @return {String} the label, empty for an empty list
+                 */
+                _getRowCountLabel: function EntityDataGrid__getRowCountLabel(loaded, total) {
+                    if (total < 1) {
+                        return "";
+                    }
+                    if (loaded < total) {
+                        return this.msg(ROW_COUNT_PARTIAL_MSG, loaded, total);
+                    }
+                    return total === 1 ? this.msg(ROW_COUNT_ONE_MSG) : this.msg(ROW_COUNT_MSG, total);
+                },
+
+                /**
+                 * Shows the number of rows of the list in its bar, hidden for an empty list.
+                 *
+                 * @method _updateRowCount
+                 * @private
+                 */
+                _updateRowCount: function EntityDataGrid__updateRowCount() {
+                    var counter = Dom.get(this.id + ROW_COUNT_SUFFIX);
+                    if (!counter || this.widgets.dataTable == null) {
+                        return;
+                    }
+                    var loaded = this._countItemRows(), total = this._isLastPage() ? loaded : Math.max(this.totalRecords, loaded),
+                        label = this._getRowCountLabel(loaded, total);
+                    counter.innerHTML = Alfresco.util.encodeHTML(label);
+                    toggleClass(counter, HIDDEN_CLASS, label.length === 0);
+                },
+
+                /**
+                 * Tells whether the end of the loaded rows is on screen, in a grid scrolling on
+                 * its own as in a grid growing with the page. A grid that is not displayed never is.
+                 *
+                 * @return {boolean} true when the last loaded rows are visible or about to be
+                 */
+                _isListEndInView: function EntityDataGrid__isListEndInView() {
+                    var grid = Dom.get(this.id + "-grid");
+                    if (!grid || grid.offsetHeight === 0) {
+                        return false;
+                    }
+                    if (grid.scrollHeight > grid.clientHeight + 1) {
+                        return grid.scrollHeight - grid.scrollTop - grid.clientHeight < SCROLL_END_MARGIN;
+                    }
+                    return grid.getBoundingClientRect().bottom - Dom.getViewportHeight() < SCROLL_END_MARGIN;
+                },
+
+                /**
+                 * Loads more rows once the end of the loaded ones comes on screen. The list is
+                 * asked again from its first row with a larger size, on the same query, so that
+                 * groups, levels and total rows are drawn exactly as by a first load.
+                 *
+                 * @method _loadMoreRowsAtListEnd
+                 * @private
+                 */
+                _loadMoreRowsAtListEnd: function EntityDataGrid__loadMoreRowsAtListEnd() {
+                    if (this.loadingMoreRows || this.widgets.dataTable == null || this._isLastPage() || !this._isListEndInView()) {
+                        return;
+                    }
+                    var grid = Dom.get(this.id + "-grid"), gridScrollTop = grid.scrollTop, pageScrollTop = Dom.getDocumentScrollTop();
+                    this.loadingMoreRows = true;
+                    this.pageSize = nextLoadedRows(this._getPageSize());
+                    this.afterDataGridUpdate.push(function() {
+                        grid.scrollTop = gridScrollTop;
+                        window.scrollTo(Dom.getDocumentScrollLeft(), pageScrollTop);
+                    });
+                    this._updateDataGrid.call(this, {
+                        page: 1,
+                        onResponse: function() {
+                            this.loadingMoreRows = false;
+                        }
+                    });
+                },
+
+                /**
+                 * Gives the node the item of a blank row is created in.
+                 *
+                 * @method _getBlankRowDestination
+                 * @private
+                 * @return {String} the nodeRef of the list, null when the grid shows no single list
+                 */
+                _getBlankRowDestination: function EntityDataGrid__getBlankRowDestination() {
+                    var destination = this.datalistMeta.nodeRef != null ? this.datalistMeta.nodeRef : this.options.parentNodeRef;
+                    return (destination != null && destination.length > 0) ? destination : null;
+                },
+
+                _countBlankRows: function EntityDataGrid__countBlankRows() {
+                    var recordSet = this.widgets.dataTable != null ? this.widgets.dataTable.getRecordSet() : null, count = 0;
+                    for (var i = 0, ii = recordSet != null ? recordSet.getLength() : 0; i < ii; i++) {
+                        if (this.isBlankRow(recordSet.getRecord(i))) {
+                            count++;
+                        }
+                    }
+                    return count;
+                },
+
+                /**
+                 * Gives the index blank rows are added at: above the total row computed by the
+                 * repository, which stays the last row of the page, otherwise at the end.
+                 *
+                 * @method _getBlankRowIndex
+                 * @private
+                 * @return {number} the record index
+                 */
+                _getBlankRowIndex: function EntityDataGrid__getBlankRowIndex() {
+                    var dataTable = this.widgets.dataTable, totalRecord = this._findRecordByParameter(COMPUTED_TOTAL_ITEM_TYPE, ITEM_TYPE_FIELD);
+                    return totalRecord !== null ? dataTable.getRecordIndex(totalRecord) : dataTable.getRecordSet().getLength();
+                },
+
+                /**
+                 * Builds blank rows: editable, but neither selectable nor sortable since they
+                 * hold no node.
+                 *
+                 * @method _newBlankRows
+                 * @private
+                 * @param count {number} the number of rows
+                 * @return {Array} the data of the rows
+                 */
+                _newBlankRows: function EntityDataGrid__newBlankRows(count) {
+                    var rows = [], row;
+                    for (var i = 0; i < count; i++) {
+                        row = { nodeRef: null, itemType: this._getItemType(), itemData: {}, permissions: { userAccess: { edit: true, select: false, sort: false } } };
+                        row[BLANK_ROW_FLAG] = true;
+                        rows.push(row);
+                    }
+                    return rows;
+                },
+
+                /**
+                 * Adds blank rows under the rows of the list until the page holds enough of them.
+                 *
+                 * @method _ensureBlankRows
+                 * @private
+                 * @param minimum {number} the number of blank rows wanted, the default number when omitted
+                 */
+                _ensureBlankRows: function EntityDataGrid__ensureBlankRows(minimum) {
+                    if (!this._acceptsBlankRows()) {
+                        return;
+                    }
+                    var missing = Math.min(minimum || BLANK_ROW_COUNT, MAX_BLANK_ROWS) - this._countBlankRows();
+                    if (missing > 0) {
+                        this.widgets.dataTable.addRows(this._newBlankRows(missing), this._getBlankRowIndex());
+                        // Drawing the blank rows can change the layout around the grid, as a window resize does
+                        this._fitGridToViewport();
+                    }
+                },
+
+                /**
+                 * Loads more rows when the grid is scrolled down to its last rows and, once the
+                 * whole list is loaded, adds more blank rows in Excel mode. A sideways
+                 * scroll adds none: it fires the same event without moving down the list.
+                 *
+                 * @method onGridScroll
+                 */
+                onGridScroll: function EntityDataGrid_onGridScroll() {
+                    var grid = Dom.get(this.id + "-grid"), scrolledDown = grid.scrollTop !== this.lastGridScrollTop;
+                    this.lastGridScrollTop = grid.scrollTop;
+                    this._repositionCellEditor();
+                    if (!scrolledDown) {
+                        return;
+                    }
+                    if (!this._isLastPage()) {
+                        this._loadMoreRowsAtListEnd();
+                    } else if (grid.scrollHeight - grid.scrollTop - grid.clientHeight < SCROLL_END_MARGIN) {
+                        this._ensureBlankRows(this._countBlankRows() + BLANK_ROW_COUNT);
+                    }
+                },
+
+                /**
+                 * Puts the rows back in the order of the Excel mode after a sort done in the
+                 * browser: the rows of the list, the blank rows, then the total row.
+                 *
+                 * @method _keepBlankRowsLast
+                 * @private
+                 */
+                _keepBlankRowsLast: function EntityDataGrid__keepBlankRowsLast() {
+                    var me = this, rank = function(record) {
+                        if (me.isBlankRow(record)) {
+                            return 1;
+                        }
+                        return record.getData(ITEM_TYPE_FIELD) === COMPUTED_TOTAL_ITEM_TYPE ? 2 : 0;
+                    };
+                    if (this._countBlankRows() > 0) {
+                        this.widgets.dataTable.getRecordSet().sortRecords(function(a, b) {
+                            return rank(a) - rank(b);
+                        });
+                    }
+                },
+
+                /**
+                 * In Excel mode the grid fills the window down to its bottom, so that the list
+                 * scrolls between its header and its total row. Otherwise, and always for a side
+                 * grid of a view or a grid held in a card, the height of the stylesheet applies.
+                 *
+                 * @method _fitGridToViewport
+                 * @private
+                 */
+                _fitGridToViewport: function EntityDataGrid__fitGridToViewport() {
+                    var grid = Dom.get(this.id + "-grid");
+                    if (!grid) {
+                        return;
+                    }
+                    if (!this.isExcelMode() || this._isSideGrid() || this._isCardGrid(grid)) {
+                        Dom.setStyle(grid, "height", "");
+                        return;
+                    }
+                    var top = grid.getBoundingClientRect().top + Dom.getDocumentScrollTop(),
+                        height = Math.max(Dom.getViewportHeight() - top - VIEWPORT_BOTTOM_MARGIN, 0);
+                    Dom.setStyle(grid, "height", height + "px");
+                    this._keepPageInViewport(grid, height);
+                    this._repositionCellEditor();
+                },
+
+                /**
+                 * Takes back from the grid the height of what the page holds under it (footer,
+                 * margins), so that the page does not scroll. Both heights are set before the
+                 * browser paints: the grid does not jump.
+                 *
+                 * @method _keepPageInViewport
+                 * @private
+                 * @param grid {HTMLElement} the grid element
+                 * @param height {number} the height the grid was given, in pixels
+                 */
+                _keepPageInViewport: function EntityDataGrid__keepPageInViewport(grid, height) {
+                    var overflow = this._getPageOverflow();
+                    if (overflow <= 0) {
+                        return;
+                    }
+                    Dom.setStyle(grid, "height", Math.max(height - overflow, 0) + "px");
+                    // The page is taller for another reason than the grid: the grid keeps the window height
+                    if (this._getPageOverflow() >= overflow) {
+                        Dom.setStyle(grid, "height", height + "px");
+                    }
+                },
+
+                /**
+                 * Tells how far the page runs under the bottom of the window.
+                 *
+                 * @method _getPageOverflow
+                 * @private
+                 * @return {number} the height of the page hidden under the window, in pixels
+                 */
+                _getPageOverflow: function EntityDataGrid__getPageOverflow() {
+                    return Dom.getDocumentHeight() - Dom.getViewportHeight();
+                },
+
+                /**
+                 * Tells whether the grid is held in a card of a view (composition card of the
+                 * formulation view): the card sets the height of its grid.
+                 *
+                 * @method _isCardGrid
+                 * @private
+                 * @param grid {HTMLElement} the grid element
+                 * @return {boolean} true for a grid held in a card
+                 */
+                _isCardGrid: function EntityDataGrid__isCardGrid(grid) {
+                    return Dom.getAncestorByClassName(grid, DASHLET_CLASS) !== null;
+                },
+
+                /**
+                 * Tells whether the grid is a side grid of a view (formulation, packaging panels),
+                 * set up without blank rows: the main grid of the page holds them.
+                 *
+                 * @method _isSideGrid
+                 * @private
+                 * @return {boolean} true for a side grid
+                 */
+                _isSideGrid: function EntityDataGrid__isSideGrid() {
+                    return this.options.showBlankRows === false;
+                },
+
+                /**
+                 * Takes a value typed in a blank row of the Excel mode. The row keeps its values,
+                 * shown in their cells, until every mandatory column has one: the item is then
+                 * created with all of them at once. The values typed while the item is being
+                 * created are saved on it right after.
+                 *
+                 * @method saveBlankRowCell
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param edit {Object} column (the edited YAHOO.widget.Column), formData (the value, keyed by its
+                 *           form field name: prop_x, assoc_x_added) and cell (the value as the cell shows it)
+                 * @return {boolean} true when the caller may move to another cell, false when the grid moves
+                 *         the editor itself, to the next mandatory cell of the row
+                 */
+                saveBlankRowCell: function EntityDataGrid_saveBlankRowCell(record, edit) {
+                    var creation = record.getData(BLANK_ROW_CREATION), missing;
+                    this._showPendingCell(record, edit);
+                    if (creation != null) {
+                        YAHOO.lang.augmentObject(creation.queue, edit.formData, true);
+                        this._redrawRow(record);
+                        return true;
+                    }
+                    this._keepPendingValues(record, edit.formData);
+                    missing = this._getMissingMandatoryColumns(record);
+                    if (missing.length === 0) {
+                        this._createBlankRowItem(record, record.getData(BLANK_ROW_PENDING));
+                        return true;
+                    }
+                    this._redrawRow(record);
+                    return !this._editCellLater(record, this._getNextColumn(missing, edit.column));
+                },
+
+                /**
+                 * Puts the value of an edit in the data its cell is drawn from, or takes it out when it was cleared.
+                 *
+                 * @method _showPendingCell
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param edit {Object} the edit: column, formData, cell
+                 */
+                _showPendingCell: function EntityDataGrid__showPendingCell(record, edit) {
+                    var itemData = record.getData(ITEM_DATA_FIELD), isEmpty = edit.cell == null || (YAHOO.lang.isArray(edit.cell) && edit.cell.length === 0);
+                    if (isEmpty) {
+                        delete itemData[edit.column.key];
+                    } else {
+                        itemData[edit.column.key] = edit.cell;
+                    }
+                },
+
+                /**
+                 * Adds values to the ones a blank row holds until it becomes an item. The row
+                 * starts with the default values of its mandatory properties.
+                 *
+                 * @method _keepPendingValues
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param formData {Object} the values, keyed by form field name; an empty one is dropped
+                 */
+                _keepPendingValues: function EntityDataGrid__keepPendingValues(record, formData) {
+                    var pending = record.getData(BLANK_ROW_PENDING) || this._getDefaultValues(record);
+                    for (var field in formData) {
+                        if (formData.hasOwnProperty(field) && formData[field] === "") {
+                            delete pending[field];
+                        } else if (formData.hasOwnProperty(field)) {
+                            pending[field] = formData[field];
+                        }
+                    }
+                    record.setData(BLANK_ROW_PENDING, pending);
+                },
+
+                /**
+                 * Gives the default values of the mandatory properties of the list, and shows
+                 * them in the cells of a blank row the user did not fill.
+                 *
+                 * @method _getDefaultValues
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @return {Object} the default values, keyed by form field name
+                 */
+                _getDefaultValues: function EntityDataGrid__getDefaultValues(record) {
+                    var defaults = {}, itemData = record.getData(ITEM_DATA_FIELD), column, value;
+                    for (var i = 0, ii = this.datalistColumns.length; i < ii; i++) {
+                        column = this.datalistColumns[i];
+                        value = column.defaultValue;
+                        if (column.type == PROPERTY_TYPE && value != null && value !== "" && this._isMandatoryColumn(column)) {
+                            defaults[column.formsName] = value;
+                            if (itemData[column.formsName] == null) {
+                                itemData[column.formsName] = { value: value, displayValue: this._getListLabel(column, value) };
+                            }
+                        }
+                    }
+                    return defaults;
+                },
+
+                /**
+                 * Gives the label of a value of a list constraint, declared as "value|label".
+                 *
+                 * @method _getListLabel
+                 * @private
+                 * @param column {Object} the column description
+                 * @param value {String} the value
+                 * @return {String} the label, the value itself when the column has no label for it
+                 */
+                _getListLabel: function EntityDataGrid__getListLabel(column, value) {
+                    var constraints = column.constraints || [], allowedValues, parts;
+                    for (var i = 0; i < constraints.length; i++) {
+                        allowedValues = (constraints[i].type === LIST_CONSTRAINT && constraints[i].parameters) ? constraints[i].parameters.allowedValues : null;
+                        for (var j in allowedValues) {
+                            if (allowedValues.hasOwnProperty(j)) {
+                                parts = String(allowedValues[j]).split(LIST_LABEL_SEPARATOR);
+                                if (parts[0] === String(value)) {
+                                    return parts.length > 1 ? parts[1] : parts[0];
+                                }
+                            }
+                        }
+                    }
+                    return value;
+                },
+
+                /**
+                 * Tells whether a blank row needs a value in a column before it becomes an item:
+                 * a mandatory column the user sees and can edit.
+                 *
+                 * @method _isMandatoryColumn
+                 * @private
+                 * @param column {Object} the column description
+                 * @return {boolean} true when the column must be filled
+                 */
+                _isMandatoryColumn: function EntityDataGrid__isMandatoryColumn(column) {
+                    var tableColumn = column.mandatory === true ? this.widgets.dataTable.getColumn(column.formsName) : null;
+                    return tableColumn != null && !tableColumn.hidden && tableColumn.editor != null;
+                },
+
+                _getFormField: function EntityDataGrid__getFormField(column) {
+                    return column.type == ASSOCIATION_TYPE ? column.formsName + ADDED_SUFFIX : column.formsName;
+                },
+
+                /**
+                 * Lists the mandatory columns a blank row has no value for yet.
+                 *
+                 * @method _getMissingMandatoryColumns
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @return {Array} the column descriptions, in the order of the list
+                 */
+                _getMissingMandatoryColumns: function EntityDataGrid__getMissingMandatoryColumns(record) {
+                    var pending = record.getData(BLANK_ROW_PENDING) || {}, missing = [], column;
+                    for (var i = 0, ii = this.datalistColumns.length; i < ii; i++) {
+                        column = this.datalistColumns[i];
+                        if (this._isMandatoryColumn(column) && !pending.hasOwnProperty(this._getFormField(column))) {
+                            missing.push(column);
+                        }
+                    }
+                    return missing;
+                },
+
+                /**
+                 * Tells whether a cell of a blank row is a mandatory cell still to fill, once the
+                 * row holds a first value.
+                 *
+                 * @method isMissingMandatoryCell
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param tableColumn {YAHOO.widget.Column} the column of the cell
+                 * @return {boolean} true when the row waits for a value in that cell
+                 */
+                isMissingMandatoryCell: function EntityDataGrid_isMissingMandatoryCell(record, tableColumn) {
+                    var pending = record.getData(BLANK_ROW_PENDING), column = this.datalistColumns[tableColumn.key];
+                    return pending != null && YAHOO.lang.isObject(column) && this._isMandatoryColumn(column)
+                        && !pending.hasOwnProperty(this._getFormField(column));
+                },
+
+                /**
+                 * Gives the mandatory column to fill next: the first one right of the cell just
+                 * edited, else the first one of the row.
+                 *
+                 * @method _getNextColumn
+                 * @private
+                 * @param columns {Array} the column descriptions still to fill, not empty
+                 * @param editedColumn {YAHOO.widget.Column} the column just edited
+                 * @return {Object} the column description
+                 */
+                _getNextColumn: function EntityDataGrid__getNextColumn(columns, editedColumn) {
+                    var dataTable = this.widgets.dataTable;
+                    for (var i = 0; i < columns.length; i++) {
+                        if (dataTable.getColumn(columns[i].formsName).getKeyIndex() > editedColumn.getKeyIndex()) {
+                            return columns[i];
+                        }
+                    }
+                    return columns[0];
+                },
+
+                /**
+                 * Draws a row again from its record: its classes and every cell.
+                 *
+                 * @method _redrawRow
+                 * @private
+                 * @param record {YAHOO.widget.Record} the row
+                 */
+                _redrawRow: function EntityDataGrid__redrawRow(record) {
+                    var dataTable = this.widgets.dataTable, elTr = dataTable.getTrEl(record);
+                    if (!elTr) {
+                        return;
+                    }
+                    this.rowFormatter(elTr, record);
+                    for (var i = 0; i < elTr.cells.length; i++) {
+                        dataTable.formatCell(elTr.cells[i].firstChild, record, dataTable.getColumn(elTr.cells[i]));
+                    }
+                },
+
+                /**
+                 * Opens the editor of a cell of a blank row once the edit in progress is over,
+                 * unless the user is clicking out of the grid.
+                 *
+                 * @method _editCellLater
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param column {Object} the column description of the cell
+                 * @return {boolean} true when the editor is going to open
+                 */
+                _editCellLater: function EntityDataGrid__editCellLater(record, column) {
+                    if (this.leavingTable === true) {
+                        return false;
+                    }
+                    YAHOO.lang.later(0, this, this._editCell, [record, column.formsName]);
+                    return true;
+                },
+
+                /**
+                 * Opens the editor of a cell, unless the user opened another one meanwhile.
+                 *
+                 * @method _editCell
+                 * @private
+                 * @param record {YAHOO.widget.Record} the row
+                 * @param columnKey {String} the key of the column
+                 */
+                _editCell: function EntityDataGrid__editCell(record, columnKey) {
+                    var dataTable = this.widgets.dataTable, elTd = dataTable.getTdEl({ record: record, column: dataTable.getColumn(columnKey) });
+                    if (elTd && !dataTable.getCellEditor()) {
+                        this.activateCell(elTd);
+                    }
+                },
+
+                /**
+                 * Creates the item of a blank row through the form service, as the create dialog does.
+                 *
+                 * @method _createBlankRowItem
+                 * @private
+                 * @param record {YAHOO.widget.Record} the blank row
+                 * @param formData {Object} the values the row holds, keyed by form field name
+                 */
+                _createBlankRowItem: function EntityDataGrid__createBlankRowItem(record, formData) {
+                    var creation = { record: record, formData: formData, queue: {}, nodeRef: null }, dataObj = YAHOO.lang.merge(formData);
+                    dataObj[DESTINATION_FIELD] = this._getBlankRowDestination();
+                    record.setData(BLANK_ROW_CREATION, creation);
+                    record.setData(BLANK_ROW_PENDING, null);
+                    this._redrawRow(record);
+
+                    Alfresco.util.Ajax.jsonPost(
+                        {
+                            url: Alfresco.constants.PROXY_URI + YAHOO.lang.substitute(TYPE_FORM_URL, { itemType: encodeURIComponent(this._getItemType()) }),
+                            dataObj: dataObj,
+                            successCallback:
+                            {
+                                fn: function EntityDataGrid__createBlankRowItem_success(response) {
+                                    creation.nodeRef = response.json.persistedObject;
+                                    this._saveBlankRowQueue(creation);
+                                },
+                                scope: this
+                            },
+                            failureCallback:
+                            {
+                                fn: function EntityDataGrid__createBlankRowItem_failure() {
+                                    this._onBlankRowCreationFailed(creation);
+                                },
+                                scope: this
+                            }
+                        });
+                },
+
+                /**
+                 * Saves on the created item the values typed in its row meanwhile, then shows
+                 * the item. The row stays a blank row until then, so that the values typed while
+                 * a request is running keep being queued instead of racing with it.
+                 *
+                 * @method _saveBlankRowQueue
+                 * @private
+                 * @param creation {Object} the item being created: record, nodeRef, queue
+                 */
+                _saveBlankRowQueue: function EntityDataGrid__saveBlankRowQueue(creation) {
+                    if (!hasEntries(creation.queue)) {
+                        this._showBlankRowItem(creation);
+                        return;
+                    }
+                    var dataObj = creation.queue;
+                    creation.queue = {};
+
+                    Alfresco.util.Ajax.jsonPost(
+                        {
+                            url: Alfresco.constants.PROXY_URI + YAHOO.lang.substitute(NODE_FORM_URL, { uri: new Alfresco.util.NodeRef(creation.nodeRef).uri }),
+                            dataObj: dataObj,
+                            successCallback:
+                            {
+                                fn: function EntityDataGrid__saveBlankRowQueue_success() {
+                                    this._saveBlankRowQueue(creation);
+                                },
+                                scope: this
+                            },
+                            failureCallback:
+                            {
+                                fn: function EntityDataGrid__saveBlankRowQueue_failure() {
+                                    Alfresco.util.PopupManager.displayMessage({ text: this.msg(SAVE_FAILURE_MSG) });
+                                    this._saveBlankRowQueue(creation);
+                                },
+                                scope: this
+                            }
+                        });
+                },
+
+                /**
+                 * Loads the created item and turns its blank row into the row of that item.
+                 *
+                 * @method _showBlankRowItem
+                 * @private
+                 * @param creation {Object} the item being created: record, nodeRef, queue
+                 */
+                _showBlankRowItem: function EntityDataGrid__showBlankRowItem(creation) {
+                    Alfresco.util.Ajax.jsonPost(
+                        {
+                            url: this._getItemUrl(creation.nodeRef),
+                            dataObj: this._buildDataGridParams(),
+                            successCallback:
+                            {
+                                fn: function EntityDataGrid__showBlankRowItem_success(response) {
+                                    if (hasEntries(creation.queue)) {
+                                        this._saveBlankRowQueue(creation);
+                                    } else if (response.json && response.json.item) {
+                                        this._onBlankRowItemLoaded(creation, response.json.item);
+                                    }
+                                },
+                                scope: this
+                            },
+                            failureCallback:
+                            {
+                                fn: function EntityDataGrid__showBlankRowItem_failure() {
+                                    this._updateDataGrid.call(this, { page: this.currentPage });
+                                },
+                                scope: this
+                            }
+                        });
+                },
+
+                _onBlankRowItemLoaded: function EntityDataGrid__onBlankRowItemLoaded(creation, item) {
+                    this.queryExecutionId = null;
+                    this._showCreatedItem(creation.record, item);
+                    Bubbling.fire("dirtyDataTable");
+                    this._ensureBlankRows();
+                    if (this._hasComputedTotalRow()) {
+                        this._reloadComputedTotal();
+                    }
+                },
+
+                /**
+                 * The repository refused the item: the row goes back to an empty blank row and the
+                 * create dialog collects what the item needs, filled with the values typed so far.
+                 *
+                 * @method _onBlankRowCreationFailed
+                 * @private
+                 * @param creation {Object} the item that could not be created
+                 */
+                _onBlankRowCreationFailed: function EntityDataGrid__onBlankRowCreationFailed(creation) {
+                    creation.record.setData(BLANK_ROW_CREATION, null);
+                    creation.record.setData(ITEM_DATA_FIELD, {});
+                    this._redrawRow(creation.record);
+                    this._openCreateDialog(YAHOO.lang.merge(creation.formData, creation.queue));
+                },
+
+                /**
+                 * Opens the create dialog of the list, to be filled with values typed in a blank row.
+                 * When another dialog is already loading the values cannot follow: the user is told
+                 * they were not saved.
+                 *
+                 * @method _openCreateDialog
+                 * @private
+                 * @param formData {Object} the values, keyed by form field name
+                 */
+                _openCreateDialog: function EntityDataGrid__openCreateDialog(formData) {
+                    if (this.formDialogPending) {
+                        Alfresco.util.PopupManager.displayMessage({ text: this.msg(SAVE_FAILURE_MSG) });
+                        return;
+                    }
+                    this.createDialogPrefill = formData;
+                    YAHOO.lang.later(CREATE_DIALOG_PREFILL_TIMEOUT, this, this._dropCreateDialogPrefill, formData);
+                    Alfresco.util.PopupManager.displayMessage({ text: this.msg(ROW_NEEDS_FORM_MSG) });
+                    this.onActionCreate();
+                },
+
+                /**
+                 * Forgets the values kept for a create dialog whose form never loaded, so that
+                 * they do not end up in the next dialog the user opens.
+                 *
+                 * @method _dropCreateDialogPrefill
+                 * @private
+                 * @param formData {Object} the values that were kept
+                 */
+                _dropCreateDialogPrefill: function EntityDataGrid__dropCreateDialogPrefill(formData) {
+                    if (this.createDialogPrefill === formData) {
+                        this.createDialogPrefill = null;
+                    }
+                },
+
+                /**
+                 * Fills the create dialog with the values typed in a blank row, once its form is ready.
+                 *
+                 * @method onCreateFormReady
+                 * @param layer {object} Event fired
+                 * @param args {array} Event parameters (the form runtime)
+                 */
+                onCreateFormReady: function EntityDataGrid_onCreateFormReady(layer, args) {
+                    var dialogId = this.id + CREATE_DIALOG_SUFFIX, prefill = this.createDialogPrefill,
+                        runtime = args[1] != null ? args[1].runtime : null;
+                    if (prefill == null || runtime == null || runtime.formId !== dialogId + FORM_SUFFIX) {
+                        return;
+                    }
+                    this.createDialogPrefill = null;
+                    for (var field in prefill) {
+                        if (prefill.hasOwnProperty(field)) {
+                            this._prefillCreateField(dialogId, field, prefill[field]);
+                        }
+                    }
+                },
+
+                /**
+                 * Writes one value in the create dialog. An autocomplete keeps its value in a
+                 * hidden input and is told to load the label of that value.
+                 *
+                 * @method _prefillCreateField
+                 * @private
+                 * @param dialogId {String} the id of the create dialog
+                 * @param field {String} the form field name (prop_x, assoc_x_added)
+                 * @param value {String} the value
+                 */
+                _prefillCreateField: function EntityDataGrid__prefillCreateField(dialogId, field, value) {
+                    var suffixStart = field.length - ADDED_SUFFIX.length,
+                        isAssociation = suffixStart > 0 && field.indexOf(ADDED_SUFFIX, suffixStart) === suffixStart,
+                        fieldId = dialogId + FIELD_SEPARATOR + (isAssociation ? field.substring(0, suffixStart) : field),
+                        picker = Dom.get(fieldId + (isAssociation ? ASSOCIATION_PICKER_SUFFIX : PROPERTY_PICKER_SUFFIX)), input = Dom.get(fieldId);
+                    if (picker) {
+                        picker.value = value;
+                        Bubbling.fire(fieldId + PICKER_REFRESH_EVENT, value, this);
+                    } else if (input) {
+                        input.value = value;
+                    }
+                },
+
+                /**
+                 * Applies a refresh of the page to its rows when blank rows sit between them: the
+                 * rows of the list and the total row are updated in place, in the order the
+                 * repository gives them, and the blank rows are left as they are. A page that
+                 * no longer holds the same number of items is replaced as a whole.
+                 *
+                 * @method _updateRowsAroundBlankRows
+                 * @private
+                 * @param sRequest {String} the request
+                 * @param oResponse {Object} the parsed response
+                 * @param oPayload {Object} the payload of the request
+                 */
+                _updateRowsAroundBlankRows: function EntityDataGrid__updateRowsAroundBlankRows(sRequest, oResponse, oPayload) {
+                    var dataTable = this.widgets.dataTable, recordSet = dataTable.getRecordSet(), itemRecords = [], record;
+                    for (var i = 0, ii = recordSet.getLength(); i < ii; i++) {
+                        record = recordSet.getRecord(i);
+                        if (!this.isBlankRow(record)) {
+                            itemRecords.push(record);
+                        }
+                    }
+                    if (itemRecords.length !== oResponse.results.length) {
+                        dataTable.onDataReturnReplaceRows.call(dataTable, sRequest, oResponse, oPayload);
+                        return;
+                    }
+                    for (var j = 0; j < itemRecords.length; j++) {
+                        this._replaceRecord(itemRecords[j], oResponse.results[j]);
+                    }
+                    // As the DataTable does after updating its rows: total count and query id follow the response
+                    dataTable._handleDataReturnPayload(sRequest, oResponse, oPayload);
                 },
 
                 _getColumnUrl: function(formId) {
@@ -1434,6 +3110,7 @@
                         oRequest, oFullResponse, oParsedResponse) {
                         // Container userAccess event
                         var permissions = oFullResponse.metadata.parent.permissions;
+                        me.canCreateRows = !!(permissions && permissions.userAccess && permissions.userAccess.create);
                         if (permissions && permissions.userAccess) {
                             Bubbling.fire(me.scopeId + "userAccess",
                                 {
@@ -1448,6 +3125,19 @@
                 _getDataListName: function() {
                     return this.datalistMeta.name != null ? this.datalistMeta.name
                         : this.options.list;
+                },
+
+                /**
+                 * Gives the preference path the column choices of an item type are saved to: under
+                 * the entity type carrying the list when it is known, under the item type alone otherwise.
+                 */
+                _getColumnPrefsPath: function EntityDataGrid__getColumnPrefsPath(itemType) {
+                    var path = COLUMN_PREFS_ROOT + (this.options.columnPrefsScope != null ? "." + this.options.columnPrefsScope : ""),
+                        entityType = this._getEntityType();
+                    if (entityType != null && COLUMN_PREFS_ENTITY_TYPE_PATTERN.test(entityType)) {
+                        path += "." + COLUMN_PREFS_ENTITY_TYPE_SEGMENT + "." + entityType.replace(":", "_");
+                    }
+                    return path + "." + itemType.replace(":", "_");
                 },
 
                 _getEntityType: function() {
@@ -1469,8 +3159,39 @@
                         : "?") + "itemType=" + encodeURIComponent(this._getItemType()) + "&dataListName=" + encodeURIComponent(this._getDataListName()) + "&pageSize=" + encodeURIComponent(this._getPageSize()) + "&site=" + this.options.siteId + this._buildSortParam() + this.options.extraDataParams + "&readOnly=" + this.options.readOnly;
                 },
 
+                /**
+                 * Number of rows asked to the repository: the first load, then more as the list is scrolled.
+                 */
                 _getPageSize: function() {
-                    return this.pageSize != null ? this.pageSize : this.options.pageSize;
+                    return this.pageSize != null ? this.pageSize : this._getDefaultPageSize();
+                },
+
+                /**
+                 * Page size configured in the share configuration (EntityDataLists / page-sizes),
+                 * for this list or else for the whole instance.
+                 *
+                 * @param key {string} a list name, or GLOBAL_PAGE_SIZE_KEY
+                 * @return {number|null} the configured page size, if any
+                 */
+                _getConfiguredPageSize: function(key) {
+                    var configured = beCPG.constants != null ? beCPG.constants.DATAGRID_PAGE_SIZES : null;
+                    return (configured != null && key != null) ? toPageSize(configured[key]) : null;
+                },
+
+                /**
+                 * Default page size: the one configured for the list, else the one the component
+                 * asked for, else the one configured for the instance.
+                 */
+                _getDefaultPageSize: function() {
+                    var listPageSize = this._getConfiguredPageSize(this._getDataListName());
+                    if (listPageSize != null) {
+                        return listPageSize;
+                    }
+                    if (this.options.pageSize !== DEFAULT_PAGE_SIZE) {
+                        return this.options.pageSize;
+                    }
+                    var globalPageSize = this._getConfiguredPageSize(GLOBAL_PAGE_SIZE_KEY);
+                    return globalPageSize != null ? globalPageSize : DEFAULT_PAGE_SIZE;
                 },
 
                 /**
@@ -1531,8 +3252,9 @@
 
 
                         if (sticky && !hidden) {
-                            colDef.className = "sticky";
-                            sticky = false;
+                            colDef.className = STICKY_CELL_CLASS;
+                        } else if (me._isNumberColumn(column)) {
+                            colDef.className = NUMBER_COLUMN_CLASS;
                         }
 
 
@@ -1554,12 +3276,19 @@
                         } else if (hidden) {
                             colDef.width = 0;
                         }
+                        if (!hidden) {
+                            me._applyColumnWidth(colDef, columnKey, storedWidths);
+                        }
                         return colDef;
 
                     }
 
-                    //only first column is sticky
-                    var sticky = true;
+                    var storedWidths = this._readColumnWidths();
+
+                    // Only the first displayed column is sticky: a hidden one leaves its turn to the next
+                    var sticky = true, isStickyTaken = function() {
+                        return columnDefinitions[columnDefinitions.length - 1].className === STICKY_CELL_CLASS;
+                    };
 
                     for (var i = 0, ii = this.datalistColumns.length; i < ii; i++) {
                         var column = this.datalistColumns[i];
@@ -1572,12 +3301,12 @@
                                     if (nestedColumn.label != "datasource") {
                                         columnDefinitions.push(createColumnDef("nested_" + key + "|" + (nestedColumn.type == "property" ? "prop"
                                             : "assoc") + "_" + nestedColumn.name.replace(":", "_"), nestedColumn, sticky));
-                                        if (sticky) sticky = false;
+                                        sticky = sticky && !isStickyTaken();
                                     }
                                 }
                             } else {
                                 columnDefinitions.push(createColumnDef(key, column, sticky));
-                                if (sticky) sticky = false;
+                                sticky = sticky && !isStickyTaken();
                             }
                         }
                     }
@@ -1625,91 +3354,15 @@
                     this.widgets.dataTable = new YAHOO.widget.GroupedDataTable(this.id + "-grid",
                         columnDefinitions, this.widgets.dataSource, dataTableOptions);
 
-                    if (this.options.usePagination) {
-
-                        var paginationContainers = [];
-
-                        if (this.options.displayTopPagination) {
-                            paginationContainers.push(this.id + "-paginator");
-                        }
-
-                        if (this.options.displayBottomPagination) {
-                            paginationContainers.push(this.id + "-paginatorBottom");
-                        }
-
-                        // YUI Paginator definition
-                        this.widgets.paginator = new YAHOO.widget.Paginator(
-                            {
-                                containers: paginationContainers,
-                                rowsPerPage: this._getPageSize(),
-                                initialPage: this.options.initialPage,
-                                template: this.msg("pagination.template") + " {RowsPerPageDropdown}",
-                                pageReportTemplate: this.msg("pagination.template.page-report"),
-                                previousPageLinkLabel: this.msg("pagination.previousPageLinkLabel"),
-                                nextPageLinkLabel: this.msg("pagination.nextPageLinkLabel"),
-                                rowsPerPageOptions: [50, 100, 200, 500]
-                            });
-
-                        var handlePagination = function EntityDataGrid_handlePagination(state, me) {
-
-                            me.currentPage = state.page;
-
-                            if (state.rowsPerPage != me._getPageSize()) {
-                                me.pageSize = state.rowsPerPage;
-                                if (me.options.storePageSizeInPrefs) {
-                                    me.services.preferences.set("fr.becpg.entityDataGrid." + me._getDataListName(), { "pageSize": me.pageSize });
-                                }
-                            }
-
-                            me._updateDataGrid.call(me,
-                                {
-                                    page: state.page
-                                });
-                        };
-
-                        this.widgets.paginator.subscribe("changeRequest", handlePagination, this);
-
-                        // Display the bottom paginator bar
-                        if (this.options.displayBottomPagination) {
-                            Dom.setStyle(this.id + "-datagridBarBottom", "display", "block");
-                        }
-
-                        // Add the containers if the Paginator is not
-                        // configured
-                        // with containers
-                        if (!this.widgets.paginator.getContainerNodes().length) {
-                            this.widgets.paginator.set('containers', this.widgets.dataTable
-                                ._defaultPaginatorContainers(true));
-                        }
-
-                        this.widgets.paginator.render();
-
-                    }
+                    toggleClass(this.id + "-grid", EXCEL_MODE_CLASS, this.isExcelMode());
+                    this._listenToScroll();
+                    this.widgets.dataTable.subscribe(COLUMN_RESIZE_EVENT, this._onColumnResize, this, true);
 
                     // Update totalRecords with value from server
                     this.widgets.dataTable.handleDataReturnPayload = function EntityDataGrid_handleDataReturnPayload(
                         oRequest, oResponse, oPayload) {
-                        if (me.widgets.paginator) {
-                            me.widgets.paginator.set('totalRecords', oResponse.meta.totalRecords);
-                            me.widgets.paginator.setPage(oResponse.meta.startIndex, true);
-                            me.widgets.paginator.set('rowsPerPage', me._getPageSize());
-
-                            if (me.currentSort != null) {
-                                me.widgets.dataTable.set("sortedBy", { key: me.currentSort, dir: me.currentSortDir });
-                            }
-
-                            if (oResponse.meta.totalRecords > me._getPageSize() || me._getPageSize() > me.options.pageSize) {
-                                Dom.removeClass(me.id + "-paginator", "hidden");
-                                if (me.options.displayBottomPagination) {
-                                    Dom.removeClass(me.id + "-paginatorBottom", "hidden");
-                                }
-                            } else {
-                                Dom.addClass(me.id + "-paginator", "hidden");
-                                if (me.options.displayBottomPagination) {
-                                    Dom.addClass(me.id + "-paginatorBottom", "hidden");
-                                }
-                            }
-
+                        if (me.options.usePagination && me.currentSort != null) {
+                            me.widgets.dataTable.set("sortedBy", { key: me.currentSort, dir: me.currentSortDir });
                         }
                         me.totalRecords = oResponse.meta.totalRecords;
                         me.queryExecutionId = oResponse.meta.queryExecutionId;
@@ -1760,6 +3413,7 @@
                                 me.currentSort = oColumn.key;
                                 me.currentSortDir = sSortDir;
                                 me.currentPage = 1;
+                                me.pageSize = null;
                                 me.queryExecutionId = null;
                                 me._updateDataGrid.call(me);
                                 return false;
@@ -1799,6 +3453,8 @@
                             else {
                                 this._oRecordSet.reverseRecords();
                             }
+
+                            me._keepBlankRowsLast();
 
                             // Update UI via sortedBy
                             this.render();
@@ -1867,6 +3523,8 @@
                                     disabled: false
                                 });
 
+                            this.widgets.itemSelect.set("title", this.msg(SELECT_MENU_MSG));
+
                             // Enable item select menu
                             Dom.removeClass(me.id + "-" + me.timeStampId + "itemSelect-div", "hidden");
 
@@ -1889,10 +3547,25 @@
                         }
                         this.afterDataGridUpdate = [];
 
+                        this._fitGridToViewport();
+                        this._offsetStickyColumn();
+                        this._markSortableGrid();
+                        this._updateRowCount();
+                        this._restoreGridScrollLeft();
+                        // A list shorter than the screen has no end to scroll to
+                        this._loadMoreRowsAtListEnd();
+                        // The rows were drawn again, their cells may show other items
+                        if (!this.widgets.dataTable.getCellEditor()) {
+                            this._clearActiveCell();
+                        }
+                        // Deferred: an empty list fires this event before its rows are replaced
+                        YAHOO.lang.later(0, this, this._ensureBlankRows);
+
                     }, this, true);
 
                     // Enable row highlighting
                     this.widgets.dataTable.subscribe("rowMouseoverEvent", this.onEventHighlightRow, this, true);
+                    this.widgets.dataTable.subscribe(CELL_MOUSEOVER_EVENT, this._showCutPivotName, this, true);
                     this.widgets.dataTable
                         .subscribe("rowMouseoutEvent", this.onEventUnhighlightRow, this, true);
 
@@ -1918,7 +3591,13 @@
 
                             var column = me.widgets.dataTable.getColumn(oArgs.target);
 
-                            if (column.editor != null) {
+                            if (me.isExcelMode() && me._isLinkClick(oArgs.event)) {
+                                me._setActiveCell(oArgs.target);
+                            } else if (me.isExcelMode() && column.editor != null) {
+                                me._openCellEditorAtEnd(oArgs.target);
+                            } else if (me.isExcelMode()) {
+                                me._clearActiveCell();
+                            } else if (column.editor != null) {
                                 me.widgets.dataTable.focus();
                                 showCellEditor(oArgs);
                                 me.widgets.dataTable.onEventSelectCell(oArgs);
@@ -1928,7 +3607,7 @@
                         this.widgets.dataTable.subscribe("tbodyKeyEvent", function(oArgs) {
                             var nKey = Event.getCharCode(oArgs.event);
 
-                            if ((nKey > 47 && nKey < 90) || (nKey > 95 && nKey < 106)) {
+                            if (!me.isExcelMode() && ((nKey > 47 && nKey < 90) || (nKey > 95 && nKey < 106))) {
                                 showCellEditor(
                                     {
                                         target: this.getLastSelectedCell()
@@ -1941,6 +3620,9 @@
                         this.widgets.dataTable.subscribe("cellSelectEvent",
                             this.widgets.dataTable.clearTextSelection);
 
+                        if (this.isExcelMode()) {
+                            this._setupActiveCell();
+                        }
                     }
 
                     if (this.options.sortable) {
@@ -2003,7 +3685,10 @@
 
                                         if (me.options.sortUrl) {
                                             var destRecord = me.widgets.dataTable.getRecord(destIndex);
-                                            if (destRecord != null) {
+                                            if (me.isBlankRow(destRecord)) {
+                                                // No item to sort against: the row goes back where it was dragged from
+                                                me.widgets.dataTable.render();
+                                            } else if (destRecord != null) {
                                                 dstData = destRecord.getData();
                                                 srcData = me.widgets.dataTable.getRecord(srcEl).getData();
 
@@ -2348,7 +4033,7 @@
 
                     for (var i = startRecord; i <= endRecord; i++) {
                         record = recordSet.getRecord(i);
-                        if (record != null && this.selectedItems[record.getData("nodeRef")]) {
+                        if (record != null && !this.isBlankRow(record) && this.selectedItems[record.getData(NODE_REF_FIELD)]) {
                             items.push(record.getData());
                         }
                     }
@@ -2370,8 +4055,7 @@
                  * </pre>
                  */
                 selectItems: function EntityDataGrid_selectItems(p_selectType) {
-                    var recordSet = this.widgets.dataTable.getRecordSet(), checks = Selector.query(
-                        'input[type="checkbox"]', this.widgets.dataTable.getTbodyEl()), startRecord = 0, len = checks.length, record, i, fnCheck;
+                    var recordSet = this.widgets.dataTable.getRecordSet(), len = recordSet.getLength(), record, check, i, fnCheck;
 
                     switch (p_selectType) {
                         case "selectAll":
@@ -2405,10 +4089,13 @@
                         this.allPages = false;
                     }
 
+                    // Each row is matched to its own checkbox: the blank rows and the total row have none
                     for (i = 0; i < len; i++) {
-                        record = recordSet.getRecord(i + startRecord);
-                        this.selectedItems[record.getData("nodeRef")] = checks[i].checked = fnCheck(record
-                            .getData("type"), checks[i].checked);
+                        record = recordSet.getRecord(i);
+                        check = Dom.get(CHECKBOX_ID_PREFIX + record.getId());
+                        if (check && !this.isBlankRow(record)) {
+                            this.selectedItems[record.getData(NODE_REF_FIELD)] = check.checked = fnCheck(record.getData("type"), check.checked);
+                        }
                     }
 
                     Bubbling.fire(this.scopeId + "selectedItemsChanged");
@@ -2514,6 +4201,9 @@
                         }
                     }
                     this.widgets.selectedItems.set("disabled", (items.length === 0));
+                    if (beCPG.util.updateCompareMenuItem) {
+                        beCPG.util.updateCompareMenuItem(this.widgets.selectedItems.getMenu(), this.allPages ? 0 : items.length);
+                    }
                 },
                 /**
                  * Deselect currectly selected assets.
@@ -2743,6 +4433,10 @@
                         if (obj.clearCache != null && obj.clearCache == true && obj.cacheTimeStamp) {
                             this.cacheTimeStamp = obj.cacheTimeStamp;
                             this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": obj.cacheTimeStamp });
+                            // Same list, new columns (column picker): the grid keeps its sideways position
+                            if (!obj.dataList) {
+                                this._keepGridScrollLeft();
+                            }
                         }
 
                         if (obj.extraDataParams != null) {
@@ -2753,44 +4447,22 @@
                             this.entity = obj.entity;
                         }
                         this.currentPage = 1;
-                        if (this.options.storePageSizeInPrefs) {
-                            this.pageSize = Alfresco.util.findValueByDotNotation(this.services.preferences.get(), "fr.becpg.entityDataGrid." + this._getDataListName() + ".pageSize");
-                        } else {
-                            this.pageSize = null;
-                        }
+                        this.pageSize = null;
 
                         this.currentSort = null;
                         this.currentSortDir = null;
 
                         this.queryExecutionId = null;
-                        this.isFilterFormLoaded = false;
                         this.showingMoreActions = false;
 
-                        if (this.currentFilter != null && this.currentFilter.filterId != "all") {
-                            this.currentFilter =
-                            {
-                                filterId: "all",
-                                filterData: ""
-                            };
-
-                            var objNav = {};
-                            objNav[this.scopeId + "filter"] = "all";
-                            YAHOO.util.History.multiNavigate(objNav);
+                        // A new column selection reloads the same list: its filter still applies
+                        if (obj.keepFilter !== true) {
+                            this._resetFilter();
                         }
-
-
 
                         this.selectedItems = {};
                         this.afterDataGridUpdate = [];
                         this.extraAfterDataGridUpdate = [];
-
-                        if (this.formsFilterRuntime != null) {
-                            this.formsFilterRuntime.reset();
-                            this.formsFilterRuntime = null;
-                        }
-                        if (this.widgets.filterForm != null) {
-                            this.widgets.filterForm.getMenu().hide();
-                        }
 
                         if (obj.list != null && (this.options.list == null || this.options.list.length < 1)) {
                             this.options.list = obj.list;
@@ -2806,16 +4478,49 @@
 
                 },
 
+                /**
+                 * Drops the filter in place and its form, so that another list opens unfiltered.
+                 *
+                 * @method _resetFilter
+                 * @private
+                 */
+                _resetFilter: function EntityDataGrid__resetFilter() {
+                    this.isFilterFormLoaded = false;
+
+                    if (this.currentFilter != null && this.currentFilter.filterId != "all") {
+                        this.currentFilter =
+                        {
+                            filterId: "all",
+                            filterData: ""
+                        };
+
+                        var objNav = {};
+                        objNav[this.scopeId + "filter"] = "all";
+                        YAHOO.util.History.multiNavigate(objNav);
+                    }
+
+                    if (this.formsFilterRuntime != null) {
+                        this.formsFilterRuntime.reset();
+                        this.formsFilterRuntime = null;
+                    }
+                    if (this.widgets.filterForm != null) {
+                        this.widgets.filterForm.getMenu().hide();
+                    }
+                },
+
                 onChangeSelectedColumns: function EntityDataGrid_onChangeSelectedColumns(layer, args) {
                     var obj = args[1];
+                    // the column chooser of one grid must not save its choices for the other grids of the page
+                    if (obj.datagridId != null && obj.datagridId !== this.id) {
+                        return;
+                    }
+                    this._keepGridScrollLeft();
                     var itemType = this.options.itemType != null ? this.options.itemType : this.datalistMeta.itemType;
                     if (!this.services.preferences) {
                         this.services.preferences = new Alfresco.service.Preferences();
                     }
                     this.cacheTimeStamp = (new Date().getTime());
-                    var prefs = "fr.becpg.formulation.dashlet.custom.datagrid-prefs"
-                        + (this.options.columnPrefsScope != null ? "." + this.options.columnPrefsScope : "")
-                        + "." + itemType.replace(":", "_");
+                    var prefs = this._getColumnPrefsPath(itemType);
                     this.services.preferences.set(prefs, obj.selectedColumns, {
                         successCallback: function() {
                             this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": this.cacheTimeStamp }, {
@@ -2895,6 +4600,7 @@
 
                         if (this.options.usePagination) {
                             this.currentPage = 1;
+                            this.pageSize = null;
                         }
                         this.queryExecutionId = null;
 
@@ -2952,8 +4658,7 @@
                  *            {object} the dataItemCreated event parameters (nodeRef, optional callback)
                  */
                 _insertCreatedItem: function EntityDataGrid__insertCreatedItem(obj) {
-                    var nodeRef = new Alfresco.util.NodeRef(obj.nodeRef), url = this.options.itemUrl + nodeRef.uri + ((this.options.entityNodeRef != null && this.options.entityNodeRef.length > 0) ? "?entityNodeRef=" + this.options.entityNodeRef + "&"
-                        : "?") + "itemType=" + encodeURIComponent(this._getItemType()) + "&dataListName=" + encodeURIComponent(this._getDataListName()) + "&site=" + this.options.siteId;
+                    var nodeRef = new Alfresco.util.NodeRef(obj.nodeRef), url = this._getItemUrl(obj.nodeRef);
 
                     // Reload the node's metadata
                     Alfresco.util.Ajax
@@ -3008,8 +4713,9 @@
 
                 /**
                  * Gives the index where a created item goes in the current page: right after
-                 * its last sibling when that one is displayed, otherwise before the total row
-                 * computed by the repository when the page holds one. Without such a row, an
+                 * its last sibling when that one is displayed, otherwise before the blank rows of
+                 * the Excel mode or the total row computed by the repository when the page holds
+                 * some. Without such a row, an
                  * item whose last sibling is not displayed (collapsed level, other page) is
                  * not inserted, and an item without sibling goes at the end of the page.
                  * 
@@ -3024,6 +4730,10 @@
                     var prevRecord = lastSiblingNodeRef != null ? this._findRecordByParameter(lastSiblingNodeRef, "nodeRef") : null;
                     if (prevRecord !== null) {
                         return dataTable.getRecordIndex(prevRecord) + 1;
+                    }
+                    var blankRecord = this._findRecordByParameter(true, BLANK_ROW_FLAG);
+                    if (blankRecord !== null) {
+                        return dataTable.getRecordIndex(blankRecord);
                     }
                     var totalRecord = this._findRecordByParameter(COMPUTED_TOTAL_ITEM_TYPE, "itemType");
                     if (totalRecord !== null) {
@@ -3228,8 +4938,67 @@
                  */
                 _setDefaultDataTableErrors: function EntityDataGrid__setDefaultDataTableErrors(dataTable) {
                     var msg = Alfresco.util.message;
-                    dataTable.set("MSG_EMPTY", msg("message.empty", "beCPG.module.EntityDataGrid"));
+                    dataTable.set("MSG_EMPTY", this._getEmptyMessage());
                     dataTable.set("MSG_ERROR", msg("message.error", "beCPG.module.EntityDataGrid"));
+                },
+
+                /**
+                 * Builds the message of an empty list. When the toolbar lets the user add rows, the
+                 * message carries an "Add" button too, so that the first row can be created from there.
+                 *
+                 * @method _getEmptyMessage
+                 * @private
+                 * @return {String} The message HTML
+                 */
+                _getEmptyMessage: function EntityDataGrid__getEmptyMessage() {
+                    var msg = Alfresco.util.message, message = $html(msg("message.empty", "beCPG.module.EntityDataGrid"));
+                    if (this._canAddRowFromEmptyMessage()) {
+                        message += '<button type="button" class="' + EMPTY_ADD_BUTTON_CLASS + '">'
+                            + $html(msg("button.new-row", "beCPG.module.EntityDataGrid")) + '</button>';
+                    }
+                    return message;
+                },
+
+                /**
+                 * Tells whether the toolbar "Add" button is shown and enabled
+                 *
+                 * @method _canAddRowFromEmptyMessage
+                 * @private
+                 * @return {boolean} true when the user can add a row
+                 */
+                _canAddRowFromEmptyMessage: function EntityDataGrid__canAddRowFromEmptyMessage() {
+                    var button = this.widgets.newRowButton;
+                    return button != null && !button.get("disabled") && button.get("element").offsetParent !== null;
+                },
+
+                /**
+                 * Tells whether a column shows a numeric property
+                 *
+                 * @method _isNumberColumn
+                 * @private
+                 * @param column {Object} the column definition sent by the server
+                 * @return {boolean} true for an int, long, float or double property
+                 */
+                _isNumberColumn: function EntityDataGrid__isNumberColumn(column) {
+                    var dataType = column.type == "property" && column.dataType ? String(column.dataType) : "";
+                    if (dataType.indexOf(DATA_TYPE_PREFIX) === 0) {
+                        dataType = dataType.substring(DATA_TYPE_PREFIX.length);
+                    }
+                    return beCPG.util.contains(NUMBER_DATA_TYPES, dataType);
+                },
+
+                /**
+                 * Opens the create dialog when the "Add" button of the empty list message is clicked
+                 *
+                 * @method _onEmptyMessageClick
+                 * @private
+                 * @param event {Object} the click event
+                 */
+                _onEmptyMessageClick: function EntityDataGrid__onEmptyMessageClick(event) {
+                    if (Dom.hasClass(Event.getTarget(event), EMPTY_ADD_BUTTON_CLASS)) {
+                        Event.stopEvent(event);
+                        this.onActionCreate();
+                    }
                 },
 
                 /**
@@ -3339,7 +5108,14 @@
                             p_obj.onResponse.call(this);
                         }
 
-                        if (p_obj.updateOnly && this.scopeId == "") {
+                        // In Excel mode too: that refresh keeps the open cell editor and the active cell on their row
+                        if (p_obj.updateOnly && this.scopeId == "" && (this.isExcelMode() || this._countBlankRows() > 0)) {
+                            this._updateRowsAroundBlankRows(sRequest, oResponse, oPayload);
+                            if (p_obj.callback) {
+                                p_obj.callback.call(this);
+                            }
+                        }
+                        else if (p_obj.updateOnly && this.scopeId == "") {
                             this.widgets.dataTable.onDataReturnUpdateRows.call(this.widgets.dataTable,
                                 sRequest, oResponse, oPayload);
                             if (p_obj.callback) {
@@ -3546,9 +5322,19 @@
                  *            {String} the datagrid field that was just saved
                  */
                 refreshComputedTotal: function EntityDataGrid_refreshComputedTotal(field) {
-                    if (!this.computedTotalRefreshPending && !this._isComputedTotalField(field)) {
-                        return;
+                    if (this.computedTotalRefreshPending || this._isComputedTotalField(field)) {
+                        this._reloadComputedTotal();
                     }
+                },
+
+                /**
+                 * Refreshes the rows of the current page in place, the total row computed by the
+                 * repository included. The latest refresh wins over the ones still running.
+                 *
+                 * @method _reloadComputedTotal
+                 * @private
+                 */
+                _reloadComputedTotal: function EntityDataGrid__reloadComputedTotal() {
                     var refreshToken = ++this.computedTotalRefreshToken;
                     this.computedTotalRefreshPending = true;
                     this._updateDataGrid.call(this,

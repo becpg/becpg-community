@@ -180,3 +180,30 @@ div.comment-content
 {
    margin-top: 1em;
 }
+
+.comments-list .comment-replies
+{
+   margin-left: 3em;
+   border-left: 2px solid #e0e0e0;
+}
+
+.comments-list .comment-details.comment-reply
+{
+   padding-left: 0.75em;
+}
+
+.comments-list .comment-reply-action
+{
+   margin-left: 3em;
+   padding: 0.25em 1em 0.5em;
+}
+
+.comments-list .comment-reply-action a.reply-comment
+{
+   cursor: pointer;
+}
+
+.comments-list .comment-reply-form
+{
+   margin-left: 3em;
+}

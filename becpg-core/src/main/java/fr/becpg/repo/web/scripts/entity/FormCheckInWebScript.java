@@ -5,6 +5,7 @@ package fr.becpg.repo.web.scripts.entity;
 
 import java.io.Serializable;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.alfresco.repo.version.VersionBaseModel;
@@ -24,6 +25,7 @@ import org.springframework.extensions.webscripts.WebScriptRequest;
 
 import fr.becpg.repo.entity.version.EntityVersionPlugin;
 import fr.becpg.repo.entity.version.EntityVersionService;
+import fr.becpg.repo.entity.version.WUsedImpact;
 
 /**
  * The Class FormCheckInWebScript.
@@ -47,6 +49,8 @@ public class FormCheckInWebScript extends DeclarativeWebScript {
 	private static final String PARAM_IMPACT_WUSED = "impactWused";
 	/** Constant <code>PARAM_RENAME_ON_MERGE="renameOnMerge"</code> */
 	private static final String PARAM_RENAME_ON_MERGE = "renameOnMerge";
+	/** Comma separated associations the where used impact is also propagated through */
+	private static final String PARAM_WUSED_ASSOCS = "wUsedAssocs";
 
 	/** Constant <code>VALUE_TRUE="true"</code> */
 	private static final String VALUE_TRUE = "true";
@@ -84,6 +88,7 @@ public class FormCheckInWebScript extends DeclarativeWebScript {
 		String description;
 		VersionType versionType;
 		boolean impactWused = false;
+		List<String> wUsedAssocs;
 		boolean rename = false;
 
 		JSONObject json = (JSONObject) req.parseContent();
@@ -99,6 +104,8 @@ public class FormCheckInWebScript extends DeclarativeWebScript {
 			if (json.has(PARAM_IMPACT_WUSED) && VALUE_TRUE.equals(json.get(PARAM_IMPACT_WUSED))) {
 				impactWused = true;
 			}
+
+			wUsedAssocs = WUsedImpact.parseWUsedAssocs(json.optString(PARAM_WUSED_ASSOCS));
 
 			if (json.has(PARAM_RENAME_ON_MERGE) && VALUE_TRUE.equals(json.get(PARAM_RENAME_ON_MERGE))) {
 				rename = true;
@@ -132,11 +139,12 @@ public class FormCheckInWebScript extends DeclarativeWebScript {
 		}
 
 		if (impactWused) {
-			entityVersionService.impactWUsed(newEntityNodeRef, versionType, description, null);
+			entityVersionService.impactWUsed(new WUsedImpact(newEntityNodeRef, versionType, description, null, wUsedAssocs));
 		}
 
 		Map<String, Object> model = new HashMap<>();
-		model.put(MODEL_KEY_NAME_NODEREF, newEntityNodeRef);
+		// A merge into the entity itself returns no new node: answer with the entity that was checked in
+		model.put(MODEL_KEY_NAME_NODEREF, newEntityNodeRef != null ? newEntityNodeRef : nodeRef);
 		return model;
 
 	}

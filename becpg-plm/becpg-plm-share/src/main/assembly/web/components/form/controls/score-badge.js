@@ -54,6 +54,12 @@
      */
     var SERVER_MARKING_CODES = { ECOVADIS: true, ECOBEAUTYSCORE: true, GREENIMPACTINDEX: true };
 
+    /**
+     * A marking declares its size in points, which the browser reports as CSS pixels (1pt = 4/3px):
+     * scaling back by 3/4 shows one drawing unit per pixel, the scale of the browser drawing.
+     */
+    var MARKING_ON_LOAD = "if(this.naturalHeight){this.style.height=Math.round(this.naturalHeight*0.75)+'px';}";
+
     beCPG.util.score = beCPG.util.score || {};
 
     /**
@@ -229,10 +235,17 @@
         }
     }
 
-    function badgeUrl(code, scoreClass) {
-        var url = Alfresco.constants.PROXY_URI + "becpg/score/badge/" + encodeURIComponent(code);
-        if (!isBlank(scoreClass)) {
-            url += "/" + encodeURIComponent(scoreClass);
+    /**
+     * The repository badge of a class, taken from the version of the score: two versions sharing
+     * a code may grade differently (Green-Score 2021 A to E, 2024 A+ to F).
+     */
+    function badgeUrl(details) {
+        var url = Alfresco.constants.PROXY_URI + "becpg/score/badge/" + encodeURIComponent(details.code);
+        if (!isBlank(details["class"])) {
+            url += "/" + encodeURIComponent(details["class"]);
+        }
+        if (!isBlank(details.version)) {
+            url += "?version=" + encodeURIComponent(details.version);
         }
         return url;
     }
@@ -245,20 +258,22 @@
      * Emits an image with an inline fallback: when the image errors out, it is replaced by the
      * sibling span carrying the drawing of the browser.
      */
-    function renderImageWithFallback(url, alt, cssClass, fallbackHtml) {
+    function renderImageWithFallback(url, alt, cssClass, fallbackHtml, onLoad) {
         var fallbackId = Alfresco.util.generateDomId(null, "scoreBadgeFallback");
         var onError = "this.style.display='none';"
             + "var f=document.getElementById('" + fallbackId + "');if(f){f.style.display='inline-block';}";
 
-        return '<img class="' + cssClass + '" src="' + url + '" alt="' + beCPG.util.encodeAttr(alt) + '" onerror="' + onError + '" />'
+        return '<img class="' + cssClass + '" src="' + url + '" alt="' + beCPG.util.encodeAttr(alt) + '"'
+            + (onLoad ? ' onload="' + onLoad + '"' : '') + ' onerror="' + onError + '" />'
             + '<span id="' + fallbackId + '" style="display:none;">' + fallbackHtml + '</span>';
     }
 
-    function renderRepositoryBadge(code, scoreClass, fallbackHtml) {
-        if (isBlank(code)) {
+    function renderRepositoryBadge(details, fallbackHtml) {
+        if (isBlank(details.code)) {
             return fallbackHtml;
         }
-        return renderImageWithFallback(badgeUrl(code, scoreClass), isBlank(scoreClass) ? code : scoreClass, "score-badge-img", fallbackHtml);
+        var alt = isBlank(details["class"]) ? details.code : details["class"];
+        return renderImageWithFallback(badgeUrl(details), alt, "score-badge-img", fallbackHtml);
     }
 
     /**
@@ -266,7 +281,8 @@
      * the node of the line, which a caller rendering a bare detail does not have.
      */
     function renderServerMarking(details, nodeRef, fallbackHtml) {
-        return renderImageWithFallback(markingUrl(nodeRef), details.code || "", "score-badge-marking", fallbackHtml);
+        return renderImageWithFallback(markingUrl(nodeRef), details.code || "", "score-badge-marking", fallbackHtml,
+            MARKING_ON_LOAD);
     }
 
     function isServerDrawn(details, nodeRef) {
@@ -865,9 +881,9 @@
         if (isServerDrawn(details, nodeRef)) {
             body = renderServerMarking(details, nodeRef, fallback);
         } else if (isServerDrawnAfterArtwork(details, nodeRef)) {
-            body = renderRepositoryBadge(details.code, details["class"], renderServerMarking(details, nodeRef, fallback));
+            body = renderRepositoryBadge(details, renderServerMarking(details, nodeRef, fallback));
         } else {
-            body = renderRepositoryBadge(details.code, details["class"], fallback);
+            body = renderRepositoryBadge(details, fallback);
         }
 
         return '<span class="score-badge" title="' + beCPG.util.encodeAttr(buildTooltip(details, scope)) + '">' + body + "</span>";
