@@ -285,6 +285,22 @@ public class BeCPGQueryHelperTest {
 		assertEquals(List.of(TAP_WATER, WATER), engineOrder);
 	}
 
+	@Test
+	public void acceptsBlankAndWellFormedFTSQueries() {
+		assertTrue(BeCPGQueryHelper.isValidFTSQuery(null));
+		assertTrue(BeCPGQueryHelper.isValidFTSQuery(" "));
+		assertTrue(BeCPGQueryHelper.isValidFTSQuery("@bcpg\\:code:\"PF12\""));
+		assertTrue(BeCPGQueryHelper.isValidFTSQuery("TYPE:\"bcpg:rawMaterial\" AND @cm\\:name:choco*"));
+		assertTrue(BeCPGQueryHelper.isValidFTSQuery("@cm\\:created:[2026-01-01 TO MAX]"));
+	}
+
+	@Test
+	public void refusesMalformedFTSQueries() {
+		assertFalse(BeCPGQueryHelper.isValidFTSQuery("@cm\\:name:[ TO AND"));
+		assertFalse(BeCPGQueryHelper.isValidFTSQuery("@cm\\:name:(farine"));
+		assertFalse(BeCPGQueryHelper.isValidFTSQuery("farine AND"));
+	}
+
 	private static List<String> sortByRelevance(String query, List<String> labels) {
 		return BeCPGQueryHelper.sortByRelevance(query, labels, Function.identity());
 	}
