@@ -18,6 +18,7 @@ import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import fr.becpg.model.PLMModel;
+import fr.becpg.model.SystemState;
 import fr.becpg.repo.helper.AttributeExtractorService;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.test.PLMBaseTestCase;
@@ -32,6 +33,8 @@ public class AttributeExtractorMatchCriteriaIT extends PLMBaseTestCase {
 	private static final String PLANTS_CRITERION = "bcpg:plants";
 
 	private static final String ERP_CODE_CRITERION = "bcpg:erpCode";
+
+	private static final String PRODUCT_STATE_CRITERION = "bcpg:productState";
 
 	@Autowired
 	private AttributeExtractorService attributeExtractorService;
@@ -100,6 +103,33 @@ public class AttributeExtractorMatchCriteriaIT extends PLMBaseTestCase {
 		});
 	}
 
+	/**
+	 * A value picked in a list comes with a leading <code>=</code> and is matched exactly (#28656):
+	 * the state Valid does not keep the products to validate, whose code contains it.
+	 */
+	@Test
+	public void testMatchListValueCriterion() {
+
+		final NodeRef validNodeRef = inWriteTx(() -> createProductWithState("Valid product", SystemState.Valid));
+
+		final NodeRef toValidateNodeRef = inWriteTx(() -> createProductWithState("Product to validate", SystemState.ToValidate));
+
+		inReadTx(() -> {
+			Assert.assertTrue("The selected state matches", matches(validNodeRef, PRODUCT_STATE_CRITERION, "=Valid"));
+			Assert.assertFalse("A state whose code only contains the selected one does not match",
+					matches(toValidateNodeRef, PRODUCT_STATE_CRITERION, "=Valid"));
+
+			Assert.assertTrue("A product in the first selected state matches",
+					matches(toValidateNodeRef, PRODUCT_STATE_CRITERION, "=ToValidate,=Valid"));
+			Assert.assertTrue("A product in the second selected state matches",
+					matches(validNodeRef, PRODUCT_STATE_CRITERION, "=ToValidate,=Valid"));
+			Assert.assertFalse("A product in none of the selected states does not match",
+					matches(validNodeRef, PRODUCT_STATE_CRITERION, "=Simulation,=ToValidate"));
+
+			return null;
+		});
+	}
+
 	private boolean matches(NodeRef nodeRef, String criterion, String value) {
 		Map<String, String> criteriaMap = new HashMap<>();
 		criteriaMap.put(criterion, value);
@@ -123,6 +153,13 @@ public class AttributeExtractorMatchCriteriaIT extends PLMBaseTestCase {
 		FinishedProductData finishedProduct = new FinishedProductData();
 		finishedProduct.setName(name);
 		finishedProduct.setPlants(new ArrayList<>(plants));
+		return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
+	}
+
+	private NodeRef createProductWithState(String name, SystemState state) {
+		FinishedProductData finishedProduct = new FinishedProductData();
+		finishedProduct.setName(name);
+		finishedProduct.setState(state);
 		return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
 	}
 

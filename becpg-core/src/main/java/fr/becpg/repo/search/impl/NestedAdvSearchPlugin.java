@@ -50,6 +50,9 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 	/** Constant <code>ASSOC_KEY="_ + AttributeExtractorService.ASSOC_SUF"{trunked}</code> */
 	private static final String ASSOC_KEY = "_" + AttributeExtractorService.ASSOC_SUFFIX;
 
+	/** Suffix of the hidden field a multiple select control adds next to its value, never a criterion */
+	private static final String IS_LIST_PROPERTY_SUFFIX = "_isListProperty";
+
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(NestedAdvSearchPlugin.class);
 
@@ -63,7 +66,7 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 		Map<String, Map<String, String>> nested = new HashMap<>();
 		if (criteriaMap != null) {
 			for (String key : criteriaMap.keySet()) {
-				if (key.startsWith(NESTED_PROP) && !key.contains(DATALIST_PROP)) {
+				if (isNestedCriterion(key)) {
 					String nestedPropName = null;
 					String nestedAssoc = null;
 
@@ -92,7 +95,23 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 	}
 
 	/**
-	 * <p>cleanCriteria.</p>
+	 * Tells whether a filter key carries a criterion on a nested entity.
+	 *
+	 * The <code>_isListProperty</code> marker a multiple select control sends next to its value is
+	 * not one: read as a criterion, it matched no property and emptied the list.
+	 *
+	 * @param key the filter key
+	 * @return true if the key is a criterion on a nested entity
+	 */
+	private boolean isNestedCriterion(String key) {
+		return key.startsWith(NESTED_PROP) && !key.contains(DATALIST_PROP) && !key.endsWith(IS_LIST_PROPERTY_SUFFIX);
+	}
+
+	/**
+	 * <p>Turns the nested criteria into the criteria map {@link AttributeExtractorService#matchCriteria} reads.</p>
+	 *
+	 * The leading <code>=</code> of a value picked in a list is kept: it asks for an exact match, so
+	 * that the state <code>Valid</code> does not also keep <code>ToValidate</code>.
 	 *
 	 * @param criteriaMap a {@link java.util.Map} object.
 	 * @return a {@link java.util.Map} object.
@@ -104,8 +123,7 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 			if (criteriaMap.get(key) != null && !criteriaMap.get(key).isEmpty()) {
 				if (!key.equals(DataListFilter.PROP_DEPTH_LEVEL) && !key.startsWith(NESTED_PROP)) {
 					if (!key.startsWith(AttributeExtractorService.ASSOC_SUFFIX)) {
-						ret.put(key.replace(AttributeExtractorService.PROP_SUFFIX, "").replace("_", ":"),
-								criteriaMap.get(key) != null ? criteriaMap.get(key).replace("=", "") : null);
+						ret.put(key.replace(AttributeExtractorService.PROP_SUFFIX, "").replace("_", ":"), criteriaMap.get(key));
 					} else if (key.endsWith("_added")) {
 						ret.put(key.replace(AttributeExtractorService.ASSOC_SUFFIX, "").replace("_added", "").replace("_",
 								":"), criteriaMap.get(key));

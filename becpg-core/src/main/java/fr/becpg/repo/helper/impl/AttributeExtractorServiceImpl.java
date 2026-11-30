@@ -95,6 +95,7 @@ public class AttributeExtractorServiceImpl implements AttributeExtractorService 
 	private static final String RANGE_SEPARATOR = "..";
 	private static final String WILDCARD_OPERATOR = "*";
 	private static final String STARTS_WITH_OPERATOR = "^";
+	private static final String EXACT_OPERATOR = "=";
 
 	private static final Pattern NUMERIC_PATTERN = Pattern.compile("-?\\d+([.,]\\d+)?");
 
@@ -1524,6 +1525,10 @@ public class AttributeExtractorServiceImpl implements AttributeExtractorService 
 	/**
 	 * <p>Compares an extracted value with a single criterion, honouring the search operators.</p>
 	 *
+	 * A value picked in a list comes with a leading <code>=</code> and must be matched exactly: the
+	 * partial search a typed value gets would make the state <code>Valid</code> keep
+	 * <code>ToValidate</code> too.
+	 *
 	 * @param value a {@link java.lang.String} object
 	 * @param displayValue a {@link java.lang.String} object
 	 * @param compValue a {@link java.lang.String} object
@@ -1531,6 +1536,11 @@ public class AttributeExtractorServiceImpl implements AttributeExtractorService 
 	 * @return a boolean
 	 */
 	private boolean matchValue(String value, String displayValue, String compValue, Map<String, Object> data) {
+		if (compValue.startsWith(EXACT_OPERATOR)) {
+			String searchedValue = compValue.substring(EXACT_OPERATOR.length());
+			return value.equals(searchedValue) || displayValue.equals(searchedValue);
+		}
+
 		if (compValue.contains(WILDCARD_OPERATOR)) {
 			String searchedValue = compValue.replace(WILDCARD_OPERATOR, "");
 			return value.contains(searchedValue) || displayValue.contains(searchedValue);
