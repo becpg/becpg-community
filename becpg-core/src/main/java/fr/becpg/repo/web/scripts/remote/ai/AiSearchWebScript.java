@@ -89,6 +89,7 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 
 			JSONObject out = new JSONObject();
 			out.put("count", items.length());
+			out.put("hasMoreItems", results.hasMoreItems());
 			out.put("items", items);
 
 			resp.setContentType("application/json");
