@@ -97,7 +97,7 @@ beCPG is usually evaluated alongside Trace One (Devex), Aptean (Lascom), Centric
 - A **PIF report** for cosmetics, quali-quanti formula included.
 - A **new supplier portal**, where AI reads the supplier's spec sheet and proposes the values for them to check.
 - **Chef AI**, the built-in assistant, and the **MCP server**.
-- Alfresco 26.2 and Java 21.
+- Alfresco 26.1 and Java 21.
 
 ## Getting started
 
