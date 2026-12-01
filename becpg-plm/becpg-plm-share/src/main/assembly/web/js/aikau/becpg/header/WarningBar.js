@@ -81,6 +81,7 @@ define(["dojo/_base/declare",
     	  this.messageBox.innerHTML = this.message("nolicense.warning.bar.message");
     	  this.stopRecording.style.display = "none";
     	  domStyle.set(this.domNode, "display", "block");
+    	  domClass.add(this.warningsNode, "no-licence-warning");
       },
       
       createUnauthorizedWarningBar : function alfresco_header_UnauthorizedWarningBar__createBar()
