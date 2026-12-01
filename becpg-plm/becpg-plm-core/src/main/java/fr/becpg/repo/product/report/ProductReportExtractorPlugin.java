@@ -759,12 +759,18 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 				Element compoListElt = dataListsElt.addElement(PLMModel.TYPE_COMPOLIST.getLocalName() + "s");
 				addDataListStateAndName(compoListElt, filteredCompos.get(0).getParentNodeRef());
 
+				List<Map.Entry<CompoListDataItem, Element>> lineElements = new ArrayList<>();
 				for (CompoListDataItem dataItem : filteredCompos) {
 					if ((dataItem.getProduct() != null) && nodeService.exists(dataItem.getProduct())) {
+						int lineIndex = compoListElt.elements().size();
 						loadCompoListItem(productData.getNodeRef(), null, compoListElt, level,
 								new CurrentLevelQuantities(alfrescoRepository, packagingHelper, productData, dataItem), context);
+						if (compoListElt.elements().size() > lineIndex) {
+							lineElements.add(Map.entry(dataItem, compoListElt.elements().get(lineIndex)));
+						}
 					}
 				}
+				costLocalSemiFinishedLines(lineElements);
 
 				loadDynamicCharactList(productData.getCompoListView().getDynamicCharactList(), compoListElt);
 				loadReqCtrlList(context, productData.getReqCtrlList(), compoListElt);
@@ -2760,6 +2766,58 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 			}
 		}
 
+	}
+
+	/**
+	 * Writes on the line of each local semi-finished product the costs of the lines it holds, losses
+	 * included, since it has no cost list of its own (#38241).
+	 *
+	 * @param lineElements the extracted composition lines of the product with their element, in list order
+	 */
+	private void costLocalSemiFinishedLines(List<Map.Entry<CompoListDataItem, Element>> lineElements) {
+		Map<String, Element> elementsById = new HashMap<>();
+		for (Map.Entry<CompoListDataItem, Element> lineElement : lineElements) {
+			elementsById.put(lineElement.getKey().getNodeRef().toString(), lineElement.getValue());
+		}
+		List<LocalSemiFinishedLineCosts.Line> lines = new ArrayList<>(lineElements.size());
+		for (Map.Entry<CompoListDataItem, Element> lineElement : lineElements) {
+			lines.add(toCostLine(lineElement.getKey(), lineElement.getValue(), elementsById.keySet()));
+		}
+		for (Map.Entry<String, Map<String, Double>> parentCosts : LocalSemiFinishedLineCosts.costsOfParentLines(lines).entrySet()) {
+			Element parentElt = elementsById.get(parentCosts.getKey());
+			for (Map.Entry<String, Double> cost : parentCosts.getValue().entrySet()) {
+				parentElt.addAttribute(cost.getKey(), Double.toString(cost.getValue()));
+			}
+		}
+	}
+
+	/**
+	 * Reads back the quantity for cost and the costs written on an extracted composition line.
+	 *
+	 * @param dataItem the composition line
+	 * @param lineElt its element on the cost sheet
+	 * @param extractedLineIds the node references of the lines extracted on the cost sheet
+	 * @return the line, attached to its parent only when the parent is extracted too
+	 */
+	private LocalSemiFinishedLineCosts.Line toCostLine(CompoListDataItem dataItem, Element lineElt, Set<String> extractedLineIds) {
+		CompoListDataItem parent = dataItem.getParent();
+		String parentId = (parent != null) && (parent.getNodeRef() != null) && extractedLineIds.contains(parent.getNodeRef().toString())
+				? parent.getNodeRef().toString()
+				: null;
+		Map<String, Double> costs = new HashMap<>();
+		for (ComponentCostSums.CostColumn column : ComponentCostSums.CostColumn.values()) {
+			costs.put(column.attribute(), parseDouble(lineElt.attributeValue(column.attribute())));
+		}
+		return new LocalSemiFinishedLineCosts.Line(dataItem.getNodeRef().toString(), parentId,
+				parseDouble(lineElt.attributeValue(ATTR_QTY_FOR_COST)), costs);
+	}
+
+	/**
+	 * @param value an attribute value of the cost sheet, may be {@code null} or blank
+	 * @return the number it holds, 0 when it holds none
+	 */
+	private static double parseDouble(String value) {
+		return (value == null) || value.isBlank() ? 0d : Double.parseDouble(value);
 	}
 
 	/**
