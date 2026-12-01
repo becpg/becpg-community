@@ -2,6 +2,7 @@ package fr.becpg.test.repo.product.nutrient;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -603,15 +604,42 @@ public class NutritionFactsTemplateTest {
 	public void testTabularFootnoteIsCentredAgainstTheBands() throws Exception {
 		Document panel = parse(renderToString(TABULAR_TEMPLATE, standardPanel()));
 
-		List<Double> baselines = new java.util.ArrayList<>();
-		for (Element text : elements(panel, "text")) {
-			if ("middle".equals(text.getAttribute("text-anchor")) && (Double.parseDouble(text.getAttribute("font-size")) == CAPTION_SIZE)) {
-				baselines.add(y(text));
-			}
+		List<Double> baselines = new ArrayList<>();
+		for (Element text : tabularFootnoteLines(panel)) {
+			baselines.add(y(text));
 		}
 		double footnoteMiddle = (baselines.get(0) + baselines.get(baselines.size() - 1)) / 2;
 		double panelMiddle = Double.parseDouble(panel.getDocumentElement().getAttribute("height").replace("pt", "")) / 2;
 		Assert.assertEquals("The footnote stands in the middle of its column", panelMiddle, footnoteMiddle, CAPTION_SIZE);
+	}
+
+	@Test
+	public void testTabularFootnoteLinesAreAlignedOnTheLeft() throws Exception {
+		List<Element> lines = tabularFootnoteLines(parse(renderToString(TABULAR_TEMPLATE, standardPanel())));
+
+		Assert.assertTrue("The footnote wraps in its narrow column", lines.size() > 1);
+		for (Element line : lines) {
+			Assert.assertEquals("Each line starts where the first one does", lines.get(0).getAttribute("x"), line.getAttribute("x"));
+		}
+	}
+
+	/** Lines of the tabular footnote: the caption-sized texts starting the furthest right, in its own column. */
+	private List<Element> tabularFootnoteLines(Document panel) {
+		List<Element> captions = new ArrayList<>();
+		double footnoteX = 0d;
+		for (Element text : elements(panel, "text")) {
+			if (text.getAttribute("text-anchor").isEmpty() && (Double.parseDouble(text.getAttribute("font-size")) == CAPTION_SIZE)) {
+				captions.add(text);
+				footnoteX = Math.max(footnoteX, Double.parseDouble(text.getAttribute("x")));
+			}
+		}
+		List<Element> lines = new ArrayList<>();
+		for (Element caption : captions) {
+			if (Double.parseDouble(caption.getAttribute("x")) == footnoteX) {
+				lines.add(caption);
+			}
+		}
+		return lines;
 	}
 
 	@Test
@@ -1028,7 +1056,7 @@ public class NutritionFactsTemplateTest {
 
 	@Test
 	public void testCanadianHorizontalColumnsCloseOnRulesStoppingShortOfEachOther() throws Exception {
-		List<Element> closing = new java.util.ArrayList<>();
+		List<Element> closing = new ArrayList<>();
 		for (Element rect : elements(parse(renderToString(CANADA_HORIZONTAL_TEMPLATE, bilingualCanadianPanel())), "rect")) {
 			if (Math.abs(Double.parseDouble(rect.getAttribute("height")) - CA_HORIZONTAL_RULE_THICK) < 0.001d) {
 				closing.add(rect);
@@ -1359,7 +1387,7 @@ public class NutritionFactsTemplateTest {
 
 	/** Same count, the frame left out: its sides are as thick as a Canadian hairline. */
 	private int countRulesByHeight(List<Element> rects, double height) {
-		List<Element> rules = new java.util.ArrayList<>();
+		List<Element> rules = new ArrayList<>();
 		for (Element rect : rects) {
 			if (Double.parseDouble(rect.getAttribute("x")) > 0d) {
 				rules.add(rect);
@@ -1370,7 +1398,7 @@ public class NutritionFactsTemplateTest {
 
 	private List<Element> elements(Document panel, String tagName) {
 		NodeList nodes = panel.getElementsByTagName(tagName);
-		List<Element> elements = new java.util.ArrayList<>();
+		List<Element> elements = new ArrayList<>();
 		for (int i = 0; i < nodes.getLength(); i++) {
 			elements.add((Element) nodes.item(i));
 		}

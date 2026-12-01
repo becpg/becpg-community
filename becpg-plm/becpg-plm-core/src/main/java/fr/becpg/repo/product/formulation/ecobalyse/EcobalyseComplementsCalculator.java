@@ -3,9 +3,11 @@
  */
 package fr.becpg.repo.product.formulation.ecobalyse;
 
-import java.util.List;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -59,6 +61,25 @@ public class EcobalyseComplementsCalculator {
 
 	/** Constant <code>PERMANENT_PASTURE="AP_PERMANENT_PASTURE"</code> */
 	private static final String PERMANENT_PASTURE = "AP_PERMANENT_PASTURE";
+
+	/** Constant <code>BIODIVERSITY_HEDGES="BIODIVERSITY_HEDGES"</code> */
+	private static final String BIODIVERSITY_HEDGES = "BIODIVERSITY_HEDGES";
+
+	/** Constant <code>BIODIVERSITY_CROP_DIVERSITY="BIODIVERSITY_CROP_DIVERSITY"</code> */
+	private static final String BIODIVERSITY_CROP_DIVERSITY = "BIODIVERSITY_CROP_DIVERSITY";
+
+	/** Constant <code>BIODIVERSITY_PERMANENT_PASTURE="BIODIVERSITY_PERMANENT_PASTURE"</code> */
+	private static final String BIODIVERSITY_PERMANENT_PASTURE = "BIODIVERSITY_PERMANENT_PASTURE";
+
+	/** The practices summed into the complements, by their historical code */
+	private static final List<String> PRACTICES = List.of(CROP_DIVERSITY, HEDGES, PERMANENT_PASTURE, PLOT_SIZE);
+
+	/**
+	 * The reference data also declares some practices under a biodiversity code: both are read,
+	 * the historical code prevailing when a component carries both. Plot size has no such twin.
+	 */
+	private static final Map<String, String> PRACTICE_ALIASES = Map.of(HEDGES, BIODIVERSITY_HEDGES, CROP_DIVERSITY, BIODIVERSITY_CROP_DIVERSITY,
+			PERMANENT_PASTURE, BIODIVERSITY_PERMANENT_PASTURE);
 
 	private NodeService nodeService;
 
@@ -214,18 +235,36 @@ public class EcobalyseComplementsCalculator {
 			return Optional.empty();
 		}
 
-		return Optional.of(sum(indicators.get(CROP_DIVERSITY)) + sum(indicators.get(HEDGES)) + sum(indicators.get(PERMANENT_PASTURE))
-				+ sum(indicators.get(PLOT_SIZE)));
+		double total = 0d;
+		for (String practice : PRACTICES) {
+			total += practiceValue(indicators, practice);
+		}
+		return Optional.of(total);
 	}
 
 	/**
-	 * <p>sum.</p>
+	 * <p>Value of a practice, under its historical code or else under its biodiversity code.</p>
 	 *
-	 * @param value a {@link java.lang.Double} object
+	 * @param indicators the values by indicator code
+	 * @param practice the historical code of the practice
 	 * @return the value, 0 when missing
 	 */
-	private double sum(Double value) {
+	private double practiceValue(Map<String, Double> indicators, String practice) {
+		Double value = indicators.get(practice);
+		if ((value == null) && PRACTICE_ALIASES.containsKey(practice)) {
+			value = indicators.get(PRACTICE_ALIASES.get(practice));
+		}
 		return value != null ? value : 0d;
+	}
+
+	/**
+	 * <p>Whether an indicator code is read to compute the complements of a component.</p>
+	 *
+	 * @param code the indicator code, may be null
+	 * @return a boolean
+	 */
+	private boolean isComplementIndicator(String code) {
+		return (code != null) && (code.startsWith(PRACTICE_PREFIX) || COMPLEMENTS_LCA_CODE.equals(code) || PRACTICE_ALIASES.containsValue(code));
 	}
 
 	/**
@@ -248,7 +287,7 @@ public class EcobalyseComplementsCalculator {
 			}
 
 			String code = (String) nodeService.getProperty(line.getLca(), PLMModel.PROP_LCA_CODE);
-			if ((code != null) && (code.startsWith(PRACTICE_PREFIX) || COMPLEMENTS_LCA_CODE.equals(code))) {
+			if (isComplementIndicator(code)) {
 				values.put(code, line.getValue());
 			}
 		}
@@ -259,20 +298,27 @@ public class EcobalyseComplementsCalculator {
 	/**
 	 * <p>Publishes the complements as a negative contribution of the LCA list.</p>
 	 *
+	 * <p>Every line of the complements code receives the value: a repository holding several
+	 * indicators under that code must not leave a stale or zero line beside the computed one.</p>
+	 *
 	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
 	 * @param complements the complements of the product, in points
 	 */
 	private void publishComplements(ProductData formulatedProduct, Double complements) {
-		NodeRef complementsLca = findComplementsIndicator();
+		List<LCAListDataItem> items = findComplementsItems(formulatedProduct);
 
-		if (complementsLca == null) {
-			logger.debug("No " + COMPLEMENTS_LCA_CODE + " indicator in the repository, skipping the Ecobalyse complements");
-			return;
+		if (items.isEmpty()) {
+			Optional<LCAListDataItem> created = createComplementsItem(formulatedProduct);
+			if (created.isEmpty()) {
+				logger.debug("No " + COMPLEMENTS_LCA_CODE + " indicator in the repository, skipping the Ecobalyse complements");
+				return;
+			}
+			items.add(created.get());
 		}
 
-		LCAListDataItem item = findOrCreateItem(formulatedProduct, complementsLca);
-
-		item.setValue(-complements);
+		for (LCAListDataItem item : items) {
+			item.setValue(-complements);
+		}
 
 		if (logger.isDebugEnabled()) {
 			logger.debug("Ecobalyse complements of " + formulatedProduct.getName() + ": " + -complements);
@@ -292,24 +338,39 @@ public class EcobalyseComplementsCalculator {
 	}
 
 	/**
-	 * <p>findOrCreateItem.</p>
+	 * <p>Lines of the LCA list whose indicator carries the complements code.</p>
 	 *
 	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
-	 * @param complementsLca a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @return a {@link fr.becpg.repo.product.data.productList.LCAListDataItem} object
+	 * @return a mutable {@link java.util.List} object, empty when the list holds none
 	 */
-	private LCAListDataItem findOrCreateItem(ProductData formulatedProduct, NodeRef complementsLca) {
+	private List<LCAListDataItem> findComplementsItems(ProductData formulatedProduct) {
+		List<LCAListDataItem> items = new ArrayList<>();
 		for (LCAListDataItem item : formulatedProduct.getLcaList()) {
-			if (complementsLca.equals(item.getLca())) {
-				return item;
+			if ((item.getLca() != null)
+					&& Objects.equals(COMPLEMENTS_LCA_CODE, nodeService.getProperty(item.getLca(), PLMModel.PROP_LCA_CODE))) {
+				items.add(item);
 			}
+		}
+		return items;
+	}
+
+	/**
+	 * <p>Adds a complements line to the LCA list.</p>
+	 *
+	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
+	 * @return the new line, empty when the repository holds no complements indicator
+	 */
+	private Optional<LCAListDataItem> createComplementsItem(ProductData formulatedProduct) {
+		NodeRef complementsLca = findComplementsIndicator();
+		if (complementsLca == null) {
+			return Optional.empty();
 		}
 
 		LCAListDataItem item = new LCAListDataItem();
 		item.setLca(complementsLca);
 		formulatedProduct.getLcaList().add(item);
 
-		return item;
+		return Optional.of(item);
 	}
 
 }

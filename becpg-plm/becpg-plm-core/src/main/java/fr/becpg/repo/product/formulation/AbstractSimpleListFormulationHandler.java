@@ -679,7 +679,7 @@ public abstract class AbstractSimpleListFormulationHandler<T extends SimpleListD
 
 		if (!(partProduct instanceof LocalSemiFinishedProductData)) {
 
-			List<T> componentSimpleListDataList = getDataListVisited(partProduct);
+			List<T> componentSimpleListDataList = getComponentDataListVisited(partProduct);
 
 			if ((componentSimpleListDataList == null) || componentSimpleListDataList.isEmpty()) {
 
@@ -775,6 +775,16 @@ public abstract class AbstractSimpleListFormulationHandler<T extends SimpleListD
 
 			}
 		}
+	}
+
+	/**
+	 * <p>List a component brings to the formulation of its parent, its own list by default.</p>
+	 *
+	 * @param partProduct the component being visited
+	 * @return a {@link java.util.List} object, possibly null
+	 */
+	protected List<T> getComponentDataListVisited(ProductData partProduct) {
+		return getDataListVisited(partProduct);
 	}
 
 	/**

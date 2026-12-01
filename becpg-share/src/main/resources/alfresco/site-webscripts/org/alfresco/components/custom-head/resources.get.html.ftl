@@ -25,4 +25,9 @@
 	<#if user.capabilities["isbeCPGExternalUser"]?? && user.capabilities["isbeCPGExternalUser"] >
     	<@link rel="stylesheet" type="text/css" href="${url.context}/res/css/external.css" group="template-common" />
    	</#if>
+    <#-- Ember Light review layer (#37314), also carried by the colour variants built on Ember Light -->
+    <#if ["ember-light", "magoani-cosmechic", "cosmechic-violet"]?seq_contains(theme)>
+    <@link rel="stylesheet" type="text/css" href="${url.context}/res/themes/ember-light/embre-review.css" group="template-common" />
+    <@script type="text/javascript" src="${url.context}/res/themes/ember-light/embre-review.js" group="template-common"/>
+    </#if>
 </@markup>

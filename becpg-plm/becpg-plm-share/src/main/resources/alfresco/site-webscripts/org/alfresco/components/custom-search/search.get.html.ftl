@@ -90,7 +90,7 @@
          	  <span class="adv-search-button">
                   <span id="${el}-adv-search-button" class="yui-button yui-menu-button">
                      <span class="first-child">
-                        <button type="button" tabindex="0"></button>
+                        <button type="button" tabindex="0" aria-label="${msg("button.advanced-search")?html}"></button>
                      </span>
                   </span>
                </span>

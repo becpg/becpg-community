@@ -18,6 +18,7 @@ import fr.becpg.repo.product.data.ProductSpecificationData;
 import fr.becpg.repo.product.data.SupplierData;
 import fr.becpg.repo.product.data.productList.LCAListDataItem;
 import fr.becpg.repo.product.formulation.ecobalyse.EcobalyseComplementsCalculator;
+import fr.becpg.repo.product.formulation.ecobalyse.EcobalyseImpactProvider;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.score.ScoreContext;
 import fr.becpg.repo.score.ScoreDefinitionService;
@@ -40,11 +41,25 @@ public class LCACalculatingFormulationHandler extends AbstractCostCalculatingFor
 	/** Constant <code>DEFAULT_SCALE_FACTOR=10d</code> */
 	private static final double DEFAULT_SCALE_FACTOR = 10d;
 
+	/** Constant <code>FORMULATION_METHOD="Formulation"</code> */
+	private static final String FORMULATION_METHOD = "Formulation";
+
 	private ScoreDefinitionService scoreDefinitionService;
 
 	private ScoreResultWriter scoreResultWriter;
 
 	private EcobalyseComplementsCalculator ecobalyseComplementsCalculator;
+
+	private EcobalyseImpactProvider ecobalyseImpactProvider;
+
+	/**
+	 * <p>Setter for the field <code>ecobalyseImpactProvider</code>.</p>
+	 *
+	 * @param ecobalyseImpactProvider a {@link fr.becpg.repo.product.formulation.ecobalyse.EcobalyseImpactProvider} object
+	 */
+	public void setEcobalyseImpactProvider(EcobalyseImpactProvider ecobalyseImpactProvider) {
+		this.ecobalyseImpactProvider = ecobalyseImpactProvider;
+	}
 
 	/**
 	 * <p>Setter for the field <code>ecobalyseComplementsCalculator</code>.</p>
@@ -246,13 +261,18 @@ public class LCACalculatingFormulationHandler extends AbstractCostCalculatingFor
 	}
 
 	/**
-	 * <p>shouldCalculateScore.</p>
+	 * <p>Whether the formulation computes the score and the complements of the product.</p>
+	 *
+	 * <p>A score imported from an LCA database is kept on a product without composition. A
+	 * product with a composition is scored from it whatever its method, which an import or a
+	 * copy of an imported raw material may have left set.</p>
 	 *
 	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
 	 * @return a boolean
 	 */
 	private boolean shouldCalculateScore(ProductData formulatedProduct) {
-		return formulatedProduct.getLcaScoreMethod() == null || "Formulation".equals(formulatedProduct.getLcaScoreMethod());
+		return (formulatedProduct.getLcaScoreMethod() == null) || FORMULATION_METHOD.equals(formulatedProduct.getLcaScoreMethod())
+				|| formulatedProduct.hasCompoListEl();
 	}
 
 	/** {@inheritDoc} */
@@ -293,6 +313,16 @@ public class LCACalculatingFormulationHandler extends AbstractCostCalculatingFor
 	@Override
 	protected List<LCAListDataItem> getDataListVisited(ProductData partProduct) {
 		return partProduct.getLcaList();
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * A component without LCA list takes the impacts of its Ecobalyse code.
+	 */
+	@Override
+	protected List<LCAListDataItem> getComponentDataListVisited(ProductData partProduct) {
+		return ecobalyseImpactProvider != null ? ecobalyseImpactProvider.getLcaList(partProduct) : getDataListVisited(partProduct);
 	}
 
 	/** {@inheritDoc} */

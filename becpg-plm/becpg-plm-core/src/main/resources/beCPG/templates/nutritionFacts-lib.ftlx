@@ -122,13 +122,19 @@
   ratio is enough to wrap prose, deciding whether two texts share a line needs a closer measure:
   a serving size is mostly figures and parentheses, much narrower than letters.
 -->
-<#assign NARROW_GLYPHS = " ijlftr.,:;()[]/'!|-">
+<#assign NARROW_GLYPHS = "  ijlftr.,:;()[]/'!|-">
 <#assign WIDE_GLYPHS = "mwMW%">
 <#assign NARROW_HEAVY_RATIO = 0.31>
 <#assign WIDE_HEAVY_RATIO = 0.86>
 <#assign CAPITAL_HEAVY_RATIO = 0.72>
 <#assign DIGIT_HEAVY_RATIO = 0.556>
 <#assign LETTER_HEAVY_RATIO = 0.58>
+<#-- The same classes in the regular weight of Arial, a little rounded up to keep clear of the border. -->
+<#assign NARROW_REGULAR_RATIO = 0.29>
+<#assign WIDE_REGULAR_RATIO = 0.84>
+<#assign CAPITAL_REGULAR_RATIO = 0.68>
+<#assign DIGIT_REGULAR_RATIO = 0.56>
+<#assign LETTER_REGULAR_RATIO = 0.53>
 
 <#--
   Baseline of a text whose top edge sits at "top". The y attribute of an SVG text is its
@@ -201,6 +207,34 @@
 	<#return CAPITAL_HEAVY_RATIO>
 	</#if>
 	<#return LETTER_HEAVY_RATIO>
+</#function>
+
+<#--
+  Width a text takes in its weight, measured glyph by glyph: an average ratio, made for figures,
+  stops a paragraph of words well short of the right border of the panel.
+-->
+<#function textWidth text bold size>
+	<#if bold>
+	<#return heavyWidth(text, size)>
+	</#if>
+	<#local units = 0>
+	<#list 0..<text?length as index>
+	<#local units = units + regularGlyphRatio(text[index])>
+	</#list>
+	<#return units * size>
+</#function>
+
+<#function regularGlyphRatio glyph>
+	<#if NARROW_GLYPHS?contains(glyph)>
+	<#return NARROW_REGULAR_RATIO>
+	<#elseif WIDE_GLYPHS?contains(glyph)>
+	<#return WIDE_REGULAR_RATIO>
+	<#elseif glyph?matches("[0-9]")>
+	<#return DIGIT_REGULAR_RATIO>
+	<#elseif glyph != glyph?lower_case>
+	<#return CAPITAL_REGULAR_RATIO>
+	</#if>
+	<#return LETTER_REGULAR_RATIO>
 </#function>
 
 <#--
@@ -1235,10 +1269,9 @@
 	<#local words = []>
 	<#list segments as segment>
 		<#local wordSize = segment.size!size>
-		<#local ratio = segment.bold?then(HEAVY_GLYPH_RATIO / FIGURE_GLYPH_RATIO, 1) * wordSize / size>
 		<#list segment.text?trim?split(r"\s+", "r") as word>
 			<#if (word?length gt 0)>
-			<#local words = words + [{"text": word, "bold": segment.bold, "size": wordSize, "width": word?length * ratio, "glued": segment.glued!false}]>
+			<#local words = words + [{"text": word, "bold": segment.bold, "size": wordSize, "width": textWidth(word, segment.bold, wordSize) / (size * FIGURE_GLYPH_RATIO), "glued": segment.glued!false}]>
 			</#if>
 		</#list>
 	</#list>

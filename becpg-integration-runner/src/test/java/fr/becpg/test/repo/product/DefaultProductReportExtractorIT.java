@@ -26,6 +26,7 @@ import fr.becpg.model.PackModel;
 import fr.becpg.repo.admin.PLMInitRepoVisitor;
 import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.product.data.FinishedProductData;
+import fr.becpg.repo.product.data.LocalSemiFinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ProductSpecificationData;
 import fr.becpg.repo.product.data.SemiFinishedProductData;
@@ -85,7 +86,11 @@ public class DefaultProductReportExtractorIT extends AbstractFinishedProductTest
 
 	private static final String SEMI_FINISHED_LINE_XPATH = COMPOSITION_LINE_XPATH + "[compoListProduct/semiFinishedProduct]";
 
+	private static final String LOCAL_SEMI_FINISHED_LINE_XPATH = COMPOSITION_LINE_XPATH + "[compoListProduct/localSemiFinishedProduct]";
+
 	private static final String CURRENT_COST_ATTRIBUTE = "currentCost";
+
+	private static final String ATTR_QTY_FOR_COST = "qtyForCost";
 
 	private static final List<String> LINE_COST_ATTRIBUTES = List.of(CURRENT_COST_ATTRIBUTE, "previousCost", "futureCost", "futureCost2", "futureCost3",
 			"futureCost4");
@@ -308,6 +313,66 @@ public class DefaultProductReportExtractorIT extends AbstractFinishedProductTest
 					Double.parseDouble(semiFinishedLine.attributeValue(CURRENT_COST_ATTRIBUTE)) > 0d);
 			return null;
 		});
+	}
+
+	/**
+	 * The line of a local semi-finished product carries what its ingredients cost, its loss included,
+	 * and the quantity of its ingredients includes that loss, as formulation counts it (#38241).
+	 */
+	@Test
+	public void testLocalSemiFinishedLineCarriesTheCostOfItsIngredientsWithItsLoss() {
+		inWriteTx(() -> {
+			nodeService.setProperty(cost1, PLMModel.PROP_COSTTYPE, CostType.Composition.toString());
+			nodeService.setProperty(cost2, PLMModel.PROP_COSTTYPE, CostType.Composition.toString());
+			NodeRef finishedProductNodeRef = createFinishedProductWithLocalSemiFinished();
+
+			Element costSheet = defaultProductReportExtractor.extract(finishedProductNodeRef, preferences(PLMInitRepoVisitor.COST_REPORT_PARAMETERS))
+					.getXmlDataSource();
+
+			Element localSemiFinishedLine = (Element) costSheet.selectSingleNode(LOCAL_SEMI_FINISHED_LINE_XPATH);
+			List<Element> ingredientLines = new ArrayList<>();
+			for (Object line : costSheet.selectNodes(RAW_MATERIAL_LINE_XPATH)) {
+				ingredientLines.add((Element) line);
+			}
+			Assert.assertEquals(2, ingredientLines.size());
+
+			double ingredientsCost = 0d;
+			for (Element ingredientLine : ingredientLines) {
+				Assert.assertEquals("the ingredient quantity includes the loss of its local semi-finished product", 0.55d,
+						attributeOf(ingredientLine, ATTR_QTY_FOR_COST), 1e-9);
+				ingredientsCost += attributeOf(ingredientLine, ATTR_QTY_FOR_COST) * attributeOf(ingredientLine, CURRENT_COST_ATTRIBUTE);
+			}
+			Assert.assertTrue("the ingredients have a cost", ingredientsCost > 0d);
+			Assert.assertEquals("the local semi-finished line carries the cost of its ingredients", ingredientsCost,
+					attributeOf(localSemiFinishedLine, ATTR_QTY_FOR_COST) * attributeOf(localSemiFinishedLine, CURRENT_COST_ATTRIBUTE), 1e-9);
+			return null;
+		});
+	}
+
+	private NodeRef createFinishedProductWithLocalSemiFinished() {
+		LocalSemiFinishedProductData localSemiFinished = new LocalSemiFinishedProductData();
+		localSemiFinished.setName("Cost sheet local SF");
+		NodeRef localSemiFinishedNodeRef = alfrescoRepository.create(getTestFolderNodeRef(), localSemiFinished).getNodeRef();
+
+		FinishedProductData finishedProduct = new FinishedProductData();
+		finishedProduct.setName("Cost sheet PF with local SF");
+		finishedProduct.setUnit(ProductUnit.kg);
+		finishedProduct.setQty(1d);
+		List<CompoListDataItem> compoList = new ArrayList<>();
+		compoList.add(CompoListDataItem.build().withQtyUsed(1d).withUnit(ProductUnit.kg).withLossPerc(10d).withDeclarationType(DeclarationType.Detail)
+				.withProduct(localSemiFinishedNodeRef));
+		compoList.add(CompoListDataItem.build().withParent(compoList.get(0)).withQtyUsed(0.5d).withUnit(ProductUnit.kg).withLossPerc(0d)
+				.withDeclarationType(DeclarationType.Declare).withProduct(rawMaterial1NodeRef));
+		compoList.add(CompoListDataItem.build().withParent(compoList.get(0)).withQtyUsed(0.5d).withUnit(ProductUnit.kg).withLossPerc(0d)
+				.withDeclarationType(DeclarationType.Declare).withProduct(rawMaterial2NodeRef));
+		finishedProduct.getCompoListView().setCompoList(compoList);
+		NodeRef finishedProductNodeRef = alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
+		productService.formulate(finishedProductNodeRef);
+		return finishedProductNodeRef;
+	}
+
+	private static double attributeOf(Element line, String attribute) {
+		return Double.parseDouble(line.attributeValue(attribute));
 	}
 
 	private NodeRef createThreeLevelFinishedProduct() {
