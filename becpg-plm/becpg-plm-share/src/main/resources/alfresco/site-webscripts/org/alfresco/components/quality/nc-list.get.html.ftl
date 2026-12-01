@@ -8,6 +8,7 @@
 
 <@markup id="js">
     <#include "../../modules/entity-datagrid/include/entity-datagrid.js.ftl"/>
+    <@script src="${url.context}/res/modules/custom-entity-datagrid/nutrient-unit.js" group="entity-datalists"/>
     <@script src="${url.context}/res/modules/custom-entity-datagrid/product-columnRenderers.js" group="entity-datalists" />
     <@script src="${url.context}/res/components/form/date-range.js" group="nc-list"/>
     <@script src="${url.context}/res/js/async-download.js" group="nc-list"/>
