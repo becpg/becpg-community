@@ -302,6 +302,9 @@ public class RepoConsts
 	/** Constant <code>AI_COOKBOOK_FILE_NAME="cookbook.md"</code> */
 	public static final String AI_COOKBOOK_FILE_NAME = "cookbook.md";
 
+	/** Constant <code>AI_INSTRUCTIONS_FILE_NAME="instructions.md"</code> */
+	public static final String AI_INSTRUCTIONS_FILE_NAME = "instructions.md";
+
 	/** Constant <code>SUPPORTED_UI_LOCALES="en,en_US,fr,sv_SE,fi,es,it,pt_BR,ru,de,tr,ja_JP"</code> */
 	public static final String SUPPORTED_UI_LOCALES =  "en,en_US,fr,sv_SE,fi,es,it,pt_BR,ru,de,tr,ja_JP";
 	
