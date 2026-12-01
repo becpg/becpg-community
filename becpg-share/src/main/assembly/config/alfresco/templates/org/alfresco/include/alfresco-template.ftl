@@ -95,13 +95,14 @@
 <#macro templateBody type="">
 <#-- beCPG: icon set chosen in Admin Tools > Application, read from the site configuration like the theme,
      unless the site chose its own in Customize Site, read from the site dashboard page like the site theme.
-     The default set (food) adds no class; see /res/css/beCPG-iconsets.css -->
+     The default set (food) adds no class; see /res/css/beCPG-iconsets.css. "none" keeps the default product
+     icons and only takes the characteristic icons out of the data lists (bcpg-no-list-icons, see beCPG.css) -->
 <#assign bcpgIconSet=(sitedata.siteConfiguration.properties["iconSet"])!"" />
 <#if (page.url.templateArgs.site)?has_content>
    <#assign bcpgSiteIconSet=(sitedata.getPage("site/" + page.url.templateArgs.site + "/dashboard").properties["iconSet"])!"" />
    <#if bcpgSiteIconSet?has_content><#assign bcpgIconSet=bcpgSiteIconSet /></#if>
 </#if>
-<body id="Share" class="${themeSkinClasses} alfresco-share ${type} claro<#if ["cereals", "aromas", "cosmetic"]?seq_contains(bcpgIconSet)> bcpg-iconset-${bcpgIconSet}</#if>">
+<body id="Share" class="${themeSkinClasses} alfresco-share ${type} claro<#if ["cereals", "aromas", "cosmetic"]?seq_contains(bcpgIconSet)> bcpg-iconset-${bcpgIconSet}<#elseif bcpgIconSet == "none"> bcpg-no-list-icons</#if>">
    <div class="sticky-wrapper">
       <div id="doc3">
 <#-- Template-specific body markup -->

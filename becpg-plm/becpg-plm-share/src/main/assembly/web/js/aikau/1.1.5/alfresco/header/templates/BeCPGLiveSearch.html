@@ -1,5 +1,11 @@
 
 <div class="alf-livesearch" data-dojo-attach-point="containerNode">
+   <a href="#" class="alf-livesearch-query" data-dojo-attach-point="queryNode" data-dojo-attach-event="onclick:onQueryClick">
+      <span class="alf-livesearch-query__label" data-dojo-attach-point="queryLabelNode"></span>
+      <span class="alf-livesearch-query__key">${label.enterKey}</span>
+   </a>
+   <div class="alf-livesearch-title" data-dojo-attach-point="titleNodeRecent">${label.recent}</div>
+   <div class="alf-livesearch-recent" data-dojo-attach-point="containerNodeRecent"></div>
    <div class="alf-livesearch-title" data-dojo-attach-point="titleNodeEntities">${label.entities}</div>
    <div class="alf-livesearch-list" data-dojo-attach-point="containerNodeEntities"></div>
    <div class="alf-livesearch-more" data-dojo-attach-point="nodeEntitiesMore">
@@ -18,4 +24,7 @@
    <div class="alf-livesearch-list" data-dojo-attach-point="containerNodeSites"></div>
    <div class="alf-livesearch-title" data-dojo-attach-point="titleNodePeople">${label.people}</div>
    <div class="alf-livesearch-list" data-dojo-attach-point="containerNodePeople"></div>
+   <div class="alf-livesearch-advanced" data-dojo-attach-point="advancedNode">
+      <a href="${advancedSearchUrl}">${label.advanced}</a>
+   </div>
 </div>
