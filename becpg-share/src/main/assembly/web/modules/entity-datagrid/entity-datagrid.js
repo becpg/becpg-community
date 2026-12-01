@@ -83,10 +83,12 @@
         ITEM_TYPE_FIELD = "itemType", CHECKBOX_ID_PREFIX = "checkbox-", ROW_ADD_EVENT = "rowAddEvent", RESIZE_EVENT = "resize", SCROLL_EVENT = "scroll";
 
     /**
-     * Excel mode: number of blank rows kept ready under the rows of the list, and the most
-     * the grid ever holds once the user scrolled down for more
+     * Excel mode: number of blank rows added each time the user scrolls down to the last one, the
+     * most the grid ever holds, the fewest kept under a list that already fills the grid, and the
+     * height a blank row is counted for before one is drawn (a little more than it takes, so that
+     * the rows that fit never make the grid scroll)
      */
-    var BLANK_ROW_COUNT = 20, MAX_BLANK_ROWS = 500;
+    var BLANK_ROW_COUNT = 20, MAX_BLANK_ROWS = 500, MIN_BLANK_ROWS = 3, BLANK_ROW_HEIGHT = 40;
 
     /**
      * Record fields of a blank row: the flag telling it has no node yet, and the item being
@@ -1911,14 +1913,19 @@
                 },
 
                 /**
-                 * Listens once to the scroll of the grid and of the page, whichever page hosts the grid.
+                 * Listens to the scroll of the grid and of the page, whichever page hosts the grid.
+                 * Called each time the DataTable is built: building it purges every listener of
+                 * the grid element, so the grid listener is added again, the page one only once.
+                 *
+                 * @method _listenToScroll
+                 * @private
                  */
                 _listenToScroll: function EntityDataGrid__listenToScroll() {
+                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
                     if (this.listeningToScroll) {
                         return;
                     }
                     this.listeningToScroll = true;
-                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
                     // Native listener: YUI does not relay the scroll of the window on every page
                     var me = this;
                     window.addEventListener(SCROLL_EVENT, function() {
@@ -2107,12 +2114,37 @@
                     if (!this._acceptsBlankRows()) {
                         return;
                     }
-                    var missing = Math.min(minimum || BLANK_ROW_COUNT, MAX_BLANK_ROWS) - this._countBlankRows();
+                    var missing = Math.min(minimum || this._countFittingBlankRows(), MAX_BLANK_ROWS) - this._countBlankRows();
                     if (missing > 0) {
                         this.widgets.dataTable.addRows(this._newBlankRows(missing), this._getBlankRowIndex());
                         // Drawing the blank rows can change the layout around the grid, as a window resize does
                         this._fitGridToViewport();
                     }
+                },
+
+                /**
+                 * Counts the blank rows that fill the grid under the rows of the list: a short list
+                 * gets no scroll bar over blank rows only, a list that fills the grid gets the fewest.
+                 *
+                 * @method _countFittingBlankRows
+                 * @private
+                 * @return {number} the number of blank rows wanted under the list
+                 */
+                _countFittingBlankRows: function EntityDataGrid__countFittingBlankRows() {
+                    var grid = Dom.get(this.id + "-grid"), dataTable = this.widgets.dataTable;
+                    if (!grid || !grid.clientHeight || !dataTable) {
+                        return BLANK_ROW_COUNT;
+                    }
+                    var rows = dataTable.getTbodyEl().rows, used = dataTable.getTheadEl().offsetHeight, rowHeight = BLANK_ROW_HEIGHT;
+                    for (var i = 0; i < rows.length; i++) {
+                        var record = dataTable.getRecord(rows[i]);
+                        if (record && this.isBlankRow(record)) {
+                            rowHeight = Math.max(rows[i].offsetHeight, rowHeight);
+                        } else {
+                            used += rows[i].offsetHeight;
+                        }
+                    }
+                    return Math.max(MIN_BLANK_ROWS, Math.floor((grid.clientHeight - used) / rowHeight));
                 },
 
                 /**
@@ -4448,6 +4480,9 @@
                         }
                         this.currentPage = 1;
                         this.pageSize = null;
+                        // The token above drops the response of a load of more rows still in flight,
+                        // so nothing else would clear its flag and the grid would stop at its first rows
+                        this.loadingMoreRows = false;
 
                         this.currentSort = null;
                         this.currentSortDir = null;

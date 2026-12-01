@@ -147,6 +147,21 @@ if (beCPG.module.EntityDataGridRenderers) {
     });
 
 
+    /**
+     * Indent of a list row under its parent, in pixels: none when the row has no depth level, as in the
+     * lists without hierarchy where the level is empty, which used to give a negative indent that cut the
+     * first letters of the cell.
+     *
+     * @param oRecord the data table record
+     * @param step the indent of one level, in pixels
+     * @return the left margin of the cell content
+     */
+    function depthIndent(oRecord, step) {
+        var depthLevel = oRecord.getData("itemData")["prop_bcpg_depthLevel"];
+        var level = depthLevel ? parseInt(depthLevel.value, 10) : 0;
+        return level > 1 ? (level - 1) * step : 0;
+    }
+
     function isDetailLinkLabel(label) {
         return label == "bcpg:ing_bcpg:ingListIng" || label == "bcpg:ingListIng"
             || label == "bcpg:allergen_bcpg:allergenListAllergen" || label == "bcpg:allergenListAllergen"
@@ -1059,7 +1074,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + data.metadata + '" style="margin-left:' + padding + 'px;">' + (url != null ? '<a href="' + url + '">' : '')
                     + Alfresco.util.encodeHTML(data.displayValue) + (url != null ? '</a>' : '') + '</span>';
             }
@@ -1093,7 +1108,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -1126,7 +1141,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -1572,7 +1587,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -1606,7 +1621,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -2839,7 +2854,7 @@ if (beCPG.module.EntityDataGridRenderers) {
         propertyName: "mltext_survey:questionLabel",
         renderer: function(oRecord, data, label, scope) {
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 15;
+                var padding = depthIndent(oRecord, 15);
                 return '<span class="' + data.metadata + '" style="margin-left:' + padding + 'px;">' + Alfresco.util
                     .encodeHTML(data.displayValue) + '</span>';
             }
