@@ -2139,10 +2139,10 @@ body:not(.yui-skin-ember-light) .archive-and-download .aggregate-progress-div > 
 
 /* --- "No icons in the data lists" icon set (Admin Tools > Application, Customize Site) ---------------- */
 /* The characteristic and type icons repeat on every row of a list and say nothing the name does not: the
-   choice takes them out of the main grid of the data lists. The composition views (.dashlet grids) keep
-   theirs, the type of a component matters there, and so do the icons that carry an information: computed
-   value, error, requirement, group toggle, dynamic composition */
-body.bcpg-no-list-icons .datagrid:not(.dashlet) .yui-dt-liner span[class]:not([class*="formulated"]):not([class*="error"]):not([class*="reqType"]):not(.gicon):not([class*="dynaComp"]):not(.document-version) {
+   choice takes them out of the data lists. Only the main grid of a composition view keeps its icons, the
+   type of a component matters there (its bottom dashlets, ingredients or allergens, lose them), and so do
+   the icons that carry an information: computed value, error, requirement, group toggle, dynamic composition */
+body.bcpg-no-list-icons .datagrid:not(.formulation-view > div > .datagrid) .yui-dt-liner span[class]:not([class*="formulated"]):not([class*="error"]):not([class*="reqType"]):not(.gicon):not([class*="dynaComp"]):not(.document-version) {
 	padding-left: 0 !important;
 	background-image: none !important;
 }
