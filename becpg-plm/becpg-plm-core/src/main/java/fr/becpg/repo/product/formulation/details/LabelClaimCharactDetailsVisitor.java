@@ -92,4 +92,15 @@ public class LabelClaimCharactDetailsVisitor extends SimpleCharactDetailsVisitor
 	protected boolean applyYield() {
 		return true;
 	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * A claim that is empty, false or not applicable is extracted as 0 %: it is not a
+	 * percentage the component carries, so it stays blank as before #38271.
+	 */
+	@Override
+	protected boolean showsZeroValues() {
+		return false;
+	}
 }

@@ -3,12 +3,16 @@
  */
 package fr.becpg.test.repo.product.formulation;
 
+import java.io.Serializable;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.NamespaceService;
+import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.json.JSONArray;
@@ -30,6 +34,7 @@ import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.constraints.TareUnit;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
+import fr.becpg.repo.product.data.productList.LabelClaimListDataItem;
 import fr.becpg.repo.product.data.productList.NutListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingListDataItem;
 import fr.becpg.repo.web.scripts.product.CharactDetailsHelper;
@@ -41,6 +46,8 @@ import fr.becpg.test.repo.product.AbstractFinishedProductTest;
  * @author querephi
  */
 public class CharactDetailsFormulationIT extends AbstractFinishedProductTest {
+
+	private static final String EMPTY_CLAIM_NAME = "Claim details 38271";
 
 	protected static final Log logger = LogFactory.getLog(CharactDetailsFormulationIT.class);
 
@@ -360,6 +367,52 @@ public class CharactDetailsFormulationIT extends AbstractFinishedProductTest {
 			Assert.assertNull("a missing value stays blank", detailOf(details, nut2, zeroFatNodeRef).getValue());
 			return null;
 		});
+	}
+
+	/**
+	 * #38271: a claim left empty on a component is extracted as 0 % but is not a percentage the component
+	 * carries: its detail stays blank, while a claimed component shows its percentage.
+	 */
+	@Test
+	public void testEmptyClaimStaysBlankInClaimDetails() {
+
+		final NodeRef claimNodeRef = inWriteTx(() -> nodeService.createNode(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS,
+				QName.createQName(NamespaceService.CONTENT_MODEL_1_0_URI, EMPTY_CLAIM_NAME), PLMModel.TYPE_LABEL_CLAIM,
+				Map.<QName, Serializable>of(BeCPGModel.PROP_CHARACT_NAME, EMPTY_CLAIM_NAME, ContentModel.PROP_NAME, EMPTY_CLAIM_NAME)).getChildRef());
+		final NodeRef emptyClaimNodeRef = inWriteTx(() -> createClaimedRawMaterial("Empty claim raw material", claimNodeRef, LabelClaimListDataItem.VALUE_EMPTY));
+		final NodeRef claimedNodeRef = inWriteTx(() -> createClaimedRawMaterial("Claimed raw material", claimNodeRef, LabelClaimListDataItem.VALUE_TRUE));
+
+		final NodeRef finishedProductNodeRef = inWriteTx(() -> {
+			FinishedProductData finishedProduct = new FinishedProductData();
+			finishedProduct.setName("Claim details finished product");
+			finishedProduct.setUnit(ProductUnit.kg);
+			finishedProduct.setQty(1d);
+			List<CompoListDataItem> compoList = new ArrayList<>();
+			for (NodeRef component : List.of(emptyClaimNodeRef, claimedNodeRef)) {
+				compoList.add(CompoListDataItem.build().withQtyUsed(0.5d).withUnit(ProductUnit.kg).withDeclarationType(DeclarationType.Declare)
+						.withProduct(component));
+			}
+			finishedProduct.getCompoListView().setCompoList(compoList);
+			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
+		});
+
+		inWriteTx(() -> {
+			productService.formulate(finishedProductNodeRef);
+			CharactDetails details = productService.formulateDetails(finishedProductNodeRef, PLMModel.TYPE_LABELCLAIMLIST, "labelClaimList",
+					new ArrayList<>(List.of(claimNodeRef)), null);
+
+			Assert.assertNull("an empty claim stays blank", detailOf(details, claimNodeRef, emptyClaimNodeRef).getValue());
+			Assert.assertNotNull("a claimed component shows its percentage", detailOf(details, claimNodeRef, claimedNodeRef).getValue());
+			return null;
+		});
+	}
+
+	private NodeRef createClaimedRawMaterial(String name, NodeRef claimNodeRef, String claimValue) {
+		RawMaterialData rawMaterial = new RawMaterialData();
+		rawMaterial.setName(name);
+		rawMaterial.setUnit(ProductUnit.kg);
+		rawMaterial.setLabelClaimList(new ArrayList<>(List.of(LabelClaimListDataItem.build().withLabelClaim(claimNodeRef).withLabelClaimValue(claimValue))));
+		return alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial).getNodeRef();
 	}
 
 	private static CharactDetailsValue detailOf(CharactDetails details, NodeRef charactNodeRef, NodeRef componentNodeRef) {
