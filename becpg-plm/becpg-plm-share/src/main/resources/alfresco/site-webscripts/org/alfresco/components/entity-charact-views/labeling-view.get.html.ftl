@@ -7,6 +7,7 @@
 <@markup id="js">
    <#include "../../modules/entity-datagrid/include/entity-datagrid.js.ftl"/>
    
+   <@script src="${url.context}/res/modules/custom-entity-datagrid/nutrient-unit.js" group="entity-datalists"/>
    <@script src="${url.context}/res/modules/custom-entity-datagrid/product-columnRenderers.js" group="entity-datalists"></@script>
    <@script src="${url.context}/res/modules/custom-entity-datagrid/product-entity-toolbar.js" group="entity-datalists"/>
    <@script src="${url.context}/res/components/entity-data-lists/product-notifications.js" group="entity-datalists"/>

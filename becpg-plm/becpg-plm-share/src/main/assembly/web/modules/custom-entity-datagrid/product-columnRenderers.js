@@ -38,6 +38,64 @@ if (beCPG.module.EntityDataGridRenderers) {
         return Number(value).toLocaleString(beCPG.util.getJSLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
     };
 
+    /** Nutrient columns whose title carries the basis of the values, "Valeur (/100 g)" (#38976) */
+    var BASIS_IN_TITLE_FIELDS = ["prop_bcpg_nutListValue", "prop_bcpg_nutListValuePrepared", "prop_bcpg_nutListMini", "prop_bcpg_nutListMaxi"];
+
+    /**
+     * Tells whether the title of a nutrient column already gives the basis of its values, either
+     * because a form configuration wrote it ("Valeur /100g") or because the column shows one serving.
+     */
+    var isBasisGivenByColumn = function(oColumn) {
+        var title = oColumn.nutrientTitle != null ? oColumn.nutrientTitle : oColumn.label;
+        return oColumn.field == "prop_bcpg_nutListValuePerServing"
+            || (title != null && title.indexOf && (title.indexOf("100g") > 0 || title.indexOf("/") > 0));
+    };
+
+    /**
+     * Writes the basis of the first line rendered in the title of the column, once per column.
+     */
+    var showBasisInTitle = function(scope, oColumn, basis) {
+        if (oColumn.nutrientBasis == null) {
+            oColumn.nutrientBasis = basis;
+            oColumn.nutrientTitle = oColumn.label;
+            oColumn.label = oColumn.label + " (" + beCPG.util.NutrientUnit.formatBasis(basis) + ")";
+            if (oColumn._elThLabel && scope.widgets && scope.widgets.dataTable) {
+                scope.widgets.dataTable.formatTheadCell(oColumn._elThLabel, oColumn, scope.widgets.dataTable.get("sortedBy"));
+            }
+        }
+    };
+
+    /**
+     * Gives the unit written in a nutrient cell: the measure alone when the title of the column
+     * gives the basis, the whole unit otherwise, so that a line on another basis than its column
+     * still reads right.
+     *
+     * @param scope {object} the datagrid
+     * @param oColumn {object} the column of the cell
+     * @param unit {String} the unit of the line, "kcal/100g"
+     * @return {String} the unit shown in the cell, "kcal"
+     */
+    var getNutrientCellUnit = function(scope, oColumn, unit) {
+        if (unit == null) {
+            return unit;
+        }
+        if (!beCPG.util.NutrientUnit) {
+            // A page that does not load nutrient-unit.js keeps the former display
+            return isBasisGivenByColumn(oColumn) ? unit.replace("/100g", "").replace("/100mL", "") : unit;
+        }
+        var parts = beCPG.util.NutrientUnit.split(unit);
+        if (isBasisGivenByColumn(oColumn)) {
+            return parts.measure;
+        }
+        if (parts.basis.length > 0 && oColumn.label && beCPG.util.contains(BASIS_IN_TITLE_FIELDS, oColumn.field)) {
+            showBasisInTitle(scope, oColumn, parts.basis);
+            if (oColumn.nutrientBasis == parts.basis) {
+                return parts.measure;
+            }
+        }
+        return unit;
+    };
+
     var NUTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "nutDetails");
 
     /**
@@ -1161,14 +1219,12 @@ if (beCPG.module.EntityDataGridRenderers) {
             var ret = "";
 
             var unit = oRecord._oData.itemData.prop_bcpg_nutListUnit ? oRecord._oData.itemData.prop_bcpg_nutListUnit.value : null
-            if (oColumn.field == "prop_bcpg_nutListValuePrepared" && oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value != null) {
-                unit = oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared != null ? oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value : null;
+            if (oColumn.field == "prop_bcpg_nutListValuePrepared" && oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared != null
+                && oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value != null) {
+                unit = oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value;
             }
 
-            if (unit != null && ((oColumn.label != null && oColumn.label.indexOf && (oColumn.label.indexOf("100g") > 0 || oColumn.label.indexOf("/") > 0))
-                || (oColumn.field == "prop_bcpg_nutListValuePerServing"))) {
-                unit = unit.replace("/100g", "").replace("/100mL", "");
-            }
+            unit = getNutrientCellUnit(scope, oColumn, unit);
 
             var key = "prop_bcpg_nutListFormulatedValue";
 
@@ -2108,6 +2164,29 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
     });
 
+    /**
+     * Tells whether an empty reworked label can be started from the generated one: the line has a
+     * generated label and the page is the labeling view, which handles the action (#38976).
+     */
+    var canReworkLabel = function(oRecord) {
+        var generatedLabel = oRecord.getData("itemData")["prop_bcpg_illValue"];
+        return beCPG.component.LabelingView != null && generatedLabel != null && generatedLabel.value != null;
+    };
+
+    /**
+     * Writes the button that starts the reworked label from the generated one, in place of the
+     * "No labels" card.
+     *
+     * @param actionId {String} the id read by the labeling view: html id, node and field
+     * @param scope {object} the datagrid
+     * @return {String} the HTML of the button
+     */
+    var renderReworkLabelButton = function(actionId, scope) {
+        return '<span id="' + actionId + '" class="reworkIllManualValue"><a href="#" title="'
+            + Alfresco.util.encodeHTML(scope.msg("label.labelling.rework.title")) + '" class="labeling-rework">'
+            + Alfresco.util.encodeHTML(scope.msg("label.labelling.rework")) + '</a></span>';
+    };
+
     YAHOO.Bubbling.fire("registerDataGridRenderer", {
         propertyName: ["bcpg:illValue", "bcpg:illManualValue"],
         renderer: function(oRecord, data, label, scope) {
@@ -2116,6 +2195,10 @@ if (beCPG.module.EntityDataGridRenderers) {
                 htmlId = "id-" + oRecord._sId, suffix = "bcpg_illValue",
                 editPermission = oRecord.getData().permissions.userAccess.edit,
                 dirAttribute = '';
+
+            if (label == "bcpg:illManualValue" && data.value == null && editPermission && canReworkLabel(oRecord)) {
+                return renderReworkLabelButton(htmlId + "#" + oRecord._oData.nodeRef + "#" + label, scope);
+            }
 
             if (data.value != null) {
                 if (data.displayValue == null || data.displayValue == "") {
