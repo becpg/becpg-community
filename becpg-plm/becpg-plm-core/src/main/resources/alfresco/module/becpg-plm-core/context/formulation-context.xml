@@ -185,6 +185,14 @@
 							<property name="ecobalyseIngredientService" ref="ecobalyseIngredientService" />
 						</bean>
 					</property>
+					<property name="ecobalyseImpactProvider">
+						<bean class="fr.becpg.repo.product.formulation.ecobalyse.EcobalyseImpactProvider">
+							<property name="nodeService" ref="nodeService" />
+							<property name="ecobalyseIngredientService" ref="ecobalyseIngredientService" />
+							<property name="lcaDatabaseService" ref="lcaDatabaseService" />
+							<property name="beCPGCacheService" ref="beCPGCacheService" />
+						</bean>
+					</property>
 				</bean>
 				<bean class="fr.becpg.repo.product.formulation.IngsCalculatingFormulationHandler">
 					<property name="nodeService" ref="nodeService" />
