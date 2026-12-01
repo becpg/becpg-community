@@ -192,6 +192,15 @@
         MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 220, ASSOCIATION_KEY_PREFIX = "assoc_";
 
     /**
+     * Characteristic column fitted to its longest name while the user has not dragged it: narrowest
+     * and widest width, share of the grid it may take at most, cell padding added to the name width,
+     * the change under which the column is left as it is, and the rows measured at most so that a
+     * long list loaded by scrolling is not walked in full on every render
+     */
+    var PIVOT_MIN_WIDTH = 150, PIVOT_MAX_WIDTH = 350, PIVOT_MAX_GRID_SHARE = 0.25, PIVOT_CELL_PADDING = 8,
+        PIVOT_WIDTH_TOLERANCE = 2, PIVOT_MEASURED_ROWS = 300, LABEL_CLASS = "mtl-label", LABEL_TAG = "div";
+
+    /**
      * Frozen characteristic column: DataTable event telling the mouse entered a cell, attribute
      * giving its cut name in full, and tag of the links a click follows without editing the cell
      */
@@ -1806,8 +1815,9 @@
                 },
 
                 /**
-                 * Makes a column resizable and gives it the width the user last dragged it to,
-                 * the characteristic column starting at a fixed width.
+                 * Makes a column resizable and gives it the width the user last dragged it to.
+                 * Until the user drags it, the characteristic column starts at a fixed width and is
+                 * fitted to its names once the rows are drawn.
                  *
                  * @param colDef {Object} the column definition handed to the DataTable
                  * @param columnKey {string} the key of the column
@@ -1822,7 +1832,81 @@
                         colDef.width = storedWidth;
                     } else if (colDef.width === undefined && colDef.className === STICKY_CELL_CLASS && columnKey.indexOf(ASSOCIATION_KEY_PREFIX) === 0) {
                         colDef.width = CHARACT_COLUMN_WIDTH;
+                        colDef.fitToContent = true;
                     }
+                },
+
+                /**
+                 * Fits the characteristic column to its longest name, between a narrowest width and
+                 * a widest one that leaves room to the other columns; a longer name stays cut, with
+                 * its full text in the tooltip. The width set here is not kept: only a dragged one is.
+                 */
+                _fitPivotColumn: function EntityDataGrid__fitPivotColumn() {
+                    var dataTable = this.widgets.dataTable, column = this._getFittedPivotColumn();
+                    if (column == null || dataTable.getRecordSet().getLength() === 0) {
+                        return;
+                    }
+                    var width = Math.max(PIVOT_MIN_WIDTH, Math.min(this._getPivotMaxWidth(), this._measurePivotNames(column)));
+                    if (Math.abs(width - column.width) > PIVOT_WIDTH_TOLERANCE) {
+                        dataTable.setColumnWidth(column, width);
+                    }
+                },
+
+                /**
+                 * @return {YAHOO.widget.Column} the visible characteristic column still fitted to its names, or null
+                 */
+                _getFittedPivotColumn: function EntityDataGrid__getFittedPivotColumn() {
+                    var keys = this.widgets.dataTable.getColumnSet().keys;
+                    for (var i = 0; i < keys.length; i++) {
+                        if (keys[i].fitToContent === true && !keys[i].hidden) {
+                            return keys[i];
+                        }
+                    }
+                    return null;
+                },
+
+                /**
+                 * @return {number} the widest the characteristic column may be, in pixels
+                 */
+                _getPivotMaxWidth: function EntityDataGrid__getPivotMaxWidth() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    var gridShare = grid != null ? Math.round(grid.clientWidth * PIVOT_MAX_GRID_SHARE) : PIVOT_MAX_WIDTH;
+                    return Math.max(PIVOT_MIN_WIDTH, Math.min(PIVOT_MAX_WIDTH, gridShare));
+                },
+
+                /**
+                 * Reads, in one pass, the width the header and every drawn name of the column need,
+                 * indentation and expand icon included.
+                 *
+                 * @param column {YAHOO.widget.Column} the characteristic column
+                 * @return {number} the widest need, in pixels
+                 */
+                _measurePivotNames: function EntityDataGrid__measurePivotNames(column) {
+                    var widest = this._measurePivotLiner(column.getThLinerEl());
+                    var rows = this.widgets.dataTable.getTbodyEl().rows, cellIndex = column.getKeyIndex();
+                    for (var i = 0, j = Math.min(rows.length, PIVOT_MEASURED_ROWS); i < j; i++) {
+                        var cell = rows[i].cells[cellIndex];
+                        if (cell != null) {
+                            widest = Math.max(widest, this._measurePivotLiner(Dom.getFirstChild(cell)));
+                        }
+                    }
+                    return widest;
+                },
+
+                /**
+                 * @param liner {HTMLElement} the liner of a header or body cell
+                 * @return {number} the width its content needs to be read in full, in pixels
+                 */
+                _measurePivotLiner: function EntityDataGrid__measurePivotLiner(liner) {
+                    if (liner == null) {
+                        return 0;
+                    }
+                    var label = Dom.getElementsByClassName(LABEL_CLASS, LABEL_TAG, liner)[0];
+                    var name = label != null ? Dom.getLastChild(label) : null;
+                    if (name == null) {
+                        return liner.scrollWidth + PIVOT_CELL_PADDING;
+                    }
+                    return name.offsetLeft - liner.offsetLeft + name.scrollWidth + PIVOT_CELL_PADDING;
                 },
 
                 /**
@@ -1854,6 +1938,7 @@
                 _onColumnResize: function EntityDataGrid__onColumnResize(event) {
                     var storageKey = this._getColumnWidthsStorageKey(), widths = this._readColumnWidths();
                     widths[event.column.getKey()] = event.width;
+                    event.column.fitToContent = false;
                     try {
                         if (storageKey != null) {
                             window.localStorage.setItem(storageKey, YAHOO.lang.JSON.stringify(widths));
@@ -3580,6 +3665,7 @@
                         this.afterDataGridUpdate = [];
 
                         this._fitGridToViewport();
+                        this._fitPivotColumn();
                         this._offsetStickyColumn();
                         this._markSortableGrid();
                         this._updateRowCount();
