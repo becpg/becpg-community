@@ -1913,14 +1913,19 @@
                 },
 
                 /**
-                 * Listens once to the scroll of the grid and of the page, whichever page hosts the grid.
+                 * Listens to the scroll of the grid and of the page, whichever page hosts the grid.
+                 * Called each time the DataTable is built: building it purges every listener of
+                 * the grid element, so the grid listener is added again, the page one only once.
+                 *
+                 * @method _listenToScroll
+                 * @private
                  */
                 _listenToScroll: function EntityDataGrid__listenToScroll() {
+                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
                     if (this.listeningToScroll) {
                         return;
                     }
                     this.listeningToScroll = true;
-                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
                     // Native listener: YUI does not relay the scroll of the window on every page
                     var me = this;
                     window.addEventListener(SCROLL_EVENT, function() {
@@ -4475,6 +4480,9 @@
                         }
                         this.currentPage = 1;
                         this.pageSize = null;
+                        // The token above drops the response of a load of more rows still in flight,
+                        // so nothing else would clear its flag and the grid would stop at its first rows
+                        this.loadingMoreRows = false;
 
                         this.currentSort = null;
                         this.currentSortDir = null;
