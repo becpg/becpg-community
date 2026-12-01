@@ -384,6 +384,8 @@
                                             + '"><span class="progress-bar-fill" style="width:' + progressPercent
                                             + '%;"></span><span class="progress-bar-text">' + progressPercent + '%</span></span>';
                                     instance.widgets.showNotificationsButton.set("label", progressHtml);
+                                    // Lets a theme draw the completion as a ring, like the entity toolbar
+                                    instance.widgets.showNotificationsButton.get("element").style.setProperty("--bc-progress", progressPercent + "%");
                                 } else {
                                     if (!Dom.hasClass(instance.widgets.showNotificationsButton, "score")) {
                                         instance.widgets.showNotificationsButton.addClass("score");
