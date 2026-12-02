@@ -24,8 +24,8 @@
 	var EMPTY_SEARCH_SUFFIX = "-emptySearch";
 
 	/**
-	 * Class of the empty search message once a search ran: a theme tests it rather than "hidden", a
-	 * class that changes too often (row actions on hover) to be tested in a :has() selector
+	 * Class of the page body once a search ran, so that a theme can hide what only makes sense with
+	 * results without testing the message with a :has(), which re-styles the whole page on grid changes
 	 */
 	var SEARCH_DONE_CLASS = "wused-search-done";
 
@@ -201,7 +201,7 @@
 						}
 					});
 					YAHOO.util.Dom.addClass(me.id + EMPTY_SEARCH_SUFFIX, "hidden");
-					YAHOO.util.Dom.addClass(me.id + EMPTY_SEARCH_SUFFIX, SEARCH_DONE_CLASS);
+					YAHOO.util.Dom.addClass(document.body, SEARCH_DONE_CLASS);
 
 				};
 
