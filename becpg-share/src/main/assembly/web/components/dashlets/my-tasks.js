@@ -39,6 +39,11 @@
       $siteURL = Alfresco.util.siteURL;
 
    /**
+    * Class of the row telling there is no task, so that themes style it without a :has() selector
+    */
+   var INFO_ROW_CLASS = "info-row";
+
+   /**
     * Dashboard MyTasks constructor.
     *
     * @param {String} htmlId The HTML id of the parent element
@@ -275,6 +280,7 @@
             oColumn.width = 52;
             Dom.setStyle(elCell, "width", oColumn.width + "px");
             Dom.setStyle(elCell.parentNode, "width", oColumn.width + "px");
+            Dom.addClass(Dom.getAncestorByTagName(elCell, "tr"), INFO_ROW_CLASS);
 
             desc = '<img src="' + Alfresco.constants.URL_RESCONTEXT + 'components/images/help-task-bw-32.png" alt="" />';
          }

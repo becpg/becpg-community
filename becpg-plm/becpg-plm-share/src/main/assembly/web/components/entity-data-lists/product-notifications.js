@@ -98,6 +98,11 @@
                         currentPage : 1,
 
                         /**
+                         * Scores panel HTML waiting for the menu of a product list cell to be rendered
+                         */
+                        pendingScoresHtml : null,
+
+                        /**
                          * Fired by YUI when parent element is available for scripting.
                          * 
                          * @method onReady
@@ -206,12 +211,16 @@
 
                             this.options.containerDiv.appendChild(spanEl);
 
+                            // A product list draws one button per row: rendering each menu up front took seconds
+                            // whenever rows were added, so the cells render theirs on the first click only
+                            var isGridCell = Dom.hasClass(this.options.containerDiv, "product-notifications-container");
                             buttonWidget = Alfresco.util.createYUIButton(instance, actionName + "Button", null, {
                                 type : "menu",
                                 menu : containerDiv,
-                                lazyloadmenu : false
+                                lazyloadmenu : isGridCell
                             });
 
+                            buttonWidget.getMenu().subscribe("show", this.renderPendingPanel, null, this);
                             buttonWidget.getMenu().subscribe("show", fn, buttonWidget, this);
 
                             return buttonWidget;
@@ -492,12 +501,39 @@
                                 }
                             }
 
-                            if(Dom.get(instance.id + "-scoresDiv")!=null){
-                                Dom.get(instance.id + "-scoresDiv").innerHTML = html;
+                            var scoresDiv = Dom.get(instance.id + "-scoresDiv");
+                            if (scoresDiv === null) {
+                                // A product list cell renders its panel on the first click only: filled then
+                                instance.pendingScoresHtml = html;
+                                return;
                             }
+                            scoresDiv.innerHTML = html;
+                            instance.createDataTableOnce();
+                        },
 
-                            if(!instance.widgets.notificationsDataTable && !this.options.localRequirements){
-                                instance.createDataTable();
+                        /**
+                         * Fills the panel of a product list cell the first time it is shown: its menu is rendered
+                         * on the first click, so the scores and the requirement table are only built then.
+                         *
+                         * @method renderPendingPanel
+                         */
+                        renderPendingPanel : function ProductNotifications_renderPendingPanel() {
+                            if (this.pendingScoresHtml === null) {
+                                return;
+                            }
+                            Dom.get(this.id + "-scoresDiv").innerHTML = this.pendingScoresHtml;
+                            this.pendingScoresHtml = null;
+                            this.createDataTableOnce();
+                        },
+
+                        /**
+                         * Creates the requirement table of the panel, once, unless the requirements are local.
+                         *
+                         * @method createDataTableOnce
+                         */
+                        createDataTableOnce : function ProductNotifications_createDataTableOnce() {
+                            if (!this.widgets.notificationsDataTable && !this.options.localRequirements) {
+                                this.createDataTable();
                             }
                         },
 
