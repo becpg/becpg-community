@@ -19,6 +19,8 @@ public class CanadianNutrientRegulationTest {
 
 	private static final NutrientToleranceCriteria ADDED = NutrientToleranceCriteria.ofLine(false, true);
 
+	private static final NutrientToleranceCriteria CHOLESTEROL_FREE = NutrientToleranceCriteria.NONE.withCholesterolFree(true);
+
 	private static final double DELTA = 1e-9;
 
 	private final CanadianNutrientRegulation regulation = new CanadianNutrientRegulation(REGULATION_PATH);
@@ -86,8 +88,35 @@ public class CanadianNutrientRegulationTest {
 	}
 
 	@Test
-	public void basesTheToleranceOfAZeroDeclarationOnTheMaximumPreRoundedValue() {
-		assertEquals(0.5988d, tolerances(0.3d, NutrientCode.Sugar).getFirst(), DELTA);
+	public void basesTheToleranceOfAZeroDeclarationOnTheThresholdOfTheZero() {
+		assertEquals(0.599d, tolerances(0.3d, NutrientCode.Sugar).getFirst(), DELTA);
+	}
+
+	@Test
+	public void declaresTheCholesterolOfACholesterolFreeProductAsZero() {
+		assertEquals(0d, regulation.round(1.78d, NutrientCode.Cholesterol, null, CHOLESTEROL_FREE), DELTA);
+	}
+
+	@Test
+	public void declaresAtLeastFiveMilligramsOfCholesterolOutsideTheCholesterolFreeConditions() {
+		assertEquals(5d, regulation.round(1.78d, NutrientCode.Cholesterol, null), DELTA);
+		assertEquals(5d, regulation.round(2.3d, NutrientCode.Cholesterol, null), DELTA);
+		assertEquals(10d, regulation.round(8d, NutrientCode.Cholesterol, null), DELTA);
+	}
+
+	@Test
+	public void keepsZeroMilligramsForAProductWithoutCholesterol() {
+		assertEquals(0d, regulation.round(0d, NutrientCode.Cholesterol, null), DELTA);
+	}
+
+	@Test
+	public void boundsTheCholesterolDeclaredAsFiveMilligrams() {
+		assertEquals(8.4d, tolerances(1.78d, NutrientCode.Cholesterol).getFirst(), DELTA);
+	}
+
+	@Test
+	public void boundsTheCholesterolDeclaredAsZeroOnTheCholesterolFreeThreshold() {
+		assertEquals(2.39d, regulation.tolerances(1.35d, NutrientCode.Cholesterol, null, CHOLESTEROL_FREE).getFirst(), DELTA);
 	}
 
 	@Test

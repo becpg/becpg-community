@@ -2841,6 +2841,19 @@ if (beCPG.module.EntityDataGridRenderers) {
 
             var percentValue = data.value;
             var nutColor = null;
+            var key = beCPG.util.getRegulatoryCountryKey(beCPG.util.getContentLocale());
+            var jsonData = null;
+
+            if (oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"]
+                && oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value != null) {
+                jsonData = JSON.parse(oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value);
+            }
+
+            // Outside the EU, the % of the daily value comes from the regulation of the content language (#36630)
+            var useRegulationDailyValue = key !== "EU" && jsonData !== null && jsonData.gda && jsonData.gda[key] != null;
+            if (useRegulationDailyValue) {
+                percentValue = jsonData.gda[key];
+            }
 
             if (oRecord.getData("itemData")["dt_bcpg_nutListNut"] &&
                 oRecord.getData("itemData")["dt_bcpg_nutListNut"].length > 0) {
@@ -2856,12 +2869,11 @@ if (beCPG.module.EntityDataGridRenderers) {
                 var gda = additionalProps.prop_bcpg_nutGDA.value;
                 var ul = additionalProps.prop_bcpg_nutUL.value;
 
-                if (oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"]
-                    && oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value != null) {
-                    var key = beCPG.util.getRegulatoryCountryKey(beCPG.util.getContentLocale());
-                    var jsonData = JSON.parse(oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value);
-                    if (jsonData.ul && jsonData.ul[key]) {
-                        ul = jsonData.ul[key];
+                if (jsonData !== null && jsonData.ul && jsonData.ul[key]) {
+                    ul = jsonData.ul[key];
+                    if (useRegulationDailyValue) {
+                        // "ul" of the rounded value holds the daily value of the regulation
+                        gda = jsonData.ul[key];
                     }
                 }
 

@@ -17,9 +17,10 @@ import fr.becpg.repo.product.formulation.nutrient.AbstractNutrientRegulation.Nut
  * @param nutCode the regulatory code of the nutrient
  * @param nutUnit the unit of the nutrient list values
  * @param step the rounding step declared by the product, in the unit of the regulation, or {@code null}
+ * @param criteria what is known about the line and the product, for a rule that depends on it
  * @author matthieu
  */
-record NutrientRounding(NutrientRegulation regulation, String nutCode, String nutUnit, Double step) {
+record NutrientRounding(NutrientRegulation regulation, String nutCode, String nutUnit, Double step, NutrientToleranceCriteria criteria) {
 
 	/**
 	 * Whether the product replaces the rule of the regulation by its own step.
@@ -38,7 +39,7 @@ record NutrientRounding(NutrientRegulation regulation, String nutCode, String nu
 	 */
 	Double round(Double value) {
 		if (!isCustom() || (value == null) || value.isNaN() || value.isInfinite()) {
-			return regulation.round(value, nutCode, nutUnit);
+			return regulation.round(value, nutCode, nutUnit, criteria);
 		}
 
 		BigDecimal roundingStep = BigDecimal.valueOf(step);
