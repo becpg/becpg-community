@@ -9437,6 +9437,23 @@
             </form>
             <!-- Data Grid view: everything the formulation writes is locked, a value typed in the
                  grid would be overwritten by the next formulation. -->
+            <!-- Score dashlet of the composition view: the score, its value, its class and how it was reached,
+                 without the manual flag, which only matters when editing a score -->
+            <form id="customListDatagrid">
+                <field-visibility>
+                    <show id="bcpg:rslScoreDef" />
+                    <show id="bcpg:rslValue" />
+                    <show id="bcpg:rslClass" />
+                    <show id="bcpg:rslDetails" />
+                </field-visibility>
+                <appearance>
+                    <field id="bcpg:rslScoreDef" read-only="true">
+                        <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+                    </field>
+                    <field id="bcpg:rslDetails" read-only="true" />
+                </appearance>
+            </form>
+
             <form id="datagrid">
                 <field-visibility>
                     <show id="bcpg:rslScoreDef" />
