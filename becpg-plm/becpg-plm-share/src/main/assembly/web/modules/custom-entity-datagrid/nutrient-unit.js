@@ -63,3 +63,62 @@ beCPG.util.NutrientUnit = {
         return match != null ? match[1] + this.UNIT_SEPARATOR + match[2] : basis;
     }
 };
+
+/**
+ * Reads the regulatory tolerances of a declared nutrient value (#38976).
+ *
+ * The rounded value of a nutrient line holds, per regulation, the declared value and its
+ * tolerances. Their historical keys are swapped: "tu" holds the minimum tolerated value, "tl" the
+ * maximum. A regulation may bound both sides (EU), one side (Canada) or none.
+ */
+beCPG.util.NutrientTolerance = {
+
+    /** Both sides are bounded. */
+    RANGE: "range",
+
+    /** Only the minimum is bounded. */
+    MIN: "min",
+
+    /** Only the maximum is bounded. */
+    MAX: "max",
+
+    /**
+     * Reads the tolerances of a regulation. A minimum of 0 bounds nothing and is left out.
+     *
+     * @param jsonData the parsed rounded value of the line
+     * @param regulationKey the regulation, "EU", "CA"
+     * @return {min, max}, the unbounded side being null; null when the regulation has no tolerance
+     */
+    read: function NutrientTolerance_read(jsonData, regulationKey) {
+        var min = this.readValue(jsonData, "tu", regulationKey);
+        var max = this.readValue(jsonData, "tl", regulationKey);
+        if (min !== null && min <= 0) {
+            min = null;
+        }
+        return (min === null && max === null) ? null : { min: min, max: max };
+    },
+
+    /**
+     * Tells which sides of the tolerances are bounded.
+     *
+     * @param tolerances tolerances read by read()
+     * @return RANGE, MIN or MAX
+     */
+    kind: function NutrientTolerance_kind(tolerances) {
+        if (tolerances.min !== null && tolerances.max !== null) {
+            return this.RANGE;
+        }
+        return tolerances.min !== null ? this.MIN : this.MAX;
+    },
+
+    /**
+     * Reads one value of a regulation, null when there is none. A value of 0 is a real one.
+     */
+    readValue: function NutrientTolerance_readValue(jsonData, valueKey, regulationKey) {
+        var values = jsonData[valueKey];
+        if (values && values[regulationKey] !== undefined && values[regulationKey] !== null) {
+            return values[regulationKey];
+        }
+        return null;
+    }
+};
