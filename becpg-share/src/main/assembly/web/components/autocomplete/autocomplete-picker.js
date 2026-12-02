@@ -29,6 +29,12 @@
      */
     var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Lang = YAHOO.util.Lang, Element = YAHOO.util.Element;
 
+    /**
+     * Class of the field while its choices are being fetched, so that the click on the field shows at
+     * once that the list is coming
+     */
+    var LOADING_CLASS = "ac-loading";
+
     beCPG.component.AutoCompletePicker = function AutoCompletePicker_constructor(controlId, fieldHtmlId, isAssoc) {
         beCPG.component.AutoCompletePicker.superclass.constructor.call(this, "beCPG.component.AutoCompletePicker",
             controlId, ["button", "menu", "container"]);
@@ -372,6 +378,8 @@
                             Event.preventDefault(e);
                             Event.stopPropagation(e);
                         });
+
+                        me._showLoadingWhileQuerying(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
 
                         me.widgets.oAC.containerExpandEvent.subscribe(function() {
                             Dom.addClass(bToggler, "openToggle");
@@ -839,6 +847,25 @@
                 refreshContent: function(layer, args) {
                     this.options.currentValue = args[1];
                     this.loadItems();
+                },
+
+                /**
+                 * Marks the field as loading from the moment a query is sent until its results, or an error, come back.
+                 *
+                 * @method _showLoadingWhileQuerying
+                 * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
+                 * @param fieldBody {HTMLElement} the element holding the input and its toggle
+                 * @private
+                 */
+                _showLoadingWhileQuerying: function AutoCompletePicker__showLoadingWhileQuerying(autoComplete, fieldBody) {
+                    var stopLoading = function() {
+                        Dom.removeClass(fieldBody, LOADING_CLASS);
+                    };
+                    autoComplete.dataRequestEvent.subscribe(function() {
+                        Dom.addClass(fieldBody, LOADING_CLASS);
+                    });
+                    autoComplete.dataReturnEvent.subscribe(stopLoading);
+                    autoComplete.dataErrorEvent.subscribe(stopLoading);
                 },
 
                 beforeFormRuntimeInit: function(layer, args) {

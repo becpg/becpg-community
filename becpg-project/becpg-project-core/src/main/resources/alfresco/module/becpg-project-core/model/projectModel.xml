@@ -1354,6 +1354,16 @@
 			</associations>
 		</aspect>
 
+		<aspect name="pjt:resourceCapacityAspect">
+			<properties>
+				<property name="pjt:weeklyCapacity">
+					<type>d:double</type>
+					<mandatory>false</mandatory>
+					<index enabled="false" />
+				</property>
+			</properties>
+		</aspect>
+
 		<aspect name="pjt:delegationAspect">
 			<properties>
 				<property name="pjt:delegationActivated">

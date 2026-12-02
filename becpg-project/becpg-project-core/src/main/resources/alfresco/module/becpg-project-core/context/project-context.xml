@@ -192,6 +192,17 @@
 		<property name="projectService" ref="projectService" />
 	</bean>
 
+	<bean id="webscript.fr.becpg.project.resourceWorkload.get" class="fr.becpg.repo.project.web.scripts.ResourceWorkloadWebScript"
+		parent="webscript">
+		<property name="resourceWorkloadService" ref="resourceWorkloadService" />
+	</bean>
+
+	<bean id="webscript.fr.becpg.project.projectBurnChart.get" class="fr.becpg.repo.project.web.scripts.ProjectBurnChartWebScript"
+		parent="webscript">
+		<property name="projectBurnChartService" ref="projectBurnChartService" />
+		<property name="paginatedSearchCache" ref="paginatedSearchCache" />
+	</bean>
+
 	<bean id="webscript.fr.becpg.project.completeProjectTask.post" class="fr.becpg.repo.project.web.scripts.CompleteProjectTaskWebScript"
 		parent="webscript">
 		<property name="projectService" ref="projectService" />

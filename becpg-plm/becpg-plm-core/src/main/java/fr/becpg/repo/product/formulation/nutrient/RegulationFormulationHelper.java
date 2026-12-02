@@ -687,7 +687,10 @@ public class RegulationFormulationHelper {
 
 				NutrientRegulation regulation = getRegulation(key);
 				NutrientDefinition def = regulation.getNutrientDefinition(nutCode);
-				NutrientRounding rounding = new NutrientRounding(regulation, nutCode, nutUnit, roundingStep);
+				Double servingSize = getServingSize(key, formulatedProduct);
+				NutrientToleranceCriteria servingCriteria = criteria.withServingSize(servingSize);
+
+				NutrientRounding rounding = new NutrientRounding(regulation, nutCode, nutUnit, roundingStep, servingCriteria);
 				if (rounding.isCustom()) {
 					customRoundingStep.put(key, roundingStep);
 					jsonRound.put(KEY_ROUNDING_STEP, customRoundingStep);
@@ -698,9 +701,6 @@ public class RegulationFormulationHelper {
 
 				mini.put(key, rounding.round(n.getMini()));
 				maxi.put(key, rounding.round(n.getMaxi()));
-
-				Double servingSize = getServingSize(key, formulatedProduct);
-				NutrientToleranceCriteria servingCriteria = criteria.withServingSize(servingSize);
 
 				Pair<Double, Double> tolerances = regulation.tolerances(n.getValue(), nutCode, nutUnit, servingCriteria);
 				if (tolerances != null) {
@@ -824,13 +824,14 @@ public class RegulationFormulationHelper {
 	}
 
 	/**
-	 * <p>getServingSize.</p>
+	 * <p>The serving size of a product for a regulation: the one given for its country, or the
+	 * serving size of the product.</p>
 	 *
-	 * @param key a {@link java.lang.String} object
+	 * @param key the regulation key (EU, US, CA...)
 	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
-	 * @return a {@link java.lang.Double} object
+	 * @return the serving size in kg, {@code null} when the product has none
 	 */
-	private static Double getServingSize(String key, ProductData formulatedProduct) {
+	public static Double getServingSize(String key, ProductData formulatedProduct) {
 		Double servingSize = formulatedProduct.getServingSize();
 		if (formulatedProduct.getServingSizeByCountry() != null) {
 			for (Locale locale : formulatedProduct.getServingSizeByCountry().getLocales()) {

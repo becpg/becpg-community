@@ -1,5 +1,7 @@
 package fr.becpg.repo.form.filter;
 
+import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +24,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.extensions.surf.util.I18NUtil;
 
 import fr.becpg.repo.helper.MLTextHelper;
 
@@ -57,6 +60,14 @@ import fr.becpg.repo.helper.MLTextHelper;
  * point — a value must not depend on which endpoint wrote it. On a creation there is nothing to
  * merge with, and the map is the value.</p>
  *
+ * <h3>An unchanged fallback is not a translation</h3>
+ *
+ * <p>A multilingual property with no value in the content locale is displayed with the value of
+ * another language ({@link MLTextHelper#getClosestValue}). The edit form is filled with that
+ * fallback and posts every field back, so saving it unchanged used to store the other language's
+ * text in the content locale. {@link #removeUnchangedFallbackFields} drops such a field from the
+ * submission; a value the user actually changed is saved as before.</p>
+ *
  * @author matthieu
  * @version $Id: $Id
  */
@@ -67,6 +78,10 @@ public abstract class AbstractMultilingualFormFilter<ItemType> extends AbstractF
 
 	/** Prefix Alfresco's form engine gives to a property field. */
 	private static final String PROP_PREFIX = "prop_";
+
+	private static final String CRLF = "\r\n";
+
+	private static final String LF = "\n";
 
 	private DictionaryService dictionaryService;
 
@@ -138,6 +153,110 @@ public abstract class AbstractMultilingualFormFilter<ItemType> extends AbstractF
 	}
 
 	/**
+	 * Removes every multilingual field whose submitted value is only the fallback the form
+	 * displayed, so that saving a form unchanged does not copy another language's text into the
+	 * content locale.
+	 *
+	 * @param data the form data, modified in place
+	 * @param existingNodeRef the node being updated, or {@code null} on a creation
+	 */
+	protected void removeUnchangedFallbackFields(FormData data, NodeRef existingNodeRef) {
+		if ((data == null) || (existingNodeRef == null) || (dictionaryService == null) || (mlNodeService == null)
+				|| !mlNodeService.exists(existingNodeRef)) {
+			return;
+		}
+
+		List<String> unchangedFields = new ArrayList<>();
+		for (FieldData fieldData : data) {
+			if (isUnchangedFallback(fieldData, existingNodeRef)) {
+				unchangedFields.add(fieldData.getName());
+			}
+		}
+
+		for (String fieldName : unchangedFields) {
+			data.removeFieldData(fieldName);
+		}
+
+		if (logger.isDebugEnabled() && !unchangedFields.isEmpty()) {
+			logger.debug("Unchanged multilingual fallback values not saved: " + unchangedFields);
+		}
+	}
+
+	/**
+	 * Whether a field posts back, unchanged, the value of another language displayed as fallback.
+	 *
+	 * @param fieldData one submitted field
+	 * @param nodeRef the node being updated
+	 * @return {@code true} when the field must not be saved
+	 */
+	private boolean isUnchangedFallback(FieldData fieldData, NodeRef nodeRef) {
+		if ((fieldData == null) || !(fieldData.getValue() instanceof String submitted)) {
+			return false;
+		}
+
+		PropertyDefinition propertyDef = findMlTextProperty(fieldData.getName());
+		if ((propertyDef == null) || propertyDef.isMultiValued() || isDisabledMLTextField(propertyDef.getName())) {
+			return false;
+		}
+
+		Serializable stored = mlNodeService.getProperty(nodeRef, propertyDef.getName());
+		return (stored instanceof MLText mlText) && isFallbackValue(mlText, submitted);
+	}
+
+	/**
+	 * Whether the submitted value is the fallback displayed for a content locale with no value.
+	 *
+	 * @param mlText the stored value
+	 * @param submitted the submitted value
+	 * @return {@code true} when the content locale has no value and the fallback was posted back
+	 */
+	private boolean isFallbackValue(MLText mlText, String submitted) {
+		Locale contentLocale = I18NUtil.getContentLocale();
+		if ((contentLocale == null) || hasValueInLanguage(mlText, contentLocale)) {
+			return false;
+		}
+		String fallback = MLTextHelper.getClosestValue(mlText, contentLocale);
+		return (fallback != null) && normalizeText(fallback).equals(normalizeText(submitted));
+	}
+
+	/**
+	 * Whether the value has an entry in the language of the locale, whatever its country: the
+	 * nearest-locale lookup of the display shows that entry, not a fallback.
+	 *
+	 * @param mlText the stored value
+	 * @param locale the content locale
+	 * @return {@code true} when a value exists in that language
+	 */
+	private static boolean hasValueInLanguage(MLText mlText, Locale locale) {
+		for (Map.Entry<Locale, String> entry : mlText.entrySet()) {
+			if ((entry.getKey() != null) && (entry.getValue() != null) && locale.getLanguage().equals(entry.getKey().getLanguage())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A browser posts a text area's line breaks as CRLF: compared as LF, without outer blanks.
+	 *
+	 * @param text the text to compare
+	 * @return the normalized text
+	 */
+	private static String normalizeText(String text) {
+		return text.replace(CRLF, LF).trim();
+	}
+
+	/**
+	 * Whether multilingual handling is disabled for the property by configuration.
+	 *
+	 * @param propertyQName the property
+	 * @return {@code true} when the property is listed in {@code beCPG.multilinguale.disabledMLTextFields}
+	 */
+	private boolean isDisabledMLTextField(QName propertyQName) {
+		return MLTextHelper.isDisabledMLTextField(propertyQName.toPrefixString(namespaceService));
+	}
+
+	/**
 	 * The {@link MLText} a field carries, or {@code null} when it carries anything else.
 	 *
 	 * @param fieldData one submitted field
@@ -145,10 +264,7 @@ public abstract class AbstractMultilingualFormFilter<ItemType> extends AbstractF
 	 * @return the merged value, or {@code null} to leave the field untouched
 	 */
 	private MLText toMLText(FieldData fieldData, NodeRef existingNodeRef) {
-		if ((fieldData == null) || (fieldData.getName() == null) || !fieldData.getName().startsWith(PROP_PREFIX)) {
-			return null;
-		}
-		if (!(fieldData.getValue() instanceof String)) {
+		if ((fieldData == null) || !(fieldData.getValue() instanceof String)) {
 			return null;
 		}
 
@@ -157,13 +273,8 @@ public abstract class AbstractMultilingualFormFilter<ItemType> extends AbstractF
 			return null;
 		}
 
-		QName propertyQName = toPropertyQName(fieldData.getName());
-		if (propertyQName == null) {
-			return null;
-		}
-
-		PropertyDefinition propertyDef = dictionaryService.getProperty(propertyQName);
-		if ((propertyDef == null) || !DataTypeDefinition.MLTEXT.equals(propertyDef.getDataType().getName())) {
+		PropertyDefinition propertyDef = findMlTextProperty(fieldData.getName());
+		if (propertyDef == null) {
 			return null;
 		}
 
@@ -172,7 +283,7 @@ public abstract class AbstractMultilingualFormFilter<ItemType> extends AbstractF
 			return null;
 		}
 
-		MLText mlText = readExisting(existingNodeRef, propertyQName);
+		MLText mlText = readExisting(existingNodeRef, propertyDef.getName());
 
 		for (Map.Entry<Locale, String> entry : submitted.entrySet()) {
 			if (entry.getValue().isBlank()) {
@@ -260,6 +371,27 @@ public abstract class AbstractMultilingualFormFilter<ItemType> extends AbstractF
 		}
 
 		return values;
+	}
+
+	/**
+	 * The {@code d:mltext} property a submitted field maps to.
+	 *
+	 * @param fieldName the submitted field name
+	 * @return the property definition, or {@code null} when the field is not a multilingual property
+	 */
+	private PropertyDefinition findMlTextProperty(String fieldName) {
+		if ((fieldName == null) || !fieldName.startsWith(PROP_PREFIX)) {
+			return null;
+		}
+		QName propertyQName = toPropertyQName(fieldName);
+		if (propertyQName == null) {
+			return null;
+		}
+		PropertyDefinition propertyDef = dictionaryService.getProperty(propertyQName);
+		if ((propertyDef == null) || !DataTypeDefinition.MLTEXT.equals(propertyDef.getDataType().getName())) {
+			return null;
+		}
+		return propertyDef;
 	}
 
 	/**

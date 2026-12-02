@@ -76,6 +76,10 @@
                            this.onPlanningButtonClick);
                      this.widgets.showResourcesButton = Alfresco.util.createYUIButton(this, "show-resources-button",
                              this.onResourcesButtonClick);
+                     this.widgets.showKanbanButton = Alfresco.util.createYUIButton(this, "show-kanban-button",
+                             this.onKanbanButtonClick);
+                     this.widgets.showBurnButton = Alfresco.util.createYUIButton(this, "show-burn-button",
+                             this.onBurnButtonClick);
                      this.widgets.exportProjectList = Alfresco.util.createYUIButton(this, "export-csv-button",
                            this.onExportProjectList);
 
@@ -136,6 +140,11 @@
                          this.widgets.showResourcesButton.set("disabled", true);
                      }  else if (this.options.view == "tasks") { 
                          this.widgets.showTasksButton.set("disabled", true);    
+                     }  else if (this.options.view == "kanban") {
+                         this.widgets.showKanbanButton.set("disabled", true);
+                         this.widgets.exportProjectList.set("disabled", true);
+                     }  else if (this.options.view == "burn") {
+                         this.widgets.showBurnButton.set("disabled", true);
                      } else {
                         this.widgets.showPlanningButton.set("disabled", true);
                      }
@@ -237,6 +246,12 @@
                       document.location.href = Alfresco.util
                             .siteURL("project-list?view=resources");
                    },
+                  onKanbanButtonClick : function PTL_onKanbanButtonClick(e, p_obj) {
+                      document.location.href = Alfresco.util.siteURL("project-list?view=kanban");
+                  },
+                  onBurnButtonClick : function PTL_onBurnButtonClick(e, p_obj) {
+                      document.location.href = Alfresco.util.siteURL("project-list?view=burn");
+                  },
                   onPlanningButtonClick : function PTL_onPlanningButtonClick(e, p_obj) {
                      document.location.href = Alfresco.util.siteURL("project-list");
                   },

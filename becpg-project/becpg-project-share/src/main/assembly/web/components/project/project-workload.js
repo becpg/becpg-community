@@ -1,0 +1,362 @@
+/**
+ * Workload plan of the project resources: one row per person or group, one column per week, the
+ * cell holds the hours planned and turns orange then red as it nears and exceeds the capacity.
+ *
+ * @namespace beCPG
+ * @class beCPG.component.ProjectWorkload
+ */
+(function()
+{
+    var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, $html = Alfresco.util.encodeHTML;
+
+    var WORKLOAD_URL = "becpg/project/workload";
+    var GROUPS_URL = "api/groups?shortNameFilter=*&maxItems=250&sortBy=displayName";
+    var WEEKS = 12;
+    var WEEKS_BEFORE_TODAY = 4;
+    var DAYS_PER_WEEK = 7;
+    var HIGH_LOAD_RATIO = 0.8;
+    var MS_PER_DAY = 24 * 3600 * 1000;
+    var CLASS_CELL = "workload-cell";
+    var CLASS_SELECTED = "workload-selected";
+    var CLASS_CAPACITY = "workload-capacity";
+    var ATTR_RESOURCE = "data-resource";
+    var ATTR_WEEK = "data-week";
+    var ATTR_TASK = "data-task";
+    var ATTR_PROJECT = "data-project";
+    var PROP_CAPACITY = "prop_pjt_weeklyCapacity";
+
+    /**
+     * @param htmlId {String} id of the project list component, the plan is drawn in "<htmlId>-workload"
+     * @param projectList {beCPG.component.ProjectList} the list, used for messages and task dialogs
+     * @constructor
+     */
+    beCPG.component.ProjectWorkload = function(htmlId, projectList)
+    {
+        this.id = htmlId;
+        this.projectList = projectList;
+        this.from = null;
+        this.group = "";
+        this.selected = null;
+        this.report = null;
+        return this;
+    };
+
+    beCPG.component.ProjectWorkload.prototype =
+    {
+        /**
+         * Draws the controls, then loads the plan of the default period.
+         *
+         * @method init
+         */
+        init : function ProjectWorkload_init()
+        {
+            var container = Dom.get(this.id + "-workload");
+            container.innerHTML = '<div class="workload-bar">'
+                    + '<button type="button" id="' + this.id + '-workload-previous" class="workload-nav">&lsaquo;</button>'
+                    + '<button type="button" id="' + this.id + '-workload-today" class="workload-nav">' + $html(this.msg("workload.today")) + '</button>'
+                    + '<button type="button" id="' + this.id + '-workload-next" class="workload-nav">&rsaquo;</button>'
+                    + '<label for="' + this.id + '-workload-team">' + $html(this.msg("workload.team")) + '</label>'
+                    + '<select id="' + this.id + '-workload-team"><option value="">' + $html(this.msg("workload.team.all")) + '</option></select>'
+                    + '<span id="' + this.id + '-workload-info" class="workload-info"></span></div>'
+                    + '<div id="' + this.id + '-workload-table" class="workload-table"></div>'
+                    + '<div id="' + this.id + '-workload-tasks" class="workload-tasks"></div>';
+
+            Event.on(this.id + "-workload-previous", "click", function() { this._shift(-1); }, this, true);
+            Event.on(this.id + "-workload-next", "click", function() { this._shift(1); }, this, true);
+            Event.on(this.id + "-workload-today", "click", function() { this.from = null; this.load(); }, this, true);
+            Event.on(this.id + "-workload-team", "change", this._onTeamChange, this, true);
+            Event.on(this.id + "-workload-table", "click", this._onTableClick, this, true);
+            Event.on(this.id + "-workload-tasks", "click", this._onTaskClick, this, true);
+            YAHOO.Bubbling.on(this.projectList.scopeId + "dataItemUpdated", this.load, this);
+
+            this._loadTeams();
+            this.load();
+        },
+
+        msg : function ProjectWorkload_msg()
+        {
+            return this.projectList.msg.apply(this.projectList, arguments);
+        },
+
+        /**
+         * Loads the plan of the current period and team.
+         *
+         * @method load
+         */
+        load : function ProjectWorkload_load()
+        {
+            var url = Alfresco.constants.PROXY_URI + WORKLOAD_URL + "?weeks=" + WEEKS + "&group=" + encodeURIComponent(this.group)
+                    + "&site=" + encodeURIComponent(this.projectList.options.siteId || "") + (this.from ? "&from=" + this.from : "");
+
+            Dom.addClass(this.id + "-workload-table", "workload-loading");
+            if (!this.report)
+            {
+                // the first computation of a period can take several seconds on a large repository
+                Dom.get(this.id + "-workload-table").innerHTML = '<div class="workload-empty">' + $html(this.msg("workload.loading")) + '</div>';
+            }
+            Alfresco.util.Ajax.jsonGet(
+            {
+                url : url,
+                successCallback :
+                {
+                    fn : function(response)
+                    {
+                        this.report = response.json;
+                        this.from = this.report.weeks[0];
+                        this._render();
+                    },
+                    scope : this
+                },
+                failureMessage : this.msg("workload.failure")
+            });
+        },
+
+        _shift : function ProjectWorkload__shift(direction)
+        {
+            var first = this._parseDate(this.from || this._defaultFrom());
+            this.from = this._formatDate(new Date(first.getTime() + (direction * WEEKS_BEFORE_TODAY * DAYS_PER_WEEK * MS_PER_DAY)));
+            this.selected = null;
+            this.load();
+        },
+
+        _defaultFrom : function ProjectWorkload__defaultFrom()
+        {
+            return this.report ? this.report.weeks[0] : this._formatDate(new Date());
+        },
+
+        _onTeamChange : function ProjectWorkload__onTeamChange()
+        {
+            this.group = Dom.get(this.id + "-workload-team").value;
+            this.selected = null;
+            this.load();
+        },
+
+        _loadTeams : function ProjectWorkload__loadTeams()
+        {
+            Alfresco.util.Ajax.jsonGet(
+            {
+                url : Alfresco.constants.PROXY_URI + GROUPS_URL,
+                successCallback :
+                {
+                    fn : function(response)
+                    {
+                        var groups = response.json.data || [], select = Dom.get(this.id + "-workload-team");
+                        for (var i = 0; i < groups.length; i++)
+                        {
+                            var option = document.createElement("option");
+                            option.value = groups[i].fullName;
+                            option.appendChild(document.createTextNode(groups[i].displayName));
+                            select.appendChild(option);
+                        }
+                    },
+                    scope : this
+                }
+            });
+        },
+
+        _render : function ProjectWorkload__render()
+        {
+            var report = this.report, html = '<table><thead><tr><th class="workload-resource">' + $html(this.msg("workload.resource"))
+                    + '</th><th class="' + CLASS_CAPACITY + '">' + $html(this.msg("workload.capacity")) + '</th>';
+
+            for (var w = 0; w < report.weeks.length; w++)
+            {
+                html += '<th class="workload-week' + (this._isCurrentWeek(report.weeks[w]) ? " workload-current" : "") + '">'
+                        + $html(this._weekLabel(report.weeks[w])) + '</th>';
+            }
+            html += '</tr></thead><tbody>';
+            for (var r = 0; r < report.resources.length; r++)
+            {
+                html += this._renderRow(report.resources[r]);
+            }
+            html += '</tbody></table>';
+            if (report.resources.length === 0)
+            {
+                html += '<div class="workload-empty">' + $html(this.msg("workload.empty")) + '</div>';
+            }
+
+            Dom.removeClass(this.id + "-workload-table", "workload-loading");
+            Dom.get(this.id + "-workload-table").innerHTML = html;
+            Dom.get(this.id + "-workload-info").innerHTML = $html(this.msg(report.truncated ? "workload.info.truncated" : "workload.info",
+                    report.taskCount));
+            this._renderTasks();
+        },
+
+        _renderRow : function ProjectWorkload__renderRow(resource)
+        {
+            var html = '<tr><th class="workload-resource' + (resource.isGroup ? " workload-group" : "") + '">' + $html(resource.displayName)
+                    + '</th><td class="' + CLASS_CAPACITY + '" ' + ATTR_RESOURCE + '="' + $html(resource.nodeRef) + '" title="'
+                    + $html(this.msg(resource.isGroup ? "workload.capacity.group" : "workload.capacity.edit")) + '">'
+                    + this._formatHours(resource.capacity) + '</td>';
+
+            for (var w = 0; w < resource.hours.length; w++)
+            {
+                var hours = resource.hours[w], selected = this.selected && this.selected.resource == resource.nodeRef
+                        && this.selected.week == this.report.weeks[w];
+                html += '<td class="' + CLASS_CELL + ' ' + this._loadClass(hours, resource.capacity) + (selected ? " " + CLASS_SELECTED : "") + '" '
+                        + ATTR_RESOURCE + '="' + $html(resource.nodeRef) + '" ' + ATTR_WEEK + '="' + this.report.weeks[w] + '" title="'
+                        + $html(this.msg("workload.cell.title", this._formatHours(hours), this._formatHours(resource.capacity), resource.tasks[w]))
+                        + '">' + (hours > 0 ? this._formatHours(hours) : "") + '</td>';
+            }
+            return html + '</tr>';
+        },
+
+        _loadClass : function ProjectWorkload__loadClass(hours, capacity)
+        {
+            if (hours <= 0)
+            {
+                return "workload-none";
+            }
+            if (capacity <= 0 || hours > capacity)
+            {
+                return "workload-over";
+            }
+            return hours >= capacity * HIGH_LOAD_RATIO ? "workload-high" : "workload-ok";
+        },
+
+        _onTableClick : function ProjectWorkload__onTableClick(e)
+        {
+            var target = Event.getTarget(e);
+            if (Dom.hasClass(target, CLASS_CELL) && !Dom.hasClass(target, "workload-none"))
+            {
+                this.selected =
+                {
+                    resource : target.getAttribute(ATTR_RESOURCE),
+                    week : target.getAttribute(ATTR_WEEK)
+                };
+                this._render();
+            }
+            else if (Dom.hasClass(target, CLASS_CAPACITY) && target.getAttribute(ATTR_RESOURCE))
+            {
+                this._editCapacity(target.getAttribute(ATTR_RESOURCE));
+            }
+        },
+
+        /**
+         * The repository only lets an administrator change the capacity of somebody else.
+         */
+        _editCapacity : function ProjectWorkload__editCapacity(resourceNodeRef)
+        {
+            var resource = this._findResource(resourceNodeRef);
+            if (!resource || resource.isGroup)
+            {
+                return;
+            }
+            var value = window.prompt(this.msg("workload.capacity.prompt", resource.displayName), resource.capacity);
+            if (value === null || isNaN(parseFloat(value)) || parseFloat(value) < 0)
+            {
+                return;
+            }
+            var data = {};
+            data[PROP_CAPACITY] = String(parseFloat(value));
+            Alfresco.util.Ajax.jsonPost(
+            {
+                url : Alfresco.constants.PROXY_URI + "api/node/" + resourceNodeRef.replace(":/", "") + "/formprocessor",
+                dataObj : data,
+                successCallback :
+                {
+                    fn : this.load,
+                    scope : this
+                },
+                failureMessage : this.msg("workload.capacity.failure")
+            });
+        },
+
+        _findResource : function ProjectWorkload__findResource(nodeRef)
+        {
+            for (var i = 0; i < this.report.resources.length; i++)
+            {
+                if (this.report.resources[i].nodeRef == nodeRef)
+                {
+                    return this.report.resources[i];
+                }
+            }
+            return null;
+        },
+
+        _renderTasks : function ProjectWorkload__renderTasks()
+        {
+            var container = Dom.get(this.id + "-workload-tasks"), selected = this.selected;
+            if (!selected || !this._findResource(selected.resource))
+            {
+                container.innerHTML = "";
+                return;
+            }
+            Alfresco.util.Ajax.jsonGet(
+            {
+                url : Alfresco.constants.PROXY_URI + WORKLOAD_URL + "?resource=" + encodeURIComponent(selected.resource) + "&week=" + selected.week
+                        + "&site=" + encodeURIComponent(this.projectList.options.siteId || ""),
+                successCallback :
+                {
+                    fn : function(response)
+                    {
+                        if (this.selected === selected)
+                        {
+                            container.innerHTML = this._tasksMarkup(response.json.tasks);
+                        }
+                    },
+                    scope : this
+                }
+            });
+        },
+
+        _tasksMarkup : function ProjectWorkload__tasksMarkup(tasks)
+        {
+            var resource = this._findResource(this.selected.resource);
+            var html = '<h3>' + $html(this.msg("workload.tasks.title", resource.displayName, this._weekLabel(this.selected.week))) + '</h3><ul>';
+            for (var i = 0; i < tasks.length; i++)
+            {
+                var task = tasks[i];
+                html += '<li><a href="#" ' + ATTR_TASK + '="' + $html(task.nodeRef) + '" ' + ATTR_PROJECT + '="' + $html(task.projectNodeRef)
+                        + '" title="' + $html(this.msg("workload.tasks.edit")) + '">' + $html(task.projectName + " - " + task.name) + '</a>'
+                        + '<span class="workload-task-dates">' + $html(this._dayLabel(task.start) + " - " + this._dayLabel(task.end)) + '</span>'
+                        + '<span class="workload-task-hours">' + this._formatHours(task.hours) + '</span></li>';
+            }
+            return html + '</ul>';
+        },
+
+        _onTaskClick : function ProjectWorkload__onTaskClick(e)
+        {
+            var target = Event.getTarget(e);
+            if (target.getAttribute(ATTR_TASK))
+            {
+                Event.stopEvent(e);
+                this.projectList.onActionShowTask("node-" + target.getAttribute(ATTR_TASK) + "|" + target.getAttribute(ATTR_PROJECT));
+            }
+        },
+
+        _formatHours : function ProjectWorkload__formatHours(hours)
+        {
+            return this.msg("workload.hours", Math.round(hours * 10) / 10);
+        },
+
+        _isCurrentWeek : function ProjectWorkload__isCurrentWeek(weekStart)
+        {
+            var days = (this._parseDate(this.report.today).getTime() - this._parseDate(weekStart).getTime()) / MS_PER_DAY;
+            return days >= 0 && days < DAYS_PER_WEEK;
+        },
+
+        _weekLabel : function ProjectWorkload__weekLabel(isoDate)
+        {
+            return this._dayLabel(isoDate);
+        },
+
+        _dayLabel : function ProjectWorkload__dayLabel(isoDate)
+        {
+            var parts = isoDate.split("-");
+            return parts[2] + "/" + parts[1];
+        },
+
+        _parseDate : function ProjectWorkload__parseDate(isoDate)
+        {
+            var parts = isoDate.split("-");
+            return new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
+        },
+
+        _formatDate : function ProjectWorkload__formatDate(date)
+        {
+            var month = date.getUTCMonth() + 1, day = date.getUTCDate();
+            return date.getUTCFullYear() + "-" + (month < 10 ? "0" : "") + month + "-" + (day < 10 ? "0" : "") + day;
+        }
+    };
+})();

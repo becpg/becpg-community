@@ -24,6 +24,12 @@
 	var EMPTY_SEARCH_SUFFIX = "-emptySearch";
 
 	/**
+	 * Class of the page body once a search ran, so that a theme can hide what only makes sense with
+	 * results without testing the message with a :has(), which re-styles the whole page on grid changes
+	 */
+	var SEARCH_DONE_CLASS = "wused-search-done";
+
+	/**
 	 * WUsedForm constructor.
 	 * 
 	 * @param htmlId
@@ -195,6 +201,7 @@
 						}
 					});
 					YAHOO.util.Dom.addClass(me.id + EMPTY_SEARCH_SUFFIX, "hidden");
+					YAHOO.util.Dom.addClass(document.body, SEARCH_DONE_CLASS);
 
 				};
 

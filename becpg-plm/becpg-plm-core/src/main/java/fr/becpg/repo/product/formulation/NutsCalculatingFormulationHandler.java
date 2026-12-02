@@ -30,6 +30,8 @@ import fr.becpg.repo.product.data.productList.NutDataItem;
 import fr.becpg.repo.product.data.productList.NutListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingListDataItem;
 import fr.becpg.repo.product.data.productList.ProcessListDataItem;
+import fr.becpg.repo.product.formulation.nutrient.CholesterolFreeCondition;
+import fr.becpg.repo.product.formulation.nutrient.NutrientCode;
 import fr.becpg.repo.product.formulation.nutrient.NutrientToleranceCriteria;
 import fr.becpg.repo.product.formulation.nutrient.RegulationFormulationHelper;
 import fr.becpg.repo.product.formulation.nutrient.SupplementalIngredientMarking;
@@ -57,6 +59,9 @@ public class NutsCalculatingFormulationHandler extends AbstractSimpleListFormula
 
 	/** Constant <code>MESSAGE_MAXIMAL_DAILY_VALUE="message.formulate.nut.maximalDailyValue"</code> */
 	public static final String MESSAGE_MAXIMAL_DAILY_VALUE = "message.formulate.nut.maximalDailyValue";
+
+	/** Key of the Canadian regulation, whose serving size the "free of cholesterol" conditions are assessed on. */
+	private static final String CANADIAN_REGULATION = "CA";
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(NutsCalculatingFormulationHandler.class);
@@ -142,6 +147,7 @@ public class NutsCalculatingFormulationHandler extends AbstractSimpleListFormula
 						"message.formulate.nutList.error");
 				calculateNutListDataItem(formulatedProduct, reconstituant, true, formulatedProduct.hasCompoListEl(new VariantFilters<>()),
 						claimedNutRefs);
+				roundCholesterolOfCholesterolFreeProduct(formulatedProduct, claimedNutRefs);
 			}
 		}
 
@@ -290,6 +296,45 @@ public class NutsCalculatingFormulationHandler extends AbstractSimpleListFormula
 			}
 		});
 
+	}
+
+	/**
+	 * Rounds again the cholesterol of a product meeting the Canadian "free of cholesterol" conditions,
+	 * once every nutrient line is computed: the lines are rounded one by one, before the saturated
+	 * fatty acids and the energy the conditions read are known. Only such a product may declare 0 mg.
+	 *
+	 * @param formulatedProduct the product
+	 * @param claimedNutRefs the nutrients subject to an active claim on the product
+	 */
+	private void roundCholesterolOfCholesterolFreeProduct(ProductData formulatedProduct, Set<NodeRef> claimedNutRefs) {
+		Map<String, NutListDataItem> linesByCode = nutListByCode(formulatedProduct);
+		CholesterolFreeCondition condition = CholesterolFreeCondition.of(linesByCode,
+				RegulationFormulationHelper.getServingSize(CANADIAN_REGULATION, formulatedProduct));
+		if ((condition != null) && condition.isMet()) {
+			NutListDataItem cholesterol = linesByCode.get(NutrientCode.Cholesterol);
+			boolean isClaimed = claimedNutRefs.contains(cholesterol.getNut());
+			RegulationFormulationHelper.extractRoundedValue(formulatedProduct, NutrientCode.Cholesterol, cholesterol,
+					NutrientToleranceCriteria.ofLine(isClaimed, isAddedNutrient(cholesterol)).withCholesterolFree(true));
+		}
+	}
+
+	/**
+	 * Indexes the nutrient lines of a product by nutrient code.
+	 *
+	 * @param formulatedProduct the product
+	 * @return the lines by nutrient code, lines without nutrient or code left out
+	 */
+	private Map<String, NutListDataItem> nutListByCode(ProductData formulatedProduct) {
+		Map<String, NutListDataItem> linesByCode = new HashMap<>();
+		for (NutListDataItem line : formulatedProduct.getNutList()) {
+			if (line.getNut() != null) {
+				String nutCode = ((NutDataItem) alfrescoRepository.findOne(line.getNut())).getNutCode();
+				if (nutCode != null) {
+					linesByCode.putIfAbsent(nutCode, line);
+				}
+			}
+		}
+		return linesByCode;
 	}
 
 	/**

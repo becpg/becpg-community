@@ -10,6 +10,14 @@
 	color: green;
 }
 
+/* Tolerances of the declared nutrient value, on a short line under the value */
+.datagrid .nut-tolerance {
+	color: #757575;
+	font-size: 11px;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
 .datagrid .ing-list-flags-cell ul {
 	margin: 0;
 	padding: 0;

@@ -730,7 +730,8 @@ public class ProjectServiceImpl extends DefaultSecurityServicePlugin implements 
 		if (siteId != null) {
 			queryBuilder.inSite(siteId, null);
 		}
-		return queryBuilder.count();
+		// counted by the index: the database would read every matching project to check its permissions
+		return queryBuilder.indexedCount();
 	}
 
 	/** {@inheritDoc} */

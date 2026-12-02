@@ -293,8 +293,10 @@ div.multi-level-warning {
     position: relative;
 }
 
-/* No list chosen: the empty grid takes no room, so that the message sits at the top of the panel */
-.datagrid div.grid:empty:has(~ .select-list-message:not(.hidden)) {
+/* No list chosen: the empty grid takes no room, so that the message sits at the top of the panel. The
+   grid is only empty before a list is chosen, so the message is not tested for "hidden": a class
+   tested in a :has() re-styles the whole page each time it changes, and row actions toggle it on hover */
+.datagrid div.grid:empty:has(~ .select-list-message) {
     min-height: 0;
     height: auto;
 }

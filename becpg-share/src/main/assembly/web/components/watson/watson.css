@@ -120,8 +120,9 @@
 }
 
 /* Room under the rows of a list, so that its last row scrolls clear of the launcher. Not in Excel
-   mode, whose blank rows already sit under the last row and are counted to fill the grid. */
-body:has(#watson-chatbot-chat-activate-bar) .datagrid div.grid:not(.excel-mode) > table {
+   mode, whose blank rows already sit under the last row and are counted to fill the grid. watson.js flags
+   the page: a :has() on body re-styled the whole page each time a grid row changed */
+body.bcpg-ai-launcher .datagrid div.grid:not(.excel-mode) > table {
 	margin-bottom: 48px
 }
 
