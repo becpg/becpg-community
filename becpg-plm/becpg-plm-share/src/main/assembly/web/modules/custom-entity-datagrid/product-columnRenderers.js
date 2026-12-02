@@ -97,6 +97,7 @@ if (beCPG.module.EntityDataGridRenderers) {
     };
 
     var NUTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "nutDetails");
+    var NUTDETAILS_ID_PREFIX = "nut-details-";
 
     /**
      * Regulations without a flag image: their details link keeps the information icon.
@@ -1393,7 +1394,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                         }
 
                         var nutName = oRecord._oData.itemData.assoc_bcpg_nutListNut[0].displayValue || '';
-                        ret += '<div id="nut-details-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">'
+                        ret += '<div id="' + NUTDETAILS_ID_PREFIX + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">'
                             + Alfresco.util.encodeHTML(nutName) + '</div><div class="bd" >' + renderNutrientDetails(scope, jsonData, key) + '</div></div>';
 
                         ret += '<span class="node-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '">';
@@ -1416,16 +1417,51 @@ if (beCPG.module.EntityDataGridRenderers) {
 
     var nutPanels = [];
 
+    /**
+     * Details of a nutrient cell that no popup has been built from yet. Building the popup moves
+     * the details out of the cell to the page body, so details still found in the cell come
+     * from a new rendering of the grid, after a formulation for instance.
+     */
+    var findRenderedNutrientDetails = function(owner, panelId) {
+        var renderedDetails = Dom.getElementsBy(function(el) {
+            return el.id === panelId;
+        }, "div", owner.parentNode)[0];
+        if (!renderedDetails && !nutPanels[panelId]) {
+            renderedDetails = Dom.get(panelId);
+        }
+        return renderedDetails;
+    };
+
+    /**
+     * Builds the details popup again from the details rendered in the cell, so that it does not
+     * keep showing the values of the previous formulation (#38742).
+     */
+    var rebuildNutrientDetailsPanel = function(renderedDetails, panelId) {
+        if (nutPanels[panelId]) {
+            nutPanels[panelId].destroy();
+            nutPanels[panelId] = null;
+        }
+        Dom.removeClass(renderedDetails, "hidden");
+        nutPanels[panelId] = Alfresco.util.createYUIPanel(renderedDetails, { draggable: true, width: "auto" });
+    };
+
+    /**
+     * Shows the details popup of a nutrient cell, built from the latest rendering of the cell.
+     */
+    var showNutrientDetails = function(owner, panelId) {
+        var renderedDetails = findRenderedNutrientDetails(owner, panelId);
+        if (renderedDetails) {
+            rebuildNutrientDetailsPanel(renderedDetails, panelId);
+        }
+        if (nutPanels[panelId]) {
+            nutPanels[panelId].show();
+        }
+    };
+
     YAHOO.Bubbling.addDefaultAction(NUTDETAILS_EVENTCLASS, function(layer, args) {
         var owner = YAHOO.Bubbling.getOwnerByTagName(args[1].anchor, "span");
         if (owner !== null) {
-            var nodeRef = owner.className.replace("node-", "");
-            if (!nutPanels["nut-details-" + nodeRef]) {
-                var panelDiv = Dom.get("nut-details-" + nodeRef);
-                Dom.removeClass(panelDiv, "hidden");
-                nutPanels["nut-details-" + nodeRef] = Alfresco.util.createYUIPanel(panelDiv, { draggable: true, width: "auto" });
-            }
-            nutPanels["nut-details-" + nodeRef].show();
+            showNutrientDetails(owner, NUTDETAILS_ID_PREFIX + owner.className.replace("node-", ""));
         }
         return true;
     });
