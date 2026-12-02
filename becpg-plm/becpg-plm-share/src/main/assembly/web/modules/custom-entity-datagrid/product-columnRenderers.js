@@ -140,6 +140,110 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
         return digits;
     };
+
+    /**
+     * Formats a nutrient figure in the language of the user.
+     */
+    var formatNutrientNumber = function(value, minimumFractionDigits) {
+        return value.toLocaleString(beCPG.util.getJSLocale(), {
+            minimumFractionDigits: minimumFractionDigits,
+            maximumFractionDigits: MAXIMUM_NUTRIENT_FRACTION_DIGITS,
+            useGrouping: true
+        });
+    };
+
+    /**
+     * Number of decimals a declared value of a regulation is shown with: one for an EU value
+     * between 1 and 10, more when the product declared a finer rounding step.
+     */
+    var getDeclaredFractionDigits = function(jsonData, regulationKey, value) {
+        var digits = (regulationKey == "EU" && value < 10 && value >= 1) ? 1 : 0;
+        return Math.max(digits, getRoundingStepFractionDigits(jsonData, regulationKey));
+    };
+
+    /**
+     * Reads the tolerances of a regulation (nutrient-unit.js), null when it has none.
+     */
+    var getTolerances = function(jsonData, regulationKey) {
+        return beCPG.util.NutrientTolerance ? beCPG.util.NutrientTolerance.read(jsonData, regulationKey) : null;
+    };
+
+    /**
+     * Writes tolerances as a range when both sides are bounded, else as the bounded side:
+     * "36,6 - 52,6", "mini 31,5", "maxi 10".
+     */
+    var formatTolerances = function(scope, tolerances, prefix, minimumFractionDigits) {
+        var kind = beCPG.util.NutrientTolerance.kind(tolerances);
+        if (kind === beCPG.util.NutrientTolerance.RANGE) {
+            return scope.msg(prefix + ".range", formatNutrientNumber(tolerances.min, minimumFractionDigits),
+                formatNutrientNumber(tolerances.max, minimumFractionDigits));
+        }
+        var bound = kind === beCPG.util.NutrientTolerance.MIN ? tolerances.min : tolerances.max;
+        return scope.msg(prefix + "." + kind, formatNutrientNumber(bound, minimumFractionDigits));
+    };
+
+    /**
+     * Second line of a declared value cell: the tolerances of the regulation of the content
+     * language, under the value they bound (#38976).
+     */
+    var renderToleranceLine = function(scope, jsonData, regulationKey, minimumFractionDigits) {
+        var tolerances = getTolerances(jsonData, regulationKey);
+        if (tolerances === null) {
+            return "";
+        }
+        return '<div class="nut-tolerance" title="' + Alfresco.util.encodeHTML(scope.msg("nutrient.tolerance.title", regulationKey)) + '">'
+            + formatTolerances(scope, tolerances, "nutrient.tolerance", minimumFractionDigits) + '</div>';
+    };
+
+    /**
+     * Block of one regulation in the nutrient details popup: declared value, per serving,
+     * tolerances and % of the daily value, with the words of the list columns.
+     */
+    var renderRegulationDetails = function(scope, jsonData, regulationKey, value) {
+        var digits = getDeclaredFractionDigits(jsonData, regulationKey, value);
+        var tolerances = getTolerances(jsonData, regulationKey);
+        var perServing = getRegulationValue(jsonData, "vps", regulationKey);
+        var gda = getRegulationValue(jsonData, "gda", regulationKey);
+        return '<div><h3>' + scope.msg("nutrient.details.header", regulationKey + ' <img  title="' + regulationKey + '" src="'
+                + getRegulationFlagUrl(regulationKey) + '" />') + '</h3>'
+            + '<p>' + scope.msg("nutrient.details.value", formatNutrientNumber(value, digits)) + '</p>'
+            + (perServing !== null ? '<p>' + scope.msg("nutrient.details.vps", formatNutrientNumber(perServing, 0)) + '</p>' : '')
+            + (tolerances !== null ? '<p>' + formatTolerances(scope, tolerances, "nutrient.details.tolerance", digits) + '</p>' : '')
+            + (gda !== null ? '<p>' + scope.msg("nutrient.details.gda", formatNutrientNumber(gda, 0)) + '</p>' : '')
+            + '</div>';
+    };
+
+    /**
+     * Specification bounds of the nutrient, apart from the regulations so that they are not
+     * taken for tolerances.
+     */
+    var renderSpecificationDetails = function(scope, jsonData, regulationKey) {
+        var min = getRegulationValue(jsonData, "min", regulationKey);
+        var max = getRegulationValue(jsonData, "max", regulationKey);
+        if (min === null && max === null) {
+            return "";
+        }
+        return '<div><h3>' + scope.msg("nutrient.details.specification") + '</h3>'
+            + (min !== null ? '<p>' + scope.msg("nutrient.details.min", formatNutrientNumber(min, 0)) + '</p>' : '')
+            + (max !== null ? '<p>' + scope.msg("nutrient.details.max", formatNutrientNumber(max, 0)) + '</p>' : '')
+            + '</div>';
+    };
+
+    /**
+     * Body of the nutrient details popup: one block per regulation, then the specification.
+     */
+    var renderNutrientDetails = function(scope, jsonData, regulationKey) {
+        var html = "";
+        var keys = Object.keys(jsonData.v);
+        for (var i = 0; i < keys.length; i++) {
+            var value = getRegulationValue(jsonData, "v", keys[i]);
+            if (keys[i] && value !== null) {
+                html += renderRegulationDetails(scope, jsonData, keys[i], value);
+            }
+        }
+        return html + renderSpecificationDetails(scope, jsonData, regulationKey);
+    };
+
     var CHARACTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "charactDetails");
     var INGLISTING_INFO_EVENTCLASS = Alfresco.util.generateDomId(null, "ingListIngInfo");
 
@@ -1282,93 +1386,15 @@ if (beCPG.module.EntityDataGridRenderers) {
                 var jsonData = JSON.parse(data.value);
                 if (jsonData && jsonData.v) {
                     if (jsonData.v[key] != null) {
-                        var minimumFractionDigits = 0;
-                        if (key == "EU" && jsonData.v[key] != null && jsonData.v[key] < 10 && jsonData.v[key] >= 1) {
-                            minimumFractionDigits = 1;
-                        }
-                        minimumFractionDigits = Math.max(minimumFractionDigits, getRoundingStepFractionDigits(jsonData, key));
-                        if (jsonData.tu && jsonData.tu[key]) {
-                            ret += '<span class="red">' + jsonData.tu[key].toLocaleString(beCPG.util.getJSLocale(), {
-                                minimumFractionDigits: minimumFractionDigits,
-                                maximumFractionDigits: 5,
-                                useGrouping: true
-                            }) + '</span>' + "<";
-                        }
-                        if (key == "US") {
-                            if (jsonData.vps[key]) {
-                                ret += '<span class="green">' + jsonData.vps[key].toLocaleString(beCPG.util.getJSLocale()) + '</span>';
-                            }
-                        } else {
-                            ret += '<span class="green">' + jsonData.v[key].toLocaleString(beCPG.util.getJSLocale(), {
-                                minimumFractionDigits: minimumFractionDigits,
-                                maximumFractionDigits: 5,
-                                useGrouping: true
-                            }) + '</span>';
-                        }
-
-                        if (jsonData.tl && jsonData.tl[key]) {
-                            ret += "<" + '<span class="red">' + jsonData.tl[key].toLocaleString(beCPG.util.getJSLocale(), {
-                                minimumFractionDigits: minimumFractionDigits,
-                                maximumFractionDigits: 5,
-                                useGrouping: true
-                            }) + '</span>';
+                        var minimumFractionDigits = getDeclaredFractionDigits(jsonData, key, jsonData.v[key]);
+                        var declaredValue = key == "US" ? getRegulationValue(jsonData, "vps", key) : jsonData.v[key];
+                        if (declaredValue !== null) {
+                            ret += '<span class="green">' + formatNutrientNumber(declaredValue, key == "US" ? 0 : minimumFractionDigits) + '</span>';
                         }
 
                         var nutName = oRecord._oData.itemData.assoc_bcpg_nutListNut[0].displayValue || '';
-
-                        var keys = Object.keys(jsonData.v);
-                        ret += '<div id="nut-details-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">' + nutName + '</div><div class="bd" >';
-                        for (var i = 0; i < keys.length; i++) {
-                            var k = keys[i];
-                            var value = getRegulationValue(jsonData, "v", k);
-                            if (k && value !== null) {
-                                minimumFractionDigits = 0;
-                                if (k == "EU" && jsonData.v[key] != null && value < 10 && value >= 1) {
-                                    minimumFractionDigits = 1;
-                                }
-                                minimumFractionDigits = Math.max(minimumFractionDigits, getRoundingStepFractionDigits(jsonData, k));
-
-                                // Historical keys: "tl" holds the maximum tolerated value, "tu" the minimum
-                                var toleranceMin = getRegulationValue(jsonData, "tu", k);
-                                var toleranceMax = getRegulationValue(jsonData, "tl", k);
-                                var min = jsonData.min ? jsonData.min[k] || '' : '';
-                                var max = jsonData.max ? jsonData.max[k] || '' : '';
-                                var gda = jsonData.gda ? jsonData.gda[k] || '' : '';
-                                var vps = jsonData.vps ? jsonData.vps[k] || '' : '';
-
-                                ret += '<div>' +
-                                    '<h3>' + scope.msg("nutrient.details.header", k + ' <img  title="' + k + '" src="' + getRegulationFlagUrl(k) + '" />') + '</h3>' +
-                                    '<p>' + scope.msg("nutrient.details.value", value.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' +
-                                    (toleranceMin !== null ? '<p>' + scope.msg("nutrient.details.tu", toleranceMin.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (toleranceMax !== null ? '<p>' + scope.msg("nutrient.details.tl", toleranceMax.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (min ? '<p>' + scope.msg("nutrient.details.min", min.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (max ? '<p>' + scope.msg("nutrient.details.max", max.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (gda ? '<p>' + scope.msg("nutrient.details.gda", gda.toLocaleString(beCPG.util.getJSLocale())) + '</p>' : '') +
-                                    (vps ? '<p>' + scope.msg("nutrient.details.vps", vps.toLocaleString(beCPG.util.getJSLocale())) + '</p>' : '') +
-                                    '</div>';
-                            }
-                        }
-                        ret += '</div></div>';
+                        ret += '<div id="nut-details-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">'
+                            + Alfresco.util.encodeHTML(nutName) + '</div><div class="bd" >' + renderNutrientDetails(scope, jsonData, key) + '</div></div>';
 
                         ret += '<span class="node-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '">';
                         var flagStyle = '';
@@ -1378,7 +1404,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                         ret += '<a class="show-details ' + NUTDETAILS_EVENTCLASS + '" title="' + scope.msg("link.title.nut-details") + ' (' + key + ')"' + flagStyle + ' href="" >';
                         ret += "&nbsp;";
                         ret += "</a></span>";
-
+                        ret += renderToleranceLine(scope, jsonData, key, minimumFractionDigits);
                     }
                 }
             }
