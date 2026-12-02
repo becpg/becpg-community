@@ -24,6 +24,12 @@
 	var EMPTY_SEARCH_SUFFIX = "-emptySearch";
 
 	/**
+	 * Class of the empty search message once a search ran: a theme tests it rather than "hidden", a
+	 * class that changes too often (row actions on hover) to be tested in a :has() selector
+	 */
+	var SEARCH_DONE_CLASS = "wused-search-done";
+
+	/**
 	 * WUsedForm constructor.
 	 * 
 	 * @param htmlId
@@ -195,6 +201,7 @@
 						}
 					});
 					YAHOO.util.Dom.addClass(me.id + EMPTY_SEARCH_SUFFIX, "hidden");
+					YAHOO.util.Dom.addClass(me.id + EMPTY_SEARCH_SUFFIX, SEARCH_DONE_CLASS);
 
 				};
 
