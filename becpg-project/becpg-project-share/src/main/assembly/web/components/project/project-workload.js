@@ -89,6 +89,11 @@
                     + "&site=" + encodeURIComponent(this.projectList.options.siteId || "") + (this.from ? "&from=" + this.from : "");
 
             Dom.addClass(this.id + "-workload-table", "workload-loading");
+            if (!this.report)
+            {
+                // the first computation of a period can take several seconds on a large repository
+                Dom.get(this.id + "-workload-table").innerHTML = '<div class="workload-empty">' + $html(this.msg("workload.loading")) + '</div>';
+            }
             Alfresco.util.Ajax.jsonGet(
             {
                 url : url,
