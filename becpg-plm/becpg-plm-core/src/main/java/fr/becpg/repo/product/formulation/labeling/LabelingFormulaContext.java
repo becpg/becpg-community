@@ -2705,6 +2705,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		String firstOtherGeo = "";
 		String firstBio = "";
 		String firstAdditionalInformation = "";
+		QtyColumn withYieldColumn = new QtyColumn(htmlTableRowFormat, true);
+		BigDecimal displayedTotalWithYield = BigDecimal.valueOf(0d);
 		for (Map.Entry<IngTypeItem, List<LabelingComponent>> kv : getSortedIngListByType(lblCompositeContext).entrySet()) {
 
 			if ((kv.getKey() != null) && (getLegalIngName(kv.getKey(), null, false, false) != null)) {
@@ -2742,6 +2744,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 						qtyPercWithYield = roundedDouble(
 								BigDecimal.valueOf(qtyPercWithYield).divide(totalWithYield, PRECISION).multiply(BigDecimal.valueOf(1d), PRECISION));
 					}
+					displayedTotalWithYield = addDisplayedQty(displayedTotalWithYield, kv.getKey(), qtyPercWithYield, withYieldColumn);
 
 					if (first) {
 						first = false;
@@ -2816,6 +2819,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 								qtyPercWithYield = roundedDouble(BigDecimal.valueOf(qtyPercWithYield).divide(totalWithYield, PRECISION)
 										.multiply(BigDecimal.valueOf(1d), PRECISION));
 							}
+							displayedTotalWithYield = addDisplayedQty(displayedTotalWithYield, component,
+									shouldSkipWithYield ? null : qtyPercWithYield, withYieldColumn);
 
 							if (first) {
 								firstLabelingComponent = component;
@@ -2856,6 +2861,13 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			firstQtyPerc = roundeedValue(firstLabelingComponent, firstQtyPerc, new QtyColumn(htmlTableRowFormat, false))
 					+ roundedDouble(diffValue);
 
+		}
+
+		if (force100Perc && (totalWithYield != null) && (firstQtyPercWithYield != null) && (firstQtyPercWithYield > 0d)) {
+			// The rows after yield are divided by their total: the footer shows 100 % and the first row takes the rounding gap
+			BigDecimal withYieldGap = BigDecimal.valueOf(1d).subtract(displayedTotalWithYield);
+			firstQtyPercWithYield = roundeedValue(firstLabelingComponent, firstQtyPercWithYield, withYieldColumn) + roundedDouble(withYieldGap);
+			totalWithYield = BigDecimal.valueOf(1d);
 		}
 
 		ret.append(
@@ -2905,6 +2917,22 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		}
 
 		return getDefaultQtyFormater(getQtyDecimalFormat(column), qty).round(qty);
+	}
+
+	/**
+	 * <p>Adds a row of a labeling table to the total of a column, rounded as the row displays it.</p>
+	 *
+	 * @param total the total of the rows already displayed
+	 * @param component the component of the row
+	 * @param qty the quantity of the row in the column, null or 0 when the row shows none
+	 * @param column the column summed
+	 * @return the total including the row
+	 */
+	private BigDecimal addDisplayedQty(BigDecimal total, LabelingComponent component, Double qty, QtyColumn column) {
+		if ((qty == null) || (qty <= 0d)) {
+			return total;
+		}
+		return total.add(BigDecimal.valueOf(roundeedValue(component, qty, column)));
 	}
 
 	/**
@@ -3559,11 +3587,13 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			Boolean useTotalPrecision = first && (total != null);
 
 			qtyPerc = (useVolume ? volumePerc : qtyPerc);
+			Double scaledQtyPerc = null;
 			if (ingsLabelingWithYield && (total != null) && (qtyPerc != null)) {
-				qtyPerc = roundeedValue(component,
-						roundedDouble(BigDecimal.valueOf(qtyPerc).divide(total, PRECISION).multiply(BigDecimal.valueOf(1d), PRECISION)),
-						new QtyColumn(null, false));
-			} else if (first && (total != null)) {
+				scaledQtyPerc = roundedDouble(BigDecimal.valueOf(qtyPerc).divide(total, PRECISION).multiply(BigDecimal.valueOf(1d), PRECISION));
+				qtyPerc = roundeedValue(component, scaledQtyPerc, new QtyColumn(null, false));
+			} else if (!ingsLabelingWithYield && first && (total != null)) {
+				// The rounding remainder belongs to the first ingredient of a label that is not scaled after yield:
+				// after yield the total only rescales quantities, a sub ingredient without quantity keeps none (#38839)
 				BigDecimal diffValue = BigDecimal.valueOf(1d).subtract(total);
 				qtyPerc = roundeedValue(component, qtyPerc, new QtyColumn(null, false)) + roundedDouble(diffValue);
 			}
@@ -3584,7 +3614,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 						+ "), ratio: " + ratio);
 			}
 
-			if (!shouldSkip(component, qtyPerc)) {
+			// A tiny quantity rescaled after yield and rounded to 0 must stay displayed, as it is without the rescale (#38839)
+			if (!shouldSkip(component, scaledQtyPerc != null ? scaledQtyPerc : qtyPerc)) {
 
 				String toAppend = "";
 
