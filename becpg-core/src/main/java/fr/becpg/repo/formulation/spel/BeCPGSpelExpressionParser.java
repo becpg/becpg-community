@@ -19,7 +19,7 @@ public class BeCPGSpelExpressionParser extends SpelExpressionParser {
 			".currentTimeMillis(", ".nanoTime(", ".wait(", ".notify(", ".notifyAll(", ".sleep(", ".join(", ".yield(", ".openConnection(",
 			".getHostName(", ".getByName(", ".getLocalHost(", "Runtime.getRuntime(", "System.getProperties(", "System.getenv(",
 			"ClassLoader.getSystemClassLoader(", "URLClassLoader.newInstance(", "Files.delete(", "Files.copy(", "Files.move(", ".eval(",
-			".executeScript(", ".invokeFunction(", ".readObject(", ".writeObject(" };
+			".executeScript(", ".invokeFunction(", ".readObject(", ".writeObject(", ".setDefault(" };
 	
 	public BeCPGSpelExpressionParser() {
 		super();
