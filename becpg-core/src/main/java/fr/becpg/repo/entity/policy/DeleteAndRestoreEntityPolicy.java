@@ -258,7 +258,7 @@ public class DeleteAndRestoreEntityPolicy extends AbstractBeCPGPolicy implements
 
 			if (isListItem) {
 				entityParent = entityListDAO.getEntity(entityNodeRef);
-				if (isPendingDelete(entityParent) || !nodeService.exists(entityParent)) {
+				if ((entityParent != null) && (isPendingDelete(entityParent) || !nodeService.exists(entityParent))) {
 					return null;
 				}
 			}
