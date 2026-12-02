@@ -106,6 +106,10 @@
 .project-workload td.workload-capacity
 {
    color: var(--pjv-muted);
+}
+
+.project-workload td.workload-capacity-editable
+{
    cursor: pointer;
 }
 
