@@ -58,22 +58,25 @@
 	bottom: 0;
 	z-index: 1000;
 	background: #fff;
+	display: flex;
+	flex-direction: column;
 }
 
+/* A bar of its own above the suggestions page, so that the button never covers "Apply all" */
 .suggestions-tab.fullscreen .suggestions-exit-fullscreen {
 	display: block;
-	position: fixed;
-	top: 10px;
-	right: 10px;
-	z-index: 1001;
+	flex: none;
+	text-align: right;
+	padding: 0.5em 30px 0.5em 0;
 }
 
 .suggestions-tab.fullscreen .suggestions-panel {
-	height: 100%;
+	flex: 1;
+	min-height: 0;
 }
 
 .suggestions-tab.fullscreen .suggestions-panel iframe {
-	min-height: 100%;
+	height: 100%;
 }
 
 
