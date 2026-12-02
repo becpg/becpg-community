@@ -230,6 +230,10 @@ public interface ProjectModel {
 	QName PROP_BUDGET_EXPENSE = QName.createQName(PROJECT_URI, "expense");
 
 	// delegation
+	/** Constant <code>ASPECT_RESOURCE_CAPACITY</code> */
+	QName ASPECT_RESOURCE_CAPACITY = QName.createQName(PROJECT_URI, "resourceCapacityAspect");
+	/** Constant <code>PROP_WEEKLY_CAPACITY</code> */
+	QName PROP_WEEKLY_CAPACITY = QName.createQName(PROJECT_URI, "weeklyCapacity");
 	/** Constant <code>PROP_QNAME_DELEGATION_STATE</code> */
 	QName PROP_QNAME_DELEGATION_STATE = QName.createQName(PROJECT_URI, "delegationActivated");
 	/** Constant <code>PROP_QNAME_DELEGATION_START</code> */

@@ -6,6 +6,7 @@
 	<@link href="${url.context}/res/components/project/project-commons.css" group="project-list" />
 	<@link href="${url.context}/res/components/project/project-list.css" group="project-list" />
 	<@link href="${url.context}/res/components/project/tooltip.css" group="project-list" />
+	<@link href="${url.context}/res/components/project/project-views.css" group="project-list" />
 	
 	<@link rel="stylesheet" type="text/css" href="${url.context}/res/ctools/tipsy.css" group="project-details" />
 	
@@ -29,6 +30,9 @@
 	
 	<@script src="${url.context}/res/components/project/jsgantt.js" group="project-list" />
 	<@script src="${url.context}/res/components/project/project-commons.js" group="project-list" />
+	<@script src="${url.context}/res/components/project/project-workload.js" group="project-list" />
+	<@script src="${url.context}/res/components/project/project-burnchart.js" group="project-list" />
+	<@script src="${url.context}/res/components/project/project-kanban.js" group="project-list" />
 	<@script src="${url.context}/res/components/project/project-list.js" group="project-list" />
 	<@script src="${url.context}/res/components/comments/comments-list.js" group="comments"/>
 	
@@ -62,7 +66,7 @@
 		<div id="${el}-body" class="project-list datagrid">
 		    <div class="yui-gf project-list-bar datagrid-bar  flat-button">
 		      <div class="yui-u first">
-		    	  <div id="${el}-filters-holder" class="project-filters">
+		    	  <div id="${el}-filters-holder" class="project-filters<#if view=="kanban"> hidden</#if>">
 		    	  <span class="yui-button yui-menu-button" id="${el}-filters">
 			            <span class="first-child">
 			               <button type="button" tabindex="0"></button>
@@ -108,7 +112,16 @@
 			      <span class="gantt-legend-item gantt-legend-today">${msg("jsgantt.today")}</span>
 			   </div>
 			   </#if>
-			   <div id="${el}-grid"  class="projects grid" <#if view=="gantt" || view=="resources" >style="display:none;"</#if>> </div>
+			   <#if view=="resources" >
+			   <div id="${el}-workload" class="project-workload"></div>
+			   </#if>
+			   <#if view=="burn" >
+			   <div id="${el}-burnchart" class="project-burnchart"></div>
+			   </#if>
+			   <#if view=="kanban" >
+			   <div id="${el}-kanban" class="project-kanban"></div>
+			   </#if>
+			   <div id="${el}-grid"  class="projects grid" <#if view=="gantt" || view=="resources" || view=="kanban" >style="display:none;"</#if>> </div>
 			   <div id="${el}-gantt" class="projects ${view}" <#if view!="gantt" && view!="resources" >style="display:none;"</#if>> </div>
 						
 			   <div id="${el}-selectListMessage" class="hidden select-list-message">${msg("message.select-list")}</div>

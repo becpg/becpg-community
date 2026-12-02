@@ -572,6 +572,19 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 
 	/**
 	 * <p>
+	 * Forces the query onto the search index, whatever its content: the result is eventually
+	 * consistent, but a selective query over a large type is answered far faster than by the database.
+	 * </p>
+	 *
+	 * @return a {@link fr.becpg.repo.search.BeCPGQueryBuilder} object.
+	 */
+	public BeCPGQueryBuilder inIndex() {
+		queryConsistancy = QueryConsistency.EVENTUAL;
+		return this;
+	}
+
+	/**
+	 * <p>
 	 * inDBIfPossible.
 	 * </p>
 	 *

@@ -1,0 +1,8 @@
+<webscript>
+	<shortname>Project resources workload</shortname>
+	<description>Weekly workload per project resource, or the tasks of one resource for one week when "resource" and "week" are given</description>
+	<url>/becpg/project/workload?from={from?}&amp;weeks={weeks?}&amp;site={site?}&amp;group={group?}&amp;resource={resource?}&amp;week={week?}</url>
+	<format default="json">argument</format>
+	<authentication>user</authentication>
+	<transaction allow="readonly">required</transaction>
+</webscript>
