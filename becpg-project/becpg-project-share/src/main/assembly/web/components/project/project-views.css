@@ -1,0 +1,351 @@
+/*
+ * Workload plan, burn chart and Kanban board of the project tracking page.
+ * Every colour goes through a custom property so that a theme only has to redefine the palette.
+ */
+.project-list
+{
+   --pjv-ink: #333333;
+   --pjv-muted: #6d6d6d;
+   --pjv-line: #e0e0e0;
+   --pjv-surface: #ffffff;
+   --pjv-header: #f5f5f5;
+   --pjv-column: #f2f2f2;
+   --pjv-accent: #0082c8;
+   --pjv-drop: #dcecf7;
+   --pjv-load-ok: #e3f4e8;
+   --pjv-load-high: #ffd9a0;
+   --pjv-load-over: #f4a6a0;
+   --pjv-success: #2e9e6b;
+   --pjv-warn: #e0a030;
+   --pjv-danger: #c0392b;
+   --pjv-neutral: #8c8c8c;
+   --pjv-radius: 3px;
+}
+
+/* Workload plan */
+.project-workload
+{
+   margin: 0 0 1em 0;
+}
+
+.project-workload .workload-bar,
+.project-burnchart .burnchart-bar,
+.project-kanban .kanban-bar
+{
+   padding: 0.5em 0.8em;
+}
+
+.project-workload .workload-bar label,
+.project-burnchart .burnchart-bar label,
+.project-kanban .kanban-bar label
+{
+   margin: 0 0.4em 0 1.2em;
+}
+
+.project-workload .workload-nav
+{
+   margin-right: 0.3em;
+   padding: 0.2em 0.7em;
+   cursor: pointer;
+}
+
+.project-workload .workload-info,
+.project-burnchart .burnchart-scope
+{
+   margin-left: 1.2em;
+   color: var(--pjv-muted);
+}
+
+.project-workload .workload-table
+{
+   overflow-x: auto;
+}
+
+.project-workload .workload-loading
+{
+   opacity: 0.5;
+}
+
+.project-workload table
+{
+   border-collapse: collapse;
+   width: 100%;
+}
+
+.project-workload th,
+.project-workload td
+{
+   border: 1px solid var(--pjv-line);
+   padding: 0.35em 0.5em;
+   text-align: right;
+   white-space: nowrap;
+}
+
+.project-workload thead th
+{
+   background-color: var(--pjv-header);
+   font-weight: bold;
+}
+
+.project-workload th.workload-resource
+{
+   text-align: left;
+   min-width: 14em;
+}
+
+.project-workload th.workload-group
+{
+   font-style: italic;
+}
+
+.project-workload th.workload-current
+{
+   border-bottom: 2px solid var(--pjv-accent);
+}
+
+.project-workload td.workload-capacity
+{
+   color: var(--pjv-muted);
+   cursor: pointer;
+}
+
+.project-workload td.workload-cell
+{
+   min-width: 3.5em;
+}
+
+.project-workload td.workload-ok,
+.project-workload td.workload-high,
+.project-workload td.workload-over,
+.project-workload thead th
+{
+   color: var(--pjv-ink);
+}
+
+.project-workload td.workload-ok
+{
+   background-color: var(--pjv-load-ok);
+   cursor: pointer;
+}
+
+.project-workload td.workload-high
+{
+   background-color: var(--pjv-load-high);
+   cursor: pointer;
+}
+
+.project-workload td.workload-over
+{
+   background-color: var(--pjv-load-over);
+   font-weight: bold;
+   cursor: pointer;
+}
+
+.project-workload td.workload-selected
+{
+   outline: 2px solid var(--pjv-accent);
+   outline-offset: -2px;
+}
+
+.project-workload .workload-empty,
+.project-burnchart .burnchart-empty,
+.project-kanban .kanban-empty
+{
+   padding: 1.5em;
+   color: var(--pjv-muted);
+}
+
+.project-workload .workload-tasks
+{
+   padding: 0 0.8em;
+}
+
+.project-workload .workload-tasks h3
+{
+   margin: 0.8em 0 0.4em 0;
+   font-weight: bold;
+}
+
+.project-workload .workload-tasks li
+{
+   padding: 0.2em 0;
+}
+
+.project-workload .workload-task-dates,
+.project-workload .workload-task-hours
+{
+   margin-left: 1em;
+   color: var(--pjv-muted);
+}
+
+/* Burn chart */
+.project-burnchart
+{
+   margin: 0 0 1em 0;
+}
+
+.project-burnchart .burnchart-all
+{
+   margin-left: 0.8em;
+}
+
+.project-burnchart .burnchart-canvas
+{
+   min-height: 300px;
+}
+
+/* Kanban board */
+.project-kanban .kanban-board
+{
+   display: flex;
+   align-items: flex-start;
+   overflow-x: auto;
+   padding: 0 0.5em 1em 0.5em;
+}
+
+.project-kanban .kanban-column
+{
+   flex: 1 1 0;
+   min-width: 12em;
+   margin: 0 0.4em;
+   background-color: var(--pjv-column);
+   border-top: 3px solid var(--pjv-neutral);
+   border-radius: var(--pjv-radius);
+   min-height: 8em;
+}
+
+.project-kanban .kanban-column-InProgress
+{
+   border-top-color: var(--pjv-accent);
+}
+
+.project-kanban .kanban-column-OnHold
+{
+   border-top-color: var(--pjv-warn);
+}
+
+.project-kanban .kanban-column-Completed
+{
+   border-top-color: var(--pjv-success);
+}
+
+.project-kanban .kanban-column-Cancelled
+{
+   border-top-color: var(--pjv-neutral);
+}
+
+.project-kanban .kanban-bar .kanban-mine
+{
+   margin-left: 1.2em;
+}
+
+.project-kanban .kanban-bar .kanban-mine label
+{
+   margin-left: 0.3em;
+}
+
+.project-kanban .kanban-drop-over
+{
+   background-color: var(--pjv-drop);
+}
+
+.project-kanban .kanban-column-title
+{
+   padding: 0.6em 0.8em;
+   color: var(--pjv-ink);
+   font-weight: bold;
+}
+
+.project-kanban .kanban-count
+{
+   float: right;
+   font-weight: normal;
+   color: var(--pjv-muted);
+}
+
+.project-kanban .kanban-cards
+{
+   padding: 0 0.5em 0.5em 0.5em;
+}
+
+.project-kanban .kanban-card
+{
+   position: relative;
+   margin-bottom: 0.5em;
+   padding: 0.6em 0.7em 0.8em 0.9em;
+   background-color: var(--pjv-surface);
+   color: var(--pjv-ink);
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   overflow: hidden;
+}
+
+.project-kanban .kanban-draggable
+{
+   cursor: move;
+}
+
+.project-kanban .kanban-card-legend
+{
+   position: absolute;
+   top: 0;
+   bottom: 0;
+   left: 0;
+   width: 4px;
+}
+
+.project-kanban .kanban-card .kanban-card-title
+{
+   display: block;
+   color: var(--pjv-ink);
+   font-weight: bold;
+   word-wrap: break-word;
+}
+
+.project-kanban .kanban-card-subtitle,
+.project-kanban .kanban-card-footer
+{
+   margin-top: 0.3em;
+   color: var(--pjv-muted);
+   font-size: 92%;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.project-kanban .kanban-card-people
+{
+   float: right;
+   max-width: 55%;
+   overflow: hidden;
+   text-overflow: ellipsis;
+}
+
+.project-kanban .kanban-late .kanban-card-due
+{
+   color: var(--pjv-danger);
+   font-weight: bold;
+}
+
+.project-kanban .kanban-progress
+{
+   position: absolute;
+   left: 0;
+   right: 0;
+   bottom: 0;
+   height: 3px;
+   background-color: var(--pjv-line);
+}
+
+.project-kanban .kanban-progress div
+{
+   height: 3px;
+   background-color: var(--pjv-success);
+}
+
+.project-kanban .kanban-more
+{
+   display: block;
+   padding: 0.4em;
+   text-align: center;
+}

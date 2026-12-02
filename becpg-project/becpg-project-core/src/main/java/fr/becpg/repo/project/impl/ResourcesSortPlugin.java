@@ -17,9 +17,9 @@
  ******************************************************************************/
 package fr.becpg.repo.project.impl;
 
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -37,25 +37,34 @@ import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.helper.AttributeExtractorService;
 
 /**
- * <p>ResourcesSortPlugin class.</p>
- *
- * @author matthieu
- * @version $Id: $Id
+ * Sorts the tasks by the name of their first resource, then by start date. The sort key of each
+ * task is read once before sorting, and the name of each resource once for all its tasks.
  */
 @Service
 public class ResourcesSortPlugin implements DataListSortPlugin {
 
-	/** Constant <code>PLUGIN_ID="TaskResources"</code> */
 	private static final String PLUGIN_ID = "TaskResources";
-	/** Constant <code>logger</code> */
-	private static final Log logger = LogFactory.getLog(ResourcesSortPlugin.class); 
-	
+	private static final Log logger = LogFactory.getLog(ResourcesSortPlugin.class);
+	private static final Comparator<String> NAMES = Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER);
+	private static final Comparator<Date> DATES = Comparator.nullsLast(Comparator.naturalOrder());
+
 	@Autowired
 	private AttributeExtractorService attributeExtractorService;
+
 	@Autowired
 	private AssociationService associationService;
+
 	@Autowired
 	private NodeService nodeService;
+
+	/**
+	 * What a task is sorted on.
+	 *
+	 * @param resource the name of its first resource, null without resource
+	 * @param start its start date
+	 */
+	private record SortKey(String resource, Date start) {
+	}
 
 	/** {@inheritDoc} */
 	@Override
@@ -64,80 +73,44 @@ public class ResourcesSortPlugin implements DataListSortPlugin {
 	}
 
 	/** {@inheritDoc} */
+	@Override
 	public List<NodeRef> sort(List<NodeRef> taskList, Map<String, Boolean> sortMap) {
+		StopWatch watch = new StopWatch();
+		watch.start();
 
-		StopWatch watch = null;
+		Map<NodeRef, SortKey> keys = readKeys(taskList);
+		taskList.sort((n1, n2) -> compareKeys(keys.get(n1), keys.get(n2)));
+
+		watch.stop();
 		if (logger.isDebugEnabled()) {
-			watch = new StopWatch();
-			watch.start();
-		}
-
-		Collections.sort(taskList, new Comparator<NodeRef>() {
-
-			@Override
-			public int compare(NodeRef n1, NodeRef n2) {
-
-				int ret = compare(getResource(n1), getResource(n2));
-
-				if (ret == EQUAL) {
-
-					ret = compare((Date) nodeService.getProperty(n1, ProjectModel.PROP_TL_START),
-							(Date) nodeService.getProperty(n2, ProjectModel.PROP_TL_START));
-				}
-
-				return ret;
-			}
-
-			private String getResource(NodeRef nodeRef) {
-
-				NodeRef resourceNodeRef = associationService.getTargetAssoc(nodeRef, ProjectModel.ASSOC_TL_RESOURCES);
-
-				return resourceNodeRef != null ? attributeExtractorService.extractPropName(resourceNodeRef) : null;
-
-			}
-
-			private int compare(String n1, String n2) {
-
-				if (n1 != null && n2 != null) {
-					if (n1.equals(n2)) {
-						return EQUAL;
-					}
-
-					return n1.compareToIgnoreCase(n2);
-
-				} else if (n1 == null && n2 != null) {
-					return AFTER;
-				} else if (n2 == null && n1 != null) {
-					return BEFORE;
-				} else {
-					return EQUAL;
-				}
-			}
-
-			private int compare(Date n1, Date n2) {
-
-				if (n1 != null && n2 != null) {
-					if (n1.equals(n2)) {
-						return EQUAL;
-					}
-
-					return n1.compareTo(n2);
-
-				} else if (n1 == null && n2 != null) {
-					return AFTER;
-				} else if (n2 == null && n1 != null) {
-					return BEFORE;
-				} else {
-					return EQUAL;
-				}
-			}
-		});
-
-		if (logger.isDebugEnabled() && watch!=null) {
-			watch.stop();
 			logger.debug("Task List sorted in " + watch.getTotalTimeSeconds() + " seconds - size results " + taskList.size());
 		}
-
 		return taskList;
+	}
+
+	private Map<NodeRef, SortKey> readKeys(List<NodeRef> taskList) {
+		Map<NodeRef, String> resourceNames = new HashMap<>();
+		Map<NodeRef, SortKey> keys = HashMap.newHashMap(taskList.size());
+		for (NodeRef taskNodeRef : taskList) {
+			keys.computeIfAbsent(taskNodeRef, task -> new SortKey(resourceName(task, resourceNames),
+					(Date) nodeService.getProperty(task, ProjectModel.PROP_TL_START)));
+		}
+		return keys;
+	}
+
+	private String resourceName(NodeRef taskNodeRef, Map<NodeRef, String> resourceNames) {
+		NodeRef resourceNodeRef = associationService.getTargetAssoc(taskNodeRef, ProjectModel.ASSOC_TL_RESOURCES);
+		if (resourceNodeRef == null) {
+			return null;
+		}
+		if (!resourceNames.containsKey(resourceNodeRef)) {
+			resourceNames.put(resourceNodeRef, attributeExtractorService.extractPropName(resourceNodeRef));
+		}
+		return resourceNames.get(resourceNodeRef);
+	}
+
+	private int compareKeys(SortKey k1, SortKey k2) {
+		int comp = NAMES.compare(k1.resource(), k2.resource());
+		return comp == EQUAL ? DATES.compare(k1.start(), k2.start()) : comp;
 	}
 }
