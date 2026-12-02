@@ -306,6 +306,28 @@
    word-wrap: break-word;
 }
 
+.project-kanban .kanban-card-submit
+{
+   display: none;
+   float: right;
+   width: 16px;
+   height: 16px;
+   margin-left: 0.4em;
+   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235a6b6e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") no-repeat center;
+   opacity: 0.6;
+}
+
+.project-kanban .kanban-column-legend .kanban-card-submit,
+.project-kanban .kanban-column-task .kanban-card-submit
+{
+   display: block;
+}
+
+.project-kanban .kanban-card-submit:hover
+{
+   opacity: 1;
+}
+
 .project-kanban .kanban-card-subtitle,
 .project-kanban .kanban-card-footer
 {

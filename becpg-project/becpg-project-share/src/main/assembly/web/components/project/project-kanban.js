@@ -1,7 +1,9 @@
 /**
- * Kanban board of the tasks or of the projects, one column per state or per legend. Each column
- * loads its own cards page by page, so a board stays light whatever the number of projects.
- * Dragging a card to another column changes its state or its legend.
+ * Kanban board of the tasks or of the projects, one column per state, per legend or per task in
+ * progress. Each column loads its own cards page by page, so a board stays light whatever the number
+ * of projects. A legend picked in the bar of the list restricts the board to that legend.
+ * Dragging a card to another column changes its state or its legend. On the boards without a
+ * "Completed" column, a task is submitted from its card.
  *
  * @namespace beCPG
  * @class beCPG.component.ProjectKanban
@@ -14,6 +16,12 @@
     var MODE_PROJECTS = "projects";
     var GROUP_STATE = "state";
     var GROUP_LEGEND = "legend";
+    var GROUP_TASK = "task";
+    var TASK_NAMES_URL = "becpg/project/kanban/tasknames";
+    var MAX_TASK_COLUMNS = 12;
+    var PROP_LEGENDS = "prop_pjt_projectLegends";
+    var QUERY_AND = " AND ";
+    var CLASS_HIDDEN = "hidden";
     var PAGE_SIZE = 20;
     // a list never returns more results than this
     var MAX_LISTED = 1000;
@@ -26,12 +34,13 @@
     var PROJECT_STATES = [ STATE_PLANNED, STATE_IN_PROGRESS, "OnHold", STATE_COMPLETED, "Cancelled" ];
     var TASK_FIELDS = [ "pjt_tlTaskName", "pjt_tlState", "pjt_tlStart", "pjt_tlEnd", "pjt_completionPercent", "pjt_tlResources",
             "pjt_tlTaskLegend", "pjt_tlIsMilestone", "pjt_project|cm_name|bcpg_code" ];
-    var PROJECT_FIELDS = [ "cm_name", "bcpg_code", "pjt_projectState", "pjt_projectDueDate", "pjt_completionPercent", "pjt_projectManager",
-            "pjt_projectLegends", "pjt_projectOverdue", "pjt_projectPriority" ];
+    var PROJECT_FIELDS = [ "cm_name", "bcpg_code", "pjt_projectState", "pjt_projectDueDate", "pjt_completionPercent", "pjt_projectManager" ];
     var CLASS_CARD = "kanban-card";
     var CLASS_DRAGGABLE = "kanban-draggable";
     var CLASS_DROP_OVER = "kanban-drop-over";
     var CLASS_MORE = "kanban-more";
+    var CLASS_SUBMIT = "kanban-card-submit";
+    var CLASS_COLUMN = "kanban-column";
     var ATTR_COLUMN = "data-column";
     var ATTR_CARD = "data-card";
     var MS_PER_DAY = 24 * 3600 * 1000;
@@ -48,6 +57,7 @@
         this.mode = MODE_TASKS;
         this.groupBy = GROUP_STATE;
         this.mine = false;
+        this.legend = null;
         this.columns = [];
         this.cards = {};
         this.dragDrops = [];
@@ -65,7 +75,7 @@
         {
             Dom.get(this.id + "-kanban").innerHTML = '<div class="kanban-bar">'
                     + this._selectMarkup("mode", [ MODE_TASKS, MODE_PROJECTS ])
-                    + this._selectMarkup("group", [ GROUP_STATE, GROUP_LEGEND ])
+                    + this._selectMarkup("group", [ GROUP_STATE, GROUP_LEGEND, GROUP_TASK ])
                     + '<span class="kanban-mine"><input type="checkbox" id="' + this.id + '-kanban-mine"/><label for="' + this.id
                     + '-kanban-mine" id="' + this.id + '-kanban-mine-label"></label></span>'
                     + '</div><div id="' + this.id + '-kanban-board" class="kanban-board"></div>';
@@ -102,6 +112,34 @@
         },
 
         /**
+         * Restricts the board to one legend, or shows every legend again.
+         *
+         * @method setLegend
+         * @param legend {String} node reference of the legend, null for all of them
+         */
+        setLegend : function ProjectKanban_setLegend(legend)
+        {
+            this.legend = legend;
+            this.load();
+        },
+
+        /**
+         * The board grouped by task in progress shows tasks, whatever the cards asked for.
+         */
+        _showsTasks : function ProjectKanban__showsTasks()
+        {
+            return this.mode == MODE_TASKS || this.groupBy == GROUP_TASK;
+        },
+
+        /**
+         * A legend is searched through the filter form, which cannot be narrowed to the current user.
+         */
+        _ignoresMine : function ProjectKanban__ignoresMine()
+        {
+            return this.groupBy == GROUP_LEGEND || !!this.legend;
+        },
+
+        /**
          * Rebuilds the columns and loads the first page of each.
          *
          * @method load
@@ -109,17 +147,83 @@
         load : function ProjectKanban_load()
         {
             this._unregisterDragDrop();
-            this.columns = this.groupBy == GROUP_STATE ? this._stateColumns() : this._legendColumns();
             this.cards = {};
-            Dom.get(this.id + "-kanban-mine-label").innerHTML = $html(this.msg("kanban.mine." + this.mode));
+            this.columns = [];
+            Dom.get(this.id + "-kanban-mode").disabled = this.groupBy == GROUP_TASK;
+            Dom.get(this.id + "-kanban-mine").disabled = this._ignoresMine();
+            Dom.get(this.id + "-kanban-mine-label").innerHTML = $html(this.msg("kanban.mine." + (this._showsTasks() ? MODE_TASKS : MODE_PROJECTS)));
 
+            if (this.groupBy == GROUP_TASK)
+            {
+                this._loadTaskColumns();
+            }
+            else
+            {
+                this._showColumns(this.groupBy == GROUP_STATE ? this._stateColumns() : this._legendColumns(), "kanban.empty.legends");
+            }
+        },
+
+        _loadTaskColumns : function ProjectKanban__loadTaskColumns()
+        {
+            var options = this.projectList.options, mine = this.mine && !this._ignoresMine();
+            Dom.get(this.id + "-kanban-board").innerHTML = "";
+            Alfresco.util.Ajax.jsonGet(
+            {
+                url : Alfresco.constants.PROXY_URI + TASK_NAMES_URL + "?max=" + MAX_TASK_COLUMNS + "&mine=" + mine + "&site="
+                        + encodeURIComponent(options.siteId || ""),
+                successCallback :
+                {
+                    fn : function(response)
+                    {
+                        if (this.groupBy == GROUP_TASK)
+                        {
+                            this._showColumns(this._taskColumns(response.json), "kanban.empty.tasks");
+                        }
+                    },
+                    scope : this
+                },
+                failureMessage : this.msg("kanban.failure")
+            });
+        },
+
+        /**
+         * One column per task name, then one for the tasks whose name has no column.
+         */
+        _taskColumns : function ProjectKanban__taskColumns(json)
+        {
+            var columns = [], names = [];
+            for (var i = 0; i < json.columns.length; i++)
+            {
+                names.push(json.columns[i].name);
+                columns.push(
+                {
+                    value : json.columns[i].name,
+                    label : json.columns[i].name,
+                    color : null
+                });
+            }
+            if (json.others > 0)
+            {
+                columns.push(
+                {
+                    value : null,
+                    label : this.msg("kanban.column.others"),
+                    color : null,
+                    excluded : names
+                });
+            }
+            return columns;
+        },
+
+        _showColumns : function ProjectKanban__showColumns(columns, emptyMessage)
+        {
+            this.columns = columns;
             var html = "";
             for (var i = 0; i < this.columns.length; i++)
             {
                 html += this._columnMarkup(this.columns[i], i);
             }
-            Dom.get(this.id + "-kanban-board").innerHTML = html
-                    || '<div class="kanban-empty">' + $html(this.msg("kanban.empty.legends")) + '</div>';
+            Dom.get(this.id + "-kanban-board").innerHTML = html || '<div class="kanban-empty">' + $html(this.msg(emptyMessage)) + '</div>';
 
             for (var j = 0; j < this.columns.length; j++)
             {
@@ -130,7 +234,7 @@
 
         _stateColumns : function ProjectKanban__stateColumns()
         {
-            var states = this.mode == MODE_TASKS ? TASK_STATES : PROJECT_STATES, columns = [];
+            var states = this._showsTasks() ? TASK_STATES : PROJECT_STATES, columns = [];
             for (var i = 0; i < states.length; i++)
             {
                 columns.push(
@@ -148,6 +252,10 @@
             var legends = this.projectList.taskLegends || [], columns = [];
             for (var i = 0; i < legends.length; i++)
             {
+                if (this.legend && this.legend != legends[i].id)
+                {
+                    continue;
+                }
                 columns.push(
                 {
                     value : legends[i].id,
@@ -161,7 +269,7 @@
         _columnMarkup : function ProjectKanban__columnMarkup(column, index)
         {
             var style = column.color ? ' style="border-top-color:#' + $html(column.color) + '"' : "";
-            return '<div class="kanban-column kanban-column-' + $html(this.groupBy == GROUP_STATE ? column.value : GROUP_LEGEND) + '" '
+            return '<div class="kanban-column kanban-column-' + $html(this.groupBy == GROUP_STATE ? column.value : this.groupBy) + '" '
                     + ATTR_COLUMN + '="' + index + '" id="' + this.id + '-kanban-column-' + index + '"' + style + '>'
                     + '<div class="kanban-column-title">' + $html(column.label) + '<span class="kanban-count" id="' + this.id
                     + '-kanban-count-' + index + '"></span></div><div class="kanban-cards" id="' + this.id + '-kanban-cards-' + index
@@ -169,33 +277,56 @@
         },
 
         /**
-         * The legend board shows what is in progress, as the legend pills of the list do.
+         * The boards by legend and by task show what is in progress, as the legend pills of the list do.
          */
         _columnFilter : function ProjectKanban__columnFilter(column)
         {
-            var tasks = this.mode == MODE_TASKS;
-            if (this.groupBy == GROUP_LEGEND)
+            var tasks = this._showsTasks(), state = this.groupBy == GROUP_STATE ? column.value : STATE_IN_PROGRESS;
+            var query = "+@pjt\\:" + (tasks ? "tlState" : "projectState") + ":\"" + state + "\""
+                    + (this.groupBy == GROUP_TASK ? QUERY_AND + this._taskNameQuery(column) : "");
+            if (this._ignoresMine())
             {
-                var criteria = {
-                    "prop_pjt_projectLegends" : column.value
-                };
-                criteria[tasks ? "prop_pjt_tlState" : "prop_pjt_projectState"] = STATE_IN_PROGRESS;
+                var criteria = {};
+                criteria[PROP_LEGENDS] = this.groupBy == GROUP_LEGEND ? column.value : this.legend;
+                criteria[tasks ? "prop_pjt_tlState" : "prop_pjt_projectState"] = state;
                 return {
                     filterId : FILTER_FORM_ID,
                     filterData : YAHOO.lang.JSON.stringify(criteria),
-                    filterParams : ""
+                    filterParams : this.groupBy == GROUP_TASK ? "fts(" + query + ")" : ""
                 };
             }
             return {
                 filterId : this.mine ? (tasks ? "my-tasks" : "my-projects") : (tasks ? "tasks" : "projects"),
-                filterData : column.value,
-                filterParams : "fts(+@pjt\\:" + (tasks ? "tlState" : "projectState") + ":\"" + column.value + "\")"
+                filterData : state,
+                filterParams : "fts(" + query + ")"
             };
+        },
+
+        /**
+         * Exact match on the task name, or on none of the names that have a column of their own.
+         */
+        _taskNameQuery : function ProjectKanban__taskNameQuery(column)
+        {
+            if (!column.excluded)
+            {
+                return "+" + this._taskNameTerm(column.value);
+            }
+            var terms = [];
+            for (var i = 0; i < column.excluded.length; i++)
+            {
+                terms.push("-" + this._taskNameTerm(column.excluded[i]));
+            }
+            return terms.join(QUERY_AND);
+        },
+
+        _taskNameTerm : function ProjectKanban__taskNameTerm(name)
+        {
+            return "=@pjt\\:tlTaskName:\"" + String(name).replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"";
         },
 
         _loadColumn : function ProjectKanban__loadColumn(index)
         {
-            var column = this.columns[index], tasks = this.mode == MODE_TASKS, options = this.projectList.options;
+            var column = this.columns[index], tasks = this._showsTasks(), options = this.projectList.options;
             column.page = (column.page || 0) + 1;
 
             Alfresco.util.Ajax.jsonPost(
@@ -248,15 +379,21 @@
             container.insertAdjacentHTML("beforeend", html);
             Dom.get(this.id + "-kanban-count-" + index).innerHTML = $html(json.totalRecords >= MAX_LISTED ? this.msg("kanban.count.max", MAX_LISTED)
                     : json.totalRecords);
+            if (this.groupBy == GROUP_TASK && json.totalRecords === 0)
+            {
+                // the legend picked in the bar can leave a task name without any card
+                Dom.addClass(this.id + "-kanban-column-" + index, CLASS_HIDDEN);
+            }
             this._registerDraggables(container);
         },
 
         _cardMarkup : function ProjectKanban__cardMarkup(item)
         {
-            var data = item.itemData, tasks = this.mode == MODE_TASKS;
+            var data = item.itemData, tasks = this._showsTasks(), byTask = this.groupBy == GROUP_TASK;
             var draggable = this._isDraggable(item);
-            var title = tasks ? this._value(data["prop_pjt_tlTaskName"]) : this._value(data["prop_cm_name"]);
-            var subtitle = tasks ? this._projectLabel(data["dt_pjt_project"]) : this._value(data["prop_bcpg_code"]);
+            var taskName = this._value(data["prop_pjt_tlTaskName"]), project = this._projectLabel(data["dt_pjt_project"]);
+            var title = tasks ? (byTask ? project : taskName) : this._value(data["prop_cm_name"]);
+            var subtitle = tasks ? (byTask ? taskName : project) : this._value(data["prop_bcpg_code"]);
             var due = tasks ? data["prop_pjt_tlEnd"] : data["prop_pjt_projectDueDate"];
             var percent = data["prop_pjt_completionPercent"] && data["prop_pjt_completionPercent"].value ? data["prop_pjt_completionPercent"].value : 0;
             var people = tasks ? data["assoc_pjt_tlResources"] : data["assoc_pjt_projectManager"];
@@ -264,11 +401,20 @@
             return '<div class="' + CLASS_CARD + (draggable ? " " + CLASS_DRAGGABLE : "") + (this._isLate(item, due) ? " kanban-late" : "") + '" '
                     + ATTR_CARD + '="' + $html(item.nodeRef) + '" id="' + this.id + '-kanban-card-' + $html(item.nodeRef.split("/").pop()) + '">'
                     + this._legendMarkup(tasks ? data["assoc_pjt_tlTaskLegend"] : null)
+                    + (tasks && this._canEdit(item) ? this._submitMarkup() : "")
                     + '<a href="#" class="kanban-card-title">' + $html(title) + '</a>'
                     + '<div class="kanban-card-subtitle">' + $html(subtitle) + '</div>'
                     + '<div class="kanban-card-footer"><span class="kanban-card-due">' + $html(due && due.value ? due.displayValue : "") + '</span>'
                     + '<span class="kanban-card-people">' + $html(this._names(people)) + '</span></div>'
                     + '<div class="kanban-progress"><div style="width:' + Math.min(100, Math.max(0, percent)) + '%"></div></div></div>';
+        },
+
+        /**
+         * The style sheet only shows the action on the boards without a "Completed" column to drag the card to.
+         */
+        _submitMarkup : function ProjectKanban__submitMarkup()
+        {
+            return '<a href="#" class="' + CLASS_SUBMIT + '" title="' + $html(this.msg("link.title.submit-task")) + '"></a>';
         },
 
         _value : function ProjectKanban__value(field)
@@ -320,7 +466,7 @@
 
         _isLate : function ProjectKanban__isLate(item, due)
         {
-            var state = item.itemData[this.mode == MODE_TASKS ? "prop_pjt_tlState" : "prop_pjt_projectState"];
+            var state = item.itemData[this._showsTasks() ? "prop_pjt_tlState" : "prop_pjt_projectState"];
             if (!due || !due.value || !state || (state.value != STATE_IN_PROGRESS && state.value != STATE_PLANNED))
             {
                 return false;
@@ -328,13 +474,18 @@
             return Alfresco.util.fromISO8601(due.value).getTime() + MS_PER_DAY < new Date().getTime();
         },
 
+        _canEdit : function ProjectKanban__canEdit(item)
+        {
+            return !!(item.permissions && item.permissions.userAccess && item.permissions.userAccess.edit);
+        },
+
         /**
-         * The legends of a project are computed from its tasks: project cards do not move between legends.
+         * The legends of a project are computed from its tasks, and a task is not renamed by moving
+         * its card: those cards stay in their column.
          */
         _isDraggable : function ProjectKanban__isDraggable(item)
         {
-            var canEdit = item.permissions && item.permissions.userAccess && item.permissions.userAccess.edit;
-            return !!canEdit && !(this.mode == MODE_PROJECTS && this.groupBy == GROUP_LEGEND);
+            return this._canEdit(item) && this.groupBy != GROUP_TASK && !(this.mode == MODE_PROJECTS && this.groupBy == GROUP_LEGEND);
         },
 
         _onBoardClick : function ProjectKanban__onBoardClick(e)
@@ -343,18 +494,80 @@
             if (Dom.hasClass(target, CLASS_MORE))
             {
                 Event.stopEvent(e);
-                this._loadColumn(parseInt(Dom.getAncestorByClassName(target, "kanban-column").getAttribute(ATTR_COLUMN), 10));
+                this._loadColumn(parseInt(Dom.getAncestorByClassName(target, CLASS_COLUMN).getAttribute(ATTR_COLUMN), 10));
             }
             else if (Dom.hasClass(target, "kanban-card-title"))
             {
                 Event.stopEvent(e);
                 this._openCard(this.cards[Dom.getAncestorByClassName(target, CLASS_CARD).getAttribute(ATTR_CARD)]);
             }
+            else if (Dom.hasClass(target, CLASS_SUBMIT))
+            {
+                Event.stopEvent(e);
+                this._confirmSubmit(Dom.getAncestorByClassName(target, CLASS_CARD));
+            }
+        },
+
+        _confirmSubmit : function ProjectKanban__confirmSubmit(cardEl)
+        {
+            var me = this;
+            Alfresco.util.PopupManager.displayPrompt(
+            {
+                title : this.msg("message.confirm.submit-task.title"),
+                text : this.msg("message.confirm.submit-task.description"),
+                buttons : [
+                {
+                    text : this.msg("button.submit"),
+                    handler : function()
+                    {
+                        this.destroy();
+                        me._submitTask(cardEl);
+                    }
+                },
+                {
+                    text : this.msg("button.cancel"),
+                    handler : function()
+                    {
+                        this.destroy();
+                    },
+                    isDefault : true
+                } ]
+            });
+        },
+
+        /**
+         * A submitted task goes to the "Completed" column, or leaves a board that has none.
+         */
+        _submitTask : function ProjectKanban__submitTask(cardEl)
+        {
+            this._completeTask(this.cards[cardEl.getAttribute(ATTR_CARD)],
+            {
+                cardEl : cardEl,
+                fromEl : Dom.getAncestorByClassName(cardEl, CLASS_COLUMN),
+                toEl : this._columnElement(STATE_COMPLETED)
+            });
+        },
+
+        _columnElement : function ProjectKanban__columnElement(state)
+        {
+            for (var i = 0; this.groupBy == GROUP_STATE && i < this.columns.length; i++)
+            {
+                if (this.columns[i].value == state)
+                {
+                    return Dom.get(this.id + "-kanban-column-" + i);
+                }
+            }
+            return null;
+        },
+
+        _completeTask : function ProjectKanban__completeTask(item, move)
+        {
+            this._post(Alfresco.constants.PROXY_URI + "becpg/project/complete/task?nodeRef=" + item.nodeRef, {}, move);
         },
 
         _openCard : function ProjectKanban__openCard(item)
         {
-            if (this.mode == MODE_TASKS)
+            if (this._showsTasks())
             {
                 var project = item.itemData["dt_pjt_project"];
                 this.projectList.onActionShowTask("node-" + item.nodeRef + "|" + (project ? project.nodeRef : ""));
@@ -420,7 +633,7 @@
 
         _onCardDropped : function ProjectKanban__onCardDropped(cardEl, columnEl)
         {
-            var fromEl = Dom.getAncestorByClassName(cardEl, "kanban-column");
+            var fromEl = Dom.getAncestorByClassName(cardEl, CLASS_COLUMN);
             if (!columnEl || !fromEl || fromEl === columnEl || !columnEl.getAttribute(ATTR_COLUMN))
             {
                 return;
@@ -458,7 +671,7 @@
          */
         _changeState : function ProjectKanban__changeState(item, fromState, toState, move)
         {
-            var tasks = this.mode == MODE_TASKS;
+            var tasks = this._showsTasks();
             if (tasks && (toState == STATE_PLANNED || (toState == STATE_COMPLETED && fromState != STATE_IN_PROGRESS)))
             {
                 Alfresco.util.PopupManager.displayMessage(
@@ -469,7 +682,7 @@
             }
             if (tasks && toState == STATE_COMPLETED)
             {
-                this._post(Alfresco.constants.PROXY_URI + "becpg/project/complete/task?nodeRef=" + item.nodeRef, {}, move);
+                this._completeTask(item, move);
                 return;
             }
             var data = {};
@@ -506,9 +719,14 @@
          */
         _moveCard : function ProjectKanban__moveCard(move)
         {
+            this._shiftCount(move.fromEl, -1);
+            if (!move.toEl)
+            {
+                move.cardEl.parentNode.removeChild(move.cardEl);
+                return;
+            }
             var cards = Dom.getElementsByClassName("kanban-cards", "div", move.toEl)[0];
             cards.insertBefore(move.cardEl, cards.firstChild);
-            this._shiftCount(move.fromEl, -1);
             this._shiftCount(move.toEl, 1);
         },
 
