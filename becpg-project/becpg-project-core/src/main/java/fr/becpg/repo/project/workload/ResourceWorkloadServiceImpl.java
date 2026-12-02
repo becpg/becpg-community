@@ -12,8 +12,10 @@ import org.alfresco.model.ContentModel;
 import org.alfresco.repo.security.authority.AuthorityDAO;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.cmr.security.AccessStatus;
 import org.alfresco.service.cmr.security.AuthorityService;
 import org.alfresco.service.cmr.security.AuthorityType;
+import org.alfresco.service.cmr.security.PermissionService;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +44,7 @@ public class ResourceWorkloadServiceImpl implements ResourceWorkloadService {
 	private static final double FALLBACK_CAPACITY = 35d;
 	private static final int FALLBACK_MAX_TASKS = 50000;
 	private static final int ONE_WEEK = 1;
+	private static final long SEARCH_MARGIN_DAYS = 1L;
 	private static final String RANGE_MIN = "MIN";
 	private static final String RANGE_MAX = "MAX";
 	private static final String MIN_WORK = "0.01";
@@ -57,6 +60,10 @@ public class ResourceWorkloadServiceImpl implements ResourceWorkloadService {
 
 	@Autowired
 	private AuthorityDAO authorityDAO;
+
+	@Autowired
+	@Qualifier("PermissionService")
+	private PermissionService permissionService;
 
 	@Autowired
 	private EntityListDAO entityListDAO;
@@ -129,14 +136,16 @@ public class ResourceWorkloadServiceImpl implements ResourceWorkloadService {
 
 	/**
 	 * A project role is not indexed under the person holding it: only a group can narrow the search.
+	 * The search reads a date-only upper bound as the start of that day, in the time zone of the
+	 * server: the window is one day wider on each side, the calculator keeps the exact days.
 	 */
 	private List<NodeRef> findTasks(WorkloadPeriod period, String siteId, NodeRef indexedResource, int maxTasks) {
 		if (securityService.computeAccessMode(null, ProjectModel.TYPE_PROJECT, ProjectModel.TYPE_TASK_LIST) == SecurityService.NONE_ACCESS) {
 			return List.of();
 		}
 		BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().ofType(ProjectModel.TYPE_TASK_LIST).excludeDefaults()
-				.andBetween(ProjectModel.PROP_TL_START, RANGE_MIN, period.lastDay().toString())
-				.andBetween(ProjectModel.PROP_TL_END, period.firstDay().toString(), RANGE_MAX)
+				.andBetween(ProjectModel.PROP_TL_START, RANGE_MIN, period.lastDay().plusDays(SEARCH_MARGIN_DAYS).toString())
+				.andBetween(ProjectModel.PROP_TL_END, period.firstDay().minusDays(SEARCH_MARGIN_DAYS).toString(), RANGE_MAX)
 				.andBetween(ProjectModel.PROP_TL_WORK, MIN_WORK, RANGE_MAX)
 				.excludeProp(ProjectModel.PROP_TL_STATE, TaskState.Cancelled.toString())
 				.excludeProp(ProjectModel.PROP_TL_STATE, TaskState.Refused.toString())
@@ -191,9 +200,17 @@ public class ResourceWorkloadServiceImpl implements ResourceWorkloadService {
 			for (String user : authorityService.getContainedAuthorities(AuthorityType.USER, groupName, false)) {
 				capacity += personCapacity(authorityDAO.getAuthorityNodeRefOrNull(user), defaultCapacity);
 			}
-			return new ResourceWorkloadRow(resource, authorityService.getAuthorityDisplayName(groupName), true, capacity, workload);
+			return new ResourceWorkloadRow(resource, authorityService.getAuthorityDisplayName(groupName), true, capacity, false, workload);
 		}
-		return new ResourceWorkloadRow(resource, personName(resource), false, personCapacity(resource, defaultCapacity), workload);
+		return new ResourceWorkloadRow(resource, personName(resource), false, personCapacity(resource, defaultCapacity),
+				canEditCapacity(resource), workload);
+	}
+
+	/**
+	 * The capacity is a property of the person: whoever may write that node may change it.
+	 */
+	private boolean canEditCapacity(NodeRef person) {
+		return permissionService.hasPermission(person, PermissionService.WRITE_PROPERTIES) == AccessStatus.ALLOWED;
 	}
 
 	private boolean isGroup(NodeRef resource) {

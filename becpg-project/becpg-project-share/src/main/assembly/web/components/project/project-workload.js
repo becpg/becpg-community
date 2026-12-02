@@ -19,6 +19,7 @@
     var CLASS_CELL = "workload-cell";
     var CLASS_SELECTED = "workload-selected";
     var CLASS_CAPACITY = "workload-capacity";
+    var CLASS_EDITABLE = "workload-capacity-editable";
     var ATTR_RESOURCE = "data-resource";
     var ATTR_WEEK = "data-week";
     var ATTR_TASK = "data-task";
@@ -185,8 +186,8 @@
         _renderRow : function ProjectWorkload__renderRow(resource)
         {
             var html = '<tr><th class="workload-resource' + (resource.isGroup ? " workload-group" : "") + '">' + $html(resource.displayName)
-                    + '</th><td class="' + CLASS_CAPACITY + '" ' + ATTR_RESOURCE + '="' + $html(resource.nodeRef) + '" title="'
-                    + $html(this.msg(resource.isGroup ? "workload.capacity.group" : "workload.capacity.edit")) + '">'
+                    + '</th><td class="' + CLASS_CAPACITY + (resource.capacityEditable ? " " + CLASS_EDITABLE : "") + '" ' + ATTR_RESOURCE + '="'
+                    + $html(resource.nodeRef) + '" title="' + $html(this.msg(this._capacityTitleKey(resource))) + '">'
                     + this._formatHours(resource.capacity) + '</td>';
 
             for (var w = 0; w < resource.hours.length; w++)
@@ -199,6 +200,15 @@
                         + '">' + (hours > 0 ? this._formatHours(hours) : "") + '</td>';
             }
             return html + '</tr>';
+        },
+
+        _capacityTitleKey : function ProjectWorkload__capacityTitleKey(resource)
+        {
+            if (resource.isGroup)
+            {
+                return "workload.capacity.group";
+            }
+            return resource.capacityEditable ? "workload.capacity.edit" : "workload.capacity.readonly";
         },
 
         _loadClass : function ProjectWorkload__loadClass(hours, capacity)
@@ -226,19 +236,19 @@
                 };
                 this._render();
             }
-            else if (Dom.hasClass(target, CLASS_CAPACITY) && target.getAttribute(ATTR_RESOURCE))
+            else if (Dom.hasClass(target, CLASS_EDITABLE) && target.getAttribute(ATTR_RESOURCE))
             {
                 this._editCapacity(target.getAttribute(ATTR_RESOURCE));
             }
         },
 
         /**
-         * The repository only lets an administrator change the capacity of somebody else.
+         * Only offered on the rows the repository lets the current user change.
          */
         _editCapacity : function ProjectWorkload__editCapacity(resourceNodeRef)
         {
             var resource = this._findResource(resourceNodeRef);
-            if (!resource || resource.isGroup)
+            if (!resource || !resource.capacityEditable)
             {
                 return;
             }

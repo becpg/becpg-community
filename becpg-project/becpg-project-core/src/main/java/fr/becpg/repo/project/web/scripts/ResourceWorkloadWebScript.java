@@ -93,6 +93,7 @@ public class ResourceWorkloadWebScript extends AbstractWebScript {
 		json.put("displayName", row.displayName());
 		json.put("isGroup", row.group());
 		json.put("capacity", row.capacity());
+		json.put("capacityEditable", row.capacityEditable());
 		JSONArray hours = new JSONArray();
 		JSONArray tasks = new JSONArray();
 		ResourceWorkload workload = row.workload();
