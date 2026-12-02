@@ -118,6 +118,12 @@
     var SORT_HANDLE_CLASS = "datagrid-sort-handle", SORTABLE_GRID_CLASS = "datagrid-sortable";
 
     /**
+     * Class of the header of an icon column whose renderer fixes its width (showAfterRenderSize), so
+     * that a theme does not widen it to the size of a labelled column
+     */
+    var ICON_COLUMN_CLASS = "bcpg-col-icon";
+
+    /**
      * Class of the header and cells of numeric property columns, so that a theme can align them
      * consistently, and the numeric data types it applies to (with or without the "d:" prefix)
      */
@@ -3616,6 +3622,7 @@
                                 }
                                 this.widgets.dataTable.setColumnWidth(allKeys[i], allKeys[i].showAfterRenderSize);
                                 Dom.setStyle(allKeys[i]._elTh, "width", allKeys[i].showAfterRenderSize + "px");
+                                Dom.addClass(allKeys[i]._elTh, ICON_COLUMN_CLASS);
                                 allKeys[i].showAfterRenderSize = null;
                             }
 
