@@ -14,8 +14,11 @@ import java.util.function.Predicate;
 import org.alfresco.repo.security.authority.AuthorityDAO;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.QName;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.ProjectModel;
@@ -58,8 +61,12 @@ public class WorkloadTaskLoader {
 	@Autowired
 	private AuthorityDAO authorityDAO;
 
+	@Autowired
+	@Qualifier("PermissionService")
+	private PermissionService permissionService;
+
 	/**
-	 * Reads the tasks, leaving out those of cancelled projects.
+	 * Reads the tasks, leaving out those of cancelled projects and of projects the current user cannot read.
 	 *
 	 * @param taskNodeRefs the task nodes
 	 * @return the tasks, keyed by node
@@ -120,9 +127,14 @@ public class WorkloadTaskLoader {
 			return projectsByTaskList.computeIfAbsent(taskList, list -> entityListDAO.getEntity(taskNodeRef));
 		}
 
+		/**
+		 * A task can stay readable while its project no longer is, for instance while a change of
+		 * permissions is still spreading down the project: such a task is left out with its project.
+		 */
 		boolean isActive(NodeRef projectNodeRef) {
-			return activeProjects.computeIfAbsent(projectNodeRef, project -> !ProjectState.Cancelled.toString()
-					.equals(nodeService.getProperty(project, ProjectModel.PROP_PROJECT_STATE)));
+			return activeProjects.computeIfAbsent(projectNodeRef,
+					project -> (permissionService.hasPermission(project, PermissionService.READ) == AccessStatus.ALLOWED)
+							&& !ProjectState.Cancelled.toString().equals(nodeService.getProperty(project, ProjectModel.PROP_PROJECT_STATE)));
 		}
 
 		Predicate<LocalDate> workingDays(NodeRef projectNodeRef) {
