@@ -174,6 +174,12 @@ public abstract class AbstractNutrientRegulation implements NutrientRegulation {
 	/** {@inheritDoc} */
 	@Override
 	public Double round(Double value, String nutrientTypeCode, String nutUnit) {
+		return round(value, nutrientTypeCode, nutUnit, NutrientToleranceCriteria.NONE);
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public Double round(Double value, String nutrientTypeCode, String nutUnit, NutrientToleranceCriteria criteria) {
 
 		if (value == null) {
 			return null;
@@ -182,7 +188,7 @@ public abstract class AbstractNutrientRegulation implements NutrientRegulation {
 			return 0.0;
 		}
 		if (nutrientTypeCode != null && !nutrientTypeCode.isEmpty()) {
-			return roundByCode(toRegulUnit(value, nutrientTypeCode, nutUnit), nutrientTypeCode);
+			return roundByCode(toRegulUnit(value, nutrientTypeCode, nutUnit), nutrientTypeCode, criteria);
 		}
 		return roundValue(value, 1d);
 	}
@@ -401,7 +407,21 @@ public abstract class AbstractNutrientRegulation implements NutrientRegulation {
 	 * @return a {@link java.lang.Double} object.
 	 */
 	protected abstract Double roundByCode(Double value, String nutrientTypeCode);
-	
+
+	/**
+	 * <p>Rounds a value in the unit of the regulation, knowing what the product says about the line.
+	 * Overridden by the regulations whose rounding depends on the product; by default the value is
+	 * rounded alone.</p>
+	 *
+	 * @param value the value, in the unit of the regulation
+	 * @param nutrientTypeCode the nutrient code
+	 * @param criteria what is known about the line and the product
+	 * @return the rounded value
+	 */
+	protected Double roundByCode(Double value, String nutrientTypeCode, NutrientToleranceCriteria criteria) {
+		return roundByCode(value, nutrientTypeCode);
+	}
+
 	
 	/**
 	 * <p>displayValueByCode.</p>
