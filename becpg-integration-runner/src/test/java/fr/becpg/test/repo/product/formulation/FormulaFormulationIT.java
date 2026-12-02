@@ -86,7 +86,8 @@ public class FormulaFormulationIT extends AbstractFinishedProductTest {
 				"T(java.lang.Class).forName('java.lang.Runtime').getDeclaredMethod('getRuntime').setAccessible(true).invoke(null)",
 				"T(java.io.ObjectInputStream).newInstance(new java.io.FileInputStream('/tmp/malicious_object.ser')).readObject()",
 				"''.getClass().forName('java.lang.Runtime').getMethods()[6].invoke(''.getClass().forName('java.lang.Runtime')).exec('echo TEST')",
-				"T(sun.misc.Unsafe).getUnsafe().allocateMemory(1024 * 1024 * 10)", "T(org.apache.commons.io.FileUtils).forceDelete(new java.io.File('/path/to/sensitive/file'))");
+				"T(sun.misc.Unsafe).getUnsafe().allocateMemory(1024 * 1024 * 10)", "T(java.util.Locale).setDefault(T(java.util.Locale).ENGLISH)",
+				"T(org.apache.commons.io.FileUtils).forceDelete(new java.io.File('/path/to/sensitive/file'))");
 
 		for (String unsafeFormula : unsafeFormulas) {
 			NodeRef finishedProductDataNodeRef = inWriteTx(() -> {
@@ -171,6 +172,36 @@ public class FormulaFormulationIT extends AbstractFinishedProductTest {
 			return null;
 		});
 	}
+
+	@Test
+	public void testNumberFormattingTypesAuthorized() {
+
+		NodeRef finishedProductDataNodeRef = inWriteTx(() -> {
+			FinishedProductData finishedProductData = new FinishedProductData();
+			finishedProductData.setName("testNumberFormattingTypesAuthorized FP");
+			List<DynamicCharactListItem> dynamicCharactListItems = new ArrayList<>();
+			dynamicCharactListItems.add(new DynamicCharactListItem("formula", NUMBER_FORMATTING_FORMULA));
+			finishedProductData.getCompoListView().setDynamicCharactList(dynamicCharactListItems);
+			alfrescoRepository.create(getTestFolderNodeRef(), finishedProductData);
+			return finishedProductData.getNodeRef();
+		});
+
+		inWriteTx(() -> {
+			L2CacheSupport.doInCacheContext(() -> AuthenticationUtil.runAsSystem(
+					() -> formulationService.formulate(finishedProductDataNodeRef, FormulationService.DEFAULT_CHAIN_ID)), false, true);
+			return true;
+		});
+
+		inReadTx(() -> {
+			FinishedProductData finishedProductData = (FinishedProductData) alfrescoRepository.findOne(finishedProductDataNodeRef);
+			DynamicCharactListItem dynamicCharactListItem = finishedProductData.getCompoListView().getDynamicCharactList().get(0);
+			assertEquals("1,24", dynamicCharactListItem.getValue().toString());
+			return null;
+		});
+	}
+
+	private static final String NUMBER_FORMATTING_FORMULA = "new java.text.DecimalFormat('0.00', new java.text.DecimalFormatSymbols(T(java.util.Locale).FRENCH))"
+			+ ".format(T(java.lang.Math).round(1.235 * 100) / 100.0)";
 
 	@Test
 	public void testCopyHelperFormula() throws Exception {
