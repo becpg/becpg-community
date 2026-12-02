@@ -157,7 +157,10 @@ public class BeCPGIntegrityChecker extends IntegrityChecker {
 				NodeRef sourceNodeRef = new NodeRef(ma.group(1));
 				if (nodeService.exists(sourceNodeRef)) {
 					if (entityDictionaryService.isSubClass(nodeService.getType(sourceNodeRef), BeCPGModel.TYPE_ENTITYLIST_ITEM)) {
-						sourceNodeRef = entityListDAO.getEntity(sourceNodeRef);
+						NodeRef entityNodeRef = entityListDAO.getEntity(sourceNodeRef);
+						if (entityNodeRef != null) {
+							sourceNodeRef = entityNodeRef;
+						}
 					}
 					String ret =  attributeExtractorService.extractPropName(sourceNodeRef) ;
 					String code = (String) nodeService.getProperty(sourceNodeRef, BeCPGModel.PROP_CODE);

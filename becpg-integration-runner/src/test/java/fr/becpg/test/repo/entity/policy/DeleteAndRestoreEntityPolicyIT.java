@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.node.archive.NodeArchiveService;
+import org.alfresco.repo.node.integrity.IntegrityException;
 import org.alfresco.repo.node.archive.RestoreNodeReport;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
@@ -208,6 +209,80 @@ public class DeleteAndRestoreEntityPolicyIT extends PLMBaseTestCase {
 			
 			return null;
 			
+		}, false, true);
+	}
+
+	/**
+	 * Test that a list item outside any entity can be archived. Like an orphan re-homed under lost_found, the item
+	 * sits in a container right under the store root, so no entity can be resolved from it.
+	 */
+	@Test
+	public void testArchiveListItemWithoutEntity() {
+
+		final NodeRef containerNodeRef = createRootContainer();
+
+		final NodeRef listItemNodeRef = transactionService.getRetryingTransactionHelper()
+				.doInTransaction(() -> createListItem(containerNodeRef, PLMModel.TYPE_DYNAMICCHARACTLIST), false, true);
+
+		try {
+			transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+				nodeService.deleteNode(listItemNodeRef);
+				return null;
+			}, false, true);
+
+			transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+				NodeRef archivedNodeRef = new NodeRef(StoreRef.STORE_REF_ARCHIVE_SPACESSTORE, listItemNodeRef.getId());
+				assertTrue("List item should exist in archive", nodeService.exists(archivedNodeRef));
+				nodeService.deleteNode(archivedNodeRef);
+				return null;
+			}, false, true);
+		} finally {
+			deleteRootContainer(containerNodeRef);
+		}
+	}
+
+	/**
+	 * Test that an integrity violation on a list item outside any entity is reported as such, the lca list item
+	 * missing its mandatory lca association
+	 */
+	@Test
+	public void testIntegrityViolationOnListItemWithoutEntity() {
+
+		final NodeRef containerNodeRef = createRootContainer();
+
+		try {
+			transactionService.getRetryingTransactionHelper()
+					.doInTransaction(() -> createListItem(containerNodeRef, PLMModel.TYPE_LCALIST), false, true);
+			fail("The lca list item without its lca should break integrity");
+		} catch (IntegrityException e) {
+			assertTrue("The violation should name the list item", e.getMessage().contains(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE.toString()));
+		} finally {
+			deleteRootContainer(containerNodeRef);
+		}
+	}
+
+	/**
+	 * Creates a folder right under the store root: a list item created in it has no entity, like an orphan
+	 * re-homed under lost_found.
+	 */
+	private NodeRef createRootContainer() {
+		return transactionService.getRetryingTransactionHelper()
+				.doInTransaction(() -> nodeService.createNode(nodeService.getRootNode(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE),
+						ContentModel.ASSOC_CHILDREN, QName.createQName(NamespaceService.CONTENT_MODEL_1_0_URI, "testListItemContainer"),
+						ContentModel.TYPE_FOLDER, createFolderProperties("Test List Item Container " + System.currentTimeMillis()))
+						.getChildRef(), false, true);
+	}
+
+	private NodeRef createListItem(NodeRef containerNodeRef, QName listItemType) {
+		return nodeService.createNode(containerNodeRef, ContentModel.ASSOC_CONTAINS,
+				QName.createQName(NamespaceService.CONTENT_MODEL_1_0_URI, "testListItemWithoutEntity"), listItemType).getChildRef();
+	}
+
+	private void deleteRootContainer(NodeRef containerNodeRef) {
+		transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			nodeService.addAspect(containerNodeRef, ContentModel.ASPECT_TEMPORARY, null);
+			nodeService.deleteNode(containerNodeRef);
+			return null;
 		}, false, true);
 	}
 
