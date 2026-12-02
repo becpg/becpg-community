@@ -10,7 +10,7 @@ var g; // gantt var
     /**
      * YUI Library aliases
      */
-    var Dom = YAHOO.util.Dom, Selector = YAHOO.util.Selector;
+    var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Selector = YAHOO.util.Selector;
 
     /**
      * Alfresco Slingshot aliases
@@ -26,6 +26,8 @@ var g; // gantt var
     // Colour of the Gantt bars that follow no legend
     var DEFAULT_COLOR = "FFBC00";
     var LEGEND_ACTIVE_CLASS = "legend-pill-active";
+    var LEGEND_PILL_CLASS = "legend-pill";
+    var PROP_PROJECT_LEGENDS = "prop_pjt_projectLegends";
     var TOOLBAR_LEFT_SELECTOR = "div.project-list-toolbar div.header-bar div.left";
     var FILTERS_IN_TOOLBAR_CLASS = "filters-in-toolbar";
     var ACTION_SHOW_COMMENTS = "onActionShowComments";
@@ -655,7 +657,61 @@ var g; // gantt var
                             // the grid, which normally reveals the component once ready, is not started in this view
                             Dom.setStyle(this.id + "-body", "visibility", "visible");
                             this.widgets.kanban = new beCPG.component.ProjectKanban(this.id, this);
+                            this.widgets.kanban.legend = this._getLegendOfUrl();
+                            this._selectKanbanLegend(this.widgets.kanban.legend);
                             this.widgets.kanban.init();
+                            Event.on(this.id + "-legend", "click", this.onKanbanLegendClick, this, true);
+                        },
+
+                        /**
+                         * A legend pill links to the list filtered on that legend: the board, which has
+                         * no grid to filter, reads the legend from that link.
+                         *
+                         * @method _getLegendOfUrl
+                         * @return {String} node reference of the legend, null when the URL has none
+                         */
+                        _getLegendOfUrl : function PL__getLegendOfUrl()
+                        {
+                            var match = /filter=filterform(?:\||%7C)([^&]*)/.exec(window.location.hash);
+                            try
+                            {
+                                return match ? YAHOO.lang.JSON.parse(decodeURIComponent(match[1]))[PROP_PROJECT_LEGENDS] || null : null;
+                            }
+                            catch (e)
+                            {
+                                return null;
+                            }
+                        },
+
+                        _selectKanbanLegend : function PL__selectKanbanLegend(legend)
+                        {
+                            this.options.filter =
+                            {
+                                filterId : FILTER_FORM_ID,
+                                filterData : legend || ""
+                            };
+                            this._updateLegendSelection(this.options.filter);
+                        },
+
+                        /**
+                         * Restricts the board to the legend of the pill, or shows every legend again
+                         * when the pill was already the selected one.
+                         *
+                         * @method onKanbanLegendClick
+                         */
+                        onKanbanLegendClick : function PL_onKanbanLegendClick(e)
+                        {
+                            var target = Event.getTarget(e), pill = Dom.hasClass(target, LEGEND_PILL_CLASS) ? target
+                                    : Dom.getAncestorByClassName(target, LEGEND_PILL_CLASS);
+                            if (!pill)
+                            {
+                                return;
+                            }
+                            Event.stopEvent(e);
+                            var legend = this.taskLegends[parseInt(pill.id.split("-legend-").pop(), 10)].id;
+                            legend = this.widgets.kanban.legend == legend ? null : legend;
+                            this._selectKanbanLegend(legend);
+                            this.widgets.kanban.setLegend(legend);
                         },
 
                         /**

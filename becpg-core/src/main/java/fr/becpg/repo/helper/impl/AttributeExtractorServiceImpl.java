@@ -1079,7 +1079,10 @@ public class AttributeExtractorServiceImpl implements AttributeExtractorService 
 				} else {
 					List<Map<String, Object>> ret = new ArrayList<>(assocRefs.size());
 					for (NodeRef assocNodeRef : assocRefs) {
-						ret.add(extractCommonNodeData(assocNodeRef));
+						// a node reference property keeps an empty slot for a node deleted since
+						if (assocNodeRef != null) {
+							ret.add(extractCommonNodeData(assocNodeRef));
+						}
 					}
 					return ret;
 				}
