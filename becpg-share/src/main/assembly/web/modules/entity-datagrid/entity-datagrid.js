@@ -213,8 +213,8 @@
     var CELL_MOUSEOVER_EVENT = "cellMouseoverEvent", TITLE_ATTRIBUTE = "title", LINK_TAG = "a";
 
     /**
-     * Each scroll to the end of the list loads that many times the rows already shown: the list is
-     * asked again from its first row, so a few large requests are cheaper than many small ones
+     * Each scroll to the end of the list loads that many times the rows already shown, so that a few
+     * large requests are made rather than many small ones
      */
     var LOADED_ROWS_GROWTH = 2;
 
@@ -228,6 +228,22 @@
      */
     var nextLoadedRows = function(loadedRows) {
         return Math.min(loadedRows * LOADED_ROWS_GROWTH, loadedRows + MAX_LOADED_ROWS_STEP);
+    };
+
+    /**
+     * Gives the size of the page holding the rows that follow the loaded ones. The server pages a
+     * list by page number and page size, so the size divides the loaded rows: the loaded rows are
+     * halved down to MAX_LOADED_ROWS_STEP, which keeps them a whole number of pages.
+     *
+     * @param loadedRows {number} the rows loaded so far, all of them asked for in one first page
+     * @return {number} the size of the next page, a divisor of the loaded rows
+     */
+    var nextPageSize = function(loadedRows) {
+        var pageSize = loadedRows;
+        while (pageSize > MAX_LOADED_ROWS_STEP && pageSize % LOADED_ROWS_GROWTH === 0) {
+            pageSize = pageSize / LOADED_ROWS_GROWTH;
+        }
+        return pageSize;
     };
 
     /**
@@ -1958,6 +1974,35 @@
                  * Tells the style sheet how wide the selection column is, so that the sticky
                  * column that follows stays right after it while the grid scrolls sideways.
                  */
+                /**
+                 * Applies what the cell renderers asked of their column while drawing the rows:
+                 * an icon column sized to its icon, a column shown or hidden once the rows tell
+                 * whether it holds values.
+                 *
+                 * @method _applyDeferredColumnChanges
+                 * @private
+                 */
+                _applyDeferredColumnChanges: function EntityDataGrid__applyDeferredColumnChanges() {
+                    var dataTable = this.widgets.dataTable, columns = dataTable.getColumnSet().keys;
+                    for (var i = 0; i < columns.length; i++) {
+                        var column = columns[i];
+                        if (column.showAfterRenderSize) {
+                            dataTable.setColumnWidth(column, column.showAfterRenderSize);
+                            Dom.setStyle(column._elTh, "width", column.showAfterRenderSize + "px");
+                            Dom.addClass(column._elTh, ICON_COLUMN_CLASS);
+                            column.showAfterRenderSize = null;
+                        }
+                        if (column.showAfterRender == true) {
+                            dataTable.showColumn(column);
+                            column.showAfterRender = null;
+                        }
+                        if (column.hideAfterRender == true) {
+                            dataTable.hideColumn(column);
+                            column.hideAfterRender = null;
+                        }
+                    }
+                },
+
                 _offsetStickyColumn: function EntityDataGrid__offsetStickyColumn() {
                     var grid = Dom.get(this.id + "-grid"), firstCell = this.widgets.dataTable.getFirstTdEl();
                     var offset = firstCell != null && Dom.hasClass(firstCell, STICKY_CELL_CLASS) ? firstCell.offsetWidth : 0;
@@ -2114,9 +2159,9 @@
                 },
 
                 /**
-                 * Loads more rows once the end of the loaded ones comes on screen. The list is
-                 * asked again from its first row with a larger size, on the same query, so that
-                 * groups, levels and total rows are drawn exactly as by a first load.
+                 * Loads more rows once the end of the loaded ones comes on screen: the next page
+                 * of the same query is appended, or the list is asked again from its first row
+                 * when it is drawn from all of its rows (see _canAppendRows).
                  *
                  * @method _loadMoreRowsAtListEnd
                  * @private
@@ -2125,8 +2170,79 @@
                     if (this.loadingMoreRows || this.widgets.dataTable == null || this._isLastPage() || !this._isListEndInView()) {
                         return;
                     }
-                    var grid = Dom.get(this.id + "-grid"), gridScrollTop = grid.scrollTop, pageScrollTop = Dom.getDocumentScrollTop();
                     this.loadingMoreRows = true;
+                    if (this._canAppendRows()) {
+                        this._appendNextRows();
+                    } else {
+                        this._reloadWithMoreRows();
+                    }
+                },
+
+                /**
+                 * Tells whether the next rows can be appended to the loaded ones. A list whose
+                 * groups, total row or extra drawing (a Gantt chart) are computed from all of its
+                 * loaded rows is asked again from its first row instead, as are blank rows of the
+                 * Excel mode, which stay the last rows.
+                 *
+                 * @return {boolean} true when the next page can be added under the loaded rows
+                 */
+                _canAppendRows: function EntityDataGrid__canAppendRows() {
+                    return this.options.groupBy == null && this.extraAfterDataGridUpdate.length === 0
+                        && !this._hasComputedTotalRow() && this._countBlankRows() === 0;
+                },
+
+                /**
+                 * Appends the page that follows the loaded rows: the rows already drawn are left
+                 * as they are, where asking the list again from its first row drew all of them
+                 * again (about a second for a few hundred rows).
+                 *
+                 * @method _appendNextRows
+                 * @private
+                 */
+                _appendNextRows: function EntityDataGrid__appendNextRows() {
+                    var loadedRows = this._getPageSize(), pageSize = nextPageSize(loadedRows);
+                    this._updateDataGrid.call(this, {
+                        page: loadedRows / pageSize + 1,
+                        pageSize: pageSize,
+                        append: true,
+                        onResponse: function() {
+                            this.loadingMoreRows = false;
+                        },
+                        callback: function() {
+                            // Later refreshes ask for every loaded row in one page
+                            this.pageSize = loadedRows + pageSize;
+                            this._afterRowsAppended();
+                        }
+                    });
+                },
+
+                /**
+                 * Brings up to date what a render does for the rows it draws, after rows were
+                 * appended without a render.
+                 *
+                 * @method _afterRowsAppended
+                 * @private
+                 */
+                _afterRowsAppended: function EntityDataGrid__afterRowsAppended() {
+                    this._applyDeferredColumnChanges();
+                    this._addSortDnD();
+                    this._fitPivotColumn();
+                    this._offsetStickyColumn();
+                    this._markSortableGrid();
+                    this._updateRowCount();
+                    Bubbling.fire(this.scopeId + "selectedFilesChanged");
+                    // The appended rows may still not fill the screen
+                    this._loadMoreRowsAtListEnd();
+                },
+
+                /**
+                 * Asks the list again from its first row with more rows, keeping the scroll.
+                 *
+                 * @method _reloadWithMoreRows
+                 * @private
+                 */
+                _reloadWithMoreRows: function EntityDataGrid__reloadWithMoreRows() {
+                    var grid = Dom.get(this.id + "-grid"), gridScrollTop = grid.scrollTop, pageScrollTop = Dom.getDocumentScrollTop();
                     this.pageSize = nextLoadedRows(this._getPageSize());
                     this.afterDataGridUpdate.push(function() {
                         grid.scrollTop = gridScrollTop;
@@ -3614,28 +3730,7 @@
 
                         }
 
-                        var isResize = false;
-                        for (var i = 0, allKeys = this.widgets.dataTable.getColumnSet().keys, len = allKeys.length; i < len; i++) {
-                            if (allKeys[i].showAfterRenderSize) {
-                                if (allKeys[i].width != allKeys[i].showAfterRenderSize) {
-                                    isResize = true;
-                                }
-                                this.widgets.dataTable.setColumnWidth(allKeys[i], allKeys[i].showAfterRenderSize);
-                                Dom.setStyle(allKeys[i]._elTh, "width", allKeys[i].showAfterRenderSize + "px");
-                                Dom.addClass(allKeys[i]._elTh, ICON_COLUMN_CLASS);
-                                allKeys[i].showAfterRenderSize = null;
-                            }
-
-                            if (allKeys[i].showAfterRender == true) {
-                                this.widgets.dataTable.showColumn(allKeys[i]);
-                                allKeys[i].showAfterRender = null;
-                            }
-                            if (allKeys[i].hideAfterRender == true) {
-                                this.widgets.dataTable.hideColumn(allKeys[i]);
-                                allKeys[i].hideAfterRender = null;
-                            }
-
-                        }
+                        this._applyDeferredColumnChanges();
 
                         // Item Select menu button
                         if (this.widgets.itemSelect == null) {
@@ -5148,11 +5243,17 @@
                     p_obj = p_obj || {};
                     // pins this request to the currently active list (see activeListToken)
                     var listToken = this.activeListToken;
+                    if (!p_obj.append && !p_obj.updateOnly) {
+                        // rows asked for next by an earlier request no longer follow the rows to come
+                        this.rowsLoadCount = (this.rowsLoadCount || 0) + 1;
+                    }
+                    var rowsLoad = this.rowsLoadCount;
                     var successFilter = YAHOO.lang.merge({}, p_obj.filter !== undefined ? p_obj.filter
                         : this.currentFilter), loadingMessage = null, timerShowLoadingMessage = null, me = this, params =
                         {
                             filter: successFilter,
-                            page: p_obj.page
+                            page: p_obj.page,
+                            pageSize: p_obj.pageSize
                         };
 
                     // Clear the current document list if the data
@@ -5191,7 +5292,8 @@
 
                     // Slow data webscript message
                     this.loadingMessageShowing = false;
-                    timerShowLoadingMessage = YAHOO.lang.later(this.options.loadingMessageDelay, this,
+                    // Rows appended under the loaded ones leave the grid usable: no message over the page
+                    timerShowLoadingMessage = p_obj.append ? null : YAHOO.lang.later(this.options.loadingMessageDelay, this,
                         fnShowLoadingMessage);
                     var destroyLoaderMessage = null;
                     destroyLoaderMessage = function EntityDataGrid__uDG_destroyLoaderMessage() {
@@ -5236,8 +5338,15 @@
                             p_obj.onResponse.call(this);
                         }
 
+                        if (p_obj.append) {
+                            if (rowsLoad === this.rowsLoadCount) {
+                                this.widgets.dataTable.onDataReturnAppendRows.call(this.widgets.dataTable,
+                                    sRequest, oResponse, oPayload);
+                                p_obj.callback.call(this);
+                            }
+                        }
                         // In Excel mode too: that refresh keeps the open cell editor and the active cell on their row
-                        if (p_obj.updateOnly && this.scopeId == "" && (this.isExcelMode() || this._countBlankRows() > 0)) {
+                        else if (p_obj.updateOnly && this.scopeId == "" && (this.isExcelMode() || this._countBlankRows() > 0)) {
                             this._updateRowsAroundBlankRows(sRequest, oResponse, oPayload);
                             if (p_obj.callback) {
                                 p_obj.callback.call(this);
