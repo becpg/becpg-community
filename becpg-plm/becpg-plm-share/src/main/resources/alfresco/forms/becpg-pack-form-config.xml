@@ -457,6 +457,7 @@
 			<form>
 				<field-visibility>
 					<show id="pack:pclComponent" />
+					<show id="gs1:packagingFeatureCode" force="true" />
 					<show id="bcpg:parentLevel" force="true" />
 					<show id="pack:pclQty" />
 					<show id="pack:pclUnit" />
@@ -464,6 +465,7 @@
 					<show id="pack:tareUnit" force="true" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclFoodContact" />
 					<show id="pack:pclProcess" />
 					<show id="pack:length" force="true" />
 					<show id="pack:width" force="true" />
@@ -483,6 +485,7 @@
 						template="/org/alfresco/components/form/2-column-set.ftl" />
 
 					<field id="pack:pclComponent" set="mainInfo" />
+					<field id="gs1:packagingFeatureCode" set="mainInfo" />
 					<field id="bcpg:parentLevel" force="true" set="mainInfo">
 						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
 							<control-param name="ds">becpg/autocomplete/ParentValue?className=pack:packagingComponentList&#38;attributeName=pack:pclComponent</control-param>
@@ -502,6 +505,7 @@
 						</control>
 					</field>
 					<field id="pack:pclRecycledPerc" set="materialInfo" />
+					<field id="pack:pclFoodContact" set="materialInfo" />
 					<field id="pack:length" force="true" set="materialInfo" />
 					<field id="pack:width" force="true" set="materialInfo" />
 					<field id="pack:height" force="true" set="materialInfo" />
@@ -519,12 +523,14 @@
 			<form id="datagrid">
 				<field-visibility>
 					<show id="pack:pclComponent" />
+					<show id="gs1:packagingFeatureCode" force="true" />
 					<show id="pack:pclQty" />
 					<show id="pack:pclUnit" />
 					<show id="pack:tare" force="true" />
 					<show id="pack:tareUnit" force="true" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclFoodContact" />
 					<show id="pack:pclProcess" />
 					<show id="pack:length" force="true" />
 					<show id="pack:width" force="true" />
@@ -551,8 +557,10 @@
 			<form id="filter">
 				<field-visibility>
 					<show id="pack:pclComponent" />
+					<show id="gs1:packagingFeatureCode" force="true" />
 					<show id="pack:pclProcess" />
 					<show id="pack:pclMaterial" />
+					<show id="pack:pclFoodContact" />
 					<show id="pack:pclDeclType" />
 				</field-visibility>
 				<appearance>
@@ -572,6 +580,7 @@
 			<form>
 				<field-visibility>
 					<show id="pack:pclComponent" />
+					<show id="gs1:packagingFeatureCode" force="true" />
 					<show id="bcpg:parentLevel" force="true" />
 					<show id="pack:pclQty" />
 					<show id="pack:pclUnit" />
@@ -579,6 +588,7 @@
 					<show id="pack:tareUnit" force="true" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclFoodContact" />
 					<show id="pack:pclProcess" />
 					<show id="pack:length" force="true" />
 					<show id="pack:width" force="true" />

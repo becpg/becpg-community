@@ -49,6 +49,9 @@ public interface GS1Model {
 	/** Constant <code>ASPECT_INNERPACK_ASPECT</code> */
 	QName ASPECT_INNERPACK_ASPECT = QName.createQName(GS1_URI, "innerPackAspect");
 
+	/** Constant <code>ASPECT_PACKAGING_FEATURE</code> */
+	QName ASPECT_PACKAGING_FEATURE = QName.createQName(GS1_URI, "packagingFeatureAspect");
+
 	/** Constant <code>PROP_WEIGHT</code> */
 	QName PROP_WEIGHT = QName.createQName(GS1_URI, "weight");
 	/** Constant <code>PROP_SECONDARY_WEIGHT</code> */
@@ -101,6 +104,9 @@ public interface GS1Model {
 
 	/** Constant <code>PROP_PACKAGING_TYPE_CODE</code> */
 	QName PROP_PACKAGING_TYPE_CODE = QName.createQName(GS1_URI, "packagingTypeCode");
+
+	/** Constant <code>PROP_PACKAGING_FEATURE_CODE</code> */
+	QName PROP_PACKAGING_FEATURE_CODE = QName.createQName(GS1_URI, "packagingFeatureCode");
 
 	/** Constant <code>PROP_SECONDARY_WIDTH</code> */
 	QName PROP_SECONDARY_WIDTH = QName.createQName(GS1_URI, "secondaryWidth");
