@@ -105,6 +105,9 @@ public interface GS1Model {
 	/** Constant <code>PROP_PACKAGING_TYPE_CODE</code> */
 	QName PROP_PACKAGING_TYPE_CODE = QName.createQName(GS1_URI, "packagingTypeCode");
 
+	/** Constant <code>PROP_PACK_UNIT_NUMBER</code> */
+	QName PROP_PACK_UNIT_NUMBER = QName.createQName(GS1_URI, "packUnitNumber");
+
 	/** Constant <code>PROP_PACKAGING_FEATURE_CODE</code> */
 	QName PROP_PACKAGING_FEATURE_CODE = QName.createQName(GS1_URI, "packagingFeatureCode");
 

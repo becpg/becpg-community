@@ -16,6 +16,7 @@ import fr.becpg.model.GS1Model;
 import fr.becpg.model.PLMModel;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
+import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingListDataItem;
@@ -35,9 +36,21 @@ public class PackagingElementCollector {
 
 	private static final double GRAMS_PER_KILO = 1000d;
 
+	private static final double ONE_PIECE = 1d;
+
 	private final AlfrescoRepository<ProductData> alfrescoRepository;
 
 	private final NodeService nodeService;
+
+	/**
+	 * A packaging of the packaging list, with what its line says of it.
+	 *
+	 * @param packaging the packaging
+	 * @param level the level of its line
+	 * @param pieces the number of packagings one product carries
+	 */
+	private record UsedPackaging(ProductData packaging, PackagingLevel level, double pieces) {
+	}
 
 	/**
 	 * <p>Constructor for PackagingElementCollector.</p>
@@ -60,7 +73,7 @@ public class PackagingElementCollector {
 	 */
 	public List<PackagingElement> elementsOf(ProductData product) {
 		List<PackagingElement> elements = new ArrayList<>();
-		addElements(product, elements);
+		addElements(product, ONE_PIECE, elements);
 		return elements;
 	}
 
@@ -75,59 +88,82 @@ public class PackagingElementCollector {
 	public List<PackagingElement> materialElementsOf(ProductData product) {
 		List<PackagingElement> elements = new ArrayList<>();
 		for (PackMaterialListDataItem line : CompositePackMaterials.materialsOf(product.getPackMaterialList())) {
-			elements.add(new PackagingElement(product.getNodeRef(), line.getPkgLevel(), null, line.getPmlMaterial(), weightOf(line)));
+			elements.add(new PackagingElement(product.getNodeRef(), line.getPkgLevel(), null, line.getPmlMaterial(), weightOf(line), weightOf(line),
+					ONE_PIECE, line.getPmlRecycledPercentage(), false, null));
 		}
 		return elements;
 	}
 
-	private void addElements(ProductData product, List<PackagingElement> elements) {
+	private void addElements(ProductData product, double pieces, List<PackagingElement> elements) {
 		if (!product.hasPackagingListEl(FormulationFilters.EFFECTIVE_VARIANT_PACKAGING)) {
 			return;
 		}
 		for (PackagingListDataItem line : product.getPackagingList(FormulationFilters.EFFECTIVE_VARIANT_PACKAGING)) {
 			if ((line.getProduct() != null) && !Boolean.TRUE.equals(line.getIsRecycle())) {
-				addElements(line, elements);
+				addElements(line, pieces * piecesOf(line), elements);
 			}
 		}
 	}
 
-	private void addElements(PackagingListDataItem line, List<PackagingElement> elements) {
+	private void addElements(PackagingListDataItem line, double pieces, List<PackagingElement> elements) {
 		ProductData packaging = alfrescoRepository.findOne(line.getProduct());
 		if (PLMModel.TYPE_PACKAGINGKIT.equals(nodeService.getType(line.getProduct()))) {
-			addElements(packaging, elements);
+			addElements(packaging, pieces, elements);
 		} else {
-			elements.addAll(elementsOf(packaging, line.getPkgLevel()));
+			elements.addAll(elementsOf(new UsedPackaging(packaging, line.getPkgLevel(), pieces)));
 		}
 	}
 
-	private List<PackagingElement> elementsOf(ProductData packaging, PackagingLevel level) {
-		List<PackagingComponentListDataItem> components = PackagingComponentMaterials.declaredComponents(packaging.getPackagingComponentList());
+	private List<PackagingElement> elementsOf(UsedPackaging used) {
+		List<PackagingComponentListDataItem> components = PackagingComponentMaterials
+				.declaredComponents(used.packaging().getPackagingComponentList());
 		if (!components.isEmpty()) {
-			return componentElementsOf(packaging, level, components);
+			return componentElementsOf(used, components);
 		}
-		return sheetElementsOf(packaging, level);
+		return sheetElementsOf(used);
 	}
 
-	private List<PackagingElement> componentElementsOf(ProductData packaging, PackagingLevel level, List<PackagingComponentListDataItem> components) {
+	private List<PackagingElement> componentElementsOf(UsedPackaging used, List<PackagingComponentListDataItem> components) {
+		NodeRef source = used.packaging().getNodeRef();
+		boolean sheetFoodContact = isFoodContact(source);
 		List<PackagingElement> elements = new ArrayList<>();
 		for (PackagingComponentListDataItem component : components) {
 			double weight = PackagingComponentMaterials.weightInKg(component).doubleValue() * GRAMS_PER_KILO;
-			elements.add(new PackagingElement(packaging.getNodeRef(), level, blankToNull(component.getFeatureCode()), component.getMaterial(), weight));
+			double componentPieces = piecesOf(component);
+			boolean foodContact = sheetFoodContact || Boolean.TRUE.equals(component.getFoodContact());
+			elements.add(new PackagingElement(source, used.level(), blankToNull(component.getFeatureCode()), component.getMaterial(), weight,
+					weight / componentPieces, used.pieces() * componentPieces, component.getRecycledPerc(), foodContact, component.getComponent()));
 		}
 		return elements;
 	}
 
-	private List<PackagingElement> sheetElementsOf(ProductData packaging, PackagingLevel level) {
-		NodeRef source = packaging.getNodeRef();
+	private List<PackagingElement> sheetElementsOf(UsedPackaging used) {
+		NodeRef source = used.packaging().getNodeRef();
 		String featureCode = blankToNull((String) nodeService.getProperty(source, GS1Model.PROP_PACKAGING_FEATURE_CODE));
+		boolean foodContact = isFoodContact(source);
+		String label = used.packaging().getName();
 		List<PackagingElement> elements = new ArrayList<>();
-		for (PackMaterialListDataItem line : CompositePackMaterials.materialsOf(packaging.getPackMaterialList())) {
-			elements.add(new PackagingElement(source, level, featureCode, line.getPmlMaterial(), weightOf(line)));
+		for (PackMaterialListDataItem line : CompositePackMaterials.materialsOf(used.packaging().getPackMaterialList())) {
+			elements.add(new PackagingElement(source, used.level(), featureCode, line.getPmlMaterial(), weightOf(line), weightOf(line),
+					used.pieces(), line.getPmlRecycledPercentage(), foodContact, label));
 		}
 		if (elements.isEmpty()) {
-			elements.add(new PackagingElement(source, level, featureCode, null, 0d));
+			elements.add(new PackagingElement(source, used.level(), featureCode, null, 0d, 0d, used.pieces(), null, foodContact, label));
 		}
 		return elements;
+	}
+
+	private boolean isFoodContact(NodeRef packaging) {
+		return Boolean.TRUE.equals(nodeService.getProperty(packaging, PLMModel.PROP_FOOD_CONTACT));
+	}
+
+	private double piecesOf(PackagingListDataItem line) {
+		boolean counted = (line.getQty() != null) && (line.getQty() > 0d) && ProductUnit.P.equals(line.getPackagingListUnit());
+		return counted ? line.getQty() : ONE_PIECE;
+	}
+
+	private double piecesOf(PackagingComponentListDataItem component) {
+		return (component.getQty() != null) && (component.getQty() > 0d) ? component.getQty() : ONE_PIECE;
 	}
 
 	private double weightOf(PackMaterialListDataItem line) {

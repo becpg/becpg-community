@@ -4,6 +4,7 @@
 package fr.becpg.repo.product.formulation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -25,6 +26,7 @@ import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
+import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.constraints.TareUnit;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
@@ -112,6 +114,49 @@ public class PackagingElementCollectorTest {
 
 		assertEquals(1, elements.size());
 		assertNull(elements.get(0).material());
+	}
+
+	@Test
+	public void piecesMultiplyThroughTheLineAndTheComponent() {
+		PackagingMaterialData jar = packaging(jarRef);
+		jar.setPackagingComponentList(new ArrayList<>(
+				List.of(PackagingComponentListDataItem.build().withMaterial(plastic).withTare(4d, TareUnit.g).withQty(2d).withRecycledPerc(30d))));
+		withPackaging(PackagingListDataItem.build().withProduct(jarRef).withQty(6d).withUnit(ProductUnit.P).withPkgLevel(PackagingLevel.Primary));
+
+		PackagingElement element = collector.elementsOf(product).get(0);
+
+		assertEquals(12d, element.units(), 0.0001d);
+		assertEquals(4d, element.unitWeight(), 0.0001d);
+		assertEquals(8d, element.weight(), 0.0001d);
+		assertEquals(Double.valueOf(30d), element.recycledPercentage());
+	}
+
+	@Test
+	public void foodContactOfTheSheetAppliesToEveryComponent() {
+		PackagingMaterialData jar = packaging(jarRef);
+		jar.setPackagingComponentList(new ArrayList<>(List.of(PackagingComponentListDataItem.build().withMaterial(plastic).withTare(12d, TareUnit.g),
+				PackagingComponentListDataItem.build().withMaterial(plastic).withTare(4d, TareUnit.g).withFeatureCode(LID))));
+		when(nodeService.getProperty(jarRef, PLMModel.PROP_FOOD_CONTACT)).thenReturn(true);
+		withPackaging(PackagingListDataItem.build().withProduct(jarRef).withPkgLevel(PackagingLevel.Primary));
+
+		List<PackagingElement> elements = collector.elementsOf(product);
+
+		assertTrue(elements.get(0).foodContact());
+		assertTrue(elements.get(1).foodContact());
+	}
+
+	@Test
+	public void foodContactOfAComponentStaysItsOwn() {
+		PackagingMaterialData jar = packaging(jarRef);
+		jar.setPackagingComponentList(new ArrayList<>(
+				List.of(PackagingComponentListDataItem.build().withMaterial(plastic).withTare(12d, TareUnit.g).withFoodContact(true),
+						PackagingComponentListDataItem.build().withMaterial(plastic).withTare(4d, TareUnit.g).withFeatureCode(LID))));
+		withPackaging(PackagingListDataItem.build().withProduct(jarRef).withPkgLevel(PackagingLevel.Primary));
+
+		List<PackagingElement> elements = collector.elementsOf(product);
+
+		assertTrue(elements.get(0).foodContact());
+		assertFalse(elements.get(1).foodContact());
 	}
 
 	@Test

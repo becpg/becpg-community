@@ -30,6 +30,8 @@ public interface PLMModel {
 	QName TYPE_PACKAGINGKIT = QName.createQName(BeCPGModel.BECPG_URI, "packagingKit");
 	/** Constant <code>TYPE_PACKAGINGMATERIAL</code> */
 	QName TYPE_PACKAGINGMATERIAL = QName.createQName(BeCPGModel.BECPG_URI, "packagingMaterial");
+	/** Constant <code>PROP_FOOD_CONTACT</code> */
+	QName PROP_FOOD_CONTACT = QName.createQName(BeCPGModel.BECPG_URI, "foodContact");
 	/** Constant <code>TYPE_RESOURCEPRODUCT</code> */
 	QName TYPE_RESOURCEPRODUCT = QName.createQName(BeCPGModel.BECPG_URI, "resourceProduct");
 

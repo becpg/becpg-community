@@ -1,0 +1,166 @@
+/*
+ *  Copyright (C) 2010-2026 beCPG. All rights reserved.
+ */
+package fr.becpg.repo.product.formulation.score;
+
+import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.repository.NodeService;
+import org.junit.Before;
+import org.junit.Test;
+import org.mockito.ArgumentCaptor;
+
+import fr.becpg.model.GS1Model;
+import fr.becpg.model.PackModel;
+import fr.becpg.repo.product.data.FinishedProductData;
+import fr.becpg.repo.product.data.constraints.PackagingLevel;
+import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
+import fr.becpg.repo.product.formulation.PackagingElement;
+import fr.becpg.repo.product.formulation.PackagingElementCollector;
+import fr.becpg.repo.score.ScoreContext;
+import fr.becpg.repo.score.ScoreDefinitionService;
+import fr.becpg.repo.score.ScorePart;
+import fr.becpg.repo.score.ScoreResultWriter;
+import fr.becpg.repo.score.data.ScoreDefinitionItem;
+import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
+
+/**
+ * Unit tests of {@link RepEcoModulation}: what the plugin reads of a product.
+ *
+ * @author matthieu
+ */
+public class RepEcoModulationTest {
+
+	private static final String RIGID_PP = "6.3.2";
+
+	private static final String SECTOR = "S5";
+
+	private final NodeRef productRef = new NodeRef("workspace://SpacesStore/product");
+
+	private final NodeRef jar = new NodeRef("workspace://SpacesStore/jar");
+
+	private final NodeRef lid = new NodeRef("workspace://SpacesStore/lid");
+
+	private final NodeRef pallet = new NodeRef("workspace://SpacesStore/pallet");
+
+	private final NodeRef polypropylene = new NodeRef("workspace://SpacesStore/pp");
+
+	private NodeService nodeService;
+
+	private ScoreResultWriter scoreResultWriter;
+
+	private PackagingElementCollector collector;
+
+	private RepEcoModulation repEcoModulation;
+
+	private FinishedProductData product;
+
+	@Before
+	public void setUp() {
+		nodeService = mock(NodeService.class);
+		when(nodeService.getProperty(polypropylene, PackModel.PROP_PACK_MATERIAL_ECOTAXE_CATEGORY)).thenReturn(RIGID_PP);
+		scoreResultWriter = mock(ScoreResultWriter.class);
+		collector = mock(PackagingElementCollector.class);
+
+		List<ScoreThresholdListDataItem> thresholds = new ArrayList<>();
+		thresholds.add(line("Emballage", RIGID_PP, 0.8051d));
+		thresholds.add(line(RepTariffTable.CATEGORY_DEFAULT_SECTOR, SECTOR, null));
+		thresholds.add(line(RepTariffTable.CATEGORY_SECTOR_UNIT, SECTOR, 0.001303d));
+		ScoreThresholdListDataItem step = line(RepTariffTable.CATEGORY_UNIT_STEP, null, 0.65d);
+		step.setLowerBound(1d);
+		step.setUpperBound(5d);
+		thresholds.add(step);
+		ScoreDefinitionItem definition = new ScoreDefinitionItem();
+		definition.setThresholdList(thresholds);
+		ScoreDefinitionService scoreDefinitionService = mock(ScoreDefinitionService.class);
+		when(scoreDefinitionService.findByCode(RepEcoModulation.SCORE_CODE, null)).thenReturn(Optional.of(definition));
+
+		repEcoModulation = new RepEcoModulation(scoreDefinitionService, scoreResultWriter, nodeService, collector);
+
+		product = new FinishedProductData();
+		product.setNodeRef(productRef);
+		product.setPackMaterialList(new ArrayList<>(
+				List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d).withPkgLevel(PackagingLevel.Primary))));
+		when(collector.elementsOf(product)).thenReturn(List.of(new PackagingElement(jar, PackagingLevel.Primary, null, polypropylene, 12d),
+				new PackagingElement(lid, PackagingLevel.Primary, "LID", polypropylene, 4d),
+				new PackagingElement(pallet, PackagingLevel.Tertiary, null, polypropylene, 20000d)));
+	}
+
+	@Test
+	public void thePrimaryElementsAreCountedAsPackagingUnits() {
+		repEcoModulation.formulateScore(product);
+
+		// two units: 0.1303 cent x (1 + 0.65)
+		assertEquals(0.00215d, part(RepEcoModulation.PART_UNITS).getContribution(), 0.0000001d);
+		assertEquals(Double.valueOf(2d), part(RepEcoModulation.PART_UNITS).getValue());
+	}
+
+	@Test
+	public void theStatedNumberOfUnitsReplacesTheCount() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_PACK_UNIT_NUMBER)).thenReturn("1");
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(0.001303d, part(RepEcoModulation.PART_UNITS).getContribution(), 0.0000001d);
+	}
+
+	@Test
+	public void aStatedNumberThatIsNotOneIsIgnored() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_PACK_UNIT_NUMBER)).thenReturn("three");
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(Double.valueOf(2d), part(RepEcoModulation.PART_UNITS).getValue());
+	}
+
+	@Test
+	public void theTotalAddsTheWeightAndTheUnits() {
+		repEcoModulation.formulateScore(product);
+
+		// 12 g x 0.8051 = 0.009662, plus 0.00215 for the two units
+		assertEquals(0.011812d, context().getValue(), 0.0000001d);
+	}
+
+	@Test
+	public void nothingIsPublishedWithoutAnyTariffedMaterial() {
+		when(nodeService.getProperty(polypropylene, PackModel.PROP_PACK_MATERIAL_ECOTAXE_CATEGORY)).thenReturn("9.9");
+
+		repEcoModulation.formulateScore(product);
+
+		verify(scoreResultWriter, never()).write(any(), any());
+	}
+
+	private ScorePart part(String code) {
+		for (ScorePart part : context().getParts()) {
+			if (code.equals(part.getCode())) {
+				return part;
+			}
+		}
+		throw new AssertionError("No part " + code);
+	}
+
+	private ScoreContext context() {
+		ArgumentCaptor<ScoreContext> captor = ArgumentCaptor.forClass(ScoreContext.class);
+		verify(scoreResultWriter).write(eq(product), captor.capture());
+		return captor.getValue();
+	}
+
+	private ScoreThresholdListDataItem line(String category, String code, Double points) {
+		ScoreThresholdListDataItem threshold = new ScoreThresholdListDataItem();
+		threshold.setCategory(category);
+		threshold.setNutCode(code);
+		threshold.setPoints(points);
+		return threshold;
+	}
+}
