@@ -1,6 +1,9 @@
+/*
+ *  Copyright (C) 2010-2026 beCPG. All rights reserved.
+ */
 package fr.becpg.repo.product.formulation.score;
 
-import java.util.ArrayList;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,11 +15,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
+import fr.becpg.model.GS1Model;
 import fr.becpg.model.PackModel;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ScorableEntity;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.formulation.CompositePackMaterials;
+import fr.becpg.repo.product.formulation.PackagingElement;
+import fr.becpg.repo.product.formulation.PackagingElementCollector;
+import fr.becpg.repo.product.formulation.score.RepContributionCalculator.CategoryWeight;
+import fr.becpg.repo.product.formulation.score.RepContributionCalculator.Contribution;
 import fr.becpg.repo.score.ScoreContext;
 import fr.becpg.repo.score.ScoreDefinitionService;
 import fr.becpg.repo.score.ScorePart;
@@ -26,14 +34,20 @@ import fr.becpg.repo.score.data.ScoreDefinitionItem;
 import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
 
 /**
- * Computes the extended producer responsibility contribution of a product.
+ * Computes the extended producer responsibility contribution of a product, per consumer
+ * sales unit.
  *
  * <p>The scheme charges by Citeo category, not by material: several materials of the
  * referential share a category, and it is the total weight of a category that is tariffed.
  * The category is declared on the material itself, in {@code pack:pmEcoTaxeCategory}.</p>
  *
- * <p>The scale is data: one threshold line per category, holding its tariff per kilo. The
- * breakdown states one part per category, so the published score reads like the simulation
+ * <p>To the weight, the scheme adds a contribution that grows with the number of packaging
+ * units of the sales unit and a reuse contribution, and it deducts a premium for the recycled
+ * material incorporated. The packaging units are counted on the primary packaging elements,
+ * unless the product states their number in {@code gs1:packUnitNumber}.</p>
+ *
+ * <p>The scale is data (see {@link RepTariffTable}). The breakdown states one part per
+ * category and one per other component, so the published score reads like the simulation
  * sheet it replaces.</p>
  *
  * @author matthieu
@@ -44,17 +58,18 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	/** Constant <code>SCORE_CODE="REPCITEO"</code> */
 	public static final String SCORE_CODE = "REPCITEO";
 
-	/** Half the material recycled earns the bonus */
-	private static final double RECYCLED_THRESHOLD = 50d;
+	/** Part stating the contribution for the number of packaging units */
+	public static final String PART_UNITS = "REP_UNITS";
 
-	/** The bonus cuts the contribution of the category by this share */
-	private static final double RECYCLED_BONUS = 0.2d;
+	/** Part stating the reuse contribution */
+	public static final String PART_REUSE = "REP_REUSE";
 
-	/** Constant <code>EURO="EUR"</code> */
+	/** Part stating the premium for recycled material */
+	public static final String PART_PREMIUM = "REP_PREMIUM";
+
 	private static final String EURO = "EUR";
 
-	/** Weights are held in grams, the tariff is stated per kilo */
-	private static final double GRAMS_PER_KILO = 1000d;
+	private static final String GRAM = "g";
 
 	private final ScoreDefinitionService scoreDefinitionService;
 
@@ -62,19 +77,23 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 
 	private final NodeService nodeService;
 
+	private final PackagingElementCollector packagingElementCollector;
+
 	/**
 	 * <p>Constructor for RepEcoModulation.</p>
 	 *
 	 * @param scoreDefinitionService a {@link fr.becpg.repo.score.ScoreDefinitionService} object
 	 * @param scoreResultWriter a {@link fr.becpg.repo.score.ScoreResultWriter} object
 	 * @param nodeService a {@link org.alfresco.service.cmr.repository.NodeService} object
+	 * @param packagingElementCollector lists the packaging elements of a product
 	 */
 	@Autowired
 	public RepEcoModulation(ScoreDefinitionService scoreDefinitionService, ScoreResultWriter scoreResultWriter,
-			@Qualifier("nodeService") NodeService nodeService) {
+			@Qualifier("nodeService") NodeService nodeService, PackagingElementCollector packagingElementCollector) {
 		this.scoreDefinitionService = scoreDefinitionService;
 		this.scoreResultWriter = scoreResultWriter;
 		this.nodeService = nodeService;
+		this.packagingElementCollector = packagingElementCollector;
 	}
 
 	/** {@inheritDoc} */
@@ -112,36 +131,51 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	}
 
 	/**
-	 * <p>buildContext.</p>
+	 * {@inheritDoc}
 	 *
-	 * @param product a {@link fr.becpg.repo.product.data.ProductData} object
-	 * @param definition a {@link fr.becpg.repo.score.data.ScoreDefinitionItem} object
-	 * @return a {@link fr.becpg.repo.score.ScoreContext} object
+	 * The score is published by the plugin itself, once its scale is read.
 	 */
+	@Override
+	public Optional<ScoreContext> getScoreContext(ScorableEntity scorableEntity) {
+		return Optional.empty();
+	}
+
 	private ScoreContext buildContext(ProductData product, ScoreDefinitionItem definition) {
 		ScoreContext context = newContext(definition);
+		RepTariffTable tariff = RepTariffTable.of(definition);
+		Map<String, CategoryWeight> categories = weighCategories(product);
+		PackagingUnitCount count = countUnits(product, tariff);
 
-		double total = 0d;
+		Contribution contribution = new RepContributionCalculator(tariff).contributionOf(categories, count);
 
-		for (Map.Entry<String, CategoryWeight> entry : weighCategories(product).entrySet()) {
-			Optional<ScorePart> part = toPart(entry.getKey(), entry.getValue(), definition);
-			if (part.isPresent()) {
-				context.getParts().add(part.get());
-				total += part.get().getContribution();
-			}
+		for (Map.Entry<String, BigDecimal> entry : contribution.byCategory().entrySet()) {
+			String label = tariff.weightTariffOf(entry.getKey()).map(ScoreThresholdListDataItem::getResult).orElse(null);
+			Double perKilo = tariff.weightTariffOf(entry.getKey()).map(ScoreThresholdListDataItem::getPoints).orElse(null);
+			context.getParts().add(new ScorePart(entry.getKey()).withLabel(label).withValue(categories.get(entry.getKey()).weight(), GRAM)
+					.withCoefficients(null, perKilo).withContribution(entry.getValue().doubleValue()));
 		}
-
-		context.setValue(total);
+		if (!context.getParts().isEmpty()) {
+			addOtherParts(context, contribution, count);
+			context.setValue(contribution.net().doubleValue());
+		}
 
 		return context;
 	}
 
-	/**
-	 * <p>newContext.</p>
-	 *
-	 * @param definition a {@link fr.becpg.repo.score.data.ScoreDefinitionItem} object
-	 * @return a {@link fr.becpg.repo.score.ScoreContext} object
-	 */
+	private void addOtherParts(ScoreContext context, Contribution contribution, PackagingUnitCount count) {
+		if (contribution.units().signum() != 0) {
+			context.getParts().add(new ScorePart(PART_UNITS).withValue((double) (count.units() + count.lightUnits()), null)
+					.withContribution(contribution.units().doubleValue()));
+		}
+		if (contribution.reuse().signum() != 0) {
+			context.getParts().add(new ScorePart(PART_REUSE).withContribution(contribution.reuse().doubleValue()));
+		}
+		if (contribution.premium().signum() != 0) {
+			context.getParts().add(new ScorePart(PART_PREMIUM).withValue(contribution.recycledWeight(), GRAM)
+					.withContribution(contribution.premium().negate().doubleValue()));
+		}
+	}
+
 	private ScoreContext newContext(ScoreDefinitionItem definition) {
 		ScoreContext context = new ScoreContext();
 
@@ -154,10 +188,7 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	}
 
 	/**
-	 * <p>Total weight of each Citeo category, in declaration order.</p>
-	 *
-	 * @param product a {@link fr.becpg.repo.product.data.ProductData} object
-	 * @return a {@link java.util.Map} object, keyed by category
+	 * <p>Weight of each Citeo category, and of the recycled material it holds, in declaration order.</p>
 	 */
 	private Map<String, CategoryWeight> weighCategories(ProductData product) {
 		Map<String, CategoryWeight> weights = new LinkedHashMap<>();
@@ -166,7 +197,8 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 			String category = categoryOf(line);
 
 			if ((category != null) && (line.getPmlWeight() != null) && (line.getPmlWeight() != 0d)) {
-				weights.computeIfAbsent(category, key -> new CategoryWeight()).add(line);
+				weights.merge(category, new CategoryWeight(0d, 0d).plus(line.getPmlWeight(), line.getPmlRecycledPercentage()),
+						(total, added) -> new CategoryWeight(total.weight() + added.weight(), total.recycledWeight() + added.recycledWeight()));
 			}
 		}
 
@@ -174,53 +206,36 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	}
 
 	/**
-	 * <p>Contribution of one category: its total weight times its tariff, less the bonus.</p>
-	 *
-	 * @param category the Citeo category
-	 * @param weight a {@link fr.becpg.repo.product.formulation.score.RepEcoModulation.CategoryWeight} object
-	 * @param definition a {@link fr.becpg.repo.score.data.ScoreDefinitionItem} object
-	 * @return a {@link java.util.Optional} object
+	 * <p>Number of packaging units of the product: the one it states, or else the count of its
+	 * primary packaging elements.</p>
 	 */
-	private Optional<ScorePart> toPart(String category, CategoryWeight weight, ScoreDefinitionItem definition) {
-		Optional<ScoreThresholdListDataItem> tariff = findTariff(definition, category);
-
-		if (tariff.isEmpty() || (tariff.get().getPoints() == null)) {
-			return Optional.empty();
+	private PackagingUnitCount countUnits(ProductData product, RepTariffTable tariff) {
+		Optional<Integer> stated = statedUnits(product);
+		if (stated.isPresent()) {
+			return PackagingUnitCount.stated(stated.get());
 		}
-
-		double kilos = weight.getWeight() / GRAMS_PER_KILO;
-		double contribution = kilos * tariff.get().getPoints() * (1d - weight.bonus());
-
-		return Optional.of(new ScorePart(category).withLabel(tariff.get().getResult()).withValue(weight.getWeight(), null)
-				.withCoefficients(null, tariff.get().getPoints()).withContribution(contribution));
+		List<PackagingElement> primary = packagingElementCollector.elementsOf(product).stream().filter(PackagingElement::isPrimary).toList();
+		return PackagingUnitCount.of(primary, tariff.lightUnitWeight());
 	}
 
-	/**
-	 * <p>findTariff.</p>
-	 *
-	 * @param definition a {@link fr.becpg.repo.score.data.ScoreDefinitionItem} object
-	 * @param category the Citeo category
-	 * @return a {@link java.util.Optional} object
-	 */
-	private Optional<ScoreThresholdListDataItem> findTariff(ScoreDefinitionItem definition, String category) {
-		if (definition.getThresholdList() == null) {
+	private Optional<Integer> statedUnits(ProductData product) {
+		if (product.getNodeRef() == null) {
 			return Optional.empty();
 		}
-
-		for (ScoreThresholdListDataItem threshold : definition.getThresholdList()) {
-			if (category.equals(threshold.getNutCode())) {
-				return Optional.of(threshold);
-			}
+		String stated = (String) nodeService.getProperty(product.getNodeRef(), GS1Model.PROP_PACK_UNIT_NUMBER);
+		if ((stated == null) || stated.isBlank()) {
+			return Optional.empty();
 		}
-
-		return Optional.empty();
+		try {
+			int units = Integer.parseInt(stated.trim());
+			return units > 0 ? Optional.of(units) : Optional.empty();
+		} catch (NumberFormatException e) {
+			return Optional.empty();
+		}
 	}
 
 	/**
 	 * <p>Citeo category declared on the material of a line.</p>
-	 *
-	 * @param line a {@link fr.becpg.repo.product.data.productList.PackMaterialListDataItem} object
-	 * @return a {@link java.lang.String} object, null when the material declares none
 	 */
 	private String categoryOf(PackMaterialListDataItem line) {
 		NodeRef material = line.getPmlMaterial();
@@ -233,55 +248,4 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 
 		return ((category == null) || category.isBlank()) ? null : category.trim();
 	}
-
-	/**
-	 * {@inheritDoc}
-	 *
-	 * The score is published by the plugin itself, once its scale is read.
-	 */
-	@Override
-	public Optional<ScoreContext> getScoreContext(ScorableEntity scorableEntity) {
-		return Optional.empty();
-	}
-
-	/**
-	 * Weight of one Citeo category, and the lines it was gathered from.
-	 *
-	 * <p>The recycled content bonus is granted on the weighted average of the lines, so a
-	 * category half filled with recycled material does not earn the bonus of a category
-	 * entirely made of it.</p>
-	 */
-	private static class CategoryWeight {
-
-		private final List<PackMaterialListDataItem> lines = new ArrayList<>();
-
-		private double weight = 0d;
-
-		void add(PackMaterialListDataItem line) {
-			lines.add(line);
-			weight += line.getPmlWeight();
-		}
-
-		double getWeight() {
-			return weight;
-		}
-
-		double bonus() {
-			return recycledShare() >= RECYCLED_THRESHOLD ? RECYCLED_BONUS : 0d;
-		}
-
-		private double recycledShare() {
-			double recycled = 0d;
-
-			for (PackMaterialListDataItem line : lines) {
-				if (line.getPmlRecycledPercentage() != null) {
-					recycled += (line.getPmlWeight() * line.getPmlRecycledPercentage()) / 100d;
-				}
-			}
-
-			return weight == 0d ? 0d : (recycled / weight) * 100d;
-		}
-
-	}
-
 }
