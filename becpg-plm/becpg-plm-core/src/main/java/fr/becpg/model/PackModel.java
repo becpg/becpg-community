@@ -153,6 +153,8 @@ public class PackModel {
 	public static final QName PROP_PCL_PROCESS = QName.createQName(PACK_URI, "pclProcess");
 	/** Constant <code>PROP_PCL_RECYCLED_PERC</code> */
 	public static final QName PROP_PCL_RECYCLED_PERC = QName.createQName(PACK_URI, "pclRecycledPerc");
+	/** Constant <code>PROP_PCL_FOOD_CONTACT</code> */
+	public static final QName PROP_PCL_FOOD_CONTACT = QName.createQName(PACK_URI, "pclFoodContact");
 	/** Constant <code>PROP_PCL_DECL_TYPE</code> */
 	public static final QName PROP_PCL_DECL_TYPE = QName.createQName(PACK_URI, "pclDeclType");
 	/** Constant <code>ASSOC_PCL_MATERIAL</code> */

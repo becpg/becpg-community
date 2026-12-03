@@ -63,6 +63,21 @@
 			</parameter>
 		</constraint>
 
+		<constraint name="gs1:packagingFeatureCodes"
+			type="fr.becpg.repo.dictionary.constraint.DynListConstraint">
+			<parameter name="path">
+				<list>
+					<value>repo:/app:company_home/cm:System/cm:Codes/cm:gs1_codes.csv</value>
+				</list>
+			</parameter>
+			<parameter name="constraintFilter">
+				<value>PackagingFeatureCode</value>
+			</parameter>
+			<parameter name="addEmptyValue">
+				<value>true</value>
+			</parameter>
+		</constraint>
+
 		<constraint name="gs1:palletTypeCodeConstraint"
 			type="fr.becpg.repo.dictionary.constraint.DynListConstraint">
 			<parameter name="path">
@@ -2045,10 +2060,6 @@
 					<mandatory>false</mandatory>
 					<index enabled="false" />
 				</property>
-				<!-- <property name="gs1:packagingFeatureCode"> <type>d:text</type> <mandatory>false</mandatory> 
-					<index enabled="true"> <tokenised>false</tokenised> <facetable>true</facetable> 
-					</index> <constraints> <constraint ref="gs1:packagingFeatureCodes" /> </constraints> 
-					</property> -->
 
 				<property name="gs1:packagingFunctionCode">
 					<type>d:text</type>
@@ -2160,6 +2171,22 @@
 			</properties>
 			<overrides />
 			<mandatory-aspects />
+		</aspect>
+
+		<aspect name="gs1:packagingFeatureAspect">
+			<properties>
+				<property name="gs1:packagingFeatureCode">
+					<type>d:text</type>
+					<mandatory>false</mandatory>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>true</facetable>
+					</index>
+					<constraints>
+						<constraint ref="gs1:packagingFeatureCodes" />
+					</constraints>
+				</property>
+			</properties>
 		</aspect>
 
 

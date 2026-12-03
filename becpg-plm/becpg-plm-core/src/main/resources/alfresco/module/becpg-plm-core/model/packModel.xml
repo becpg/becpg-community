@@ -353,6 +353,14 @@
 					<type>d:double</type>
 					<index enabled="false" />
 				</property>
+				<property name="pack:pclFoodContact">
+					<type>d:boolean</type>
+					<mandatory>false</mandatory>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>true</facetable>
+					</index>
+				</property>
 				<property name="pack:pclDeclType">
 					<type>d:text</type>
 					<default>Declare</default>
