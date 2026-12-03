@@ -320,6 +320,7 @@
 							<ref bean="planetScore"/>
 							<ref bean="repEcoModulation"/>
 							<ref bean="ppwrRecyclability"/>
+							<ref bean="ppwrRecycledContent"/>
 							<ref bean="novaClassification"/>
 							<ref bean="yukaScore"/>
 							<ref bean="animalWelfareLabel"/>
@@ -379,6 +380,7 @@
 							<ref bean="planetScore"/>
 							<ref bean="repEcoModulation"/>
 							<ref bean="ppwrRecyclability"/>
+							<ref bean="ppwrRecycledContent"/>
 							<ref bean="novaClassification"/>
 							<ref bean="yukaScore"/>
 							<ref bean="animalWelfareLabel"/>

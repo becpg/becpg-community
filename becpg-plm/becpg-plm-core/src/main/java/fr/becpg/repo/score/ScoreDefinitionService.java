@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
+import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.cache.BeCPGCacheService;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.regulatory.RegulatoryEntity;
@@ -151,7 +152,7 @@ public class ScoreDefinitionService {
 		return beCPGCacheService.getFromCache(CACHE_KEY, type.getLocalName(), () -> {
 			Map<NodeRef, List<NodeRef>> byDefinition = new HashMap<>();
 
-			for (NodeRef nodeRef : BeCPGQueryBuilder.createQuery().inDB().ofType(type).list()) {
+			for (NodeRef nodeRef : BeCPGQueryBuilder.createQuery().inDB().ofType(type).maxResults(RepoConsts.MAX_RESULTS_UNLIMITED).list()) {
 				if (Boolean.TRUE.equals(nodeService.getProperty(nodeRef, BeCPGModel.PROP_IS_DELETED))) {
 					continue;
 				}
@@ -329,7 +330,8 @@ public class ScoreDefinitionService {
 		return beCPGCacheService.getFromCache(CACHE_KEY, DEFINITIONS_CACHE_ENTRY, () -> {
 			// the deleted ones are filtered when the definitions are read: bcpg:isDeletedAspect
 			// is mandatory on the characts, only its flag tells a definition apart
-			List<NodeRef> nodeRefs = BeCPGQueryBuilder.createQuery().inDB().ofType(PLMModel.TYPE_SCORE_DEFINITION).list();
+			List<NodeRef> nodeRefs = BeCPGQueryBuilder.createQuery().inDB().ofType(PLMModel.TYPE_SCORE_DEFINITION).maxResults(RepoConsts.MAX_RESULTS_UNLIMITED)
+					.list();
 
 			if (logger.isDebugEnabled()) {
 				logger.debug("Found " + nodeRefs.size() + " score definitions");
