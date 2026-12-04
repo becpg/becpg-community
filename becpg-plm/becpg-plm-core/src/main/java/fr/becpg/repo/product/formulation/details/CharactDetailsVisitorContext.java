@@ -1,5 +1,13 @@
 package fr.becpg.repo.product.formulation.details;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.alfresco.service.cmr.repository.NodeRef;
+
 import fr.becpg.repo.product.data.CharactDetails;
 import fr.becpg.repo.product.data.ProductData;
 
@@ -17,6 +25,10 @@ public class CharactDetailsVisitorContext {
 	private CharactDetails charactDetails;
 
 	private double cumulatedYieldFactor = 1d;
+
+	private List<NodeRef> currentCompoIngTypes = Collections.emptyList();
+
+	private Map<NodeRef, Set<List<NodeRef>>> targetIngTypesByIng = new HashMap<>();
 
 	/**
 	 * <p>Constructor for CharactDetailsVisitorContext.</p>
@@ -103,6 +115,33 @@ public class CharactDetailsVisitorContext {
 	 */
 	public void setCharactDetails(CharactDetails charactDetails) {
 		this.charactDetails = charactDetails;
+	}
+
+	/**
+	 * Returns the ingredient types override carried by the active composition branch, if any.
+	 *
+	 * @return list of ingredient type nodeRefs, never null
+	 */
+	public List<NodeRef> getCurrentCompoIngTypes() {
+		return currentCompoIngTypes;
+	}
+
+	/**
+	 * Sets the ingredient types override for the active composition branch.
+	 *
+	 * @param currentCompoIngTypes list of ingredient type nodeRefs
+	 */
+	public void setCurrentCompoIngTypes(List<NodeRef> currentCompoIngTypes) {
+		this.currentCompoIngTypes = currentCompoIngTypes != null ? currentCompoIngTypes : Collections.emptyList();
+	}
+
+	/**
+	 * Returns the requested normalized ingredient type combinations per ingredient nodeRef.
+	 *
+	 * @return map from ingredient nodeRef to allowed normalized type lists
+	 */
+	public Map<NodeRef, Set<List<NodeRef>>> getTargetIngTypesByIng() {
+		return targetIngTypesByIng;
 	}
 	
 	

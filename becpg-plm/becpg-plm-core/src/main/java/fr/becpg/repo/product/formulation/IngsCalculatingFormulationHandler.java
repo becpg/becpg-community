@@ -44,6 +44,7 @@ import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.formulation.labeling.EvaporatedDataItem;
 import fr.becpg.repo.product.helper.IngListHelper;
+import fr.becpg.repo.regulatory.RegulatoryHelper;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.regulatory.RequirementListDataItem;
 import fr.becpg.repo.regulatory.RequirementType;
@@ -198,6 +199,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 
 		Map<String, IngListDataItem> totalQtyIngMap = new HashMap<>();
 		Map<String, IngListDataItem> totalQtyOmittedIngMap = new HashMap<>();
+		Set<String> hasExplicitMaxi = new HashSet<>();
 
 		List<IngListDataItem> retainNodes = new ArrayList<>();
 
@@ -226,7 +228,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 						if (!shouldOmit(componentProductData)) {
 
 							visitILOfPart(formulatedProduct, compoItem, componentProductData, retainNodes, totalQtyIngMap, totalQtyOmittedIngMap,
-									reqCtrlMap, visited);
+									hasExplicitMaxi, reqCtrlMap, visited);
 
 							Double qty = FormulationHelper.getQtyInKg(compoItem);
 							if (qty != null) {
@@ -323,7 +325,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 						ingListDataItem.setMini(totalQtyMini / totalQtyUsedWithYield);
 					}
 				}
-				if (totalQtyMaxi != null) {
+				if (totalQtyMaxi != null && hasExplicitMaxi.contains(ingListDataItem.getName())) {
 					if (formulatedProduct.isGeneric()) {
 						ingListDataItem.setMaxi(totalQtyMaxi);
 					} else {
@@ -717,7 +719,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 */
 	private void visitILOfPart(ProductData formulatedProduct, CompoListDataItem compoListDataItem, ProductData componentProductData,
 			List<IngListDataItem> retainNodes, Map<String, IngListDataItem> totalQtyIngMap, Map<String, IngListDataItem> totalQtyOmittedIngMap,
-			Map<NodeRef, RequirementListDataItem> reqCtrlMap, Set<NodeRef> visited) {
+			Set<String> hasExplicitMaxi, Map<NodeRef, RequirementListDataItem> reqCtrlMap, Set<NodeRef> visited) {
 
 		if (!visited.contains(componentProductData.getNodeRef())) {
 
@@ -771,7 +773,8 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 		calculateILOfPart(formulatedProduct, componentProductData, compoListDataItem,
 				CompositeHelper.getHierarchicalCompoList(
 						IngListHelper.extractParentList(componentIngList, associationService, alfrescoRepository)),
-				formulatedProduct.getIngList(), retainNodes, totalQtyIngMap, totalQtyOmittedIngMap, null, formulatedProduct.isGeneric());
+				formulatedProduct.getIngList(), retainNodes, totalQtyIngMap, totalQtyOmittedIngMap, hasExplicitMaxi, null,
+				formulatedProduct.isGeneric());
 	}
 
 	/**
@@ -790,8 +793,8 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 */
 	private void calculateILOfPart(ProductData formulatedProduct, ProductData componentProductData, CompoListDataItem compoListDataItem,
 			Composite<IngListDataItem> compositeIngList, List<IngListDataItem> ingList, List<IngListDataItem> retainNodes,
-			Map<String, IngListDataItem> totalQtyIngMap, Map<String, IngListDataItem> totalQtyOmittedIngMap, IngListDataItem parentIngListDataItem,
-			boolean isGeneric) {
+			Map<String, IngListDataItem> totalQtyIngMap, Map<String, IngListDataItem> totalQtyOmittedIngMap, Set<String> hasExplicitMaxi,
+			IngListDataItem parentIngListDataItem, boolean isGeneric) {
 
 		// OMIT is not taken in account
 		if (compoListDataItem.getDeclType() == DeclarationType.Omit || shouldOmit(componentProductData)) {
@@ -801,8 +804,9 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 		for (Composite<IngListDataItem> component : compositeIngList.getChildren()) {
 
 			IngListDataItem ingListDataItem = component.getData();
+			List<NodeRef> effectiveIngTypes = RegulatoryHelper.resolveEffectiveIngTypes(compoListDataItem, ingListDataItem);
 
-			IngListDataItem newIngListDataItem = findOrCreateIngListDataItem(ingList, ingListDataItem, parentIngListDataItem);
+			IngListDataItem newIngListDataItem = findOrCreateIngListDataItem(ingList, ingListDataItem, parentIngListDataItem, effectiveIngTypes);
 
 			boolean isOmit = DeclarationType.Omit.equals(ingListDataItem.getDeclType());
 
@@ -876,7 +880,11 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 
 				}
 				updateMinMaxQty(qty, ingListDataItem.getMini(), totalIng::getMini, totalIng::setMini, isGeneric, false);
-				updateMinMaxQty(qty, ingListDataItem.getMaxi(), totalIng::getMaxi, totalIng::setMaxi, isGeneric, true);
+				if (ingListDataItem.getMaxi() != null) {
+					hasExplicitMaxi.add(newIngListDataItem.getName());
+				}
+				Double effectiveMaxi = ingListDataItem.getMaxi() != null ? ingListDataItem.getMaxi() : ingListDataItem.getQtyPerc();
+				updateMinMaxQty(qty, effectiveMaxi, totalIng::getMaxi, totalIng::setMaxi, isGeneric, true);
 
 				if ((ingListDataItem.getVolumeQtyPerc() != null) && (compoListDataItem.getVolume() != null)) {
 
@@ -947,7 +955,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 			// recursive
 			if (!component.isLeaf()) {
 				calculateILOfPart(formulatedProduct, componentProductData, compoListDataItem, component, ingList, retainNodes, totalQtyIngMap,
-						totalQtyOmittedIngMap, newIngListDataItem, isGeneric);
+						totalQtyOmittedIngMap, hasExplicitMaxi, newIngListDataItem, isGeneric);
 			}
 
 		}
@@ -1008,37 +1016,44 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 * @param ingList a {@link fr.becpg.repo.product.data.productList.IngListDataItem} object
 	 * @return a {@link fr.becpg.repo.product.data.productList.IngListDataItem} object
 	 */
-	private IngListDataItem findIngListDataItem(List<IngListDataItem> ingLists, IngListDataItem ingList) {
+	private IngListDataItem findIngListDataItem(List<IngListDataItem> ingLists, IngListDataItem ingList,
+			IngListDataItem parentIngListDataItem, List<NodeRef> effectiveIngTypes) {
 
 		if ((ingList != null) && (ingList.getIng() != null)) {
 			for (IngListDataItem i : ingLists) {
-				if (ingList.getIng().equals(i.getIng())) {
-					// check parent
-					IngListDataItem parentIngListDataItem = ingList.getParent();
-					IngListDataItem p = i.getParent();
-					int j = 0;
-					boolean isFound = true;
-					while ((parentIngListDataItem != null) || (p != null)) {
-						if ((j > 256) || (((parentIngListDataItem != null) && (p == null)) || ((parentIngListDataItem == null) && (p != null)))
-								|| ((parentIngListDataItem != null) && (p != null)
-										&& (((parentIngListDataItem.getIng() != null) && !parentIngListDataItem.getIng().equals(p.getIng()))
-												|| ((p.getIng() != null) && !p.getIng().equals(parentIngListDataItem.getIng()))))) {
-							isFound = false;
-							break;
-						}
-						if ((parentIngListDataItem != null) && (p != null)) {
-							parentIngListDataItem = parentIngListDataItem.getParent();
-							p = p.getParent();
-						}
-						j++;
-					}
-					if (isFound) {
-						return i;
-					}
+				if (ingList.getIng().equals(i.getIng())
+						&& effectiveIngTypes.equals(RegulatoryHelper.normalizeIngTypes(i.getIngTypes()))
+						&& hasMatchingParentChain(parentIngListDataItem, i.getParent())) {
+					return i;
 				}
 			}
 		}
 		return null;
+	}
+
+	private boolean hasMatchingParentChain(IngListDataItem expectedParent, IngListDataItem candidateParent) {
+		IngListDataItem expected = expectedParent;
+		IngListDataItem candidate = candidateParent;
+		int depth = 0;
+		while ((expected != null) || (candidate != null)) {
+			if ((depth > 256) || (expected == null) || (candidate == null)) {
+				return false;
+			}
+			if (!sameIngAndTypes(expected, candidate)) {
+				return false;
+			}
+			expected = expected.getParent();
+			candidate = candidate.getParent();
+			depth++;
+		}
+		return true;
+	}
+
+	private boolean sameIngAndTypes(IngListDataItem first, IngListDataItem second) {
+		boolean sameIng = (first.getIng() == null && second.getIng() == null)
+				|| (first.getIng() != null && first.getIng().equals(second.getIng()));
+		return sameIng && RegulatoryHelper.normalizeIngTypes(first.getIngTypes())
+				.equals(RegulatoryHelper.normalizeIngTypes(second.getIngTypes()));
 	}
 
 	/**
@@ -1047,15 +1062,17 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 * @param ingList a {@link java.util.List} object
 	 * @param ingListDataItem a {@link fr.becpg.repo.product.data.productList.IngListDataItem} object
 	 * @param parentIngListDataItem a {@link fr.becpg.repo.product.data.productList.IngListDataItem} object
+	 * @param effectiveIngTypes normalized ingredient types for this line
 	 * @return a {@link fr.becpg.repo.product.data.productList.IngListDataItem} object
 	 */
 	private IngListDataItem findOrCreateIngListDataItem(List<IngListDataItem> ingList, IngListDataItem ingListDataItem,
-			IngListDataItem parentIngListDataItem) {
-		IngListDataItem newIngListDataItem = findIngListDataItem(ingList, ingListDataItem);
+			IngListDataItem parentIngListDataItem, List<NodeRef> effectiveIngTypes) {
+		IngListDataItem newIngListDataItem = findIngListDataItem(ingList, ingListDataItem, parentIngListDataItem, effectiveIngTypes);
 		if (newIngListDataItem == null) {
 			newIngListDataItem = new IngListDataItem();
 			newIngListDataItem.setName(GUID.generate());
 			newIngListDataItem.setIng(ingListDataItem.getIng());
+			newIngListDataItem.setIngTypes(new ArrayList<>(effectiveIngTypes));
 			newIngListDataItem.setParent(parentIngListDataItem);
 			newIngListDataItem.setDepthLevel(parentIngListDataItem == null ? 1 : parentIngListDataItem.getDepthLevel() + 1);
 			newIngListDataItem.setIsProcessingAid(true);

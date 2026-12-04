@@ -57,6 +57,7 @@ import fr.becpg.repo.product.data.constraints.PlaceOfActivityTypeCode;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.ing.CompositeLabeling;
 import fr.becpg.repo.product.data.ing.IngItem;
+import fr.becpg.repo.product.data.ing.IngTypeItem;
 import fr.becpg.repo.product.data.ing.LabelingComponent;
 import fr.becpg.repo.product.data.meat.MeatContentData;
 import fr.becpg.repo.product.data.productList.AllergenListDataItem;
@@ -70,6 +71,7 @@ import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsDataBuilde
 import fr.becpg.repo.product.formulation.FormulationHelper;
 import fr.becpg.repo.product.helper.AllergenHelper;
 import fr.becpg.repo.product.helper.IngListHelper;
+import fr.becpg.repo.regulatory.RegulatoryHelper;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.regulatory.RequirementListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
@@ -730,7 +732,7 @@ public class LabelingFormulationHandler extends FormulationBaseHandler<ProductDa
 				} else if (((prev.getIngType() == null) || (component.getIngType() == null)) || prev.getIngType().equals(component.getIngType())) {
 
 					merge(prev, component);
-					parent.remove(component.getNodeRef());
+					parent.remove(component);
 
 					if (labelingFormulaContext.getToApplyThresholdItems().contains(component.getNodeRef())) {
 						labelingFormulaContext.getToApplyThresholdItems().add(prev.getNodeRef());
@@ -1886,6 +1888,10 @@ public class LabelingFormulationHandler extends FormulationBaseHandler<ProductDa
 
 						} else {
 							compositeLabeling = new CompositeLabeling(productData);
+							IngTypeItem compoIngType = resolveLabelingIngType(compoListDataItem, null);
+							if (compoIngType != null) {
+								compositeLabeling.setIngType(compoIngType);
+							}
 
 							fillAllergensAndGeos(compositeLabeling, productData);
 
@@ -2644,11 +2650,18 @@ public class LabelingFormulationHandler extends FormulationBaseHandler<ProductDa
 				}
 
 				NodeRef ingNodeRef = ingListItem.getData().getIng();
-				IngItem ingLabelItem = (IngItem) parent.get(ingNodeRef);
+				IngTypeItem overrideIngType = resolveLabelingIngType(compoListDataItem, ingListItem.getData());
+				NodeRef ingMapKey = overrideIngType != null && overrideIngType.getNodeRef() != null
+						? buildTypedIngKey(ingNodeRef, overrideIngType.getNodeRef())
+						: ingNodeRef;
+				IngItem ingLabelItem = (IngItem) parent.get(ingMapKey);
 				boolean isNew = true;
 
 				if (ingLabelItem == null) {
 					ingLabelItem = new IngItem((IngItem) alfrescoRepository.findOne(ingNodeRef));
+					if (overrideIngType != null) {
+						ingLabelItem.setIngType(overrideIngType);
+					}
 					ingLabelItem.getPluralParents().add(ingListItem.getData().getNodeRef());
 					ingLabelItem.setDeclarationType(ingDeclarationType);
 
@@ -2657,7 +2670,7 @@ public class LabelingFormulationHandler extends FormulationBaseHandler<ProductDa
 						if (logger.isTraceEnabled()) {
 							logger.trace("- Add new ing " + getName(ingLabelItem) + " to current Label " + getName(parent));
 						}
-						parent.add(ingLabelItem);
+						parent.add(ingMapKey, ingLabelItem);
 					}
 
 					if (applyThreshold) {
@@ -3181,6 +3194,35 @@ public class LabelingFormulationHandler extends FormulationBaseHandler<ProductDa
 		}
 
 		return footNoteRules;
+	}
+
+	/**
+	 * Resolves the labeling {@link IngTypeItem} override from the composition item or ingredient line.
+	 *
+	 * @param compoListDataItem the composition line, possibly null
+	 * @param ingListDataItem the ingredient list line, possibly null
+	 * @return the first resolved {@link IngTypeItem} override, or null when no override is configured
+	 */
+	private IngTypeItem resolveLabelingIngType(CompoListDataItem compoListDataItem, IngListDataItem ingListDataItem) {
+		List<NodeRef> effectiveTypes = RegulatoryHelper.resolveEffectiveIngTypes(compoListDataItem, ingListDataItem);
+		for (NodeRef typeRef : effectiveTypes) {
+			if (alfrescoRepository.findOne(typeRef) instanceof IngTypeItem ingTypeItem) {
+				return ingTypeItem;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Builds a composite map key for an ingredient whose regulatory type has been overridden,
+	 * preserving separate entries per type in {@link CompositeLabeling#getIngList()}.
+	 *
+	 * @param ingNodeRef the ingredient nodeRef
+	 * @param ingTypeNodeRef the overriding ingredient type nodeRef
+	 * @return a deterministic composite nodeRef key
+	 */
+	private NodeRef buildTypedIngKey(NodeRef ingNodeRef, NodeRef ingTypeNodeRef) {
+		return new NodeRef(ingNodeRef.getStoreRef(), ingNodeRef.getId() + "|" + ingTypeNodeRef.getId());
 	}
 
 }

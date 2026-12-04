@@ -24,6 +24,7 @@ import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.ForbiddenIngListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
+import fr.becpg.repo.regulatory.RegulatoryHelper;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.regulatory.RequirementListDataItem;
 import fr.becpg.repo.regulatory.RequirementType;
@@ -386,7 +387,7 @@ public class IngRequirementScanner extends AbstractRequirementScanner<ForbiddenI
 	 * @return a {@link java.lang.String} object
 	 */
 	private String createReqSourceKey(ForbiddenIngListDataItem fil, IngListDataItem ingListDataItem) {
-		return ingListDataItem.getIng() + "" + fil.hashCode();
+		return ingListDataItem.getIng() + "|" + RegulatoryHelper.normalizeIngTypes(ingListDataItem.getIngTypes()) + "|" + fil.hashCode();
 	}
 
 	/**
@@ -398,9 +399,16 @@ public class IngRequirementScanner extends AbstractRequirementScanner<ForbiddenI
 	 */
 	private Double calculateQtyPerc(ForbiddenIngListDataItem fil, ProductData productData) {
 		Double totalQtyPerc = null;
+		boolean hasIngFilter = !fil.getIngs().isEmpty();
+		boolean hasIngTypeFilter = fil.getIngTypes() != null && !fil.getIngTypes().isEmpty();
+
+		if (!hasIngFilter && !hasIngTypeFilter) {
+			return null;
+		}
 
 		for (IngListDataItem ingListDataItem : productData.getIngList()) {
-			if (!fil.getIngs().isEmpty() && fil.getIngs().contains(ingListDataItem.getIng())
+			if ((!hasIngFilter || fil.getIngs().contains(ingListDataItem.getIng()))
+					&& (!hasIngTypeFilter || matchesIngTypes(ingListDataItem, fil))
 					&& ((fil.getIngLevel() == null) || fil.getIngLevel().equals(ingListDataItem.getDepthLevel()))) {
 
 				Double ingQtyPerc = getQtyPerc(ingListDataItem, fil);
@@ -431,8 +439,8 @@ public class IngRequirementScanner extends AbstractRequirementScanner<ForbiddenI
 			case QtyPerc3 -> il.getQtyPerc3();
 			case QtyPerc4 -> il.getQtyPerc4();
 			case QtyPerc5 -> il.getQtyPerc5();
-			case Mini -> il.getMini();
-			case Maxi -> il.getMaxi();
+			case Mini -> il.getMini() != null ? il.getMini() : il.getQtyPerc();
+			case Maxi -> il.getMaxi() != null ? il.getMaxi() : il.getQtyPerc();
 			default -> il.getQtyPerc();
 			};
 		}
@@ -524,6 +532,11 @@ public class IngRequirementScanner extends AbstractRequirementScanner<ForbiddenI
 			return false;
 		}
 
+		// IngTypes
+		if (fil.getIngTypes() != null && !fil.getIngTypes().isEmpty() && !matchesIngTypes(ingListDataItem, fil)) {
+			return false;
+		}
+
 		// GeoOrigins
 		if (!fil.getGeoOrigins().isEmpty()) {
 			boolean hasGeoOrigin = false;
@@ -584,6 +597,16 @@ public class IngRequirementScanner extends AbstractRequirementScanner<ForbiddenI
 
 	}
 	
+	private boolean matchesIngTypes(IngListDataItem ingListDataItem, ForbiddenIngListDataItem fil) {
+		List<NodeRef> effectiveTypes = RegulatoryHelper.extractIngTypeNodeRefs(ingListDataItem, alfrescoRepository);
+		for (NodeRef typeRef : effectiveTypes) {
+			if (fil.getIngTypes().contains(typeRef)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * <p>matchBooleanFilter.</p>
 	 *

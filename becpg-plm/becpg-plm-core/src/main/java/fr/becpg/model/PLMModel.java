@@ -112,6 +112,8 @@ public interface PLMModel {
 	QName PROP_COMPOLIST_OVERRUN_PERC = QName.createQName(BeCPGModel.BECPG_URI, "compoListOverrunPerc");
 	/** Constant <code>PROP_COMPOLIST_VOLUME</code> */
 	QName PROP_COMPOLIST_VOLUME = QName.createQName(BeCPGModel.BECPG_URI, "compoListVolume");
+	/** Constant <code>PROP_COMPOLIST_ING_TYPES</code> */
+	QName PROP_COMPOLIST_ING_TYPES = QName.createQName(BeCPGModel.BECPG_URI, "compoListIngTypes");
 
 	// packagingList
 	/** Constant <code>TYPE_PACKAGINGLIST</code> */
@@ -356,6 +358,8 @@ public interface PLMModel {
 	QName PROP_FIL_IS_GMO = QName.createQName(BeCPGModel.BECPG_URI, "filIsGMO");
 	/** Constant <code>PROP_FIL_IS_IONIZED</code> */
 	QName PROP_FIL_IS_IONIZED = QName.createQName(BeCPGModel.BECPG_URI, "filIsIonized");
+	/** Constant <code>PROP_FIL_ING_TYPES</code> */
+	QName PROP_FIL_ING_TYPES = QName.createQName(BeCPGModel.BECPG_URI, "filIngTypes");
 	/** Constant <code>ASSOC_FIL_INGS</code> */
 	QName ASSOC_FIL_INGS = QName.createQName(BeCPGModel.BECPG_URI, "filIngs");
 	/** Constant <code>ASSOC_FIL_GEO_ORIGINS</code> */
@@ -637,6 +641,8 @@ public interface PLMModel {
 
 	/** Constant <code>PROP_ING_TYPE_V2</code> */
 	QName PROP_ING_TYPE_V2 = QName.createQName(BeCPGModel.BECPG_URI, "ingTypeV2");
+	/** Constant <code>PROP_ING_TYPES</code> */
+	QName PROP_ING_TYPES = QName.createQName(BeCPGModel.BECPG_URI, "ingTypes");
 	/** Constant <code>TYPE_ING_TYPE_ITEM</code> */
 	QName TYPE_ING_TYPE_ITEM = QName.createQName(BeCPGModel.BECPG_URI, "ingTypeItem");
 	/** Constant <code>PROP_ING_TYPE_DEC_THRESHOLD</code> */

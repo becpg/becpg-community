@@ -18,6 +18,7 @@ import fr.becpg.repo.product.data.EffectiveFilters;
 import fr.becpg.repo.product.data.LocalSemiFinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
+import fr.becpg.repo.product.data.ing.IngItem;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
@@ -73,6 +74,13 @@ public class LabelingRuleAutoCompletePlugin extends TargetAssocAutoCompletePlugi
 
                     if (entityDictionaryService.isSubClass(nodeService.getType(component), PLMModel.TYPE_ING)) {
                         alias.addAll(findAliasInComposition(component, entityNodeRef));
+                        if (alfrescoRepository.findOne(component) instanceof IngItem ingItem) {
+                            for (NodeRef ingTypeRef : ingItem.getAllIngTypes()) {
+                                if (!alias.contains(ingTypeRef)) {
+                                    alias.add(ingTypeRef);
+                                }
+                            }
+                        }
                     }
 
                     if (alias.isEmpty() && nodeService.hasAspect(component, BeCPGModel.ASPECT_LINKED_SEARCH)) {
