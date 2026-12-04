@@ -19,10 +19,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.GS1Model;
 import fr.becpg.model.PLMModel;
 import fr.becpg.repo.helper.MLTextHelper;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ScorableEntity;
+import fr.becpg.repo.product.formulation.FormulationHelper;
 import fr.becpg.repo.product.formulation.PackagingElement;
 import fr.becpg.repo.product.formulation.PackagingElementCollector;
 import fr.becpg.repo.product.formulation.score.PpwrRecycledContentCalculator.Status;
@@ -62,6 +64,9 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 	/** The parts and steps are named after the outcome of the check */
 	public static final String PART_PREFIX = "PPWRRECYCLED_";
 
+	/** Step code stating the 2040 informational target of an element */
+	public static final String PART_2040 = PART_PREFIX + "2040";
+
 	/** Class of a product, or of an element, meeting the rule */
 	public static final String CLASS_COMPLIANT = "OK";
 
@@ -74,9 +79,14 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 	/** Message of an element stating no recycled content */
 	public static final String MESSAGE_NOT_STATED = "message.formulate.ppwr.recycledContent.notStated";
 
+	/** Message raised when a product describes its packaging only by its material list */
+	public static final String MESSAGE_MATERIAL_LIST_ONLY = "message.formulate.ppwr.recycledContent.materialListOnly";
+
 	private static final String PERCENT = "%";
 
 	private static final String LABEL_SEPARATOR = " - ";
+
+	private static final String ELEMENT_SEPARATOR = " / ";
 
 	private static final String NO_NAME = "";
 
@@ -125,17 +135,34 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 		}
 
 		Optional<ScoreDefinitionItem> definition = scoreDefinitionService.findByCode(SCORE_CODE, null);
-		if (definition.isEmpty()) {
+		if (definition.isEmpty() || !isListed(scoredEntity)) {
 			return true;
 		}
 
-		List<Verdict> verdicts = verdictsOf(product, definition.get());
+		List<PackagingElement> elements = packagingElementCollector.elementsOf(product);
+		if (elements.isEmpty()) {
+			if (!packagingElementCollector.materialElementsOf(product).isEmpty()) {
+				addMaterialListOnlyRequirement(product);
+			}
+			return true;
+		}
+
+		List<Verdict> verdicts = verdictsOf(product, elements, definition.get());
 		if (!verdicts.isEmpty()) {
 			scoreResultWriter.write(scoredEntity, buildContext(verdicts, definition.get()));
 			addRequirements(product, verdicts);
 		}
 
 		return true;
+	}
+
+	/**
+	 * Tells whether the entity lists this score. An unlisted score raises no requirement: a
+	 * packaging sheet, or a product that does not follow the PPWR, would otherwise pass them on
+	 * to every finished product using it.
+	 */
+	private boolean isListed(ScoredEntity scoredEntity) {
+		return !scoreResultWriter.listedVersions(scoredEntity, SCORE_CODE).isEmpty();
 	}
 
 	/**
@@ -148,13 +175,18 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 		return Optional.empty();
 	}
 
-	private List<Verdict> verdictsOf(ProductData product, ScoreDefinitionItem definition) {
-		List<PackagingElement> elements = packagingElementCollector.elementsOf(product);
-		if (elements.isEmpty()) {
-			return List.of();
+	private List<Verdict> verdictsOf(ProductData product, List<PackagingElement> elements, ScoreDefinitionItem definition) {
+		PpwrRecycledContentCalculator calculator = new PpwrRecycledContentCalculator(PpwrRecycledContentTable.of(definition), this::materialCode,
+				this::packagingTypeCode);
+		return calculator.verdictsOf(elements, usageCodesOf(product), netVolumeInLitres(product));
+	}
+
+	private Double netVolumeInLitres(ProductData product) {
+		if ((product.getUnit() == null) || !product.getUnit().isVolume()) {
+			return null;
 		}
-		PpwrRecycledContentCalculator calculator = new PpwrRecycledContentCalculator(PpwrRecycledContentTable.of(definition), this::materialCode);
-		return calculator.verdictsOf(elements, usageCodesOf(product));
+		Double volume = FormulationHelper.getNetVolume(product, null);
+		return (volume != null) && (volume > 0d) ? volume : null;
 	}
 
 	private ScoreContext buildContext(List<Verdict> verdicts, ScoreDefinitionItem definition) {
@@ -167,6 +199,9 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 		}
 		for (Verdict verdict : verdicts) {
 			context.getSteps().add(toStep(verdict));
+			if ((verdict.requiredRate2040() != null) && !verdict.status().isExempt()) {
+				context.getSteps().add(toStep2040(verdict));
+			}
 		}
 
 		int failing = counts.getOrDefault(Status.BELOW_MINIMUM, 0) + counts.getOrDefault(Status.NOT_STATED, 0);
@@ -206,6 +241,17 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 				.withScoreClass(classOf(verdict.status()));
 	}
 
+	/**
+	 * Informational line stating the 2040 minimum rate of a checked element and whether it
+	 * already meets it.
+	 */
+	private ScorePart toStep2040(Verdict verdict) {
+		Double recycled = verdict.element().recycledPercentage();
+		return new ScorePart(PART_2040).withLabel(labelOf(verdict.element()))
+				.withValue(recycled, recycled != null ? PERCENT : null).withCoefficients(null, verdict.requiredRate2040())
+				.withScoreClass(classOf(verdict.status2040()));
+	}
+
 	private String partCode(Status status) {
 		return PART_PREFIX + status.name();
 	}
@@ -218,6 +264,16 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 			return CLASS_FAILING;
 		}
 		return status == Status.COMPLIANT ? CLASS_COMPLIANT : null;
+	}
+
+	private void addMaterialListOnlyRequirement(ProductData product) {
+		if (product.getReqCtrlList() == null) {
+			product.setReqCtrlList(new ArrayList<>());
+		}
+		RequirementListDataItem requirement = RequirementListDataItem.tolerated().withMessage(message(MESSAGE_MATERIAL_LIST_ONLY))
+				.ofDataType(RequirementDataType.Packaging);
+		requirement.addSource(product.getNodeRef());
+		product.getReqCtrlList().add(requirement);
 	}
 
 	private void addRequirements(ProductData product, List<Verdict> verdicts) {
@@ -275,25 +331,51 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 	}
 
 	/**
-	 * Wording of an element in the breakdown: the name it was entered under and its
-	 * material, either left out when unknown.
+	 * Wording of an element in the breakdown: its name and its material, either left out when
+	 * unknown.
 	 */
 	private String labelOf(PackagingElement element) {
 		List<String> halves = new ArrayList<>();
-		Optional.ofNullable(element.label()).filter(label -> !label.isBlank()).ifPresent(halves::add);
+		String name = elementName(element);
+		if (!name.isEmpty()) {
+			halves.add(name);
+		}
 		Optional.ofNullable(materialName(element.material())).ifPresent(halves::add);
 		return halves.isEmpty() ? null : String.join(LABEL_SEPARATOR, halves);
 	}
 
 	/**
-	 * Name of an element in a requirement: the name it was entered under, or else the name of
-	 * the packaging it belongs to.
+	 * Name of an element in a requirement and in the breakdown:
+	 * {@code <packaging name> / <element label>}, or just {@code <packaging name>} when the
+	 * element is the packaging itself.
 	 */
 	private String elementName(PackagingElement element) {
-		if ((element.label() != null) && !element.label().isBlank()) {
-			return element.label();
+		String packagingName = trim(nameOf(element.source()));
+		String elementLabel = trim(element.label());
+		if ((packagingName != null) && (elementLabel != null) && !packagingName.equals(elementLabel)) {
+			return packagingName + ELEMENT_SEPARATOR + elementLabel;
 		}
-		return Optional.ofNullable(nameOf(element.source())).orElse(NO_NAME);
+		if (packagingName != null) {
+			return packagingName;
+		}
+		return elementLabel != null ? elementLabel : NO_NAME;
+	}
+
+	/**
+	 * GS1 packaging type code of a packaging sheet, read from the repository.
+	 *
+	 * @param packaging a {@link org.alfresco.service.cmr.repository.NodeRef} object, may be null
+	 * @return a {@link java.lang.String} object, null when the packaging states no type code
+	 */
+	protected String packagingTypeCode(NodeRef packaging) {
+		if (packaging == null) {
+			return null;
+		}
+		return trim((String) nodeService.getProperty(packaging, GS1Model.PROP_PACKAGING_TYPE_CODE));
+	}
+
+	private String trim(String value) {
+		return ((value == null) || value.isBlank()) ? null : value.trim();
 	}
 
 	/**

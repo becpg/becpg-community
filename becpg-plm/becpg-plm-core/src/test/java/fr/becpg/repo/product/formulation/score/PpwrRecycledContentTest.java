@@ -13,9 +13,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
@@ -24,9 +26,11 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.GS1Model;
 import fr.becpg.model.PLMModel;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
+import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.formulation.PackagingElement;
 import fr.becpg.repo.product.formulation.PackagingElementCollector;
 import fr.becpg.repo.regulatory.RequirementDataType;
@@ -47,15 +51,31 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  */
 public class PpwrRecycledContentTest {
 
+	private static final String LISTED_VERSION = "2030";
+
 	private static final String PET_CODE = "PET";
 
 	private static final String PET_NAME = "Polyethylene terephthalate";
+
+	private static final String PP_CODE = "PP";
+
+	private static final String PP_NAME = "Polypropylene";
 
 	private static final String PAPER_CODE = "PAPER";
 
 	private static final String MEDICAL_DEVICE = "MEDICAL_DEVICE";
 
 	private static final String BOTTLE_LABEL = "Bottle";
+
+	private static final String BOTTLE_NAME = "Bottle 500 mL";
+
+	private static final String POT_NAME = "Pot 150 g";
+
+	private static final String CAP_LABEL = "Cap";
+
+	private static final String BOTTLE_TYPE = "BO";
+
+	private static final String JAR_TYPE = "JR";
 
 	private static final String BELOW_MINIMUM_STEP = PpwrRecycledContent.PART_PREFIX + "BELOW_MINIMUM";
 
@@ -66,6 +86,8 @@ public class PpwrRecycledContentTest {
 	private final NodeRef cap = new NodeRef("workspace://SpacesStore/cap");
 
 	private final NodeRef pet = new NodeRef("workspace://SpacesStore/pet");
+
+	private final NodeRef polypropylene = new NodeRef("workspace://SpacesStore/pp");
 
 	private final NodeRef paper = new NodeRef("workspace://SpacesStore/paper");
 
@@ -83,28 +105,43 @@ public class PpwrRecycledContentTest {
 
 	private FinishedProductData product;
 
+	private ScoreDefinitionItem definition;
+
+	private List<Object[]> capturedMessageArgs;
+
 	@Before
 	public void setUp() {
 		nodeService = mock(NodeService.class);
 		when(nodeService.getProperty(pet, BeCPGModel.PROP_LV_CODE)).thenReturn(PET_CODE);
 		when(nodeService.getProperty(pet, BeCPGModel.PROP_LV_VALUE)).thenReturn(PET_NAME);
+		when(nodeService.getProperty(polypropylene, BeCPGModel.PROP_LV_CODE)).thenReturn(PP_CODE);
+		when(nodeService.getProperty(polypropylene, BeCPGModel.PROP_LV_VALUE)).thenReturn(PP_NAME);
 		when(nodeService.getProperty(paper, BeCPGModel.PROP_LV_CODE)).thenReturn(PAPER_CODE);
 		when(nodeService.getProperty(medicalDevice, PLMModel.PROP_REGULATORY_CODE)).thenReturn(MEDICAL_DEVICE);
 		scoreResultWriter = mock(ScoreResultWriter.class);
+		when(scoreResultWriter.listedVersions(any(), eq(PpwrRecycledContent.SCORE_CODE))).thenReturn(List.of(LISTED_VERSION));
 		collector = mock(PackagingElementCollector.class);
+		when(collector.materialElementsOf(any())).thenReturn(List.of());
 
-		ScoreDefinitionItem definition = new ScoreDefinitionItem();
-		definition.setThresholdList(List.of(threshold(PpwrRecycledContentTable.CATEGORY_CONTACT_RATE, PET_CODE, 30d),
+		definition = new ScoreDefinitionItem();
+		definition.setThresholdList(new ArrayList<>(List.of(threshold(PpwrRecycledContentTable.CATEGORY_CONTACT_RATE, PET_CODE, 30d),
+				threshold(PpwrRecycledContentTable.CATEGORY_CONTACT_RATE, PP_CODE, 10d),
 				threshold(PpwrRecycledContentTable.CATEGORY_OTHER_RATE, PET_CODE, 35d),
+				threshold(PpwrRecycledContentTable.CATEGORY_OTHER_RATE, PP_CODE, 35d),
+				threshold(PpwrRecycledContentTable.CATEGORY_BEVERAGE_CONTAINER_TYPE, BOTTLE_TYPE, null),
+				threshold(PpwrRecycledContentTable.CATEGORY_BEVERAGE_MAX_VOLUME, null, 3d),
+				threshold(PpwrRecycledContentTable.CATEGORY_BEVERAGE_RATE, null, 30d),
 				threshold(PpwrRecycledContentTable.CATEGORY_EXEMPT_USAGE, MEDICAL_DEVICE, null),
-				threshold(PpwrRecycledContentTable.CATEGORY_SMALL_PART, null, 5d)));
+				threshold(PpwrRecycledContentTable.CATEGORY_SMALL_PART, null, 5d))));
 		scoreDefinitionService = mock(ScoreDefinitionService.class);
 		when(scoreDefinitionService.findByCode(PpwrRecycledContent.SCORE_CODE, null)).thenReturn(Optional.of(definition));
 
+		capturedMessageArgs = new ArrayList<>();
 		ppwrRecycledContent = new PpwrRecycledContent(scoreDefinitionService, scoreResultWriter, nodeService, collector) {
 
 			@Override
 			protected MLText message(String key, Object... arguments) {
+				capturedMessageArgs.add(Arrays.copyOf(arguments, arguments.length));
 				return new MLText(key);
 			}
 		};
@@ -192,6 +229,18 @@ public class PpwrRecycledContentTest {
 	}
 
 	@Test
+	public void anUnlistedScoreRaisesNoRequirement() {
+		when(scoreResultWriter.listedVersions(any(), eq(PpwrRecycledContent.SCORE_CODE))).thenReturn(List.of());
+		when(collector.elementsOf(product))
+				.thenReturn(List.of(new PackagingElement(bottle, PackagingLevel.Primary, null, polypropylene, 10d, 10d, 1d, null, true, null)));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		verify(scoreResultWriter, never()).write(any(), any());
+		assertTrue(product.getReqCtrlList().isEmpty());
+	}
+
+	@Test
 	public void nothingIsPublishedWithoutAnyPlasticElement() {
 		when(collector.elementsOf(product))
 				.thenReturn(List.of(new PackagingElement(bottle, PackagingLevel.Primary, null, paper, 10d, 10d, 1d, null, true, null)));
@@ -220,6 +269,148 @@ public class PpwrRecycledContentTest {
 
 		verify(scoreResultWriter, never()).write(any(), any());
 		assertTrue(product.getReqCtrlList().isEmpty());
+	}
+
+	@Test
+	public void aProductSoldInMillilitresInABeverageBottleAppliesTheBeverageRate() {
+		product.setUnit(ProductUnit.mL);
+		product.setQty(500d);
+		when(nodeService.getProperty(bottle, GS1Model.PROP_PACKAGING_TYPE_CODE)).thenReturn(BOTTLE_TYPE);
+		packagedIn(new PackagingElement(bottle, PackagingLevel.Primary, null, polypropylene, 20d, 20d, 1d, 20d, true, BOTTLE_LABEL));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(PpwrRecycledContent.CLASS_FAILING, context().getScoreClass());
+		assertEquals(Double.valueOf(30d), context().getSteps().get(0).getWeight());
+	}
+
+	@Test
+	public void aProductSoldInKilogramsInABottleDoesNotApplyTheBeverageRate() {
+		product.setUnit(ProductUnit.kg);
+		product.setQty(1d);
+		product.setNetVolume(1d);
+		when(nodeService.getProperty(bottle, GS1Model.PROP_PACKAGING_TYPE_CODE)).thenReturn(BOTTLE_TYPE);
+		packagedIn(new PackagingElement(bottle, PackagingLevel.Primary, null, polypropylene, 20d, 20d, 1d, 20d, true, BOTTLE_LABEL));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(PpwrRecycledContent.CLASS_COMPLIANT, context().getScoreClass());
+		assertEquals(Double.valueOf(10d), context().getSteps().get(0).getWeight());
+	}
+
+	@Test
+	public void aProductAboveThreeLitresInABottleDoesNotApplyTheBeverageRate() {
+		product.setUnit(ProductUnit.L);
+		product.setQty(5d);
+		when(nodeService.getProperty(bottle, GS1Model.PROP_PACKAGING_TYPE_CODE)).thenReturn(BOTTLE_TYPE);
+		packagedIn(new PackagingElement(bottle, PackagingLevel.Primary, null, polypropylene, 20d, 20d, 1d, 20d, true, BOTTLE_LABEL));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(PpwrRecycledContent.CLASS_COMPLIANT, context().getScoreClass());
+		assertEquals(Double.valueOf(10d), context().getSteps().get(0).getWeight());
+	}
+
+	@Test
+	public void aBottleWithAnotherPackagingTypeDoesNotApplyTheBeverageRate() {
+		product.setUnit(ProductUnit.cL);
+		product.setQty(50d);
+		when(nodeService.getProperty(bottle, GS1Model.PROP_PACKAGING_TYPE_CODE)).thenReturn(JAR_TYPE);
+		packagedIn(new PackagingElement(bottle, PackagingLevel.Primary, null, polypropylene, 20d, 20d, 1d, 20d, true, BOTTLE_LABEL));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(PpwrRecycledContent.CLASS_COMPLIANT, context().getScoreClass());
+		assertEquals(Double.valueOf(10d), context().getSteps().get(0).getWeight());
+	}
+
+	@Test
+	public void the2040TargetIsShownInTheDetailWithoutChangingVerdictOrRequirements() {
+		definition.getThresholdList().add(threshold(PpwrRecycledContentTable.CATEGORY_CONTACT_RATE_2040, PET_CODE, 50d));
+		packagedIn(element(bottle, BOTTLE_LABEL, 30d));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		ScoreContext ctx = context();
+		assertEquals(PpwrRecycledContent.CLASS_COMPLIANT, ctx.getScoreClass());
+		assertEquals(Double.valueOf(0d), ctx.getValue());
+		assertTrue(product.getReqCtrlList().isEmpty());
+		assertEquals(2, ctx.getSteps().size());
+		ScorePart step2040 = ctx.getSteps().get(1);
+		assertEquals(PpwrRecycledContent.PART_2040, step2040.getCode());
+		assertEquals(Double.valueOf(30d), step2040.getValue());
+		assertEquals(Double.valueOf(50d), step2040.getWeight());
+		assertEquals(PpwrRecycledContent.CLASS_FAILING, step2040.getScoreClass());
+	}
+
+	@Test
+	public void anElementMeeting2040ShowsOkOnThe2040Step() {
+		definition.getThresholdList().add(threshold(PpwrRecycledContentTable.CATEGORY_CONTACT_RATE_2040, PET_CODE, 50d));
+		packagedIn(element(bottle, BOTTLE_LABEL, 55d));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		ScorePart step2040 = context().getSteps().get(1);
+		assertEquals(PpwrRecycledContent.PART_2040, step2040.getCode());
+		assertEquals(PpwrRecycledContent.CLASS_COMPLIANT, step2040.getScoreClass());
+		assertEquals(Double.valueOf(50d), step2040.getWeight());
+	}
+
+	@Test
+	public void no2040StepIsShownWhen2040RowsAreAbsent() {
+		packagedIn(element(bottle, BOTTLE_LABEL, 30d));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(1, context().getSteps().size());
+	}
+
+	@Test
+	public void no2040StepIsShownForAnExemptElement() {
+		definition.getThresholdList().add(threshold(PpwrRecycledContentTable.CATEGORY_CONTACT_RATE_2040, PET_CODE, 50d));
+		product.setRegulatoryUsagesRef(List.of(medicalDevice));
+		packagedIn(element(bottle, BOTTLE_LABEL, 0d));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(1, context().getSteps().size());
+	}
+
+	@Test
+	public void aProductDescribedOnlyByItsMaterialListRaisesAWarningAndPublishesNoScore() {
+		when(collector.elementsOf(product)).thenReturn(List.of());
+		when(collector.materialElementsOf(product)).thenReturn(List.of(element(productRef, null, 30d)));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		verify(scoreResultWriter, never()).write(any(), any());
+		RequirementListDataItem requirement = onlyRequirement();
+		assertEquals(RequirementType.Tolerated, requirement.getReqType());
+		assertEquals(RequirementDataType.Packaging, requirement.getReqDataType());
+		assertEquals(PpwrRecycledContent.MESSAGE_MATERIAL_LIST_ONLY, requirement.getReqMessage());
+		assertEquals(List.of(productRef), requirement.getSources());
+	}
+
+	@Test
+	public void aComponentElementIsNamedByPackagingNameAndElementLabel() {
+		when(nodeService.getProperty(bottle, ContentModel.PROP_NAME)).thenReturn(POT_NAME);
+		packagedIn(element(bottle, CAP_LABEL, 10d));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(POT_NAME + " / " + CAP_LABEL + " - " + PET_NAME, context().getSteps().get(0).getLabel());
+		assertEquals(POT_NAME + " / " + CAP_LABEL, capturedMessageArgs.get(0)[0]);
+	}
+
+	@Test
+	public void aPackagingSheetElementIsNamedByPackagingNameAlone() {
+		when(nodeService.getProperty(bottle, ContentModel.PROP_NAME)).thenReturn(BOTTLE_NAME);
+		packagedIn(element(bottle, BOTTLE_NAME, 10d));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		assertEquals(BOTTLE_NAME + " - " + PET_NAME, context().getSteps().get(0).getLabel());
+		assertEquals(BOTTLE_NAME, capturedMessageArgs.get(0)[0]);
 	}
 
 	private void packagedIn(PackagingElement... elements) {
