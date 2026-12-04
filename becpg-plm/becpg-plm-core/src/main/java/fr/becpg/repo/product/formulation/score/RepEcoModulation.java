@@ -3,7 +3,10 @@
  */
 package fr.becpg.repo.product.formulation.score;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,8 +14,10 @@ import java.util.Optional;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.namespace.QName;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.extensions.surf.util.I18NUtil;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.GS1Model;
@@ -42,9 +47,11 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  * The category is declared on the material itself, in {@code pack:pmEcoTaxeCategory}.</p>
  *
  * <p>To the weight, the scheme adds a contribution that grows with the number of packaging
- * units of the sales unit and a reuse contribution, and it deducts a premium for the recycled
- * material incorporated. The packaging units are counted on the primary packaging elements,
- * unless the product states their number in {@code gs1:packUnitNumber}.</p>
+ * units of the sales unit and a reuse contribution, applies percentage bonus and malus
+ * criteria declared in {@code gs1:sortingBonusCriteria} and {@code gs1:sortingMalusCriteria},
+ * and deducts a premium for the recycled material incorporated unless a non-cumulable malus
+ * cancels it. The packaging units are counted on the primary packaging elements, unless the
+ * product states their number in {@code gs1:packUnitNumber}.</p>
  *
  * <p>The scale is data (see {@link RepTariffTable}). The breakdown states one part per
  * category and one per other component, so the published score reads like the simulation
@@ -67,9 +74,22 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	/** Part stating the premium for recycled material */
 	public static final String PART_PREMIUM = "REP_PREMIUM";
 
+	/** Part stating the eco-modulation bonus */
+	public static final String PART_BONUS = "REP_BONUS";
+
+	/** Part stating the eco-modulation malus */
+	public static final String PART_MALUS = "REP_MALUS";
+
+	/** Message explaining that a non-cumulable malus cancelled the recycled material premium */
+	public static final String MESSAGE_PREMIUM_CANCELLED = "message.formulate.rep.premiumCancelled";
+
 	private static final String EURO = "EUR";
 
 	private static final String GRAM = "g";
+
+	private static final String PERCENT = "%";
+
+	private static final String CODE_SEPARATOR = ", ";
 
 	private final ScoreDefinitionService scoreDefinitionService;
 
@@ -145,8 +165,10 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 		RepTariffTable tariff = RepTariffTable.of(definition);
 		Map<String, CategoryWeight> categories = weighCategories(product);
 		PackagingUnitCount count = countUnits(product, tariff);
+		List<String> bonusCriteria = criteriaOf(product, GS1Model.PROP_SORTING_BONUS_CRITERIA);
+		List<String> malusCriteria = criteriaOf(product, GS1Model.PROP_SORTING_MALUS_CRITERIA);
 
-		Contribution contribution = new RepContributionCalculator(tariff).contributionOf(categories, count);
+		Contribution contribution = new RepContributionCalculator(tariff).contributionOf(categories, count, bonusCriteria, malusCriteria);
 
 		for (Map.Entry<String, BigDecimal> entry : contribution.byCategory().entrySet()) {
 			String label = tariff.weightTariffOf(entry.getKey()).map(ScoreThresholdListDataItem::getResult).orElse(null);
@@ -170,10 +192,49 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 		if (contribution.reuse().signum() != 0) {
 			context.getParts().add(new ScorePart(PART_REUSE).withContribution(contribution.reuse().doubleValue()));
 		}
-		if (contribution.premium().signum() != 0) {
+		if (contribution.bonus().signum() != 0) {
+			context.getParts().add(new ScorePart(PART_BONUS).withValue(contribution.bonusRate(), PERCENT)
+					.withContribution(contribution.bonus().negate().doubleValue()));
+		}
+		if (contribution.malus().signum() != 0) {
+			context.getParts().add(new ScorePart(PART_MALUS).withValue(contribution.malusRate(), PERCENT)
+					.withContribution(contribution.malus().doubleValue()));
+		}
+		addPremiumPart(context, contribution);
+	}
+
+	private void addPremiumPart(ScoreContext context, Contribution contribution) {
+		if (contribution.premiumCancelled()) {
+			String malusCodes = String.join(CODE_SEPARATOR, contribution.premiumCancellingMaluses());
+			context.getParts().add(new ScorePart(PART_PREMIUM).withLabel(message(MESSAGE_PREMIUM_CANCELLED, malusCodes))
+					.withValue(contribution.recycledWeight(), GRAM).withContribution(0d));
+		} else if (contribution.premium().signum() != 0) {
 			context.getParts().add(new ScorePart(PART_PREMIUM).withValue(contribution.recycledWeight(), GRAM)
 					.withContribution(contribution.premium().negate().doubleValue()));
 		}
+	}
+
+	/**
+	 * Formats a localized message for the score breakdown. Falls back to the key and its
+	 * arguments when no message bundle is registered.
+	 *
+	 * @param key the key of the message
+	 * @param arguments its arguments
+	 * @return the formatted message
+	 */
+	protected String message(String key, Object... arguments) {
+		String formatted = I18NUtil.getMessage(key, arguments);
+		if (formatted != null) {
+			return formatted;
+		}
+		if (arguments.length == 0) {
+			return key;
+		}
+		List<String> values = new ArrayList<>(arguments.length);
+		for (Object argument : arguments) {
+			values.add(String.valueOf(argument));
+		}
+		return key + " (" + String.join(CODE_SEPARATOR, values) + ")";
 	}
 
 	private ScoreContext newContext(ScoreDefinitionItem definition) {
@@ -232,6 +293,29 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 		} catch (NumberFormatException e) {
 			return Optional.empty();
 		}
+	}
+
+	/**
+	 * <p>Bonus or malus criterion codes selected on the product.</p>
+	 */
+	private List<String> criteriaOf(ProductData product, QName property) {
+		if (product.getNodeRef() == null) {
+			return List.of();
+		}
+		Serializable raw = nodeService.getProperty(product.getNodeRef(), property);
+		if (raw instanceof Collection<?> values) {
+			List<String> codes = new ArrayList<>();
+			for (Object value : values) {
+				if ((value != null) && !value.toString().isBlank()) {
+					codes.add(value.toString().trim());
+				}
+			}
+			return codes;
+		}
+		if ((raw instanceof String value) && !value.isBlank()) {
+			return List.of(value.trim());
+		}
+		return List.of();
 	}
 
 	/**

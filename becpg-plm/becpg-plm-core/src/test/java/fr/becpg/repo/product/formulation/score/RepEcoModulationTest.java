@@ -4,6 +4,9 @@
 package fr.becpg.repo.product.formulation.score;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -46,6 +49,12 @@ public class RepEcoModulationTest {
 
 	private static final String SECTOR = "S5";
 
+	private static final String BONUS_REFILL = "C27B_REFILL";
+
+	private static final String MALUS_CUMULABLE = "C27M_1009";
+
+	private static final String MALUS_NO_PREMIUM = "C27M_1003";
+
 	private final NodeRef productRef = new NodeRef("workspace://SpacesStore/product");
 
 	private final NodeRef jar = new NodeRef("workspace://SpacesStore/jar");
@@ -81,6 +90,10 @@ public class RepEcoModulationTest {
 		step.setLowerBound(1d);
 		step.setUpperBound(5d);
 		thresholds.add(step);
+		thresholds.add(line(RepTariffTable.CATEGORY_RECYCLED_PREMIUM, RIGID_PP, 0.55d));
+		thresholds.add(line(RepTariffTable.CATEGORY_BONUS, BONUS_REFILL, "reduction", 8d));
+		thresholds.add(line(RepTariffTable.CATEGORY_MALUS, MALUS_CUMULABLE, "m10", 25d));
+		thresholds.add(line(RepTariffTable.CATEGORY_MALUS, MALUS_NO_PREMIUM, "m50|" + RepTariffTable.RESULT_NO_PREMIUM, 50d));
 		ScoreDefinitionItem definition = new ScoreDefinitionItem();
 		definition.setThresholdList(thresholds);
 		ScoreDefinitionService scoreDefinitionService = mock(ScoreDefinitionService.class);
@@ -141,6 +154,100 @@ public class RepEcoModulationTest {
 		verify(scoreResultWriter, never()).write(any(), any());
 	}
 
+	@Test
+	public void bonusCriteriaProduceANegativeBonusPart() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_BONUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of(BONUS_REFILL)));
+
+		repEcoModulation.formulateScore(product);
+
+		ScorePart bonus = part(RepEcoModulation.PART_BONUS);
+		assertEquals(Double.valueOf(8d), bonus.getValue());
+		assertEquals("%", bonus.getUnit());
+		// 8% of 0.011812 = 0.000945
+		assertEquals(-0.000945d, bonus.getContribution(), 0.0000001d);
+		assertEquals(0.010867d, context().getValue(), 0.0000001d);
+	}
+
+	@Test
+	public void malusCriteriaProduceAPositiveMalusPart() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of(MALUS_CUMULABLE)));
+
+		repEcoModulation.formulateScore(product);
+
+		ScorePart malus = part(RepEcoModulation.PART_MALUS);
+		assertEquals(Double.valueOf(25d), malus.getValue());
+		assertEquals("%", malus.getUnit());
+		// 25% of 0.011812 = 0.002953
+		assertEquals(0.002953d, malus.getContribution(), 0.0000001d);
+		assertEquals(0.014765d, context().getValue(), 0.0000001d);
+	}
+
+	@Test
+	public void aNonCumulableMalusShowsZeroPremiumAndExplainsWhy() {
+		product.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d)
+				.withRecycledPerc(50d).withPkgLevel(PackagingLevel.Primary))));
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of(MALUS_NO_PREMIUM)));
+
+		repEcoModulation.formulateScore(product);
+
+		ScorePart premium = part(RepEcoModulation.PART_PREMIUM);
+		assertEquals(0d, premium.getContribution(), 0.0000001d);
+		assertNotNull(premium.getLabel());
+		assertTrue(premium.getLabel().contains(MALUS_NO_PREMIUM));
+	}
+
+	@Test
+	public void aNonCumulableMalusWithoutRecycledMaterialEmitsNoPremiumPart() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of(MALUS_NO_PREMIUM)));
+
+		repEcoModulation.formulateScore(product);
+
+		assertFalse(hasPart(RepEcoModulation.PART_PREMIUM));
+	}
+
+	@Test
+	public void aSelectedMalusCancelsBonusesInTheBreakdown() {
+		product.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d)
+				.withRecycledPerc(50d).withPkgLevel(PackagingLevel.Primary))));
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_BONUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of(BONUS_REFILL)));
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of(MALUS_CUMULABLE)));
+
+		repEcoModulation.formulateScore(product);
+
+		assertFalse(hasPart(RepEcoModulation.PART_BONUS));
+		assertEquals(0.002953d, part(RepEcoModulation.PART_MALUS).getContribution(), 0.0000001d);
+		assertEquals(-0.0033d, part(RepEcoModulation.PART_PREMIUM).getContribution(), 0.0000001d);
+	}
+
+	@Test
+	public void legacyCriteriaCodesEmitNeitherBonusNorMalusPart() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_BONUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of("bonus1")));
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA))
+				.thenReturn(new ArrayList<>(List.of("malus1")));
+
+		repEcoModulation.formulateScore(product);
+
+		assertFalse(hasPart(RepEcoModulation.PART_BONUS));
+		assertFalse(hasPart(RepEcoModulation.PART_MALUS));
+		assertEquals(0.011812d, context().getValue(), 0.0000001d);
+	}
+
+	private boolean hasPart(String code) {
+		for (ScorePart part : context().getParts()) {
+			if (code.equals(part.getCode())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private ScorePart part(String code) {
 		for (ScorePart part : context().getParts()) {
 			if (code.equals(part.getCode())) {
@@ -157,9 +264,14 @@ public class RepEcoModulationTest {
 	}
 
 	private ScoreThresholdListDataItem line(String category, String code, Double points) {
+		return line(category, code, null, points);
+	}
+
+	private ScoreThresholdListDataItem line(String category, String code, String result, Double points) {
 		ScoreThresholdListDataItem threshold = new ScoreThresholdListDataItem();
 		threshold.setCategory(category);
 		threshold.setNutCode(code);
+		threshold.setResult(result);
 		threshold.setPoints(points);
 		return threshold;
 	}

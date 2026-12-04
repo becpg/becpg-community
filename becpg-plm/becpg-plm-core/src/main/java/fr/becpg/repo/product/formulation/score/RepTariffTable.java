@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import fr.becpg.repo.score.data.ScoreDefinitionItem;
 import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
@@ -28,6 +29,16 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  * <li>{@value #CATEGORY_REUSE}: the points are the reuse contribution per sales unit, in euro;</li>
  * <li>{@value #CATEGORY_RECYCLED_PREMIUM}: the criterion code is a material category, the
  * points the premium per kilo of recycled material it holds, in euro;</li>
+ * <li>{@value #CATEGORY_PREMIUM_MIN_RATE}: the criterion code is a material category, the
+ * result the Citeo sector to which the minimum applies (empty for every sector), and the points
+ * the minimum recycled share in percent deducted from the eligible weight when that category is
+ * the product's main packaging material;</li>
+ * <li>{@value #CATEGORY_BONUS}: the criterion code is a bonus criterion, the result its
+ * family and the points its rate in percent;</li>
+ * <li>{@value #CATEGORY_MALUS}: the criterion code is a malus criterion, the points its rate
+ * in percent, and the result its group (e.g. {@code m10}, {@code m50}, {@code m100}) optionally
+ * followed by {@value #RESULT_SEPARATOR}{@value #RESULT_NO_PREMIUM} when the malus is not
+ * cumulable with the recycled material premium;</li>
  * <li>any other category: the criterion code is a material category, the points its tariff
  * per kilo, in euro.</li>
  * </ul>
@@ -54,6 +65,64 @@ public final class RepTariffTable {
 	/** Category of the lines giving the premium per kilo of recycled material */
 	public static final String CATEGORY_RECYCLED_PREMIUM = "recycledPremium";
 
+	/** Category of the lines giving the minimum recycled share, in percent, required for the recycled premium */
+	public static final String CATEGORY_PREMIUM_MIN_RATE = "premiumMinRate";
+
+	/** Category of the lines giving a percentage bonus criterion */
+	public static final String CATEGORY_BONUS = "bonus";
+
+	/** Category of the lines giving a percentage malus criterion */
+	public static final String CATEGORY_MALUS = "malus";
+
+	/** Result value flagging a malus that is not cumulable with the recycled material premium */
+	public static final String RESULT_NO_PREMIUM = "noPremium";
+
+	/** Separator between a malus group and flags in the result field */
+	public static final String RESULT_SEPARATOR = "|";
+
+	private static final Pattern RESULT_SEPARATOR_PATTERN = Pattern.compile(Pattern.quote(RESULT_SEPARATOR));
+
+	/**
+	 * Minimum recycled share rule for the recycled material premium.
+	 *
+	 * @param category the material category code
+	 * @param sector the Citeo sector to which the minimum applies, or {@code null} for every sector
+	 * @param rate the minimum recycled share, in percent
+	 */
+	public record PremiumMinRate(String category, String sector, double rate) {
+
+		/**
+		 * Checks whether this minimum rate applies to a company sector.
+		 *
+		 * @param companySector the Citeo sector of the company, may be {@code null}
+		 * @return {@code true} when the rule specifies no sector or matches the company sector
+		 */
+		public boolean appliesToSector(String companySector) {
+			return (sector == null) || sector.equals(companySector);
+		}
+	}
+
+	/**
+	 * Percentage bonus criterion of the tariff.
+	 *
+	 * @param code the criterion code
+	 * @param family the bonus family (at most one bonus applies per family), may be {@code null}
+	 * @param rate the bonus rate, in percent
+	 */
+	public record Bonus(String code, String family, double rate) {
+	}
+
+	/**
+	 * Percentage malus criterion of the tariff.
+	 *
+	 * @param code the criterion code
+	 * @param group the malus group (at most one malus applies per group), may be {@code null}
+	 * @param rate the malus rate, in percent
+	 * @param cancelsPremium {@code true} when this malus is not cumulable with the recycled material premium
+	 */
+	public record Malus(String code, String group, double rate, boolean cancelsPremium) {
+	}
+
 	/**
 	 * What each further packaging unit adds to the coefficient, over a range of unit counts.
 	 *
@@ -78,6 +147,12 @@ public final class RepTariffTable {
 	private final Map<String, Double> sectorUnits = new HashMap<>();
 
 	private final Map<String, Double> recycledPremiums = new HashMap<>();
+
+	private final Map<String, PremiumMinRate> premiumMinRates = new HashMap<>();
+
+	private final Map<String, Bonus> bonuses = new HashMap<>();
+
+	private final Map<String, Malus> maluses = new HashMap<>();
 
 	private final List<UnitStep> unitSteps = new ArrayList<>();
 
@@ -115,6 +190,13 @@ public final class RepTariffTable {
 	 */
 	public Optional<ScoreThresholdListDataItem> weightTariffOf(String category) {
 		return Optional.ofNullable(weightTariffs.get(category));
+	}
+
+	/**
+	 * @return the Citeo sector of the company, or {@code null} when none is declared
+	 */
+	public String defaultSector() {
+		return defaultSector;
 	}
 
 	/**
@@ -169,6 +251,46 @@ public final class RepTariffTable {
 		return recycledPremiums.getOrDefault(category, 0d);
 	}
 
+	/**
+	 * Minimum recycled share, in percent, applicable to a material category for the company's
+	 * current sector.
+	 *
+	 * @param category a material category
+	 * @return the minimum recycled share in percent, zero when the tariff states no floor for
+	 *         that category and sector
+	 */
+	public double premiumMinRateOf(String category) {
+		if (category == null) {
+			return 0d;
+		}
+		PremiumMinRate rule = premiumMinRates.get(category);
+		return (rule != null) && rule.appliesToSector(defaultSector) ? rule.rate() : 0d;
+	}
+
+	/**
+	 * @param category a material category
+	 * @return the parsed minimum recycled share rule, empty when the tariff states none
+	 */
+	public Optional<PremiumMinRate> premiumMinRateRuleOf(String category) {
+		return category == null ? Optional.empty() : Optional.ofNullable(premiumMinRates.get(category));
+	}
+
+	/**
+	 * @param code a bonus criterion code
+	 * @return the bonus definition, empty when the tariff knows no such criterion
+	 */
+	public Optional<Bonus> bonusOf(String code) {
+		return code == null ? Optional.empty() : Optional.ofNullable(bonuses.get(code));
+	}
+
+	/**
+	 * @param code a malus criterion code
+	 * @return the malus definition, empty when the tariff knows no such criterion
+	 */
+	public Optional<Malus> malusOf(String code) {
+		return code == null ? Optional.empty() : Optional.ofNullable(maluses.get(code));
+	}
+
 	private void read(ScoreThresholdListDataItem threshold) {
 		String category = threshold.getCategory();
 		if (CATEGORY_DEFAULT_SECTOR.equals(category)) {
@@ -203,9 +325,33 @@ public final class RepTariffTable {
 			sectorUnits.put(code, threshold.getPoints());
 		} else if (CATEGORY_RECYCLED_PREMIUM.equals(category)) {
 			recycledPremiums.put(code, threshold.getPoints());
+		} else if (CATEGORY_PREMIUM_MIN_RATE.equals(category)) {
+			premiumMinRates.put(code, new PremiumMinRate(code, trim(threshold.getResult()), threshold.getPoints()));
+		} else if (CATEGORY_BONUS.equals(category)) {
+			bonuses.put(code, new Bonus(code, trim(threshold.getResult()), threshold.getPoints()));
+		} else if (CATEGORY_MALUS.equals(category)) {
+			maluses.put(code, parseMalus(code, threshold.getResult(), threshold.getPoints()));
 		} else {
 			weightTariffs.put(code, threshold);
 		}
+	}
+
+	private Malus parseMalus(String code, String rawResult, double rate) {
+		String trimmed = trim(rawResult);
+		if (trimmed == null) {
+			return new Malus(code, null, rate, false);
+		}
+		String group = null;
+		boolean cancelsPremium = false;
+		for (String token : RESULT_SEPARATOR_PATTERN.split(trimmed)) {
+			String part = trim(token);
+			if (RESULT_NO_PREMIUM.equals(part)) {
+				cancelsPremium = true;
+			} else if ((part != null) && (group == null)) {
+				group = part;
+			}
+		}
+		return new Malus(code, group, rate, cancelsPremium);
 	}
 
 	private String trim(String value) {
