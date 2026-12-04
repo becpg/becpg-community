@@ -519,7 +519,7 @@ public class DefaultEntityReportExtractor implements EntityReportExtractorPlugin
 			boolean extractAssoc = false;
 			String prefixedAssocName = entityDictionaryService.toPrefixString(assocDef.getName());
 
-			if (context.prefsContains("assocsToExtractWithDataList", assocsToExtractWithDataList(), prefixedAssocName)) {
+			if (context.prefsContainsAssoc("assocsToExtractWithDataList", assocsToExtractWithDataList(), prefixedAssocName, entityNodeRef)) {
 				extractDataList = true;
 			}
 

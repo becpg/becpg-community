@@ -145,7 +145,9 @@ public class DefaultExtractorContext {
 	 * Tells whether an association is listed in the system configuration or in the report preferences.
 	 * Both sources are tested independently, so report preferences add to the system configuration
 	 * instead of replacing it. Names are matched exactly, separated by commas, semicolons or blanks.
-	 * A name prefixed with <code>entity_</code> only matches on the root entity of the report.
+	 * A name prefixed with <code>entity_</code> only matches on the root entity of the report, at the
+	 * first level: the root reached again through a deeper association no longer counts as the root,
+	 * otherwise its <code>entity_</code> associations would be extracted once more.
 	 *
 	 * @param key the preference key, e.g. assocsToExtract
 	 * @param defaultValue the system configuration value
@@ -154,7 +156,7 @@ public class DefaultExtractorContext {
 	 * @return true if the association must be extracted on this node
 	 */
 	public boolean prefsContainsAssoc(String key, String defaultValue, String prefixedAssocName, NodeRef nodeRef) {
-		boolean isRoot = (rootNodeRef != null) && rootNodeRef.equals(nodeRef);
+		boolean isRoot = (rootNodeRef != null) && rootNodeRef.equals(nodeRef) && extractedNodes.isEmpty();
 		return listsAssoc(defaultValue, prefixedAssocName, isRoot) || listsAssoc(preferences.get(key), prefixedAssocName, isRoot);
 	}
 
