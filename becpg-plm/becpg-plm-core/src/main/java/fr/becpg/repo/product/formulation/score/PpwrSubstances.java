@@ -40,6 +40,7 @@ import fr.becpg.repo.score.ScorePart;
 import fr.becpg.repo.score.ScoreResultWriter;
 import fr.becpg.repo.score.ScoredEntity;
 import fr.becpg.repo.score.data.ScoreDefinitionItem;
+import fr.becpg.repo.search.BeCPGQueryBuilder;
 
 /**
  * Checks packaging compliance with the PPWR substances of concern rules (regulation (EU)
@@ -138,7 +139,7 @@ public class PpwrSubstances implements ScoreCalculatingPlugin {
 		}
 
 		Optional<ScoreDefinitionItem> definition = scoreDefinitionService.findByCode(SCORE_CODE, null);
-		if (definition.isEmpty()) {
+		if (definition.isEmpty() || scoreResultWriter.listedVersions(scoredEntity, SCORE_CODE).isEmpty()) {
 			return true;
 		}
 
@@ -331,7 +332,7 @@ public class PpwrSubstances implements ScoreCalculatingPlugin {
 	 * @return a non-null display label
 	 */
 	private String claimLabel(String claimCode, CheckContext checkContext) {
-		NodeRef claimRef = checkContext.claimRefs().get(claimCode);
+		NodeRef claimRef = checkContext.claimRefs().computeIfAbsent(claimCode, this::findClaim);
 		if (claimRef != null) {
 			String name = charactNameOf(claimRef);
 			if (name != null) {
@@ -339,6 +340,18 @@ public class PpwrSubstances implements ScoreCalculatingPlugin {
 			}
 		}
 		return checkContext.table().labelOf(claimCode).orElse(claimCode);
+	}
+
+	/**
+	 * Finds the label claim characteristic of a code that no packaging of the product carries,
+	 * so that its name is shown in the language of the user.
+	 *
+	 * @param claimCode the code of the claim
+	 * @return the claim characteristic, or {@code null} when the repository has none
+	 */
+	protected NodeRef findClaim(String claimCode) {
+		return BeCPGQueryBuilder.createQuery().ofType(PLMModel.TYPE_LABEL_CLAIM).andPropEquals(PLMModel.PROP_LABEL_CLAIM_CODE, claimCode).inDB()
+				.singleValue();
 	}
 
 	/**
