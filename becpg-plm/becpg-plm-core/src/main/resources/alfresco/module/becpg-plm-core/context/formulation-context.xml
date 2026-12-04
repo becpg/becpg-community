@@ -266,6 +266,7 @@
   					<constructor-arg><ref bean="alfrescoRepository"/></constructor-arg>
   					<constructor-arg><ref bean="surveyService"/></constructor-arg>
   					<constructor-arg><ref bean="repositoryEntityDefReader"/></constructor-arg>
+  					<property name="packagingElementCollector" ref="packagingElementCollector" />
                 </bean>
                  <bean class="fr.becpg.repo.product.formulation.DocumentFormulationHandler">
                     <property name="fileFolderService" ref="fileFolderService" />
@@ -571,6 +572,10 @@
 					<property name="addInfoReqCtrl" value="${beCPG.formulation.specification.addInfoReqCtrl}" />
 				</bean>
 				<bean class="fr.becpg.repo.product.requirement.SvhcRequirementScanner">
+					<property name="mlNodeService" ref="mlAwareNodeService" />
+					<property name="addInfoReqCtrl" value="${beCPG.formulation.specification.addInfoReqCtrl}" />
+				</bean>
+				<bean class="fr.becpg.repo.product.requirement.PackagingComponentRequirementScanner">
 					<property name="mlNodeService" ref="mlAwareNodeService" />
 					<property name="addInfoReqCtrl" value="${beCPG.formulation.specification.addInfoReqCtrl}" />
 				</bean>

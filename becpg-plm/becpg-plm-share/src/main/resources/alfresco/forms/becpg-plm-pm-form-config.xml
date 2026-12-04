@@ -25,6 +25,7 @@
 					<show force="true" id="bcpg:erpCode" />
 					<show force="false" id="bcpg:eanCode" />
 					<show force="true" id="bcpg:certificateDate" />
+					<show force="true" id="bcpg:productSpecifications" />
 					<show force="true" id="bcpg:suppliers" />
 					<show force="true" id="bcpg:supplierPlants" />
 					<show force="true" id="bcpg:supplierRefCode" />
@@ -295,6 +296,15 @@
 						</control>
 					</field>
 
+					<set appearance="bordered-panel" id="formulation" label-id="becpg.forms.set.formulation.label"
+						template="/org/alfresco/components/form/3-column-set.ftl" />
+					<field help-id="becpg.forms.help.productSpecifications" id="bcpg:productSpecifications" mandatory="false" read-only="false"
+						set="formulation">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="pageLinkTemplate">entity-data-lists?list=View-properties&amp;nodeRef={nodeRef}
+							</control-param>
+						</control>
+					</field>
 					<set id="securityRule" appearance="bordered-panel" label-id="becpg.forms.set.securityRule.label" />
 					<field id="sec:securityRef" set="securityRule" mandatory="false" read-only="false">
 						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
@@ -625,6 +635,7 @@
 					<show force="true" id="bcpg:erpCode" />
 					<show force="true" id="bcpg:eanCode" />
 					<show force="true" id="bcpg:certificateDate" />
+					<show force="true" id="bcpg:productSpecifications" />
 					<show force="true" id="bcpg:suppliers" />
 					<show force="true" id="bcpg:supplierPlants" />
 					<show force="true" id="bcpg:supplierRefCode" />
@@ -800,6 +811,7 @@
 					<show force="true" id="bcpg:erpCode" />
 					<show force="true" id="bcpg:eanCode" />
 					<show force="true" id="bcpg:certificateDate" />
+					<show force="true" id="bcpg:productSpecifications" />
 					<show force="true" id="bcpg:suppliers" />
 					<show force="false" id="bcpg:supplierPlants" />
 					<show force="false" id="bcpg:supplierRefCode" />
@@ -1053,6 +1065,9 @@
 					<show force="false" id="bcpg:entityTplRef" />
 					<show force="true" id="pack:llLabel" />
 					<show force="true" id="pack:llPosition" />
+					<show force="true" id="pack:pclComponent" />
+					<show force="true" id="pack:pclMaterial" />
+					<show force="true" id="pack:pclFoodContact" />
 					<show force="true" id="bcpg:lclLabelClaim" />
 					<show force="false" id="cm:creator" />
 					<show force="false" id="cm:created" />
@@ -1138,6 +1153,27 @@
 						<control template="/org/alfresco/components/form/controls/selectone.ftl">
 							<control-param name="isSearch">true</control-param>
 							<control-param name="insertBlank">true</control-param>
+							<control-param name="forceEditable">true</control-param>
+						</control>
+					</field>
+					<set appearance="bordered-panel" id="packagingComponent-criteria" label-id="becpg.forms.set.packagingComponent-criteria.label"
+						template="/org/alfresco/components/form/2-column-set.ftl" />
+					<field id="pack:pclComponent" mandatory="false" read-only="false" set="packagingComponent-criteria">
+						<control template="/org/alfresco/components/form/controls/selectmany.ftl">
+							<control-param name="isSearch">true</control-param>
+							<control-param name="forceEditable">true</control-param>
+						</control>
+					</field>
+					<field id="pack:pclMaterial" mandatory="false" read-only="false" set="packagingComponent-criteria">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+							<control-param name="forceEditable">true</control-param>
+							<control-param name="isSearch">true</control-param>
+						</control>
+					</field>
+					<field id="pack:pclFoodContact" mandatory="false" read-only="false" set="packagingComponent-criteria">
+						<control template="/org/alfresco/components/form/controls/boolean.ftl">
+							<control-param name="isSearch">true</control-param>
 							<control-param name="forceEditable">true</control-param>
 						</control>
 					</field>

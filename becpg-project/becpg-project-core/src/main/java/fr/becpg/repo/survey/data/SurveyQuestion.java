@@ -56,6 +56,7 @@ public class SurveyQuestion extends BeCPGDataObject {
 
 	private List<NodeRef> fsLinkedCharactRefs;
 	private List<String> fsLinkedTypes;
+	private List<String> fsLinkedPackagingComponents;
 	private List<NodeRef> fsLinkedHierarchy;
 	private String fsSurveyListName;
 	private List<NodeRef> subsidiaryRefs;
@@ -425,6 +426,26 @@ public class SurveyQuestion extends BeCPGDataObject {
 	 */
 	public void setFsLinkedTypes(List<String> fsLinkedTypes) {
 		this.fsLinkedTypes = fsLinkedTypes;
+	}
+
+	/**
+	 * <p>Getter for the field <code>fsLinkedPackagingComponents</code>.</p>
+	 *
+	 * @return a {@link java.util.List} object
+	 */
+	@AlfProp
+	@AlfQname(qname = "survey:fsLinkedPackagingComponents")
+	public List<String> getFsLinkedPackagingComponents() {
+		return fsLinkedPackagingComponents;
+	}
+
+	/**
+	 * <p>Setter for the field <code>fsLinkedPackagingComponents</code>.</p>
+	 *
+	 * @param fsLinkedPackagingComponents a {@link java.util.List} object
+	 */
+	public void setFsLinkedPackagingComponents(List<String> fsLinkedPackagingComponents) {
+		this.fsLinkedPackagingComponents = fsLinkedPackagingComponents;
 	}
 
 	/**

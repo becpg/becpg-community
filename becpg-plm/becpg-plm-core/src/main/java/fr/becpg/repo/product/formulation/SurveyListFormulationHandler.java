@@ -24,6 +24,7 @@ import fr.becpg.repo.formulation.FormulationBaseHandler;
 import fr.becpg.repo.hierarchy.HierarchicalEntity;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
+import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.L2CacheSupport;
 import fr.becpg.repo.repository.RepositoryEntityDefReader;
@@ -55,6 +56,17 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 	private final RepositoryEntityDefReader<ProductData> repositoryEntityDefReader;
 
 	private final SurveyService surveyService;
+
+	private PackagingElementCollector packagingElementCollector;
+
+	/**
+	 * Sets the collector used to read packaging components of products with a packaging list.
+	 *
+	 * @param packagingElementCollector a {@link fr.becpg.repo.product.formulation.PackagingElementCollector} object
+	 */
+	public void setPackagingElementCollector(PackagingElementCollector packagingElementCollector) {
+		this.packagingElementCollector = packagingElementCollector;
+	}
 
 	/**
 	 * <p>
@@ -92,6 +104,7 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 
 			// Extract key data from the formulated product.
 			final List<NodeRef> packMaterialListCharactNodeRefs = getPackMaterialListCharactNodeRefs(formulatedProduct);
+			final List<String> packagingComponents = getPackagingComponents(formulatedProduct);
 			final NodeRef hierarchyNodeRef = getHierarchyNodeRef(formulatedProduct);
 			final QName productTypeQName = repositoryEntityDefReader.getType(formulatedProduct.getClass());
 			final List<NodeRef> subsidiaryRefs = formulatedProduct instanceof ProductData productData ? productData.getSubsidiaryRefs() : List.of();
@@ -100,11 +113,9 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 
 			logger.debug("Starting SurveyQuestionFormulationHandler::process for " + formulatedProduct.getNodeRef());
 
-			// Create a predicate that checks the product type against the question's linked types.
-
 			// Build criteria for linking survey questions.
 			final Map<Criterion, List<? extends Serializable>> criteriaNodeRefs = buildCriteriaNodeRefs(packMaterialListCharactNodeRefs,
-					hierarchyNodeRef, productTypeQName, subsidiaryRefs != null ? subsidiaryRefs : new ArrayList<>(),
+					packagingComponents, hierarchyNodeRef, productTypeQName, subsidiaryRefs != null ? subsidiaryRefs : new ArrayList<>(),
 					plants != null ? plants : new ArrayList<>());
 
 			// Process associations based on the criteria.
@@ -147,6 +158,26 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 		return List.of();
 	}
 
+	private List<String> getPackagingComponents(SurveyableEntity formulatedProduct) {
+		if (!(formulatedProduct instanceof ProductData productData)) {
+			return List.of();
+		}
+		Set<String> components = new HashSet<>();
+		for (PackagingComponentListDataItem item : PackagingComponentMaterials.declaredComponents(productData.getPackagingComponentList())) {
+			if ((item.getComponent() != null) && !item.getComponent().isBlank()) {
+				components.add(item.getComponent().trim());
+			}
+		}
+		if (packagingElementCollector != null) {
+			for (PackagingElement element : packagingElementCollector.elementsOf(productData)) {
+				if ((element.label() != null) && !element.label().isBlank()) {
+					components.add(element.label().trim());
+				}
+			}
+		}
+		return new ArrayList<>(components);
+	}
+
 	/**
 	 * Chooses the hierarchy node reference using hierarchy2 if present, otherwise hierarchy1.
 	 *
@@ -174,7 +205,7 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 	 * @return a {@link java.util.Map} object
 	 */
 	private Map<Criterion, List<? extends Serializable>> buildCriteriaNodeRefs(
-			List<NodeRef> packMaterialListCharactNodeRefs, NodeRef hierarchyNodeRef, QName productTypeQName,
+			List<NodeRef> packMaterialListCharactNodeRefs, List<String> packagingComponents, NodeRef hierarchyNodeRef, QName productTypeQName,
 			List<NodeRef> subsidiaryRefs, List<NodeRef> plants) {
 		final Map<String, QName> qNameCache = new HashMap<>();
 		return Map.of(
@@ -182,6 +213,10 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 						surveyQuestion -> CollectionUtils.isEmpty(surveyQuestion.getFsLinkedCharactRefs())
 								|| surveyQuestion.getFsLinkedCharactRefs().stream().anyMatch(packMaterialListCharactNodeRefs::contains)),
 				packMaterialListCharactNodeRefs,
+				new Criterion("PackagingComponent",
+						surveyQuestion -> CollectionUtils.isEmpty(surveyQuestion.getFsLinkedPackagingComponents())
+								|| !Collections.disjoint(surveyQuestion.getFsLinkedPackagingComponents(), packagingComponents)),
+				packagingComponents,
 				new Criterion("Hierarchy",
 						surveyQuestion -> CollectionUtils.isEmpty(surveyQuestion.getFsLinkedHierarchy())
 								|| surveyQuestion.getFsLinkedHierarchy().contains(hierarchyNodeRef)),

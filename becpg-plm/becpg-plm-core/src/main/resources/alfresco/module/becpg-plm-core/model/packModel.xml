@@ -353,6 +353,10 @@
 					<type>d:double</type>
 					<index enabled="false" />
 				</property>
+				<property name="pack:pclPerc">
+					<type>d:double</type>
+					<index enabled="false" />
+				</property>
 				<property name="pack:pclFoodContact">
 					<type>d:boolean</type>
 					<mandatory>false</mandatory>

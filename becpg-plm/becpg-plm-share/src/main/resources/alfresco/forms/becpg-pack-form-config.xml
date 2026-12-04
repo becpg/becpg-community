@@ -528,6 +528,7 @@
 					<show id="pack:pclUnit" />
 					<show id="pack:tare" force="true" />
 					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclPerc" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
 					<show id="pack:pclFoodContact" />
@@ -549,6 +550,7 @@
 							</control-param>
 						</control>
 					</field>
+					<field id="pack:pclPerc" read-only="true" />
 					<field id="bcpg:depthLevel" label="hidden" read-only="true" />
 					<field id="fm:commentCount" label="hidden" read-only="true" />
 				</appearance>
@@ -572,6 +574,58 @@
 					</field>
 				</appearance>
 			</form>
+
+			<form id="create-productSpecification">
+				<field-visibility>
+					<show id="bcpg:regulatoryType" force="true" />
+					<show id="bcpg:regulatoryText" force="true" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclFoodContact" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclPerc" />
+					<show id="bcpg:regulatoryCountries" force="true" />
+					<show id="bcpg:regulatoryUsageRef" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial
+							</control-param>
+						</control>
+					</field>
+					<field id="bcpg:regulatoryCountries">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
+					<field id="bcpg:regulatoryUsageRef">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
+				</appearance>
+			</form>
+
+			<form id="datagrid-productSpecification">
+				<field-visibility>
+					<show id="bcpg:regulatoryType" force="true" />
+					<show id="bcpg:regulatoryText" force="true" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclFoodContact" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclPerc" />
+					<show id="bcpg:regulatoryCountries" force="true" />
+					<show id="bcpg:regulatoryUsageRef" force="true" />
+					<show id="fm:commentCount" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial
+							</control-param>
+						</control>
+					</field>
+					<field id="fm:commentCount" label="hidden" read-only="true" />
+				</appearance>
+			</form>
 		</forms>
 	</config>
 
@@ -586,6 +640,7 @@
 					<show id="pack:pclUnit" />
 					<show id="pack:tare" force="true" />
 					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclPerc" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
 					<show id="pack:pclFoodContact" />
@@ -612,11 +667,40 @@
 							</control-param>
 						</control>
 					</field>
+					<field id="pack:pclPerc" read-only="true" />
 					<field id="pack:pclProduct">
 						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
 							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial
 							</control-param>
 						</control>
+					</field>
+				</appearance>
+			</form>
+
+			<form id="edit-productSpecification">
+				<field-visibility>
+					<show id="bcpg:regulatoryType" force="true" />
+					<show id="bcpg:regulatoryText" force="true" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclFoodContact" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclPerc" />
+					<show id="bcpg:regulatoryCountries" force="true" />
+					<show id="bcpg:regulatoryUsageRef" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial
+							</control-param>
+						</control>
+					</field>
+					<field id="bcpg:regulatoryCountries">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
+					<field id="bcpg:regulatoryUsageRef">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
 					</field>
 				</appearance>
 			</form>
