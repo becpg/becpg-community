@@ -41,7 +41,9 @@ import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.helper.TranslateHelper;
 import fr.becpg.repo.product.data.FinishedProductData;
+import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.productList.AllergenListDataItem;
+import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.report.entity.EntityReportService;
 import fr.becpg.repo.report.template.ReportTplInformation;
 import fr.becpg.repo.report.template.ReportTplService;
@@ -66,6 +68,14 @@ public class EntityReportServiceIT extends PLMBaseTestCase {
 	private static final String SUPPLIER_DOCS_FOLDER = "Supplier documents";
 	private static final String ARTWORK_FOLDER = "Artwork";
 	private static final String CYCLIC_TPL_NAME = "Cyclic Entity Tpl";
+	private static final String LINKED_ROOT_NAME = "Linked Root Product";
+	private static final String LINKED_LEVEL1_NAME = "Linked Level 1 Product";
+	private static final String LINKED_LEVEL2_NAME = "Linked Level 2 Product";
+	private static final String ASSOCS_TO_EXTRACT_WITH_DATALIST = "assocsToExtractWithDataList";
+	private static final String ROOT_ONLY_ENTITY_TPL_REF = "entity_bcpg:entityTplRef";
+	private static final String COMPONENT_AND_ROOT_ONLY_ENTITY_TPL_REF = "bcpg:compoListProduct,entity_bcpg:entityTplRef";
+	private static final String LINKED_COMPONENT_NAME = "Linked Component Product";
+	private static final String LINKED_COMPONENT_TPL_NAME = "Linked Component Tpl Product";
 	private static final int EXPECTED_SYSTEM_TEMPLATES = 5;
 	private static final int EXPECTED_REPORTS_COUNT = 5;
 
@@ -610,6 +620,124 @@ public class EntityReportServiceIT extends PLMBaseTestCase {
 
 			return null;
 		});
+	}
+
+	/**
+	 * Checks that the entity_ prefix in assocsToExtractWithDataList only extracts the association
+	 * on the root entity: the linked entity is extracted with its data lists, its own association
+	 * only renders the target name.
+	 */
+	@Test
+	public void testEntityPrefixLimitsAssocsToExtractWithDataListToRootEntity() {
+		logger.debug("testEntityPrefixLimitsAssocsToExtractWithDataListToRootEntity()");
+
+		final NodeRef rootProductRef = inWriteTx(() -> {
+			NodeRef rootRef = createLinkedProduct(LINKED_ROOT_NAME);
+			NodeRef level1Ref = createLinkedProduct(LINKED_LEVEL1_NAME);
+			NodeRef level2Ref = createLinkedProduct(LINKED_LEVEL2_NAME);
+			associationService.update(rootRef, BeCPGModel.ASSOC_ENTITY_TPL_REF, level1Ref);
+			associationService.update(level1Ref, BeCPGModel.ASSOC_ENTITY_TPL_REF, level2Ref);
+			return rootRef;
+		});
+
+		inReadTx(() -> {
+			Document xmlDoc = extractWithRootOnlyDataListAssoc(rootProductRef);
+
+			assertNotNull("the linked product should be extracted on the root entity",
+					xmlDoc.selectSingleNode("/entity/entityTplRef/finishedProduct/dataLists"));
+			assertNull("the linked product of the linked product should not be extracted",
+					xmlDoc.selectSingleNode("/entity/entityTplRef/finishedProduct/entityTplRef/finishedProduct"));
+			assertEquals("the linked product of the linked product should only render its name", LINKED_LEVEL2_NAME,
+					xmlDoc.selectSingleNode("/entity/entityTplRef/finishedProduct/entityTplRef").getText());
+			return null;
+		});
+	}
+
+	/**
+	 * Checks that the entity_ prefix in assocsToExtractWithDataList does not extract the root
+	 * entity again when a linked entity points back to it.
+	 */
+	@Test
+	public void testEntityPrefixInAssocsToExtractWithDataListDoesNotExtractRootAgain() {
+		logger.debug("testEntityPrefixInAssocsToExtractWithDataListDoesNotExtractRootAgain()");
+
+		final NodeRef rootProductRef = inWriteTx(() -> {
+			NodeRef rootRef = createLinkedProduct(LINKED_ROOT_NAME);
+			NodeRef level1Ref = createLinkedProduct(LINKED_LEVEL1_NAME);
+			associationService.update(rootRef, BeCPGModel.ASSOC_ENTITY_TPL_REF, level1Ref);
+			associationService.update(level1Ref, BeCPGModel.ASSOC_ENTITY_TPL_REF, rootRef);
+			return rootRef;
+		});
+
+		inReadTx(() -> {
+			Document xmlDoc = extractWithRootOnlyDataListAssoc(rootProductRef);
+
+			assertNotNull("the linked product should be extracted on the root entity",
+					xmlDoc.selectSingleNode("/entity/entityTplRef/finishedProduct/dataLists"));
+			assertNull("the root product should not be extracted again under the linked product",
+					xmlDoc.selectSingleNode("/entity/entityTplRef/finishedProduct/entityTplRef/finishedProduct"));
+			assertEquals("the root product should only render its name under the linked product", LINKED_ROOT_NAME,
+					xmlDoc.selectSingleNode("/entity/entityTplRef/finishedProduct/entityTplRef").getText());
+			return null;
+		});
+	}
+
+	/**
+	 * Checks that the entity_ prefix in assocsToExtractWithDataList does not extract the association
+	 * on a component of the composition: the component is extracted with its data lists, its own
+	 * association only renders the target name.
+	 */
+	@Test
+	public void testEntityPrefixInAssocsToExtractWithDataListIsIgnoredOnComponents() {
+		logger.debug("testEntityPrefixInAssocsToExtractWithDataListIsIgnoredOnComponents()");
+
+		final NodeRef rootProductRef = inWriteTx(() -> {
+			NodeRef componentRef = createLinkedProduct(LINKED_COMPONENT_NAME);
+			NodeRef componentTplRef = createLinkedProduct(LINKED_COMPONENT_TPL_NAME);
+			associationService.update(componentRef, BeCPGModel.ASSOC_ENTITY_TPL_REF, componentTplRef);
+			NodeRef rootRef = createProductWithComponent(LINKED_ROOT_NAME, componentRef);
+			associationService.update(rootRef, BeCPGModel.ASSOC_ENTITY_TPL_REF, createLinkedProduct(LINKED_LEVEL1_NAME));
+			return rootRef;
+		});
+
+		inReadTx(() -> {
+			Document xmlDoc = extractWithDataListAssocs(rootProductRef, COMPONENT_AND_ROOT_ONLY_ENTITY_TPL_REF);
+
+			assertNotNull("the linked product should be extracted on the root entity",
+					xmlDoc.selectSingleNode("/entity/entityTplRef/finishedProduct/dataLists"));
+			assertNotNull("the component should be extracted with its data lists",
+					xmlDoc.selectSingleNode("//compoLists/compoList/compoListProduct/finishedProduct/dataLists"));
+			assertNull("the linked product of the component should not be extracted",
+					xmlDoc.selectSingleNode("//compoLists/compoList//entityTplRef/finishedProduct"));
+			return null;
+		});
+	}
+
+	private NodeRef createProductWithComponent(String name, NodeRef componentRef) {
+		FinishedProductData productData = new FinishedProductData();
+		productData.setName(name);
+		List<CompoListDataItem> compoList = new ArrayList<>();
+		compoList.add(CompoListDataItem.build().withQty(1d).withUnit(ProductUnit.kg).withProduct(componentRef));
+		productData.getCompoListView().setCompoList(compoList);
+		return alfrescoRepository.create(getTestFolderNodeRef(), productData).getNodeRef();
+	}
+
+	private NodeRef createLinkedProduct(String name) {
+		FinishedProductData productData = new FinishedProductData();
+		productData.setName(name);
+		return alfrescoRepository.create(getTestFolderNodeRef(), productData).getNodeRef();
+	}
+
+	private Document extractWithRootOnlyDataListAssoc(NodeRef rootProductRef) {
+		return extractWithDataListAssocs(rootProductRef, ROOT_ONLY_ENTITY_TPL_REF);
+	}
+
+	private Document extractWithDataListAssocs(NodeRef rootProductRef, String assocsToExtractWithDataList) {
+		Map<String, String> preferences = new HashMap<>();
+		preferences.put(ASSOCS_TO_EXTRACT_WITH_DATALIST, assocsToExtractWithDataList);
+
+		EntityReportData reportData = defaultEntityReportExtractor.extract(rootProductRef, preferences);
+		return reportData.getXmlDataSource().getDocument();
 	}
 
 	/**
