@@ -54,6 +54,8 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  */
 public class PpwrSubstancesTest {
 
+	private static final String LISTED_VERSION = "2026";
+
 	private static final String HEAVY_METALS_CODE = "PPWR_HEAVY_METALS";
 
 	private static final String PFAS_FREE_CODE = "PPWR_PFAS_FREE";
@@ -108,6 +110,7 @@ public class PpwrSubstancesTest {
 		nodeService = mock(NodeService.class);
 		alfrescoRepository = mock(AlfrescoRepository.class);
 		scoreResultWriter = mock(ScoreResultWriter.class);
+		when(scoreResultWriter.listedVersions(any(), eq(PpwrSubstances.SCORE_CODE))).thenReturn(List.of(LISTED_VERSION));
 		collector = mock(PackagingElementCollector.class);
 
 		when(nodeService.getProperty(heavyMetalsRef, PLMModel.PROP_LABEL_CLAIM_CODE)).thenReturn(HEAVY_METALS_CODE);
@@ -132,11 +135,27 @@ public class PpwrSubstancesTest {
 			protected MLText message(String key, Object... arguments) {
 				return new MLText(key + "|" + String.join("|", Arrays.stream(arguments).map(String::valueOf).toList()));
 			}
+
+			@Override
+			protected NodeRef findClaim(String claimCode) {
+				return null;
+			}
 		};
 
 		product = new FinishedProductData();
 		product.setNodeRef(productRef);
 		product.setReqCtrlList(new ArrayList<>());
+	}
+
+	@Test
+	public void anUnlistedScoreRaisesNoRequirement() {
+		when(scoreResultWriter.listedVersions(any(), eq(PpwrSubstances.SCORE_CODE))).thenReturn(List.of());
+
+		ppwrSubstances.formulateScore(product);
+
+		verify(collector, never()).elementsOf(any());
+		verify(scoreResultWriter, never()).write(any(), any());
+		assertTrue(product.getReqCtrlList().isEmpty());
 	}
 
 	@Test
