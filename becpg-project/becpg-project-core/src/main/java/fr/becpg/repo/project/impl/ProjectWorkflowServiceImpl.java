@@ -463,14 +463,15 @@ public class ProjectWorkflowServiceImpl implements ProjectWorkflowService {
 	 * @return a {@link fr.becpg.repo.project.impl.ProjectWorkflowServiceImpl.AssigneesSplit} object
 	 */
 	private AssigneesSplit splitAssignees(List<NodeRef> resources) {
-		if ((resources == null) || resources.isEmpty()) {
+		List<NodeRef> assignableResources = ProjectHelper.filterAssignableResources(nodeService, resources);
+		if (assignableResources.isEmpty()) {
 			return new AssigneesSplit(Collections.emptyList(), Collections.emptyList());
 		}
 
 		List<NodeRef> users = new ArrayList<>();
 		List<NodeRef> groups = new ArrayList<>();
 
-		for (NodeRef resource : resources) {
+		for (NodeRef resource : assignableResources) {
 			QName type = nodeService.getType(resource);
 			if (ContentModel.TYPE_AUTHORITY_CONTAINER.equals(type)) {
 				groups.add(resource);
@@ -670,7 +671,7 @@ public class ProjectWorkflowServiceImpl implements ProjectWorkflowService {
 			return;
 		}
 
-		if ((taskListDataItem.getResources() == null) || taskListDataItem.getResources().isEmpty()) {
+		if (ProjectHelper.filterAssignableResources(nodeService, taskListDataItem.getResources()).isEmpty()) {
 			String workflowId = taskListDataItem.getWorkflowInstance();
 			clearWorkflowReferences(taskListDataItem);
 			runAfterCommit("cancel workflow without resources " + workflowId, () -> cancelWorkflowById(workflowId));
@@ -734,17 +735,18 @@ public class ProjectWorkflowServiceImpl implements ProjectWorkflowService {
 		addPropertyIfChanged(properties, WorkflowModel.PROP_STATUS, WorkflowConstants.TASK_STATUS_IN_PROGRESS, workflowTask.getProperties());
 
 		// Update assignees (original logic preserved)
-		AssigneesSplit assignees = splitAssignees(taskListDataItem.getResources());
+		List<NodeRef> assignableResources = ProjectHelper.filterAssignableResources(nodeService, taskListDataItem.getResources());
+		AssigneesSplit assignees = splitAssignees(assignableResources);
 		List<NodeRef> oldPooledActors = (List<NodeRef>) workflowTask.getProperties().get(WorkflowModel.ASSOC_POOLED_ACTORS);
 		String oldOwnerUsername = (String) workflowTask.getProperties().get(ContentModel.PROP_OWNER);
 
-		if ((taskListDataItem.getResources().size() == 1) && (assignees.getUsers().size() == 1)) {
+		if ((assignableResources.size() == 1) && (assignees.getUsers().size() == 1)) {
 			String userName = (String) nodeService.getProperty(assignees.getUsers().get(0), ContentModel.PROP_USERNAME);
 			addPropertyIfChanged(properties, ContentModel.PROP_OWNER, userName, workflowTask.getProperties());
 			properties.put(WorkflowModel.ASSOC_POOLED_ACTORS, new ArrayList<>());
-		} else if ((oldPooledActors == null) || (oldPooledActors.size() != taskListDataItem.getResources().size())
-				|| !oldPooledActors.containsAll(taskListDataItem.getResources())) {
-			properties.put(WorkflowModel.ASSOC_POOLED_ACTORS, (Serializable) taskListDataItem.getResources());
+		} else if ((oldPooledActors == null) || (oldPooledActors.size() != assignableResources.size())
+				|| !oldPooledActors.containsAll(assignableResources)) {
+			properties.put(WorkflowModel.ASSOC_POOLED_ACTORS, (Serializable) assignableResources);
 		}
 
 		// Send notifications for new actors (original logic preserved)
