@@ -51,6 +51,8 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  */
 public class PpwrRecycledContentTest {
 
+	private static final String LISTED_VERSION = "2030";
+
 	private static final String PET_CODE = "PET";
 
 	private static final String PET_NAME = "Polyethylene terephthalate";
@@ -117,6 +119,7 @@ public class PpwrRecycledContentTest {
 		when(nodeService.getProperty(paper, BeCPGModel.PROP_LV_CODE)).thenReturn(PAPER_CODE);
 		when(nodeService.getProperty(medicalDevice, PLMModel.PROP_REGULATORY_CODE)).thenReturn(MEDICAL_DEVICE);
 		scoreResultWriter = mock(ScoreResultWriter.class);
+		when(scoreResultWriter.listedVersions(any(), eq(PpwrRecycledContent.SCORE_CODE))).thenReturn(List.of(LISTED_VERSION));
 		collector = mock(PackagingElementCollector.class);
 		when(collector.materialElementsOf(any())).thenReturn(List.of());
 
@@ -222,6 +225,18 @@ public class PpwrRecycledContentTest {
 		ppwrRecycledContent.formulateScore(product);
 
 		assertEquals(Double.valueOf(0d), context().getValue());
+		assertTrue(product.getReqCtrlList().isEmpty());
+	}
+
+	@Test
+	public void anUnlistedScoreRaisesNoRequirement() {
+		when(scoreResultWriter.listedVersions(any(), eq(PpwrRecycledContent.SCORE_CODE))).thenReturn(List.of());
+		when(collector.elementsOf(product))
+				.thenReturn(List.of(new PackagingElement(bottle, PackagingLevel.Primary, null, polypropylene, 10d, 10d, 1d, null, true, null)));
+
+		ppwrRecycledContent.formulateScore(product);
+
+		verify(scoreResultWriter, never()).write(any(), any());
 		assertTrue(product.getReqCtrlList().isEmpty());
 	}
 
