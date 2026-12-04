@@ -3,14 +3,21 @@
  */
 package fr.becpg.repo.product.data.productList;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
+import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 
 import fr.becpg.repo.data.hierarchicalList.CompositeDataItem;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.constraints.TareUnit;
+import fr.becpg.repo.regulatory.RegulatoryEntityItem;
+import fr.becpg.repo.regulatory.RequirementType;
+import fr.becpg.repo.repository.annotation.AlfMlText;
+import fr.becpg.repo.repository.annotation.AlfMultiAssoc;
 import fr.becpg.repo.repository.annotation.AlfProp;
 import fr.becpg.repo.repository.annotation.AlfQname;
 import fr.becpg.repo.repository.annotation.AlfSingleAssoc;
@@ -40,7 +47,7 @@ import fr.becpg.repo.repository.model.SimpleCharactDataItem;
 @AlfQname(qname = "pack:packagingComponentList")
 @MultiLevelDataList
 public class PackagingComponentListDataItem extends BeCPGDataObject
-		implements CompositeDataItem<PackagingComponentListDataItem>, SimpleCharactDataItem, AspectAwareDataItem {
+		implements CompositeDataItem<PackagingComponentListDataItem>, SimpleCharactDataItem, AspectAwareDataItem, RegulatoryEntityItem {
 
 	private static final long serialVersionUID = 8624459036712351489L;
 
@@ -58,6 +65,8 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 
 	private Double recycledPerc;
 
+	private Double perc;
+
 	private String featureCode;
 
 	private Boolean foodContact;
@@ -71,6 +80,14 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 	private NodeRef material;
 
 	private NodeRef product;
+
+	private RequirementType regulatoryType;
+
+	private MLText regulatoryMessage;
+
+	private List<NodeRef> regulatoryCountriesRef = new ArrayList<>();
+
+	private List<NodeRef> regulatoryUsagesRef = new ArrayList<>();
 
 	/**
 	 * <p>Getter for the field <code>parent</code>.</p>
@@ -212,6 +229,26 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 	 */
 	public void setRecycledPerc(Double recycledPerc) {
 		this.recycledPerc = recycledPerc;
+	}
+
+	/**
+	 * <p>Returns the weight share of the component in its packaging, in percent.</p>
+	 *
+	 * @return a {@link java.lang.Double} object
+	 */
+	@AlfProp
+	@AlfQname(qname = "pack:pclPerc")
+	public Double getPerc() {
+		return perc;
+	}
+
+	/**
+	 * <p>Sets the weight share of the component in its packaging, in percent.</p>
+	 *
+	 * @param perc a {@link java.lang.Double} object
+	 */
+	public void setPerc(Double perc) {
+		this.perc = perc;
 	}
 
 	/**
@@ -359,6 +396,63 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 
 	/** {@inheritDoc} */
 	@Override
+	@AlfMultiAssoc
+	@AlfQname(qname = "bcpg:regulatoryCountries")
+	public List<NodeRef> getRegulatoryCountriesRef() {
+		return regulatoryCountriesRef;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void setRegulatoryCountriesRef(List<NodeRef> regulatoryCountries) {
+		this.regulatoryCountriesRef = regulatoryCountries;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	@AlfMultiAssoc
+	@AlfQname(qname = "bcpg:regulatoryUsageRef")
+	public List<NodeRef> getRegulatoryUsagesRef() {
+		return regulatoryUsagesRef;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void setRegulatoryUsagesRef(List<NodeRef> regulatoryUsages) {
+		this.regulatoryUsagesRef = regulatoryUsages;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	@AlfProp
+	@AlfQname(qname = "bcpg:regulatoryType")
+	public RequirementType getRegulatoryType() {
+		return regulatoryType;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void setRegulatoryType(RequirementType regulatoryType) {
+		this.regulatoryType = regulatoryType;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	@AlfProp
+	@AlfMlText
+	@AlfQname(qname = "bcpg:regulatoryText")
+	public MLText getRegulatoryMessage() {
+		return regulatoryMessage;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void setRegulatoryMessage(MLText regulatoryMessage) {
+		this.regulatoryMessage = regulatoryMessage;
+	}
+
+	/** {@inheritDoc} */
+	@Override
 	@InternalField
 	public NodeRef getCharactNodeRef() {
 		return getMaterial();
@@ -457,6 +551,61 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 	}
 
 	/**
+	 * <p>Sets the weight share in percent and returns this item.</p>
+	 *
+	 * @param perc a {@link java.lang.Double} object
+	 * @return a {@link fr.becpg.repo.product.data.productList.PackagingComponentListDataItem} object
+	 */
+	public PackagingComponentListDataItem withPerc(Double perc) {
+		setPerc(perc);
+		return this;
+	}
+
+	/**
+	 * <p>Sets the requirement type and returns this item.</p>
+	 *
+	 * @param regulatoryType a {@link fr.becpg.repo.regulatory.RequirementType} object
+	 * @return a {@link fr.becpg.repo.product.data.productList.PackagingComponentListDataItem} object
+	 */
+	public PackagingComponentListDataItem withRegulatoryType(RequirementType regulatoryType) {
+		setRegulatoryType(regulatoryType);
+		return this;
+	}
+
+	/**
+	 * <p>Sets the requirement message and returns this item.</p>
+	 *
+	 * @param regulatoryMessage a {@link org.alfresco.service.cmr.repository.MLText} object
+	 * @return a {@link fr.becpg.repo.product.data.productList.PackagingComponentListDataItem} object
+	 */
+	public PackagingComponentListDataItem withRegulatoryMessage(MLText regulatoryMessage) {
+		setRegulatoryMessage(regulatoryMessage);
+		return this;
+	}
+
+	/**
+	 * <p>Sets the regulatory countries and returns this item.</p>
+	 *
+	 * @param regulatoryCountriesRef a {@link java.util.List} object
+	 * @return a {@link fr.becpg.repo.product.data.productList.PackagingComponentListDataItem} object
+	 */
+	public PackagingComponentListDataItem withRegulatoryCountriesRef(List<NodeRef> regulatoryCountriesRef) {
+		setRegulatoryCountriesRef(regulatoryCountriesRef);
+		return this;
+	}
+
+	/**
+	 * <p>Sets the regulatory usages and returns this item.</p>
+	 *
+	 * @param regulatoryUsagesRef a {@link java.util.List} object
+	 * @return a {@link fr.becpg.repo.product.data.productList.PackagingComponentListDataItem} object
+	 */
+	public PackagingComponentListDataItem withRegulatoryUsagesRef(List<NodeRef> regulatoryUsagesRef) {
+		setRegulatoryUsagesRef(regulatoryUsagesRef);
+		return this;
+	}
+
+	/**
 	 * <p>Sets the GS1 packaging feature code and returns this item.</p>
 	 *
 	 * @param featureCode the GS1 <code>PackagingFeatureCode</code>, or <code>null</code> for a container
@@ -504,6 +653,7 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		this.unit = o.unit;
 		this.process = o.process;
 		this.recycledPerc = o.recycledPerc;
+		this.perc = o.perc;
 		this.featureCode = o.featureCode;
 		this.foodContact = o.foodContact;
 		this.declType = o.declType;
@@ -511,6 +661,10 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		this.tareUnit = o.tareUnit;
 		this.material = o.material;
 		this.product = o.product;
+		this.regulatoryType = o.regulatoryType;
+		this.regulatoryMessage = o.regulatoryMessage;
+		this.regulatoryCountriesRef = o.regulatoryCountriesRef != null ? new ArrayList<>(o.regulatoryCountriesRef) : new ArrayList<>();
+		this.regulatoryUsagesRef = o.regulatoryUsagesRef != null ? new ArrayList<>(o.regulatoryUsagesRef) : new ArrayList<>();
 	}
 
 	/** {@inheritDoc} */
@@ -529,8 +683,8 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		final int prime = 31;
 		int result = super.hashCode();
 		result = prime * result
-				+ Objects.hash(component, declType, depthLevel, featureCode, foodContact, material, process, product, qty, recycledPerc, tare,
-						tareUnit, unit);
+				+ Objects.hash(component, declType, depthLevel, featureCode, foodContact, material, perc, process, product, qty, recycledPerc,
+						regulatoryCountriesRef, regulatoryMessage, regulatoryType, regulatoryUsagesRef, tare, tareUnit, unit);
 		return result;
 	}
 
@@ -545,10 +699,13 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		}
 		PackagingComponentListDataItem other = (PackagingComponentListDataItem) obj;
 		return Objects.equals(component, other.component) && (declType == other.declType) && Objects.equals(depthLevel, other.depthLevel)
-				&& Objects.equals(material, other.material) && Objects.equals(process, other.process) && Objects.equals(product, other.product)
-				&& Objects.equals(qty, other.qty) && Objects.equals(recycledPerc, other.recycledPerc) && Objects.equals(tare, other.tare)
-				&& (tareUnit == other.tareUnit) && (unit == other.unit) && Objects.equals(featureCode, other.featureCode)
-				&& Objects.equals(foodContact, other.foodContact);
+				&& Objects.equals(material, other.material) && Objects.equals(perc, other.perc) && Objects.equals(process, other.process)
+				&& Objects.equals(product, other.product) && Objects.equals(qty, other.qty) && Objects.equals(recycledPerc, other.recycledPerc)
+				&& Objects.equals(tare, other.tare) && (tareUnit == other.tareUnit) && (unit == other.unit)
+				&& Objects.equals(featureCode, other.featureCode) && Objects.equals(foodContact, other.foodContact)
+				&& (regulatoryType == other.regulatoryType) && Objects.equals(regulatoryMessage, other.regulatoryMessage)
+				&& Objects.equals(regulatoryCountriesRef, other.regulatoryCountriesRef)
+				&& Objects.equals(regulatoryUsagesRef, other.regulatoryUsagesRef);
 	}
 
 	/** {@inheritDoc} */
