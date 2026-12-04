@@ -111,6 +111,12 @@ public interface GS1Model {
 	/** Constant <code>PROP_PACKAGING_FEATURE_CODE</code> */
 	QName PROP_PACKAGING_FEATURE_CODE = QName.createQName(GS1_URI, "packagingFeatureCode");
 
+	/** Constant <code>PROP_SORTING_BONUS_CRITERIA</code> */
+	QName PROP_SORTING_BONUS_CRITERIA = QName.createQName(GS1_URI, "sortingBonusCriteria");
+
+	/** Constant <code>PROP_SORTING_MALUS_CRITERIA</code> */
+	QName PROP_SORTING_MALUS_CRITERIA = QName.createQName(GS1_URI, "sortingMalusCriteria");
+
 	/** Constant <code>PROP_SECONDARY_WIDTH</code> */
 	QName PROP_SECONDARY_WIDTH = QName.createQName(GS1_URI, "secondaryWidth");
 
