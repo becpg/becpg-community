@@ -35,8 +35,11 @@ public final class SurveyModel {
 	/** Constant <code>PROP_SURVEY_QUESTION_SCORE</code> */
 	public static final QName PROP_SURVEY_QUESTION_SCORE = QName.createQName(SURVEY_URI, "questionScore");
 
-	/** Constant <code>PROP_SURVEY_QUESTION_SCORE</code> */
+	/** Constant <code>PROP_SURVEY_FS_LINKED_TYPE</code> */
 	public static final QName PROP_SURVEY_FS_LINKED_TYPE = QName.createQName(SURVEY_URI, "fsLinkedTypes");
+
+	/** Constant <code>PROP_SURVEY_FS_LINKED_PACKAGING_COMPONENTS</code> */
+	public static final QName PROP_SURVEY_FS_LINKED_PACKAGING_COMPONENTS = QName.createQName(SURVEY_URI, "fsLinkedPackagingComponents");
 	
 	/** Constant <code>PROP_SURVEY_FS_SURVEY_LIST_NAME</code> */
 	public static final QName PROP_SURVEY_FS_SURVEY_LIST_NAME = QName.createQName(SURVEY_URI, "fsSurveyListName");

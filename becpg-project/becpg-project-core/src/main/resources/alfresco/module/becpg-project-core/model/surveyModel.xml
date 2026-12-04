@@ -70,6 +70,24 @@
 				</list>
 			</parameter>
 		</constraint>
+
+		<constraint name="survey:packagingComponents"
+			type="fr.becpg.repo.dictionary.constraint.DynListConstraint">
+			<parameter name="path">
+				<list>
+					<value>/System/Lists/bcpg:entityLists/PackagingComponents</value>
+				</list>
+			</parameter>
+			<parameter name="addEmptyValue">
+				<value>true</value>
+			</parameter>
+			<parameter name="constraintType">
+				<value>bcpg:listValue</value>
+			</parameter>
+			<parameter name="constraintProp">
+				<value>bcpg:lvValue</value>
+			</parameter>
+		</constraint>
 		
 
 	</constraints>
@@ -216,6 +234,17 @@
                         <tokenised>false</tokenised>
                         <facetable>false</facetable>
                     </index>
+				</property>
+				<property name="survey:fsLinkedPackagingComponents">
+					<type>d:text</type>
+					<multiple>true</multiple>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>false</facetable>
+					</index>
+					<constraints>
+						<constraint ref="survey:packagingComponents" />
+					</constraints>
 				</property>
 				<property name="survey:fsSurveyListName">
 					<type>d:text</type>
