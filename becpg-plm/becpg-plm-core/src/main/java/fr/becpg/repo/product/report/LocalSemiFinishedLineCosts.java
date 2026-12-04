@@ -3,8 +3,6 @@
  */
 package fr.becpg.repo.product.report;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,9 +46,7 @@ final class LocalSemiFinishedLineCosts {
 	static Map<String, Map<String, Double>> costsOfParentLines(List<Line> lines) {
 		Map<String, Map<String, Double>> childrenTotals = new HashMap<>();
 		Map<String, Map<String, Double>> parentCosts = new LinkedHashMap<>();
-		List<Line> bottomUp = new ArrayList<>(lines);
-		Collections.reverse(bottomUp);
-		for (Line line : bottomUp) {
+		for (Line line : lines.reversed()) {
 			Map<String, Double> lineTotal = childrenTotals.get(line.id());
 			if (lineTotal != null) {
 				parentCosts.put(line.id(), perQtyForCost(lineTotal, line.qtyForCost()));
@@ -78,7 +74,7 @@ final class LocalSemiFinishedLineCosts {
 	private static Map<String, Double> perQtyForCost(Map<String, Double> total, double qtyForCost) {
 		Map<String, Double> costs = new LinkedHashMap<>();
 		for (Map.Entry<String, Double> column : total.entrySet()) {
-			costs.put(column.getKey(), qtyForCost != 0d ? column.getValue() / qtyForCost : 0d);
+			costs.put(column.getKey(), qtyForCost == 0d ? 0d : column.getValue() / qtyForCost);
 		}
 		return costs;
 	}

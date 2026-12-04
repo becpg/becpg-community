@@ -56,9 +56,17 @@ public class EcobalyseIngredientService {
 	/** Constant <code>SUGGESTION_LIMIT=100</code> */
 	private static final int SUGGESTION_LIMIT = 100;
 
-	private volatile Map<String, EcobalyseIngredient> ingredients;
+	private volatile IngredientIndex index;
 
-	private volatile Map<String, EcobalyseIngredient> ingredientsByName;
+	/**
+	 * The reference indexed by alias and identifier, and by name. Both maps are read-only and
+	 * published together, so a concurrent reader never sees one without the other.
+	 *
+	 * @param byCode the ingredients by alias and by identifier
+	 * @param byName the ingredients by trimmed, lower-cased name
+	 */
+	private record IngredientIndex(Map<String, EcobalyseIngredient> byCode, Map<String, EcobalyseIngredient> byName) {
+	}
 
 	/**
 	 * <p>Finds an ingredient by its Ecobalyse alias, its identifier or its name.</p>
@@ -76,7 +84,7 @@ public class EcobalyseIngredientService {
 
 		EcobalyseIngredient ingredient = getIngredients().get(code.trim());
 		if (ingredient == null) {
-			ingredient = ingredientsByName.get(nameKey(code));
+			ingredient = getIndex().byName().get(nameKey(code));
 		}
 		return Optional.ofNullable(ingredient);
 	}
@@ -87,10 +95,20 @@ public class EcobalyseIngredientService {
 	 * @return a {@link java.util.Map} object, never null
 	 */
 	public Map<String, EcobalyseIngredient> getIngredients() {
-		if (ingredients == null) {
-			loadIngredients();
+		return getIndex().byCode();
+	}
+
+	/**
+	 * Returns the index of the reference, reading it on first use.
+	 *
+	 * @return the loaded index, never null
+	 */
+	private IngredientIndex getIndex() {
+		IngredientIndex loaded = index;
+		if (loaded == null) {
+			loaded = loadIndex();
 		}
-		return Collections.unmodifiableMap(ingredients);
+		return loaded;
 	}
 
 	/**
@@ -144,12 +162,13 @@ public class EcobalyseIngredientService {
 	}
 
 	/**
-	 * <p>Reads the reference once. The name index is published before the code index, which
-	 * is the one the lazy check looks at, so a concurrent reader never sees half of it.</p>
+	 * <p>Reads the reference once and publishes both indexes in a single write.</p>
+	 *
+	 * @return the loaded index
 	 */
-	private synchronized void loadIngredients() {
-		if (ingredients != null) {
-			return;
+	private synchronized IngredientIndex loadIndex() {
+		if (index != null) {
+			return index;
 		}
 
 		Map<String, EcobalyseIngredient> byCode = new LinkedHashMap<>();
@@ -173,8 +192,8 @@ public class EcobalyseIngredientService {
 			byName.clear();
 		}
 
-		ingredientsByName = byName;
-		ingredients = byCode;
+		index = new IngredientIndex(Collections.unmodifiableMap(byCode), Collections.unmodifiableMap(byName));
+		return index;
 	}
 
 	/**
