@@ -135,7 +135,7 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 		}
 
 		Optional<ScoreDefinitionItem> definition = scoreDefinitionService.findByCode(SCORE_CODE, null);
-		if (definition.isEmpty()) {
+		if (definition.isEmpty() || !isListed(scoredEntity)) {
 			return true;
 		}
 
@@ -154,6 +154,15 @@ public class PpwrRecycledContent implements ScoreCalculatingPlugin {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Tells whether the entity lists this score. An unlisted score raises no requirement: a
+	 * packaging sheet, or a product that does not follow the PPWR, would otherwise pass them on
+	 * to every finished product using it.
+	 */
+	private boolean isListed(ScoredEntity scoredEntity) {
+		return !scoreResultWriter.listedVersions(scoredEntity, SCORE_CODE).isEmpty();
 	}
 
 	/**
