@@ -297,6 +297,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 	private static final String EXPORT_PHYSICOCHEMICALLIST_XLSX_PATH = "beCPG/birt/exportsearch/product/%s/ExportPhysicoChemicalList.xlsx";
 	/** Constant <code>EXPORT_COMPOSITIONPACKAGING_XLSX_PATH="beCPG/birt/exportsearch/product/%s/Expo"{trunked}</code> */
 	private static final String EXPORT_COMPOSITIONPACKAGING_XLSX_PATH = "beCPG/birt/exportsearch/product/%s/ExportCompositionPackaging.xlsx";
+	/** Constant <code>EXPORT_PACKAGING_COMPONENTS_XLSX_PATH="beCPG/birt/exportsearch/product/%s/Expo"{trunked}</code> */
+	private static final String EXPORT_PACKAGING_COMPONENTS_XLSX_PATH = "beCPG/birt/exportsearch/product/%s/ExportPackagingComponents.xlsx";
 	/** Constant <code>EXPORT_SCORELIST_XLSX_PATH="beCPG/birt/exportsearch/product/%s/Expo"{trunked}</code> */
 	private static final String EXPORT_SCORELIST_XLSX_PATH = "beCPG/birt/exportsearch/product/%s/ExportScoreList.xlsx";
 	
@@ -2378,6 +2380,10 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 			reportTplService.createTplRptDesign(exportSearchProductsNodeRef,
 					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_REPORTS_EXPORT_SEARCH_COMPOSITIONPACKAGING),
 					TranslateHelper.getLocaleAwarePath(EXPORT_COMPOSITIONPACKAGING_XLSX_PATH), reportTplInformation, false);
+
+			reportTplService.createTplRptDesign(exportSearchProductsNodeRef,
+					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_REPORTS_EXPORT_SEARCH_PACKAGING_COMPONENTS),
+					TranslateHelper.getLocaleAwarePath(EXPORT_PACKAGING_COMPONENTS_XLSX_PATH), reportTplInformation, false);
 			
 			reportTplService.createTplRptDesign(exportSearchProductsNodeRef,
 					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_REPORTS_EXPORT_SEARCH_SCORELIST),
