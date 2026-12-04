@@ -28,7 +28,7 @@ public class TaskNameRanking {
 	public TaskNameColumns rank(Collection<CurrentTask> tasks, int maxColumns) {
 		List<TaskNameColumn> byFrequency = new ArrayList<>(countByName(tasks));
 		byFrequency.sort(MOST_FREQUENT_FIRST);
-		List<TaskNameColumn> columns = new ArrayList<>(byFrequency.subList(0, Math.min(Math.max(maxColumns, 0), byFrequency.size())));
+		List<TaskNameColumn> columns = new ArrayList<>(byFrequency.subList(0, Math.clamp(maxColumns, 0, byFrequency.size())));
 		int otherCount = 0;
 		for (TaskNameColumn other : byFrequency.subList(columns.size(), byFrequency.size())) {
 			otherCount += other.count();

@@ -39,6 +39,7 @@ public class ResourceWorkloadWebScript extends AbstractWebScript {
 	private static final int MAX_WEEKS = 53;
 	private static final int WEEKS_BEFORE_TODAY = 4;
 	private static final String JSON_NODE_REF = "nodeRef";
+	private static final String JSON_WEEKS = "weeks";
 	private static final double ROUNDING = 100d;
 
 	private ResourceWorkloadService resourceWorkloadService;
@@ -74,7 +75,7 @@ public class ResourceWorkloadWebScript extends AbstractWebScript {
 		for (int week = 0; week < period.weeks(); week++) {
 			weeks.put(period.weekStart(week).toString());
 		}
-		json.put("weeks", weeks);
+		json.put(JSON_WEEKS, weeks);
 		json.put("today", LocalDate.now().toString());
 		json.put("taskCount", report.taskCount());
 		json.put("truncated", report.truncated());

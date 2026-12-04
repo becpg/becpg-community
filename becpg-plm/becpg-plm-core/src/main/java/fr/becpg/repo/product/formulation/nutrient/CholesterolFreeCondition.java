@@ -1,6 +1,7 @@
 package fr.becpg.repo.product.formulation.nutrient;
 
 import java.util.Map;
+import java.util.Objects;
 
 import fr.becpg.repo.product.data.productList.NutListDataItem;
 
@@ -48,7 +49,10 @@ public record CholesterolFreeCondition(double cholesterol, Double saturatedAndTr
 		double basis = ((servingSizeInKg != null) && (servingSizeInKg > 0d)) ? servingSizeInKg * 10d : 1d;
 		Double saturatedFat = gramsOf(linesByCode.get(NutrientCode.FatSaturated), basis);
 		Double transFat = gramsOf(linesByCode.get(NutrientCode.FatTrans), basis);
-		Double saturatedAndTransFat = saturatedFat == null ? null : saturatedFat + (transFat == null ? 0d : transFat);
+		Double saturatedAndTransFat = null;
+		if (saturatedFat != null) {
+			saturatedAndTransFat = saturatedFat + Objects.requireNonNullElse(transFat, 0d);
+		}
 		return new CholesterolFreeCondition(gramsOf(cholesterolLine, basis) * 1000d, saturatedAndTransFat, energyOf(linesByCode, basis));
 	}
 

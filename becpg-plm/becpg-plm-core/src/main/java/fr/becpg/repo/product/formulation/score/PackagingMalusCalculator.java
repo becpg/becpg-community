@@ -106,7 +106,7 @@ public final class PackagingMalusCalculator {
 			packagingScore -= (BEST_SCORE - element.getValue().value()) * table.ratioOf(element.getKey().featureCode());
 		}
 		long malus = Math.round((packagingScore / 10d) - 10d);
-		return (int) Math.max(WORST_MALUS, Math.min(BEST_MALUS, malus));
+		return Math.clamp(malus, WORST_MALUS, BEST_MALUS);
 	}
 
 	private Map<ElementKey, ScoreAverage> averageByElement(List<PackagingElement> elements) {

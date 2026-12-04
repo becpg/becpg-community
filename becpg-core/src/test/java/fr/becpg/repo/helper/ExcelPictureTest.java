@@ -157,7 +157,7 @@ public class ExcelPictureTest {
     }
 
     private static double rowHeightInEmu(XSSFCell cell) {
-        return Math.round(Units.pointsToPixel(cell.getRow().getHeightInPoints())) * (double) Units.EMU_PER_PIXEL;
+        return Units.pointsToPixel(cell.getRow().getHeightInPoints()) * (double) Units.EMU_PER_PIXEL;
     }
 
     private static byte[] picture(int width, int height, String format) throws IOException {

@@ -52,7 +52,7 @@ public final class ExcelPicture {
         autoSizeDefaultWidthColumn(sheet, cell.getColumnIndex());
 
         int cellWidth = Math.round(sheet.getColumnWidthInPixels(cell.getColumnIndex()));
-        int cellHeight = (int) Math.round(Units.pointsToPixel(cell.getRow().getHeightInPoints()));
+        int cellHeight = Units.pointsToPixel(cell.getRow().getHeightInPoints());
         PictureInfo picture = readPictureInfo(imageBytes);
         PictureCellFit fit = PictureCellFit.fit(picture.size().width, picture.size().height, cellWidth, cellHeight);
 
