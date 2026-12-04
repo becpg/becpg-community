@@ -29,11 +29,25 @@ public class ForbiddenIngAttributeExtractorPlugin extends CharactAttributeExtrac
 	/** {@inheritDoc} */
 	@Override
 	@Nonnull
+	@SuppressWarnings("unchecked")
 	public String extractPropName(@Nonnull QName type, @Nonnull NodeRef nodeRef) {
-		return associationService.getTargetAssocs(nodeRef, PLMModel.ASSOC_FIL_INGS).stream()
-		.map(i -> nodeService.getProperty(i, BeCPGModel.PROP_CHARACT_NAME))
-		.map(String.class::cast)
-		.collect(Collectors.joining(", "));
+		String ingNames = associationService.getTargetAssocs(nodeRef, PLMModel.ASSOC_FIL_INGS).stream()
+				.map(i -> nodeService.getProperty(i, BeCPGModel.PROP_CHARACT_NAME))
+				.map(String.class::cast)
+				.collect(Collectors.joining(", "));
+		if (!ingNames.isEmpty()) {
+			return ingNames;
+		}
+		if (nodeService.getProperty(nodeRef, PLMModel.PROP_FIL_ING_TYPES) instanceof Collection<?> ingTypes) {
+			return ingTypes.stream()
+					.filter(NodeRef.class::isInstance)
+					.map(NodeRef.class::cast)
+					.map(t -> nodeService.getProperty(t, BeCPGModel.PROP_LV_VALUE))
+					.filter(String.class::isInstance)
+					.map(String.class::cast)
+					.collect(Collectors.joining(", "));
+		}
+		return ingNames;
 	}
 
 	/** {@inheritDoc} */

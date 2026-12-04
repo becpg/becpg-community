@@ -3,6 +3,8 @@
  */
 package fr.becpg.repo.product.data.productList;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -61,6 +63,8 @@ public class CompoListDataItem extends AbstractEffectiveVariantListDataItem
 	private Double overrunPerc = null;
 
 	private Double volume;
+
+	private List<NodeRef> ingTypes = new ArrayList<>();
 
 	private NodeRef product;
 
@@ -340,6 +344,37 @@ public class CompoListDataItem extends AbstractEffectiveVariantListDataItem
 	}
 
 	/**
+	 * Returns the ingredient types overriding all ingredients brought by this composition item.
+	 *
+	 * @return list of ingredient type nodeRefs
+	 */
+	@AlfProp
+	@AlfQname(qname = "bcpg:compoListIngTypes")
+	public List<NodeRef> getIngTypes() {
+		return ingTypes;
+	}
+
+	/**
+	 * Sets the ingredient types overriding all ingredients brought by this composition item.
+	 *
+	 * @param ingTypes list of ingredient type nodeRefs
+	 */
+	public void setIngTypes(List<NodeRef> ingTypes) {
+		this.ingTypes = ingTypes;
+	}
+
+	/**
+	 * Fluent setter for {@link #ingTypes}.
+	 *
+	 * @param ingTypes list of ingredient type nodeRefs
+	 * @return this item
+	 */
+	public CompoListDataItem withIngTypes(List<NodeRef> ingTypes) {
+		this.ingTypes = ingTypes;
+		return this;
+	}
+
+	/**
 	 * <p>
 	 * Getter for the field <code>product</code>.
 	 * </p>
@@ -513,6 +548,7 @@ public class CompoListDataItem extends AbstractEffectiveVariantListDataItem
 		this.stockType = c.stockType;
 		this.overrunPerc = c.overrunPerc;
 		this.volume = c.volume;
+		this.ingTypes = c.ingTypes != null ? new ArrayList<>(c.ingTypes) : new ArrayList<>();
 		this.product = c.product;
 		this.parent = c.parent;
 	}
@@ -537,7 +573,7 @@ public class CompoListDataItem extends AbstractEffectiveVariantListDataItem
 	public int hashCode() {
 		final int prime = 31;
 		int result = super.hashCode();
-		result = prime * result + Objects.hash(compoListUnit, declType, depthLevel, lossPerc, overrunPerc,
+		result = prime * result + Objects.hash(compoListUnit, declType, depthLevel, ingTypes, lossPerc, overrunPerc,
 				parent != null ? parent.getNodeRef() : null, product, qty, qtySubFormula, volume, yieldPerc);
 		return result;
 	}
@@ -553,7 +589,8 @@ public class CompoListDataItem extends AbstractEffectiveVariantListDataItem
 			return false;
 		CompoListDataItem other = (CompoListDataItem) obj;
 		return compoListUnit == other.compoListUnit && declType == other.declType && Objects.equals(depthLevel, other.depthLevel)
-				&& Objects.equals(lossPerc, other.lossPerc) && Objects.equals(overrunPerc, other.overrunPerc)
+				&& Objects.equals(ingTypes, other.ingTypes) && Objects.equals(lossPerc, other.lossPerc)
+				&& Objects.equals(overrunPerc, other.overrunPerc)
 				&& Objects.equals(parent != null ? parent.getNodeRef() : null, other.parent != null ? other.parent.getNodeRef() : null)
 				&& Objects.equals(product, other.product) && Objects.equals(qty, other.qty) && Objects.equals(qtySubFormula, other.qtySubFormula)
 				&& Objects.equals(volume, other.volume) && Objects.equals(yieldPerc, other.yieldPerc);

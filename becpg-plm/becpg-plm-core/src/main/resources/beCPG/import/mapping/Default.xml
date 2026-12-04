@@ -195,6 +195,7 @@
 		</nodeColumnKeys>
 		<columns>
 			<column id="bcpg:ingTypeV2" attribute="bcpg:ingTypeV2" type="Attribute" targetClass="bcpg:ingTypeItem" />
+			<column id="bcpg:ingTypes" attribute="bcpg:ingTypes" type="Attribute" targetClass="bcpg:ingTypeItem" />
 		</columns>
 	</mapping>
 	
