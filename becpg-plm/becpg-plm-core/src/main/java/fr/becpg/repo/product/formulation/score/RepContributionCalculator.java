@@ -5,16 +5,44 @@ package fr.becpg.repo.product.formulation.score;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import fr.becpg.repo.product.formulation.score.RepTariffTable.Bonus;
+import fr.becpg.repo.product.formulation.score.RepTariffTable.Malus;
 
 /**
  * Contribution of one consumer sales unit to the packaging eco-organisation: what its
- * materials weigh, what its number of packaging units costs, the reuse contribution, less
- * the premium for the recycled material it holds.
- * <p>
- * Each amount is rounded as the simulator of the eco-organisation does: up to the fourth
- * decimal of a euro cent for each component, to the nearest for the total.
+ * materials weigh, what its number of packaging units costs, the reuse contribution,
+ * percentage bonus and malus modulations, less the premium for the recycled material it holds.
+ *
+ * <p>Simulator order of calculation ({@code Sub CT_UVC_Calculs}), with amounts in euro rounded to
+ * the fourth decimal of a euro cent ({@code EURO_SCALE = 6}):
+ * <ol>
+ * <li>{@code gross K = ROUND(unit contribution + reuse contribution + weight contribution, 4)}
+ * (each weight, unit and reuse component is rounded up with {@code ROUNDUP(..., 4)});</li>
+ * <li>malus: at most one malus per group (highest rate kept); each group amount is
+ * {@code ROUNDUP(K * rate, 4)} and group amounts add up;</li>
+ * <li>any selected malus (cumulable or not) cancels all bonuses;</li>
+ * <li>bonus (only when no malus applies): at most one bonus per family (highest rate kept);
+ * each family amount is {@code -ROUNDUP(K * rate, 4)} and family amounts add up, capped at
+ * {@code -K}: {@code bonus = MAX(-K, sum of family bonuses)};</li>
+ * <li>{@code net = ROUND(K + bonus + malus, 4)};</li>
+ * <li>recycled premium: cancelled ({@code 0}) when at least one selected malus is not cumulable
+ * with premiums, kept when only cumulable maluses apply; when a category is the product's main
+ * packaging material and declares a {@code premiumMinRate} matching the company sector (25 %
+ * for clear PET bottles {@code 6.1} in sector {@code S2}), its eligible recycled weight is
+ * {@code 0} below the minimum and {@code MIN(recycled weight, (recycled rate - min rate) * weight)}
+ * otherwise;</li>
+ * <li>{@code final = ROUND(K + ROUND(bonus + malus + premium, 4), 4)} with bonus and premium
+ * negative and no floor at {@code 0}.</li>
+ * </ol></p>
  *
  * @author matthieu
  */
@@ -54,12 +82,30 @@ public final class RepContributionCalculator {
 	 * @param byCategory the contribution of each material category of the tariff
 	 * @param units the contribution for the number of packaging units
 	 * @param reuse the reuse contribution
+	 * @param bonus the bonus amount, to deduct (capped at gross, zero when a malus applies)
+	 * @param bonusRate the applied bonus rate, in percent (capped at 100, zero when a malus applies)
+	 * @param malus the malus amount, to add
+	 * @param malusRate the sum of applied malus group rates, in percent
 	 * @param premium the premium for recycled material, to deduct
-	 * @param recycledWeight the weight of recycled material the premium is paid for, in grams
-	 * @param net the contribution to pay
+	 * @param recycledWeight the weight of recycled material eligible for the premium, in grams
+	 * @param premiumCancellingMaluses the non-cumulable malus codes that cancelled the premium, empty otherwise
+	 * @param net the final contribution to pay (not floored at zero)
 	 */
-	public record Contribution(Map<String, BigDecimal> byCategory, BigDecimal units, BigDecimal reuse, BigDecimal premium, double recycledWeight,
-			BigDecimal net) {
+	public record Contribution(Map<String, BigDecimal> byCategory, BigDecimal units, BigDecimal reuse, BigDecimal bonus, double bonusRate,
+			BigDecimal malus, double malusRate, BigDecimal premium, double recycledWeight, List<String> premiumCancellingMaluses, BigDecimal net) {
+
+		/**
+		 * @return {@code true} when a non-cumulable malus cancelled an eligible recycled material premium
+		 */
+		public boolean premiumCancelled() {
+			return !premiumCancellingMaluses.isEmpty();
+		}
+	}
+
+	private record ModulationSummary(BigDecimal amount, double rate) {
+	}
+
+	private record MalusSummary(BigDecimal amount, double rate, boolean hasMalus, List<String> cancellingCodes) {
 	}
 
 	private final RepTariffTable tariff;
@@ -74,36 +120,162 @@ public final class RepContributionCalculator {
 	}
 
 	/**
-	 * Computes the contribution of a sales unit.
+	 * Computes the contribution of a sales unit without eco-modulation criteria.
 	 *
 	 * @param categories the weight of each material category it holds
 	 * @param count its number of packaging units
 	 * @return its contribution
 	 */
 	public Contribution contributionOf(Map<String, CategoryWeight> categories, PackagingUnitCount count) {
+		return contributionOf(categories, count, List.of(), List.of());
+	}
+
+	/**
+	 * Computes the contribution of a sales unit.
+	 *
+	 * @param categories the weight of each material category it holds
+	 * @param count its number of packaging units
+	 * @param bonusCodes the bonus criterion codes selected on the product
+	 * @param malusCodes the malus criterion codes selected on the product
+	 * @return its contribution
+	 */
+	public Contribution contributionOf(Map<String, CategoryWeight> categories, PackagingUnitCount count, Collection<String> bonusCodes,
+			Collection<String> malusCodes) {
+		String mainCategory = mainCategoryOf(categories);
 		Map<String, BigDecimal> byCategory = new LinkedHashMap<>();
-		BigDecimal gross = BigDecimal.ZERO;
-		BigDecimal premium = BigDecimal.ZERO;
+		BigDecimal weightTotal = BigDecimal.ZERO;
+		BigDecimal eligiblePremium = BigDecimal.ZERO;
 		double recycledWeight = 0d;
 
 		for (Map.Entry<String, CategoryWeight> entry : categories.entrySet()) {
-			if (tariff.weightTariffOf(entry.getKey()).isPresent()) {
-				BigDecimal amount = perKilo(entry.getValue().weight(), tariff.weightTariffOf(entry.getKey()).get().getPoints());
-				byCategory.put(entry.getKey(), amount);
-				gross = gross.add(amount);
+			String category = entry.getKey();
+			CategoryWeight categoryWeight = entry.getValue();
+			if (tariff.weightTariffOf(category).isPresent()) {
+				BigDecimal amount = perKilo(BigDecimal.valueOf(categoryWeight.weight()), tariff.weightTariffOf(category).get().getPoints());
+				byCategory.put(category, amount);
+				weightTotal = weightTotal.add(amount);
 			}
-			double rate = tariff.recycledPremiumOf(entry.getKey());
-			if ((rate > 0d) && (entry.getValue().recycledWeight() > 0d)) {
-				premium = premium.add(perKilo(entry.getValue().recycledWeight(), rate));
-				recycledWeight += entry.getValue().recycledWeight();
+			double premiumRate = tariff.recycledPremiumOf(category);
+			if ((premiumRate > 0d) && (categoryWeight.recycledWeight() > 0d)) {
+				BigDecimal eligibleWeight = eligibleRecycledWeight(category, categoryWeight, category.equals(mainCategory));
+				if (eligibleWeight.signum() > 0) {
+					eligiblePremium = eligiblePremium.add(perKilo(eligibleWeight, premiumRate));
+					recycledWeight += eligibleWeight.doubleValue();
+				}
 			}
 		}
 
 		BigDecimal units = unitsContribution(count);
 		BigDecimal reuse = count.isEmpty() ? BigDecimal.ZERO : roundUp(BigDecimal.valueOf(tariff.reuse()));
-		BigDecimal net = gross.add(units).add(reuse).subtract(premium).setScale(EURO_SCALE, RoundingMode.HALF_UP);
+		BigDecimal gross = round(units.add(reuse).add(weightTotal));
 
-		return new Contribution(byCategory, units, reuse, premium, recycledWeight, net);
+		MalusSummary malusSummary = summarizeMaluses(gross, malusCodes);
+		ModulationSummary bonusSummary = malusSummary.hasMalus() ? new ModulationSummary(BigDecimal.ZERO, 0d)
+				: summarizeBonuses(gross, bonusCodes);
+		List<String> cancellingMaluses = (eligiblePremium.signum() > 0) ? malusSummary.cancellingCodes() : List.of();
+		BigDecimal premium = cancellingMaluses.isEmpty() ? eligiblePremium : BigDecimal.ZERO;
+		BigDecimal total = applyCalculationOrder(gross, bonusSummary.amount(), malusSummary.amount(), premium);
+
+		return new Contribution(byCategory, units, reuse, bonusSummary.amount(), bonusSummary.rate(), malusSummary.amount(), malusSummary.rate(),
+				premium, recycledWeight, cancellingMaluses, total);
+	}
+
+	private BigDecimal applyCalculationOrder(BigDecimal gross, BigDecimal bonus, BigDecimal malus, BigDecimal premium) {
+		BigDecimal modulations = round(malus.subtract(bonus).subtract(premium));
+		return round(gross.add(modulations));
+	}
+
+	private ModulationSummary summarizeBonuses(BigDecimal gross, Collection<String> bonusCodes) {
+		if ((bonusCodes == null) || bonusCodes.isEmpty()) {
+			return new ModulationSummary(BigDecimal.ZERO, 0d);
+		}
+		Map<String, Double> bestByFamily = new LinkedHashMap<>();
+		for (String code : bonusCodes) {
+			Optional<Bonus> bonus = tariff.bonusOf(code);
+			if (bonus.isPresent()) {
+				String family = bonus.get().family() != null ? bonus.get().family() : bonus.get().code();
+				bestByFamily.merge(family, bonus.get().rate(), Math::max);
+			}
+		}
+		BigDecimal total = BigDecimal.ZERO;
+		double totalRate = 0d;
+		for (double rate : bestByFamily.values()) {
+			total = total.add(percentageRoundUp(gross, rate));
+			totalRate += rate;
+		}
+		return new ModulationSummary(total.min(gross), Math.min(PERCENT.doubleValue(), totalRate));
+	}
+
+	private MalusSummary summarizeMaluses(BigDecimal gross, Collection<String> malusCodes) {
+		if ((malusCodes == null) || malusCodes.isEmpty()) {
+			return new MalusSummary(BigDecimal.ZERO, 0d, false, List.of());
+		}
+		Set<String> seen = new HashSet<>();
+		Map<String, Double> bestByGroup = new LinkedHashMap<>();
+		List<String> cancelling = new ArrayList<>();
+		for (String code : malusCodes) {
+			if (seen.add(code)) {
+				Optional<Malus> malus = tariff.malusOf(code);
+				if (malus.isPresent()) {
+					String group = malus.get().group() != null ? malus.get().group() : malus.get().code();
+					bestByGroup.merge(group, malus.get().rate(), Math::max);
+					if (malus.get().cancelsPremium()) {
+						cancelling.add(malus.get().code());
+					}
+				}
+			}
+		}
+		return buildMalusSummary(gross, bestByGroup, cancelling);
+	}
+
+	private MalusSummary buildMalusSummary(BigDecimal gross, Map<String, Double> bestByGroup, List<String> cancelling) {
+		BigDecimal total = BigDecimal.ZERO;
+		double totalRate = 0d;
+		for (double rate : bestByGroup.values()) {
+			total = total.add(percentageRoundUp(gross, rate));
+			totalRate += rate;
+		}
+		return new MalusSummary(total, totalRate, !bestByGroup.isEmpty(), List.copyOf(cancelling));
+	}
+
+	private String mainCategoryOf(Map<String, CategoryWeight> categories) {
+		String mainCategory = null;
+		double maxWeight = 0d;
+		for (Map.Entry<String, CategoryWeight> entry : categories.entrySet()) {
+			if (entry.getValue().weight() > maxWeight) {
+				maxWeight = entry.getValue().weight();
+				mainCategory = entry.getKey();
+			}
+		}
+		return mainCategory;
+	}
+
+	private BigDecimal eligibleRecycledWeight(String category, CategoryWeight weight, boolean isMainCategory) {
+		BigDecimal recycled = BigDecimal.valueOf(weight.recycledWeight());
+		double minRate = isMainCategory ? tariff.premiumMinRateOf(category) : 0d;
+		if (minRate <= 0d) {
+			return recycled;
+		}
+		if (weight.weight() <= 0d) {
+			return BigDecimal.ZERO;
+		}
+		BigDecimal minimum = BigDecimal.valueOf(weight.weight()).multiply(rateOf(minRate));
+		BigDecimal aboveMinimum = recycled.subtract(minimum).setScale(NOISE_FREE_SCALE, RoundingMode.HALF_UP);
+		if (aboveMinimum.signum() <= 0) {
+			return BigDecimal.ZERO;
+		}
+		return recycled.min(aboveMinimum);
+	}
+
+	private BigDecimal percentageRoundUp(BigDecimal gross, double rate) {
+		if (rate == 0d) {
+			return BigDecimal.ZERO;
+		}
+		return roundUp(gross.multiply(rateOf(rate)));
+	}
+
+	private BigDecimal rateOf(double percent) {
+		return BigDecimal.valueOf(percent).divide(PERCENT);
 	}
 
 	private BigDecimal unitsContribution(PackagingUnitCount count) {
@@ -116,8 +288,12 @@ public final class RepContributionCalculator {
 		return full.add(light);
 	}
 
-	private BigDecimal perKilo(double grams, double eurosPerKilo) {
-		return roundUp(BigDecimal.valueOf(grams).multiply(BigDecimal.valueOf(eurosPerKilo)).divide(GRAMS_PER_KILO));
+	private BigDecimal perKilo(BigDecimal grams, double eurosPerKilo) {
+		return roundUp(grams.multiply(BigDecimal.valueOf(eurosPerKilo)).divide(GRAMS_PER_KILO));
+	}
+
+	private BigDecimal round(BigDecimal euros) {
+		return euros.setScale(EURO_SCALE, RoundingMode.HALF_UP);
 	}
 
 	private BigDecimal roundUp(BigDecimal euros) {
