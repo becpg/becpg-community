@@ -25,6 +25,7 @@
     var ATTR_TASK = "data-task";
     var ATTR_PROJECT = "data-project";
     var PROP_CAPACITY = "prop_pjt_weeklyCapacity";
+    var STORAGE_PREFIX = "becpg.project.workload.";
 
     /**
      * @param htmlId {String} id of the project list component, the plan is drawn in "<htmlId>-workload"
@@ -39,6 +40,7 @@
         this.group = "";
         this.selected = null;
         this.report = null;
+        this.collapsed = false;
         return this;
     };
 
@@ -51,27 +53,87 @@
          */
         init : function ProjectWorkload_init()
         {
+            this._restorePrefs();
             var container = Dom.get(this.id + "-workload");
             container.innerHTML = '<div class="workload-bar">'
-                    + '<button type="button" id="' + this.id + '-workload-previous" class="workload-nav">&lsaquo;</button>'
+                    + '<span class="workload-nav-group">'
+                    + '<button type="button" id="' + this.id + '-workload-previous" class="workload-nav" aria-label="' + $html(this.msg("workload.previous")) + '">&lsaquo;</button>'
                     + '<button type="button" id="' + this.id + '-workload-today" class="workload-nav">' + $html(this.msg("workload.today")) + '</button>'
-                    + '<button type="button" id="' + this.id + '-workload-next" class="workload-nav">&rsaquo;</button>'
+                    + '<button type="button" id="' + this.id + '-workload-next" class="workload-nav" aria-label="' + $html(this.msg("workload.next")) + '">&rsaquo;</button>'
+                    + '</span>'
                     + '<label for="' + this.id + '-workload-team">' + $html(this.msg("workload.team")) + '</label>'
                     + '<select id="' + this.id + '-workload-team"><option value="">' + $html(this.msg("workload.team.all")) + '</option></select>'
-                    + '<span id="' + this.id + '-workload-info" class="workload-info"></span></div>'
+                    + '<span class="workload-legend">'
+                    + '<span class="workload-legend-item workload-legend-ok">&lt; 80%</span>'
+                    + '<span class="workload-legend-item workload-legend-high">80-100%</span>'
+                    + '<span class="workload-legend-item workload-legend-over">&gt; 100%</span>'
+                    + '</span>'
+                    + '<span id="' + this.id + '-workload-info" class="workload-info"></span>'
+                    + '<button type="button" id="' + this.id + '-workload-toggle" class="workload-toggle" aria-expanded="' + String(!this.collapsed) + '">'
+                    + $html(this.msg(this.collapsed ? "workload.expand" : "workload.collapse")) + '</button></div>'
+                    + '<div id="' + this.id + '-workload-body" class="workload-body' + (this.collapsed ? " hidden" : "") + '">'
                     + '<div id="' + this.id + '-workload-table" class="workload-table"></div>'
-                    + '<div id="' + this.id + '-workload-tasks" class="workload-tasks"></div>';
+                    + '<div id="' + this.id + '-workload-tasks" class="workload-tasks"></div>'
+                    + '</div>';
 
             Event.on(this.id + "-workload-previous", "click", function() { this._shift(-1); }, this, true);
             Event.on(this.id + "-workload-next", "click", function() { this._shift(1); }, this, true);
             Event.on(this.id + "-workload-today", "click", function() { this.from = null; this.load(); }, this, true);
             Event.on(this.id + "-workload-team", "change", this._onTeamChange, this, true);
+            Event.on(this.id + "-workload-toggle", "click", this._onToggleCollapse, this, true);
             Event.on(this.id + "-workload-table", "click", this._onTableClick, this, true);
             Event.on(this.id + "-workload-tasks", "click", this._onTaskClick, this, true);
             YAHOO.Bubbling.on(this.projectList.scopeId + "dataItemUpdated", this.load, this);
 
             this._loadTeams();
             this.load();
+        },
+
+        _storageKey : function ProjectWorkload__storageKey()
+        {
+            return STORAGE_PREFIX + (this.projectList.options && this.projectList.options.siteId ? this.projectList.options.siteId : "default");
+        },
+
+        _restorePrefs : function ProjectWorkload__restorePrefs()
+        {
+            try
+            {
+                var raw = window.localStorage ? window.localStorage.getItem(this._storageKey()) : null;
+                if (raw)
+                {
+                    var prefs = JSON.parse(raw);
+                    if (typeof prefs.group === "string")
+                    {
+                        this.group = prefs.group;
+                    }
+                    if (typeof prefs.collapsed === "boolean")
+                    {
+                        this.collapsed = prefs.collapsed;
+                    }
+                }
+            }
+            catch (e)
+            {
+                // localStorage unavailable
+            }
+        },
+
+        _savePrefs : function ProjectWorkload__savePrefs()
+        {
+            try
+            {
+                if (window.localStorage)
+                {
+                    window.localStorage.setItem(this._storageKey(), JSON.stringify({
+                        group : this.group,
+                        collapsed : this.collapsed
+                    }));
+                }
+            }
+            catch (e)
+            {
+                // localStorage unavailable
+            }
         },
 
         msg : function ProjectWorkload_msg()
@@ -129,7 +191,26 @@
         {
             this.group = Dom.get(this.id + "-workload-team").value;
             this.selected = null;
+            this._savePrefs();
             this.load();
+        },
+
+        _onToggleCollapse : function ProjectWorkload__onToggleCollapse()
+        {
+            this.collapsed = !this.collapsed;
+            this._savePrefs();
+            var body = Dom.get(this.id + "-workload-body");
+            var toggle = Dom.get(this.id + "-workload-toggle");
+            if (this.collapsed)
+            {
+                Dom.addClass(body, "hidden");
+            }
+            else
+            {
+                Dom.removeClass(body, "hidden");
+            }
+            toggle.setAttribute("aria-expanded", String(!this.collapsed));
+            toggle.innerHTML = $html(this.msg(this.collapsed ? "workload.expand" : "workload.collapse"));
         },
 
         _loadTeams : function ProjectWorkload__loadTeams()
@@ -148,6 +229,10 @@
                             option.value = groups[i].fullName;
                             option.appendChild(document.createTextNode(groups[i].displayName));
                             select.appendChild(option);
+                        }
+                        if (this.group)
+                        {
+                            select.value = this.group;
                         }
                     },
                     scope : this
@@ -170,7 +255,12 @@
             {
                 html += this._renderRow(report.resources[r]);
             }
-            html += '</tbody></table>';
+            html += '</tbody>';
+            if (report.resources.length > 0)
+            {
+                html += this._renderTotalFooter(report);
+            }
+            html += '</table>';
             if (report.resources.length === 0)
             {
                 html += '<div class="workload-empty">' + $html(this.msg("workload.empty")) + '</div>';
@@ -200,6 +290,32 @@
                         + '">' + (hours > 0 ? this._formatHours(hours) : "") + '</td>';
             }
             return html + '</tr>';
+        },
+
+        _renderTotalFooter : function ProjectWorkload__renderTotalFooter(report)
+        {
+            var totalCapacity = 0, weekTotals = [];
+            for (var w = 0; w < report.weeks.length; w++)
+            {
+                weekTotals.push(0);
+            }
+            for (var r = 0; r < report.resources.length; r++)
+            {
+                var res = report.resources[r];
+                totalCapacity += res.capacity || 0;
+                for (var j = 0; j < res.hours.length; j++)
+                {
+                    weekTotals[j] += res.hours[j] || 0;
+                }
+            }
+            var html = '<tfoot><tr class="workload-total-row"><th class="workload-resource">' + $html(this.msg("workload.total"))
+                    + '</th><td class="' + CLASS_CAPACITY + '">' + this._formatHours(totalCapacity) + '</td>';
+            for (var k = 0; k < weekTotals.length; k++)
+            {
+                var h = weekTotals[k];
+                html += '<td class="workload-total-cell ' + this._loadClass(h, totalCapacity) + '">' + (h > 0 ? this._formatHours(h) : "") + '</td>';
+            }
+            return html + '</tr></tfoot>';
         },
 
         _capacityTitleKey : function ProjectWorkload__capacityTitleKey(resource)
@@ -238,27 +354,76 @@
             }
             else if (Dom.hasClass(target, CLASS_EDITABLE) && target.getAttribute(ATTR_RESOURCE))
             {
-                this._editCapacity(target.getAttribute(ATTR_RESOURCE));
+                this._openInlineCapacityEditor(target, target.getAttribute(ATTR_RESOURCE));
             }
         },
 
         /**
-         * Only offered on the rows the repository lets the current user change.
+         * Inline numeric input inside the capacity cell (replaces window.prompt).
          */
-        _editCapacity : function ProjectWorkload__editCapacity(resourceNodeRef)
+        _openInlineCapacityEditor : function ProjectWorkload__openInlineCapacityEditor(cell, resourceNodeRef)
         {
             var resource = this._findResource(resourceNodeRef);
-            if (!resource || !resource.capacityEditable)
+            if (!resource || !resource.capacityEditable || cell.getElementsByTagName("input").length > 0)
             {
                 return;
             }
-            var value = window.prompt(this.msg("workload.capacity.prompt", resource.displayName), resource.capacity);
-            if (value === null || isNaN(parseFloat(value)) || parseFloat(value) < 0)
+            var me = this, originalText = cell.innerHTML, committed = false;
+            var input = document.createElement("input");
+            input.type = "number";
+            input.step = "0.5";
+            input.min = "0";
+            input.className = "workload-capacity-input";
+            input.value = resource.capacity;
+            cell.innerHTML = "";
+            cell.appendChild(input);
+            input.focus();
+            input.select();
+
+            var cancel = function()
             {
-                return;
-            }
+                if (!committed)
+                {
+                    committed = true;
+                    cell.innerHTML = originalText;
+                }
+            };
+            var commit = function()
+            {
+                if (committed)
+                {
+                    return;
+                }
+                committed = true;
+                var parsed = parseFloat(input.value);
+                if (isNaN(parsed) || parsed < 0 || parsed === resource.capacity)
+                {
+                    cell.innerHTML = originalText;
+                    return;
+                }
+                me._saveCapacity(resourceNodeRef, parsed);
+            };
+            Event.on(input, "keydown", function(ev)
+            {
+                var key = ev.keyCode || ev.which;
+                if (key === 13)
+                {
+                    Event.stopEvent(ev);
+                    commit();
+                }
+                else if (key === 27)
+                {
+                    Event.stopEvent(ev);
+                    cancel();
+                }
+            });
+            Event.on(input, "blur", commit);
+        },
+
+        _saveCapacity : function ProjectWorkload__saveCapacity(resourceNodeRef, capacityValue)
+        {
             var data = {};
-            data[PROP_CAPACITY] = String(parseFloat(value));
+            data[PROP_CAPACITY] = String(capacityValue);
             Alfresco.util.Ajax.jsonPost(
             {
                 url : Alfresco.constants.PROXY_URI + "api/node/" + resourceNodeRef.replace(":/", "") + "/formprocessor",
@@ -313,21 +478,30 @@
         _tasksMarkup : function ProjectWorkload__tasksMarkup(tasks)
         {
             var resource = this._findResource(this.selected.resource);
-            var html = '<h3>' + $html(this.msg("workload.tasks.title", resource.displayName, this._weekLabel(this.selected.week))) + '</h3><ul>';
+            var html = '<div class="workload-tasks-card"><div class="workload-tasks-header"><h3>'
+                    + $html(this.msg("workload.tasks.title", resource.displayName, this._weekLabel(this.selected.week)))
+                    + '</h3><button type="button" class="workload-tasks-close" aria-label="' + $html(this.msg("workload.tasks.close")) + '">&times;</button></div><ul>';
             for (var i = 0; i < tasks.length; i++)
             {
                 var task = tasks[i];
-                html += '<li><a href="#" ' + ATTR_TASK + '="' + $html(task.nodeRef) + '" ' + ATTR_PROJECT + '="' + $html(task.projectNodeRef)
+                html += '<li><a href="#" class="workload-task-link" ' + ATTR_TASK + '="' + $html(task.nodeRef) + '" ' + ATTR_PROJECT + '="' + $html(task.projectNodeRef)
                         + '" title="' + $html(this.msg("workload.tasks.edit")) + '">' + $html(task.projectName + " - " + task.name) + '</a>'
-                        + '<span class="workload-task-dates">' + $html(this._dayLabel(task.start) + " - " + this._dayLabel(task.end)) + '</span>'
-                        + '<span class="workload-task-hours">' + this._formatHours(task.hours) + '</span></li>';
+                        + '<span class="workload-task-meta"><span class="workload-task-dates">' + $html(this._dayLabel(task.start) + " - " + this._dayLabel(task.end)) + '</span>'
+                        + '<span class="workload-task-hours">' + this._formatHours(task.hours) + '</span></span></li>';
             }
-            return html + '</ul>';
+            return html + '</ul></div>';
         },
 
         _onTaskClick : function ProjectWorkload__onTaskClick(e)
         {
             var target = Event.getTarget(e);
+            if (Dom.hasClass(target, "workload-tasks-close"))
+            {
+                Event.stopEvent(e);
+                this.selected = null;
+                this._render();
+                return;
+            }
             if (target.getAttribute(ATTR_TASK))
             {
                 Event.stopEvent(e);

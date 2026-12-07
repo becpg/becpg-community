@@ -13,15 +13,19 @@
     var MODE_UP = "up";
     var MODE_DOWN = "down";
     var UNITS = [ "tasks", "days", "hours" ];
-    var CHART_HEIGHT = 300;
+    var CHART_HEIGHT = 360;
     var MIN_CHART_WIDTH = 400;
+    var RESIZE_DELAY = 180;
     var COLOR_SCOPE = "#8c8c8c";
     var COLOR_DONE = "#2e9e6b";
     var COLOR_IDEAL = "#e0a030";
+    var COLOR_GRID = "#e3e0d8";
     var VAR_SCOPE = "--pjv-neutral";
     var VAR_DONE = "--pjv-success";
     var VAR_IDEAL = "--pjv-warn";
+    var VAR_LINE = "--pjv-line";
     var STATUS_GONE = 410;
+    var STORAGE_PREFIX = "becpg.project.burnchart.";
 
     /**
      * @param htmlId {String} id of the project list component, the chart is drawn in "<htmlId>-burnchart"
@@ -36,6 +40,7 @@
         this.mode = MODE_UP;
         this.project = null;
         this.report = null;
+        this.resizeTimer = null;
         return this;
     };
 
@@ -48,35 +53,147 @@
          */
         init : function ProjectBurnChart_init()
         {
-            var html = '<div class="burnchart-bar"><span id="' + this.id + '-burnchart-scope" class="burnchart-scope"></span>'
-                    + '<a href="#" id="' + this.id + '-burnchart-all" class="burnchart-all hidden">' + $html(this.msg("burnchart.all")) + '</a>'
-                    + '<label for="' + this.id + '-burnchart-unit">' + $html(this.msg("burnchart.unit")) + '</label>'
-                    + '<select id="' + this.id + '-burnchart-unit">';
+            this._restorePrefs();
+            var html = '<div class="burnchart-bar">'
+                    + '<div class="burnchart-bar-left"><span id="' + this.id + '-burnchart-scope" class="burnchart-scope"></span>'
+                    + '<button type="button" id="' + this.id + '-burnchart-all" class="burnchart-all hidden">&larr; ' + $html(this.msg("burnchart.all")) + '</button></div>'
+                    + '<div class="burnchart-bar-controls">'
+                    + '<span class="burnchart-segmented" id="' + this.id + '-burnchart-mode" role="group" aria-label="' + $html(this.msg("burnchart.mode")) + '">'
+                    + '<button type="button" data-mode="' + MODE_UP + '" aria-pressed="' + (this.mode == MODE_UP ? "true" : "false") + '"'
+                    + (this.mode == MODE_UP ? ' class="burnchart-seg-active"' : '') + '>' + $html(this.msg("burnchart.mode.up")) + '</button>'
+                    + '<button type="button" data-mode="' + MODE_DOWN + '" aria-pressed="' + (this.mode == MODE_DOWN ? "true" : "false") + '"'
+                    + (this.mode == MODE_DOWN ? ' class="burnchart-seg-active"' : '') + '>' + $html(this.msg("burnchart.mode.down")) + '</button>'
+                    + '</span>'
+                    + '<span class="burnchart-segmented" id="' + this.id + '-burnchart-unit" role="group" aria-label="' + $html(this.msg("burnchart.unit")) + '">';
             for (var i = 0; i < UNITS.length; i++)
             {
-                html += '<option value="' + UNITS[i] + '">' + $html(this.msg("burnchart.unit." + UNITS[i])) + '</option>';
+                var unitActive = UNITS[i] == this.unit;
+                html += '<button type="button" data-unit="' + UNITS[i] + '" aria-pressed="' + (unitActive ? "true" : "false") + '"'
+                        + (unitActive ? ' class="burnchart-seg-active"' : '') + '>' + $html(this.msg("burnchart.unit." + UNITS[i])) + '</button>';
             }
-            html += '</select><label for="' + this.id + '-burnchart-mode">' + $html(this.msg("burnchart.mode")) + '</label>'
-                    + '<select id="' + this.id + '-burnchart-mode"><option value="' + MODE_UP + '">' + $html(this.msg("burnchart.mode.up"))
-                    + '</option><option value="' + MODE_DOWN + '">' + $html(this.msg("burnchart.mode.down")) + '</option></select></div>'
+            html += '</span></div></div>'
+                    + '<div id="' + this.id + '-burnchart-kpis" class="burnchart-kpis"></div>'
                     + '<div id="' + this.id + '-burnchart-canvas" class="burnchart-canvas"></div>';
             Dom.get(this.id + "-burnchart").innerHTML = html;
 
-            Event.on(this.id + "-burnchart-unit", "change", function()
+            Event.on(this.id + "-burnchart-unit", "click", function(e)
             {
-                this.unit = Dom.get(this.id + "-burnchart-unit").value;
-                this.load();
+                var btn = Event.getTarget(e);
+                var unit = btn && btn.getAttribute ? btn.getAttribute("data-unit") : null;
+                if (unit && unit !== this.unit)
+                {
+                    this.unit = unit;
+                    this._savePrefs();
+                    this._syncSegmented(this.id + "-burnchart-unit", "data-unit", unit);
+                    this.load();
+                }
             }, this, true);
-            Event.on(this.id + "-burnchart-mode", "change", function()
+            Event.on(this.id + "-burnchart-mode", "click", function(e)
             {
-                this.mode = Dom.get(this.id + "-burnchart-mode").value;
-                this._draw();
+                var btn = Event.getTarget(e);
+                var mode = btn && btn.getAttribute ? btn.getAttribute("data-mode") : null;
+                if (mode && mode !== this.mode)
+                {
+                    this.mode = mode;
+                    this._savePrefs();
+                    this._syncSegmented(this.id + "-burnchart-mode", "data-mode", mode);
+                    this._draw();
+                }
             }, this, true);
             Event.on(this.id + "-burnchart-all", "click", function(e)
             {
                 Event.stopEvent(e);
                 this.showProject(null);
             }, this, true);
+            Event.on(window, "resize", this._onResize, this, true);
+        },
+
+        _storageKey : function ProjectBurnChart__storageKey()
+        {
+            return STORAGE_PREFIX + (this.projectList.options && this.projectList.options.siteId ? this.projectList.options.siteId : "default");
+        },
+
+        _restorePrefs : function ProjectBurnChart__restorePrefs()
+        {
+            try
+            {
+                var raw = window.localStorage ? window.localStorage.getItem(this._storageKey()) : null;
+                if (raw)
+                {
+                    var prefs = JSON.parse(raw);
+                    if (prefs.mode == MODE_UP || prefs.mode == MODE_DOWN)
+                    {
+                        this.mode = prefs.mode;
+                    }
+                    if (prefs.unit && UNITS.indexOf(prefs.unit) !== -1)
+                    {
+                        this.unit = prefs.unit;
+                    }
+                }
+            }
+            catch (e)
+            {
+                // localStorage unavailable
+            }
+        },
+
+        _savePrefs : function ProjectBurnChart__savePrefs()
+        {
+            try
+            {
+                if (window.localStorage)
+                {
+                    window.localStorage.setItem(this._storageKey(), JSON.stringify({
+                        mode : this.mode,
+                        unit : this.unit
+                    }));
+                }
+            }
+            catch (e)
+            {
+                // localStorage unavailable
+            }
+        },
+
+        _syncSegmented : function ProjectBurnChart__syncSegmented(containerId, attr, activeValue)
+        {
+            var container = Dom.get(containerId);
+            if (!container)
+            {
+                return;
+            }
+            var buttons = container.getElementsByTagName("button");
+            for (var i = 0; i < buttons.length; i++)
+            {
+                var active = buttons[i].getAttribute(attr) === activeValue;
+                buttons[i].setAttribute("aria-pressed", String(active));
+                if (active)
+                {
+                    Dom.addClass(buttons[i], "burnchart-seg-active");
+                }
+                else
+                {
+                    Dom.removeClass(buttons[i], "burnchart-seg-active");
+                }
+            }
+        },
+
+        _onResize : function ProjectBurnChart__onResize()
+        {
+            var me = this;
+            if (this.resizeTimer)
+            {
+                window.clearTimeout(this.resizeTimer);
+            }
+            this.resizeTimer = window.setTimeout(function()
+            {
+                me.resizeTimer = null;
+                var canvas = Dom.get(me.id + "-burnchart-canvas");
+                if (me.report && canvas && canvas.offsetWidth > 0)
+                {
+                    me._draw();
+                }
+            }, RESIZE_DELAY);
         },
 
         msg : function ProjectBurnChart_msg()
@@ -160,6 +277,7 @@
                 return;
             }
             this._drawScope();
+            this._drawKpis();
             if (report.points.length === 0)
             {
                 Dom.get(canvasId).innerHTML = '<div class="burnchart-empty">' + $html(this.msg("burnchart.empty")) + '</div>';
@@ -194,9 +312,63 @@
             Dom.get(this.id + "-burnchart-scope").innerHTML = $html(label);
         },
 
+        _drawKpis : function ProjectBurnChart__drawKpis()
+        {
+            var container = Dom.get(this.id + "-burnchart-kpis");
+            if (!container)
+            {
+                return;
+            }
+            var points = this.report && this.report.points ? this.report.points : [];
+            if (points.length === 0)
+            {
+                container.innerHTML = "";
+                return;
+            }
+            var latest = null;
+            for (var i = points.length - 1; i >= 0; i--)
+            {
+                if (points[i].done !== undefined && points[i].done !== null)
+                {
+                    latest = points[i];
+                    break;
+                }
+            }
+            if (!latest)
+            {
+                latest = points[points.length - 1];
+            }
+            var scope = latest.scope || 0;
+            var done = latest.done || 0;
+            var remaining = Math.max(0, scope - done);
+            var pct = scope > 0 ? Math.round((done / scope) * 100) : 0;
+            var delta = latest.ideal !== undefined && latest.ideal !== null ? (done - latest.ideal) : 0;
+            var deltaClass = delta >= 0 ? "burnchart-kpi-good" : "burnchart-kpi-late";
+            var deltaPrefix = delta > 0 ? "+" : "";
+
+            container.innerHTML = this._kpiMarkup(this.msg("burnchart.kpi.scope"), this._formatMetric(scope), "")
+                    + this._kpiMarkup(this.msg("burnchart.kpi.done"), this._formatMetric(done) + " (" + pct + "%)", "")
+                    + this._kpiMarkup(this.msg("burnchart.kpi.remaining"), this._formatMetric(remaining), "")
+                    + this._kpiMarkup(this.msg("burnchart.kpi.variance"), deltaPrefix + this._formatMetric(delta), deltaClass);
+        },
+
+        _kpiMarkup : function ProjectBurnChart__kpiMarkup(label, value, extraClass)
+        {
+            return '<div class="burnchart-kpi' + (extraClass ? " " + extraClass : "") + '">'
+                    + '<span class="burnchart-kpi-label">' + $html(label) + '</span>'
+                    + '<span class="burnchart-kpi-value">' + $html(value) + '</span></div>';
+        },
+
+        _formatMetric : function ProjectBurnChart__formatMetric(value)
+        {
+            var rounded = Math.round(value * 10) / 10;
+            return String(rounded);
+        },
+
         _chartOptions : function ProjectBurnChart__chartOptions(canvasId, width)
         {
             var up = this.mode == MODE_UP;
+            var idealSeries = this.msg("burnchart.series.ideal");
             return {
                 canvas : canvasId,
                 width : width,
@@ -215,8 +387,12 @@
                         : [ this._color(VAR_DONE, COLOR_DONE), this._color(VAR_IDEAL, COLOR_IDEAL) ],
                 extensionPoints :
                 {
-                    axisGrid_strokeStyle : "lightgray",
-                    line_lineWidth : 2
+                    axisGrid_strokeStyle : this._color(VAR_LINE, COLOR_GRID),
+                    line_lineWidth : 2,
+                    line_strokeDasharray : function(scene)
+                    {
+                        return scene && scene.getSeries && scene.getSeries() === idealSeries ? "6 4" : null;
+                    }
                 }
             };
         },
