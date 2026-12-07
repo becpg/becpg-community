@@ -33,7 +33,7 @@
     var TASK_STATES = [ STATE_PLANNED, STATE_IN_PROGRESS, "OnHold", STATE_COMPLETED, "Cancelled" ];
     var PROJECT_STATES = [ STATE_PLANNED, STATE_IN_PROGRESS, "OnHold", STATE_COMPLETED, "Cancelled" ];
     var TASK_FIELDS = [ "pjt_tlTaskName", "pjt_tlState", "pjt_tlStart", "pjt_tlEnd", "pjt_completionPercent", "pjt_tlResources",
-            "pjt_tlTaskLegend", "pjt_tlIsMilestone", "pjt_project|cm_name|bcpg_code" ];
+            "pjt_tlTaskLegend", "pjt_tlIsMilestone", "pjt_tlWork", "pjt_tlDuration", "pjt_project|cm_name|bcpg_code" ];
     var PROJECT_FIELDS = [ "cm_name", "bcpg_code", "pjt_projectState", "pjt_projectDueDate", "pjt_completionPercent", "pjt_projectManager" ];
     var CLASS_CARD = "kanban-card";
     var CLASS_DRAGGABLE = "kanban-draggable";
@@ -41,9 +41,12 @@
     var CLASS_MORE = "kanban-more";
     var CLASS_SUBMIT = "kanban-card-submit";
     var CLASS_COLUMN = "kanban-column";
+    var CLASS_COLLAPSED = "kanban-column-collapsed";
+    var CLASS_COLLAPSE_BTN = "kanban-column-collapse";
     var ATTR_COLUMN = "data-column";
     var ATTR_CARD = "data-card";
     var MS_PER_DAY = 24 * 3600 * 1000;
+    var STORAGE_PREFIX = "becpg.project.kanban.";
 
     /**
      * @param htmlId {String} id of the project list component, the board is drawn in "<htmlId>-kanban"
@@ -58,6 +61,8 @@
         this.groupBy = GROUP_STATE;
         this.mine = false;
         this.legend = null;
+        this.filterText = "";
+        this.collapsedColumns = {};
         this.columns = [];
         this.cards = {};
         this.dragDrops = [];
@@ -73,18 +78,83 @@
          */
         init : function ProjectKanban_init()
         {
+            this._restorePrefs();
             Dom.get(this.id + "-kanban").innerHTML = '<div class="kanban-bar">'
                     + this._selectMarkup("mode", [ MODE_TASKS, MODE_PROJECTS ])
                     + this._selectMarkup("group", [ GROUP_STATE, GROUP_LEGEND, GROUP_TASK ])
                     + '<span class="kanban-mine"><input type="checkbox" id="' + this.id + '-kanban-mine"/><label for="' + this.id
                     + '-kanban-mine" id="' + this.id + '-kanban-mine-label"></label></span>'
+                    + '<input type="search" id="' + this.id + '-kanban-filter" class="kanban-filter" placeholder="'
+                    + $html(this.msg("kanban.filter.placeholder")) + '" aria-label="' + $html(this.msg("kanban.filter.placeholder")) + '" />'
                     + '</div><div id="' + this.id + '-kanban-board" class="kanban-board"></div>';
+
+            Dom.get(this.id + "-kanban-mode").value = this.mode;
+            Dom.get(this.id + "-kanban-group").value = this.groupBy;
+            Dom.get(this.id + "-kanban-mine").checked = this.mine;
 
             Event.on(this.id + "-kanban-mode", "change", this._onControlChange, this, true);
             Event.on(this.id + "-kanban-group", "change", this._onControlChange, this, true);
             Event.on(this.id + "-kanban-mine", "click", this._onControlChange, this, true);
+            Event.on(this.id + "-kanban-filter", "input", this._onFilterInput, this, true);
             Event.on(this.id + "-kanban-board", "click", this._onBoardClick, this, true);
             this.load();
+        },
+
+        _storageKey : function ProjectKanban__storageKey()
+        {
+            return STORAGE_PREFIX + (this.projectList.options && this.projectList.options.siteId ? this.projectList.options.siteId : "default");
+        },
+
+        _restorePrefs : function ProjectKanban__restorePrefs()
+        {
+            try
+            {
+                var raw = window.localStorage ? window.localStorage.getItem(this._storageKey()) : null;
+                if (raw)
+                {
+                    var prefs = JSON.parse(raw);
+                    if (prefs.mode == MODE_TASKS || prefs.mode == MODE_PROJECTS)
+                    {
+                        this.mode = prefs.mode;
+                    }
+                    if (prefs.groupBy == GROUP_STATE || prefs.groupBy == GROUP_LEGEND || prefs.groupBy == GROUP_TASK)
+                    {
+                        this.groupBy = prefs.groupBy;
+                    }
+                    if (typeof prefs.mine === "boolean")
+                    {
+                        this.mine = prefs.mine;
+                    }
+                    if (prefs.collapsedColumns && typeof prefs.collapsedColumns === "object")
+                    {
+                        this.collapsedColumns = prefs.collapsedColumns;
+                    }
+                }
+            }
+            catch (e)
+            {
+                // localStorage unavailable
+            }
+        },
+
+        _savePrefs : function ProjectKanban__savePrefs()
+        {
+            try
+            {
+                if (window.localStorage)
+                {
+                    window.localStorage.setItem(this._storageKey(), JSON.stringify({
+                        mode : this.mode,
+                        groupBy : this.groupBy,
+                        mine : this.mine,
+                        collapsedColumns : this.collapsedColumns
+                    }));
+                }
+            }
+            catch (e)
+            {
+                // localStorage unavailable
+            }
         },
 
         msg : function ProjectKanban_msg()
@@ -108,7 +178,36 @@
             this.mode = Dom.get(this.id + "-kanban-mode").value;
             this.groupBy = Dom.get(this.id + "-kanban-group").value;
             this.mine = Dom.get(this.id + "-kanban-mine").checked;
+            this._savePrefs();
             this.load();
+        },
+
+        _onFilterInput : function ProjectKanban__onFilterInput()
+        {
+            var input = Dom.get(this.id + "-kanban-filter");
+            this.filterText = input ? String(input.value || "").toLowerCase().replace(/^\s+|\s+$/g, "") : "";
+            this._applyQuickFilter(Dom.get(this.id + "-kanban-board"));
+        },
+
+        _applyQuickFilter : function ProjectKanban__applyQuickFilter(root)
+        {
+            if (!root)
+            {
+                return;
+            }
+            var cards = Dom.getElementsByClassName(CLASS_CARD, "div", root);
+            for (var i = 0; i < cards.length; i++)
+            {
+                var matches = !this.filterText || String(cards[i].textContent || "").toLowerCase().indexOf(this.filterText) !== -1;
+                if (matches)
+                {
+                    Dom.removeClass(cards[i], CLASS_HIDDEN);
+                }
+                else
+                {
+                    Dom.addClass(cards[i], CLASS_HIDDEN);
+                }
+            }
         },
 
         /**
@@ -266,14 +365,28 @@
             return columns;
         },
 
+        _columnKey : function ProjectKanban__columnKey(column)
+        {
+            return this.groupBy + ":" + String(column.value || "");
+        },
+
         _columnMarkup : function ProjectKanban__columnMarkup(column, index)
         {
-            var style = column.color ? ' style="border-top-color:#' + $html(column.color) + '"' : "";
-            return '<div class="kanban-column kanban-column-' + $html(this.groupBy == GROUP_STATE ? column.value : this.groupBy) + '" '
-                    + ATTR_COLUMN + '="' + index + '" id="' + this.id + '-kanban-column-' + index + '"' + style + '>'
-                    + '<div class="kanban-column-title">' + $html(column.label) + '<span class="kanban-count" id="' + this.id
-                    + '-kanban-count-' + index + '"></span></div><div class="kanban-cards" id="' + this.id + '-kanban-cards-' + index
-                    + '"></div></div>';
+            var dotStyle = column.color ? ' style="background-color:#' + $html(column.color) + '"' : "";
+            var collapsed = !!this.collapsedColumns[this._columnKey(column)];
+            return '<div class="kanban-column kanban-column-' + $html(this.groupBy == GROUP_STATE ? column.value : this.groupBy)
+                    + (collapsed ? " " + CLASS_COLLAPSED : "") + '" '
+                    + ATTR_COLUMN + '="' + index + '" id="' + this.id + '-kanban-column-' + index + '">'
+                    + '<div class="kanban-column-title"><span class="kanban-column-heading"><span class="kanban-column-dot"' + dotStyle + '></span>'
+                    + '<span class="kanban-column-label">' + $html(column.label) + '</span></span>'
+                    + '<span class="kanban-column-meta">'
+                    + '<span class="kanban-col-work" id="' + this.id + '-kanban-work-' + index + '"></span>'
+                    + '<span class="kanban-count" id="' + this.id + '-kanban-count-' + index + '"></span>'
+                    + '<button type="button" class="' + CLASS_COLLAPSE_BTN + '" aria-expanded="' + String(!collapsed) + '" title="'
+                    + $html(this.msg(collapsed ? "kanban.column.expand" : "kanban.column.collapse")) + '">'
+                    + (collapsed ? "&rsaquo;" : "&lsaquo;") + '</button>'
+                    + '</span></div>'
+                    + '<div class="kanban-cards" id="' + this.id + '-kanban-cards-' + index + '"></div></div>';
         },
 
         /**
@@ -360,31 +473,85 @@
 
         _appendCards : function ProjectKanban__appendCards(index, json)
         {
-            var container = Dom.get(this.id + "-kanban-cards-" + index), items = json.items || [], html = "";
+            var column = this.columns[index], container = Dom.get(this.id + "-kanban-cards-" + index), items = (json.items || []).slice(0), html = "";
             var more = Dom.getElementsByClassName(CLASS_MORE, "a", container)[0];
             if (more)
             {
                 container.removeChild(more);
             }
+            this._sortByDueDate(items);
+            column.workHours = column.workHours || 0;
+            column.durationDays = column.durationDays || 0;
             for (var i = 0; i < items.length; i++)
             {
                 this.cards[items[i].nodeRef] = items[i];
+                if (this._showsTasks() && items[i].itemData)
+                {
+                    var workField = items[i].itemData["prop_pjt_tlWork"];
+                    var durField = items[i].itemData["prop_pjt_tlDuration"];
+                    if (workField && workField.value)
+                    {
+                        column.workHours += parseFloat(workField.value) || 0;
+                    }
+                    if (durField && durField.value)
+                    {
+                        column.durationDays += parseFloat(durField.value) || 0;
+                    }
+                }
                 html += this._cardMarkup(items[i]);
             }
-            var shown = ((this.columns[index].page - 1) * PAGE_SIZE) + items.length;
+            var shown = ((column.page - 1) * PAGE_SIZE) + items.length;
             if (json.totalRecords > shown)
             {
                 html += '<a href="#" class="' + CLASS_MORE + '">' + $html(this.msg("kanban.more", json.totalRecords - shown)) + '</a>';
             }
+            else if (json.totalRecords === 0 && this.groupBy != GROUP_TASK)
+            {
+                html += '<div class="kanban-column-empty">' + $html(this.msg("kanban.column.empty")) + '</div>';
+            }
             container.insertAdjacentHTML("beforeend", html);
             Dom.get(this.id + "-kanban-count-" + index).innerHTML = $html(json.totalRecords >= MAX_LISTED ? this.msg("kanban.count.max", MAX_LISTED)
                     : json.totalRecords);
+            this._updateColumnWork(index, column);
             if (this.groupBy == GROUP_TASK && json.totalRecords === 0)
             {
                 // the legend picked in the bar can leave a task name without any card
                 Dom.addClass(this.id + "-kanban-column-" + index, CLASS_HIDDEN);
             }
+            this._applyQuickFilter(container);
             this._registerDraggables(container);
+        },
+
+        _sortByDueDate : function ProjectKanban__sortByDueDate(items)
+        {
+            var dueKey = this._showsTasks() ? "prop_pjt_tlEnd" : "prop_pjt_projectDueDate";
+            items.sort(function(a, b)
+            {
+                var da = a.itemData && a.itemData[dueKey] && a.itemData[dueKey].value ? Date.parse(a.itemData[dueKey].value) : Number.MAX_VALUE;
+                var db = b.itemData && b.itemData[dueKey] && b.itemData[dueKey].value ? Date.parse(b.itemData[dueKey].value) : Number.MAX_VALUE;
+                return (isNaN(da) ? Number.MAX_VALUE : da) - (isNaN(db) ? Number.MAX_VALUE : db);
+            });
+        },
+
+        _updateColumnWork : function ProjectKanban__updateColumnWork(index, column)
+        {
+            var workEl = Dom.get(this.id + "-kanban-work-" + index);
+            if (!workEl || !this._showsTasks())
+            {
+                return;
+            }
+            if (column.workHours > 0)
+            {
+                workEl.innerHTML = $html(this.msg("workload.hours", Math.round(column.workHours * 10) / 10));
+            }
+            else if (column.durationDays > 0)
+            {
+                workEl.innerHTML = $html(this.msg("kanban.days", Math.round(column.durationDays * 10) / 10));
+            }
+            else
+            {
+                workEl.innerHTML = "";
+            }
         },
 
         _cardMarkup : function ProjectKanban__cardMarkup(item)
@@ -401,8 +568,8 @@
             return '<div class="' + CLASS_CARD + (draggable ? " " + CLASS_DRAGGABLE : "") + (this._isLate(item, due) ? " kanban-late" : "") + '" '
                     + ATTR_CARD + '="' + $html(item.nodeRef) + '" id="' + this.id + '-kanban-card-' + $html(item.nodeRef.split("/").pop()) + '">'
                     + this._legendMarkup(tasks ? data["assoc_pjt_tlTaskLegend"] : null)
-                    + (tasks && this._canEdit(item) ? this._submitMarkup() : "")
-                    + '<a href="#" class="kanban-card-title">' + $html(title) + '</a>'
+                    + '<div class="kanban-card-header"><a href="#" class="kanban-card-title">' + $html(title) + '</a>'
+                    + (tasks && this._canEdit(item) ? this._submitMarkup() : "") + '</div>'
                     + '<div class="kanban-card-subtitle">' + $html(subtitle) + '</div>'
                     + '<div class="kanban-card-footer"><span class="kanban-card-due">' + $html(due && due.value ? due.displayValue : "") + '</span>'
                     + '<span class="kanban-card-people">' + $html(this._names(people)) + '</span></div>'
@@ -457,8 +624,8 @@
             {
                 if (known[i].id == legends[0].value)
                 {
-                    return '<span class="kanban-card-legend" style="background-color:#' + $html(known[i].color) + '" title="'
-                            + $html(known[i].label) + '"></span>';
+                    return '<div class="kanban-card-legend-tag"><span class="kanban-card-legend-dot" style="background-color:#' + $html(known[i].color)
+                            + '"></span><span class="kanban-card-legend-label">' + $html(known[i].label) + '</span></div>';
                 }
             }
             return "";
@@ -491,7 +658,12 @@
         _onBoardClick : function ProjectKanban__onBoardClick(e)
         {
             var target = Event.getTarget(e);
-            if (Dom.hasClass(target, CLASS_MORE))
+            if (Dom.hasClass(target, CLASS_COLLAPSE_BTN))
+            {
+                Event.stopEvent(e);
+                this._toggleColumnCollapse(Dom.getAncestorByClassName(target, CLASS_COLUMN), target);
+            }
+            else if (Dom.hasClass(target, CLASS_MORE))
             {
                 Event.stopEvent(e);
                 this._loadColumn(parseInt(Dom.getAncestorByClassName(target, CLASS_COLUMN).getAttribute(ATTR_COLUMN), 10));
@@ -505,6 +677,44 @@
             {
                 Event.stopEvent(e);
                 this._confirmSubmit(Dom.getAncestorByClassName(target, CLASS_CARD));
+            }
+        },
+
+        _toggleColumnCollapse : function ProjectKanban__toggleColumnCollapse(colEl, btn)
+        {
+            if (!colEl)
+            {
+                return;
+            }
+            var index = parseInt(colEl.getAttribute(ATTR_COLUMN), 10);
+            var column = this.columns[index];
+            var collapsed = !Dom.hasClass(colEl, CLASS_COLLAPSED);
+            if (collapsed)
+            {
+                Dom.addClass(colEl, CLASS_COLLAPSED);
+            }
+            else
+            {
+                Dom.removeClass(colEl, CLASS_COLLAPSED);
+            }
+            if (btn)
+            {
+                btn.setAttribute("aria-expanded", String(!collapsed));
+                btn.setAttribute("title", this.msg(collapsed ? "kanban.column.expand" : "kanban.column.collapse"));
+                btn.innerHTML = collapsed ? "&rsaquo;" : "&lsaquo;";
+            }
+            if (column)
+            {
+                var key = this._columnKey(column);
+                if (collapsed)
+                {
+                    this.collapsedColumns[key] = true;
+                }
+                else
+                {
+                    delete this.collapsedColumns[key];
+                }
+                this._savePrefs();
             }
         },
 
