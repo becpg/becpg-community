@@ -11,6 +11,7 @@ import java.util.Set;
 
 import org.alfresco.repo.node.NodeServicePolicies;
 import org.alfresco.repo.policy.JavaBehaviour;
+import org.alfresco.service.cmr.repository.AssociationRef;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.version.VersionType;
 import org.alfresco.service.namespace.QName;
@@ -26,6 +27,7 @@ import fr.becpg.repo.policy.AbstractBeCPGPolicy;
 import fr.becpg.repo.project.ProjectService;
 import fr.becpg.repo.project.ProjectWorkflowService;
 import fr.becpg.repo.project.data.ProjectData;
+import fr.becpg.repo.project.data.ProjectState;
 import fr.becpg.repo.repository.AlfrescoRepository;
 
 /**
@@ -34,7 +36,8 @@ import fr.becpg.repo.repository.AlfrescoRepository;
  * @author querephi
  * @version $Id: $Id
  */
-public class ProjectPolicy extends AbstractBeCPGPolicy implements NodeServicePolicies.OnUpdatePropertiesPolicy, EntityVersionPlugin {
+public class ProjectPolicy extends AbstractBeCPGPolicy
+		implements NodeServicePolicies.OnUpdatePropertiesPolicy, NodeServicePolicies.OnCreateAssociationPolicy, EntityVersionPlugin {
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(ProjectPolicy.class);
@@ -97,6 +100,8 @@ public class ProjectPolicy extends AbstractBeCPGPolicy implements NodeServicePol
 
 		policyComponent.bindClassBehaviour(NodeServicePolicies.OnUpdatePropertiesPolicy.QNAME, ProjectModel.TYPE_PROJECT,
 				new JavaBehaviour(this, "onUpdateProperties"));
+		policyComponent.bindAssociationBehaviour(NodeServicePolicies.OnCreateAssociationPolicy.QNAME, ProjectModel.TYPE_PROJECT,
+				new JavaBehaviour(this, "onCreateAssociation"));
 
 		// disable otherwise, impossible to copy project that has a template
 		super.disableOnCopyBehaviour(ProjectModel.TYPE_PROJECT);
@@ -134,6 +139,10 @@ public class ProjectPolicy extends AbstractBeCPGPolicy implements NodeServicePol
 			if (isPropChanged(before, after, ProjectModel.PROP_PROJECT_DUE_DATE)) {
 				toReformulates.add(nodeRef);
 			}
+
+			if (!toReformulates.contains(nodeRef) && isInProgressProject(nodeRef) && hasUpdatedRoleProperty(before, after)) {
+				toReformulates.add(nodeRef);
+			}
 	
 			if (!toReformulates.isEmpty()) {
 				for(NodeRef n : toReformulates) {
@@ -141,6 +150,33 @@ public class ProjectPolicy extends AbstractBeCPGPolicy implements NodeServicePol
 				}
 			}
 		}
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void onCreateAssociation(AssociationRef nodeAssocRef) {
+		if (policyBehaviourFilter.isEnabled(BeCPGModel.TYPE_SYSTEM_ENTITY)) {
+			NodeRef projectNodeRef = nodeAssocRef.getSourceRef();
+			if (isInProgressProject(projectNodeRef) && projectService.isRoleField(nodeAssocRef.getTypeQName())) {
+				queueNode(projectNodeRef);
+			}
+		}
+	}
+
+	private boolean isInProgressProject(NodeRef projectNodeRef) {
+		return (projectNodeRef != null) && nodeService.exists(projectNodeRef)
+				&& !nodeService.hasAspect(projectNodeRef, BeCPGModel.ASPECT_ENTITY_TPL)
+				&& ProjectState.InProgress.toString().equals(nodeService.getProperty(projectNodeRef, ProjectModel.PROP_PROJECT_STATE));
+	}
+
+	private boolean hasUpdatedRoleProperty(Map<QName, Serializable> before, Map<QName, Serializable> after) {
+		for (Map.Entry<QName, Serializable> entry : after.entrySet()) {
+			QName propQName = entry.getKey();
+			if ((entry.getValue() != null) && isPropChanged(before, after, propQName) && projectService.isRoleField(propQName)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

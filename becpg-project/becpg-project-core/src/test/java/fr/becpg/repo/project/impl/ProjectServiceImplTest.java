@@ -1,5 +1,7 @@
 package fr.becpg.repo.project.impl;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -19,6 +21,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.admin.SysAdminParams;
 import org.alfresco.repo.policy.BehaviourFilter;
+import org.alfresco.repo.security.authority.AuthorityDAO;
+import org.alfresco.service.cmr.repository.AssociationRef;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.cmr.repository.Path;
@@ -54,6 +58,12 @@ public class ProjectServiceImplTest {
 
     private final NodeRef projectNodeRef = new NodeRef("workspace://SpacesStore/project");
 
+    private final NodeRef roleGroupNodeRef = new NodeRef("workspace://SpacesStore/role-project-manager");
+
+    private final NodeRef userNodeRef = new NodeRef("workspace://SpacesStore/user-one");
+
+    private static final String PROJECT_MANAGER_ROLE = "GROUP_PROJECT_pjt_projectManager";
+
     private final Date initialStartDate = ProjectHelper.removeTime(new Date(1793750400000L));
 
     private final Date newStartDate = ProjectHelper.removeTime(new Date(1794182400000L));
@@ -78,6 +88,9 @@ public class ProjectServiceImplTest {
 
     @Mock
     private AlfrescoRepository<RepositoryEntity> alfrescoRepository;
+
+    @Mock
+    private AuthorityDAO authorityDAO;
 
     @InjectMocks
     private ProjectServiceImpl projectService;
@@ -219,6 +232,68 @@ public class ProjectServiceImplTest {
         projectService.updateProjectStartDate(projectNodeRef, newStartDate);
 
         verify(nodeService, never()).setProperty(same(rootTask.getNodeRef()), any(), any());
+    }
+
+    @Test
+    public void testExtractResourcesDropsUnresolvedRoleByDefault() {
+        givenProjectManagerRoleNamespace();
+        when(authorityDAO.getAuthorityName(roleGroupNodeRef)).thenReturn(PROJECT_MANAGER_ROLE);
+        when(nodeService.getTargetAssocs(projectNodeRef, ProjectModel.ASSOC_PROJECT_MANAGER)).thenReturn(List.of());
+
+        List<NodeRef> result = projectService.extractResources(projectNodeRef, List.of(roleGroupNodeRef));
+
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    public void testExtractResourcesKeepsUnresolvedRoleWhenRequested() {
+        givenProjectManagerRoleNamespace();
+        when(authorityDAO.getAuthorityName(roleGroupNodeRef)).thenReturn(PROJECT_MANAGER_ROLE);
+        when(nodeService.getTargetAssocs(projectNodeRef, ProjectModel.ASSOC_PROJECT_MANAGER)).thenReturn(List.of());
+
+        List<NodeRef> result = projectService.extractResources(projectNodeRef, List.of(roleGroupNodeRef), true);
+
+        assertEquals(List.of(roleGroupNodeRef), result);
+    }
+
+    @Test
+    public void testExtractResourcesResolvesRoleOnceAssociationIsFilled() {
+        givenProjectManagerRoleNamespace();
+        when(authorityDAO.getAuthorityName(roleGroupNodeRef)).thenReturn(PROJECT_MANAGER_ROLE);
+        when(nodeService.getTargetAssocs(projectNodeRef, ProjectModel.ASSOC_PROJECT_MANAGER))
+                .thenReturn(List.of(new AssociationRef(projectNodeRef, ProjectModel.ASSOC_PROJECT_MANAGER, userNodeRef)));
+
+        List<NodeRef> result = projectService.extractResources(projectNodeRef, List.of(roleGroupNodeRef), true);
+
+        assertEquals(List.of(userNodeRef), result);
+    }
+
+    @Test
+    public void testExtractResourcesDeduplicatesConcreteAndResolvedRoleUser() {
+        givenProjectManagerRoleNamespace();
+        when(authorityDAO.getAuthorityName(userNodeRef)).thenReturn("user1");
+        when(authorityDAO.getAuthorityName(roleGroupNodeRef)).thenReturn(PROJECT_MANAGER_ROLE);
+        when(nodeService.getTargetAssocs(projectNodeRef, ProjectModel.ASSOC_PROJECT_MANAGER))
+                .thenReturn(List.of(new AssociationRef(projectNodeRef, ProjectModel.ASSOC_PROJECT_MANAGER, userNodeRef)));
+
+        List<NodeRef> result = projectService.extractResources(projectNodeRef, List.of(userNodeRef, roleGroupNodeRef), true);
+
+        assertEquals(List.of(userNodeRef), result);
+    }
+
+    @Test
+    public void testIsRoleFieldMatchesExistingRoleGroup() {
+        givenProjectManagerRoleNamespace();
+        when(authorityDAO.getAuthorityNodeRefOrNull(PROJECT_MANAGER_ROLE)).thenReturn(roleGroupNodeRef);
+
+        assertTrue(projectService.isRoleField(ProjectModel.ASSOC_PROJECT_MANAGER));
+        assertFalse(projectService.isRoleField(ProjectModel.PROP_PROJECT_STATE));
+        assertFalse(projectService.isRoleField(null));
+    }
+
+    private void givenProjectManagerRoleNamespace() {
+        when(namespaceService.getNamespaceURI("pjt")).thenReturn(ProjectModel.PROJECT_URI);
+        when(namespaceService.getPrefixes(ProjectModel.PROJECT_URI)).thenReturn(List.of("pjt"));
     }
 
     private void givenProject(PlanningMode planningMode, ProjectState projectState, TaskListDataItem... tasks) {
