@@ -67,10 +67,11 @@ public interface EntityFormatService {
 	public String generateEntityData(NodeRef entityNodeRef, EntityFormat toFormat, Map<String, Object> extraParams);
 
 	/**
-	 * <p>createOrUpdateEntityFromJson.</p>
+	 * Restores an entity from the JSON of one of its versions. Missing association targets are skipped,
+	 * and datalists keep the name the JSON gives them, so that two lists of the same type stay apart.
 	 *
-	 * @param entityNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param entityJson a {@link java.lang.String} object
+	 * @param entityNodeRef the entity to update
+	 * @param entityJson the JSON of the version, as stored in {@code bcpg:entityData}
 	 */
 	public void createOrUpdateEntityFromJson(NodeRef entityNodeRef, String entityJson);
 

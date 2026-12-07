@@ -213,6 +213,7 @@ public class EntityFormatServiceImpl implements EntityFormatService {
 				
 				JSONObject params = entity.getJSONObject(RemoteEntityService.ELEM_PARAMS);
 				params.put(RemoteParams.PARAM_FAIL_ON_ASSOC_NOT_FOUND, false);
+				params.put(RemoteParams.PARAM_KEEP_DATALIST_NAMES, true);
 			}
 
 			ByteArrayInputStream in = new ByteArrayInputStream(root.toString().getBytes());
