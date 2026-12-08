@@ -996,6 +996,53 @@ public class FormulationIT extends AbstractFinishedProductTest {
 	}
 
 	/**
+	 * A raw material whose ingredient lines are each other's parent (bcpg:parentLevel loop written by a script or the
+	 * node browser) formulates instead of failing with "Loop in formulation" on a StackOverflowError (#39409).
+	 */
+	@Test
+	public void testFormulateRawMaterialWithParentLevelLoop() {
+
+		logger.info("testFormulateRawMaterialWithParentLevelLoop");
+
+		inWriteTx(() -> {
+			List<IngListDataItem> ingList = ((RawMaterialData) alfrescoRepository.findOne(rawMaterial1NodeRef)).getIngList();
+			NodeRef firstLine = ingList.get(0).getNodeRef();
+			NodeRef secondLine = ingList.get(1).getNodeRef();
+			// written without the list policies, like the script or import that produced the client's data
+			policyBehaviourFilter.disableBehaviour();
+			try {
+				nodeService.setProperty(firstLine, BeCPGModel.PROP_PARENT_LEVEL, secondLine);
+				nodeService.setProperty(secondLine, BeCPGModel.PROP_PARENT_LEVEL, firstLine);
+			} finally {
+				policyBehaviourFilter.enableBehaviour();
+			}
+			return null;
+		});
+
+		inReadTx(() -> {
+			List<IngListDataItem> ingList = ((RawMaterialData) alfrescoRepository.findOne(rawMaterial1NodeRef)).getIngList();
+			assertEquals("the loop is in place", ingList.get(1).getNodeRef(), nodeService.getProperty(ingList.get(0).getNodeRef(), BeCPGModel.PROP_PARENT_LEVEL));
+			assertEquals("the loop is in place", ingList.get(0).getNodeRef(), nodeService.getProperty(ingList.get(1).getNodeRef(), BeCPGModel.PROP_PARENT_LEVEL));
+			// the client's stack overflowed in hashCode on the loaded lines
+			IngListDataItem firstLine = ingList.get(0);
+			assertEquals(firstLine.hashCode(), firstLine.hashCode());
+			assertFalse(firstLine.toString().isEmpty());
+			return null;
+		});
+
+		inWriteTx(() -> {
+			productService.formulate(rawMaterial1NodeRef);
+			return null;
+		});
+
+		inReadTx(() -> {
+			RawMaterialData formulatedRawMaterial = (RawMaterialData) alfrescoRepository.findOne(rawMaterial1NodeRef);
+			assertEquals("check ingList", 2, formulatedRawMaterial.getIngList().size());
+			return null;
+		});
+	}
+
+	/**
 	 * Test allergen hierarchical sort when enabled by system configuration.
 	 */
 	@Test

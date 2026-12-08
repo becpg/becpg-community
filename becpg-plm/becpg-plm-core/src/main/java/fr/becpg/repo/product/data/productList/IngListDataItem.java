@@ -1051,7 +1051,7 @@ public class IngListDataItem extends AbstractManualDataItem
 	public int hashCode() {
 		final int prime = 31;
 		int result = super.hashCode();
-		result = prime * result + Objects.hash(bioOrigin, claims, declType, depthLevel, geoOrigin, geoTransfo, ing, ingTypes, flags, maxi, mini, parent, qtyPerc, qtyPerc1, qtyPerc2, qtyPerc3, qtyPerc4, qtyPerc5, qtyPercWithSecondaryYield, qtyPercWithYield,
+		result = prime * result + Objects.hash(bioOrigin, claims, declType, depthLevel, geoOrigin, geoTransfo, ing, ingTypes, flags, maxi, mini, parentIdentity(), qtyPerc, qtyPerc1, qtyPerc2, qtyPerc3, qtyPerc4, qtyPerc5, qtyPercWithSecondaryYield, qtyPercWithYield,
 				volumeQtyPerc, reconstitutionRate, reconstitutionPriority, diluentRef, targetReconstitutionRef);
 		return result;
 	}
@@ -1070,7 +1070,7 @@ public class IngListDataItem extends AbstractManualDataItem
 				&& Objects.equals(depthLevel, other.depthLevel) && Objects.equals(geoOrigin, other.geoOrigin)
 				&& Objects.equals(geoTransfo, other.geoTransfo) && Objects.equals(ing, other.ing) && Objects.equals(ingTypes, other.ingTypes)
 				&& Objects.equals(flags, other.flags) && Objects.equals(maxi, other.maxi) && Objects.equals(mini, other.mini)
-				&& Objects.equals(parent, other.parent) && Objects.equals(qtyPerc, other.qtyPerc) && Objects.equals(qtyPerc1, other.qtyPerc1)
+				&& Objects.equals(parentIdentity(), other.parentIdentity()) && Objects.equals(qtyPerc, other.qtyPerc) && Objects.equals(qtyPerc1, other.qtyPerc1)
 				&& Objects.equals(qtyPerc2, other.qtyPerc2) && Objects.equals(qtyPerc3, other.qtyPerc3) && Objects.equals(qtyPerc4, other.qtyPerc4)
 				&& Objects.equals(qtyPerc5, other.qtyPerc5)
 				&& Objects.equals(qtyPercWithSecondaryYield, other.qtyPercWithSecondaryYield)
@@ -1088,8 +1088,35 @@ public class IngListDataItem extends AbstractManualDataItem
 		return "IngListDataItem [qtyPerc=" + qtyPerc + ", qtyPerc1=" + qtyPerc1 + ", qtyPerc2=" + qtyPerc2 + ", qtyPerc3=" + qtyPerc3 + ", qtyPerc4="
 				+ qtyPerc4 + ", qtyPercWithYield=" + qtyPercWithYield + ", qtyPercWithSecondaryYield=" + qtyPercWithSecondaryYield
 				+ ", volumeQtyPerc=" + volumeQtyPerc + ", geoOrigin=" + geoOrigin + ", geoTransfo=" + geoTransfo + ", bioOrigin=" + bioOrigin
-				+ ", claims=" + claims + ", ingTypes=" + ingTypes + ", flags=" + flags + ", ing=" + ing + ", depthLevel=" + depthLevel + ", parent=" + parent + ", mini=" + mini + ", maxi=" + maxi
+				+ ", claims=" + claims + ", ingTypes=" + ingTypes + ", flags=" + flags + ", ing=" + ing + ", depthLevel=" + depthLevel + ", parent=" + parentLabel() + ", mini=" + mini + ", maxi=" + maxi
 				+ ", declType=" + declType + "]";
+	}
+
+	/**
+	 * Identity of the parent line used by {@link #equals(Object)} and {@link #hashCode()}: its node reference once
+	 * saved, so that a bcpg:parentLevel loop read from the repository no longer recurses until StackOverflowError
+	 * (#39409); the parent line itself while it only lives in memory, as before.
+	 *
+	 * @return the node reference of the parent, the parent line when it has none, or null without parent
+	 */
+	private Object parentIdentity() {
+		if (parent == null) {
+			return null;
+		}
+		return parent.getNodeRef() != null ? parent.getNodeRef() : parent;
+	}
+
+	/**
+	 * Short description of the parent line for {@link #toString()}, which must not print the parent chain: it never
+	 * ends on a bcpg:parentLevel loop (#39409).
+	 *
+	 * @return the node reference of the parent, else its ingredient, or null without parent
+	 */
+	private Object parentLabel() {
+		if (parent == null) {
+			return null;
+		}
+		return parent.getNodeRef() != null ? parent.getNodeRef() : parent.getIng();
 	}
 
 	/** {@inheritDoc} */
