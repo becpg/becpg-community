@@ -27,6 +27,12 @@
     var $html = Alfresco.util.encodeHTML;
 
     var REQFILTER_EVENTCLASS = Alfresco.util.generateDomId(null, "notificationsReqType");
+
+    /**
+     * A regulatory code label reads "Country - Usage": the tags are grouped by usage, each country as a chip
+     */
+    var REGULATORY_LABEL_SEPARATOR = " - ", REGULATORY_GROUP_CLASS = "regulatory-usage-group",
+        REGULATORY_USAGE_CLASS = "regulatory-usage", REGULATORY_COUNTRIES_CLASS = "regulatory-countries";
     var CHARACTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "charactDetails");
 
     /**
@@ -444,18 +450,15 @@
                                                 + scoreInfo + "</a></span><ul>";
 
                                         var types = ctrlCount[dataType];
-                                        
-                                    
+
+                                        if (dataTypeName == "RegulatoryCodes") {
+                                            html += instance.renderRegulatoryTags(types[dataTypeName], scores.regulatoryCodeLabels || {});
+                                        }
 
                                         for ( var type in types[dataTypeName]) {
                                             var value = types[dataTypeName][type];
                                             if(dataTypeName == "RegulatoryCodes"){
-                                                var regulatoryLabel = (scores.regulatoryCodeLabels && scores.regulatoryCodeLabels[type]) ? scores.regulatoryCodeLabels[type] : type;
-                                                var regulatoryTag = Alfresco.util.encodeHTML(regulatoryLabel + ' (' + value + ')');
-                                                html += '<li><span class="req-' + dataTypeName.toString().toLowerCase() + '-' + type.replace(/ /gi,"@").replace(/-/gi,"$")
-                                                + '" ><a class="req-filter tag '
-                                                + instance.id +REQFILTER_EVENTCLASS + '" href="#"><span title="' + regulatoryTag + '">' + regulatoryTag
-                                                + '</span></a></li>';
+                                                continue;
                                             } else {
                                                 html += '<li><span class="req-' + dataTypeName.toString().toLowerCase() + '-' + type
                                                         + '" title="' + instance.msg("reqTypes." + type) + '"><a class="req-filter '
@@ -524,6 +527,99 @@
                             Dom.get(this.id + "-scoresDiv").innerHTML = this.pendingScoresHtml;
                             this.pendingScoresHtml = null;
                             this.createDataTableOnce();
+                        },
+
+                        /**
+                         * Renders the regulatory code tags grouped by usage: the usage is written once, then one chip
+                         * per country, so that a product sold under one usage in twenty countries no longer repeats it.
+                         *
+                         * @method renderRegulatoryTags
+                         * @param counts {Object} the number of requirements by regulatory code
+                         * @param labels {Object} the display label by regulatory code, "Country - Usage"
+                         * @return {String} the tags as list items
+                         */
+                        renderRegulatoryTags : function ProductNotifications_renderRegulatoryTags(counts, labels) {
+                            var groups = this.groupRegulatoryTags(counts, labels), html = "";
+                            for (var i = 0; i < groups.length; i++) {
+                                groups[i].tags.sort(this.compareRegulatoryTags);
+                                html += this.renderRegulatoryGroup(groups[i]);
+                            }
+                            return html;
+                        },
+
+                        /**
+                         * Groups the regulatory codes by the usage of their label, in the order the codes come.
+                         *
+                         * @method groupRegulatoryTags
+                         * @param counts {Object} the number of requirements by regulatory code
+                         * @param labels {Object} the display label by regulatory code
+                         * @return {Array} the groups, each with its usage and its tags
+                         */
+                        groupRegulatoryTags : function ProductNotifications_groupRegulatoryTags(counts, labels) {
+                            var groups = [], byUsage = {};
+                            for (var code in counts) {
+                                if (counts.hasOwnProperty(code)) {
+                                    var label = labels[code] || code, at = label.indexOf(REGULATORY_LABEL_SEPARATOR),
+                                        usage = at > 0 ? label.substring(at + REGULATORY_LABEL_SEPARATOR.length) : "";
+                                    if (!byUsage.hasOwnProperty(usage)) {
+                                        byUsage[usage] = { usage : usage, tags : [] };
+                                        groups.push(byUsage[usage]);
+                                    }
+                                    byUsage[usage].tags.push({
+                                        code : code,
+                                        label : label,
+                                        country : at > 0 ? label.substring(0, at) : label,
+                                        count : counts[code]
+                                    });
+                                }
+                            }
+                            return groups;
+                        },
+
+                        /**
+                         * Orders the countries of a usage by their number of requirements, the most affected first,
+                         * then by name.
+                         *
+                         * @method compareRegulatoryTags
+                         * @param a {Object} a tag
+                         * @param b {Object} another tag
+                         * @return {Number} the sort order
+                         */
+                        compareRegulatoryTags : function ProductNotifications_compareRegulatoryTags(a, b) {
+                            return (b.count - a.count) || a.country.localeCompare(b.country);
+                        },
+
+                        /**
+                         * @method renderRegulatoryGroup
+                         * @param group {Object} a usage and its tags
+                         * @return {String} the usage followed by its country chips
+                         */
+                        renderRegulatoryGroup : function ProductNotifications_renderRegulatoryGroup(group) {
+                            var html = '<li class="' + REGULATORY_GROUP_CLASS + '">';
+                            if (group.usage.length > 0) {
+                                html += '<span class="' + REGULATORY_USAGE_CLASS + '">' + Alfresco.util.encodeHTML(group.usage) + '</span>';
+                            }
+                            html += '<ul class="' + REGULATORY_COUNTRIES_CLASS + '">';
+                            for (var i = 0; i < group.tags.length; i++) {
+                                html += this.renderRegulatoryTag(group.tags[i]);
+                            }
+                            return html + '</ul></li>';
+                        },
+
+                        /**
+                         * A country chip filters the requirements of its regulatory code, as the full tag did; its
+                         * tooltip keeps the full label and the count, the chip shows the count only above one.
+                         *
+                         * @method renderRegulatoryTag
+                         * @param tag {Object} the code, label, country and count of a tag
+                         * @return {String} the chip as a list item
+                         */
+                        renderRegulatoryTag : function ProductNotifications_renderRegulatoryTag(tag) {
+                            var title = Alfresco.util.encodeHTML(tag.label + " (" + tag.count + ")"),
+                                count = tag.count > 1 ? ' <em class="tag-count">' + tag.count + "</em>" : "";
+                            return '<li><span class="req-regulatorycodes-' + tag.code.replace(/ /gi, "@").replace(/-/gi, "$")
+                                    + '"><a class="req-filter tag ' + this.id + REQFILTER_EVENTCLASS + '" href="#"><span title="' + title + '">'
+                                    + Alfresco.util.encodeHTML(tag.country) + count + "</span></a></span></li>";
                         },
 
                         /**
