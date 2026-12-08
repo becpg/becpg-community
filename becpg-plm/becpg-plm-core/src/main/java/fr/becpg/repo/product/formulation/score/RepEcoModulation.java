@@ -24,6 +24,7 @@ import fr.becpg.model.GS1Model;
 import fr.becpg.model.PackModel;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ScorableEntity;
+import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.formulation.CompositePackMaterials;
 import fr.becpg.repo.product.formulation.PackagingElement;
@@ -44,7 +45,9 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  *
  * <p>The scheme charges by Citeo category, not by material: several materials of the
  * referential share a category, and it is the total weight of a category that is tariffed.
- * The category is declared on the material itself, in {@code pack:pmEcoTaxeCategory}.</p>
+ * The category is declared on the material itself, in {@code pack:pmEcoTaxeCategory}. Only the
+ * household packaging counts: the tertiary level, transport packaging, belongs to the
+ * professional scheme.</p>
  *
  * <p>To the weight, the scheme adds a contribution that grows with the number of packaging
  * units of the sales unit and a reuse contribution, applies percentage bonus and malus
@@ -79,6 +82,12 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 
 	/** Part stating the eco-modulation bonus */
 	public static final String PART_BONUS = "REP_BONUS";
+
+	/** Prefix of the steps stating the rate of the bonus criteria selected in a family, the family following it */
+	public static final String STEP_BONUS_PREFIX = "REP_BONUS_";
+
+	/** Prefix of the steps stating the rate of the malus criteria selected in a group, the group following it */
+	public static final String STEP_MALUS_PREFIX = "REP_MALUS_";
 
 	/** Part stating the eco-modulation malus */
 	public static final String PART_MALUS = "REP_MALUS";
@@ -181,10 +190,22 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 		}
 		if (!context.getParts().isEmpty()) {
 			addOtherParts(context, contribution, count);
+			addCriteriaSteps(context, tariff.bonusRatesByFamily(bonusCriteria), STEP_BONUS_PREFIX);
+			addCriteriaSteps(context, tariff.malusRatesByGroup(malusCriteria), STEP_MALUS_PREFIX);
 			context.setValue(contribution.net().doubleValue());
 		}
 
 		return context;
+	}
+
+	/**
+	 * States the rate of the criteria selected on the product, per bonus family or malus group, as the
+	 * declaration and its export expect them, whether or not they change the contribution.
+	 */
+	private void addCriteriaSteps(ScoreContext context, Map<String, Double> rates, String prefix) {
+		for (Map.Entry<String, Double> rate : rates.entrySet()) {
+			context.getSteps().add(new ScorePart(prefix + rate.getKey()).withValue(rate.getValue(), PERCENT));
+		}
 	}
 
 	private void addOtherParts(ScoreContext context, Contribution contribution, PackagingUnitCount count) {
@@ -255,12 +276,16 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	}
 
 	/**
-	 * <p>Weight of each Citeo category, and of the recycled material it holds, in declaration order.</p>
+	 * <p>Weight of each Citeo category, and of the recycled material it holds, in declaration order, tertiary
+	 * packaging left out.</p>
 	 */
 	private Map<String, CategoryWeight> weighCategories(ProductData product) {
 		Map<String, CategoryWeight> weights = new LinkedHashMap<>();
 
 		for (PackMaterialListDataItem line : CompositePackMaterials.materialsOf(product.getPackMaterialList())) {
+			if (PackagingLevel.Tertiary.equals(line.getPkgLevel())) {
+				continue;
+			}
 			String category = categoryOf(line);
 
 			if ((category != null) && (line.getPmlWeight() != null) && (line.getPmlWeight() != 0d)) {

@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import fr.becpg.repo.product.formulation.score.RepTariffTable.Bonus;
 import fr.becpg.repo.product.formulation.score.RepTariffTable.Malus;
 import fr.becpg.repo.product.formulation.score.RepTariffTable.RecycledDiscount;
 
@@ -203,14 +202,7 @@ public final class RepContributionCalculator {
 		if ((bonusCodes == null) || bonusCodes.isEmpty()) {
 			return new ModulationSummary(BigDecimal.ZERO, 0d);
 		}
-		Map<String, Double> bestByFamily = new LinkedHashMap<>();
-		for (String code : bonusCodes) {
-			Optional<Bonus> bonus = tariff.bonusOf(code);
-			if (bonus.isPresent()) {
-				String family = bonus.get().family() != null ? bonus.get().family() : bonus.get().code();
-				bestByFamily.merge(family, bonus.get().rate(), Math::max);
-			}
-		}
+		Map<String, Double> bestByFamily = tariff.bonusRatesByFamily(bonusCodes);
 		BigDecimal total = BigDecimal.ZERO;
 		double totalRate = 0d;
 		for (double rate : bestByFamily.values()) {

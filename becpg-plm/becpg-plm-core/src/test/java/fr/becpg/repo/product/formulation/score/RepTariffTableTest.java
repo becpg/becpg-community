@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -123,6 +124,18 @@ public class RepTariffTableTest {
 		assertFalse(discount.appliesTo(20d, 9.9d));
 		assertFalse(discount.appliesTo(0d, 0d));
 		assertFalse(tableOf(paperDiscount).weightTariffOf(PAPER).isPresent());
+	}
+
+	@Test
+	public void theHighestRateOfEachBonusFamilyAndMalusGroupIsKept() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_BONUS, "C27B_REFILL", "reduction", 8d),
+				threshold(RepTariffTable.CATEGORY_BONUS, "C27B_ALT", "reduction", 5d), threshold(RepTariffTable.CATEGORY_BONUS, "C27B_OFFPACK", "awareness", 4d),
+				threshold(RepTariffTable.CATEGORY_MALUS, "C27M_GROUP", "m10", 25d), threshold(RepTariffTable.CATEGORY_MALUS, "C27M_CUMUL", "m10", 50d),
+				threshold(RepTariffTable.CATEGORY_MALUS, "C27M_BLACK", "m100|" + RepTariffTable.RESULT_NO_PREMIUM, 100d));
+
+		assertEquals(Map.of("reduction", 8d, "awareness", 4d), table.bonusRatesByFamily(List.of("C27B_ALT", "C27B_REFILL", "C27B_OFFPACK", "UNKNOWN")));
+		assertEquals(Map.of("m10", 50d, "m100", 100d), table.malusRatesByGroup(List.of("C27M_GROUP", "C27M_CUMUL", "C27M_BLACK")));
+		assertTrue(table.bonusRatesByFamily(null).isEmpty());
 	}
 
 	@Test
