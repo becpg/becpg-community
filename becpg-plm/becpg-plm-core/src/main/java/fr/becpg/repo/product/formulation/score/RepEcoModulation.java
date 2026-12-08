@@ -74,6 +74,9 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	/** Part stating the premium for recycled material */
 	public static final String PART_PREMIUM = "REP_PREMIUM";
 
+	/** Part stating the discount granted for recycled material */
+	public static final String PART_DISCOUNT = "REP_DISCOUNT";
+
 	/** Part stating the eco-modulation bonus */
 	public static final String PART_BONUS = "REP_BONUS";
 
@@ -185,6 +188,9 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	}
 
 	private void addOtherParts(ScoreContext context, Contribution contribution, PackagingUnitCount count) {
+		if (contribution.discount().signum() != 0) {
+			context.getParts().add(new ScorePart(PART_DISCOUNT).withContribution(contribution.discount().negate().doubleValue()));
+		}
 		if (contribution.units().signum() != 0) {
 			context.getParts().add(new ScorePart(PART_UNITS).withValue((double) (count.units() + count.lightUnits()), null)
 					.withContribution(contribution.units().doubleValue()));

@@ -16,6 +16,7 @@ import java.util.Set;
 
 import fr.becpg.repo.product.formulation.score.RepTariffTable.Bonus;
 import fr.becpg.repo.product.formulation.score.RepTariffTable.Malus;
+import fr.becpg.repo.product.formulation.score.RepTariffTable.RecycledDiscount;
 
 /**
  * Contribution of one consumer sales unit to the packaging eco-organisation: what its
@@ -25,8 +26,10 @@ import fr.becpg.repo.product.formulation.score.RepTariffTable.Malus;
  * <p>Simulator order of calculation ({@code Sub CT_UVC_Calculs}), with amounts in euro rounded to
  * the fourth decimal of a euro cent ({@code EURO_SCALE = 6}):
  * <ol>
- * <li>{@code gross K = ROUND(unit contribution + reuse contribution + weight contribution, 4)}
- * (each weight, unit and reuse component is rounded up with {@code ROUNDUP(..., 4)});</li>
+ * <li>{@code gross K = ROUND(unit contribution + reuse contribution + weight contribution - discount, 4)},
+ * the discount being the rate of a category holding at least its minimum recycled share applied to
+ * its weight contribution (paper-carton with at least 50 % of recycled fibres: 10 %)
+ * (each weight, unit, reuse and discount component is rounded up with {@code ROUNDUP(..., 4)});</li>
  * <li>malus: at most one malus per group (highest rate kept); each group amount is
  * {@code ROUNDUP(K * rate, 4)} and group amounts add up;</li>
  * <li>any selected malus (cumulable or not) cancels all bonuses;</li>
@@ -79,7 +82,8 @@ public final class RepContributionCalculator {
 	/**
 	 * Contribution of a sales unit, in euro.
 	 *
-	 * @param byCategory the contribution of each material category of the tariff
+	 * @param byCategory the contribution of each material category of the tariff, before discount
+	 * @param discount the discount granted for recycled material, to deduct
 	 * @param units the contribution for the number of packaging units
 	 * @param reuse the reuse contribution
 	 * @param bonus the bonus amount, to deduct (capped at gross, zero when a malus applies)
@@ -91,7 +95,7 @@ public final class RepContributionCalculator {
 	 * @param premiumCancellingMaluses the non-cumulable malus codes that cancelled the premium, empty otherwise
 	 * @param net the final contribution to pay (not floored at zero)
 	 */
-	public record Contribution(Map<String, BigDecimal> byCategory, BigDecimal units, BigDecimal reuse, BigDecimal bonus, double bonusRate,
+	public record Contribution(Map<String, BigDecimal> byCategory, BigDecimal discount, BigDecimal units, BigDecimal reuse, BigDecimal bonus, double bonusRate,
 			BigDecimal malus, double malusRate, BigDecimal premium, double recycledWeight, List<String> premiumCancellingMaluses, BigDecimal net) {
 
 		/**
@@ -144,6 +148,7 @@ public final class RepContributionCalculator {
 		String mainCategory = mainCategoryOf(categories);
 		Map<String, BigDecimal> byCategory = new LinkedHashMap<>();
 		BigDecimal weightTotal = BigDecimal.ZERO;
+		BigDecimal discount = BigDecimal.ZERO;
 		BigDecimal eligiblePremium = BigDecimal.ZERO;
 		double recycledWeight = 0d;
 
@@ -154,6 +159,7 @@ public final class RepContributionCalculator {
 				BigDecimal amount = perKilo(BigDecimal.valueOf(categoryWeight.weight()), tariff.weightTariffOf(category).get().getPoints());
 				byCategory.put(category, amount);
 				weightTotal = weightTotal.add(amount);
+				discount = discount.add(discountOf(category, categoryWeight, amount));
 			}
 			double premiumRate = tariff.recycledPremiumOf(category);
 			if ((premiumRate > 0d) && (categoryWeight.recycledWeight() > 0d)) {
@@ -167,7 +173,7 @@ public final class RepContributionCalculator {
 
 		BigDecimal units = unitsContribution(count);
 		BigDecimal reuse = count.isEmpty() ? BigDecimal.ZERO : roundUp(BigDecimal.valueOf(tariff.reuse()));
-		BigDecimal gross = round(units.add(reuse).add(weightTotal));
+		BigDecimal gross = round(units.add(reuse).add(weightTotal).subtract(discount));
 
 		MalusSummary malusSummary = summarizeMaluses(gross, malusCodes);
 		ModulationSummary bonusSummary = malusSummary.hasMalus() ? new ModulationSummary(BigDecimal.ZERO, 0d)
@@ -176,8 +182,16 @@ public final class RepContributionCalculator {
 		BigDecimal premium = cancellingMaluses.isEmpty() ? eligiblePremium : BigDecimal.ZERO;
 		BigDecimal total = applyCalculationOrder(gross, bonusSummary.amount(), malusSummary.amount(), premium);
 
-		return new Contribution(byCategory, units, reuse, bonusSummary.amount(), bonusSummary.rate(), malusSummary.amount(), malusSummary.rate(),
+		return new Contribution(byCategory, discount, units, reuse, bonusSummary.amount(), bonusSummary.rate(), malusSummary.amount(), malusSummary.rate(),
 				premium, recycledWeight, cancellingMaluses, total);
+	}
+
+	private BigDecimal discountOf(String category, CategoryWeight weight, BigDecimal amount) {
+		Optional<RecycledDiscount> discount = tariff.recycledDiscountOf(category);
+		if (discount.isEmpty() || !discount.get().appliesTo(weight.weight(), weight.recycledWeight())) {
+			return BigDecimal.ZERO;
+		}
+		return percentageRoundUp(amount, discount.get().rate());
 	}
 
 	private BigDecimal applyCalculationOrder(BigDecimal gross, BigDecimal bonus, BigDecimal malus, BigDecimal premium) {

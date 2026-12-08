@@ -33,6 +33,9 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  * result the Citeo sector to which the minimum applies (empty for every sector), and the points
  * the minimum recycled share in percent deducted from the eligible weight when that category is
  * the product's main packaging material;</li>
+ * <li>{@value #CATEGORY_RECYCLED_DISCOUNT}: the criterion code is a material category, the
+ * lower bound the minimum recycled share of that category in percent, and the points the
+ * discount in percent on its weight contribution (paper-carton: 10 % from 50 % of recycled fibres);</li>
  * <li>{@value #CATEGORY_BONUS}: the criterion code is a bonus criterion, the result its
  * family and the points its rate in percent;</li>
  * <li>{@value #CATEGORY_MALUS}: the criterion code is a malus criterion, the points its rate
@@ -68,6 +71,9 @@ public final class RepTariffTable {
 	/** Category of the lines giving the minimum recycled share, in percent, required for the recycled premium */
 	public static final String CATEGORY_PREMIUM_MIN_RATE = "premiumMinRate";
 
+	/** Category of the lines giving the discount on the weight contribution of a category holding enough recycled material */
+	public static final String CATEGORY_RECYCLED_DISCOUNT = "recycledDiscount";
+
 	/** Category of the lines giving a percentage bonus criterion */
 	public static final String CATEGORY_BONUS = "bonus";
 
@@ -99,6 +105,24 @@ public final class RepTariffTable {
 		 */
 		public boolean appliesToSector(String companySector) {
 			return (sector == null) || sector.equals(companySector);
+		}
+	}
+
+	/**
+	 * Discount on the weight contribution of a category holding enough recycled material.
+	 *
+	 * @param rate the discount, in percent
+	 * @param minRecycledShare the minimum recycled share of the category, in percent
+	 */
+	public record RecycledDiscount(double rate, double minRecycledShare) {
+
+		/**
+		 * @param weight the weight of the category, in grams
+		 * @param recycledWeight the weight of recycled material in it, in grams
+		 * @return {@code true} when the recycled share reaches the minimum of the discount
+		 */
+		public boolean appliesTo(double weight, double recycledWeight) {
+			return (weight > 0d) && ((recycledWeight * 100d) >= (minRecycledShare * weight));
 		}
 	}
 
@@ -149,6 +173,8 @@ public final class RepTariffTable {
 	private final Map<String, Double> recycledPremiums = new HashMap<>();
 
 	private final Map<String, PremiumMinRate> premiumMinRates = new HashMap<>();
+
+	private final Map<String, RecycledDiscount> recycledDiscounts = new HashMap<>();
 
 	private final Map<String, Bonus> bonuses = new HashMap<>();
 
@@ -276,6 +302,14 @@ public final class RepTariffTable {
 	}
 
 	/**
+	 * @param category a material category
+	 * @return the discount granted to that category for its recycled material, empty when the tariff states none
+	 */
+	public Optional<RecycledDiscount> recycledDiscountOf(String category) {
+		return category == null ? Optional.empty() : Optional.ofNullable(recycledDiscounts.get(category));
+	}
+
+	/**
 	 * @param code a bonus criterion code
 	 * @return the bonus definition, empty when the tariff knows no such criterion
 	 */
@@ -327,6 +361,9 @@ public final class RepTariffTable {
 			recycledPremiums.put(code, threshold.getPoints());
 		} else if (CATEGORY_PREMIUM_MIN_RATE.equals(category)) {
 			premiumMinRates.put(code, new PremiumMinRate(code, trim(threshold.getResult()), threshold.getPoints()));
+		} else if (CATEGORY_RECYCLED_DISCOUNT.equals(category)) {
+			double minRecycledShare = threshold.getLowerBound() != null ? threshold.getLowerBound() : 0d;
+			recycledDiscounts.put(code, new RecycledDiscount(threshold.getPoints(), minRecycledShare));
 		} else if (CATEGORY_BONUS.equals(category)) {
 			bonuses.put(code, new Bonus(code, trim(threshold.getResult()), threshold.getPoints()));
 		} else if (CATEGORY_MALUS.equals(category)) {
