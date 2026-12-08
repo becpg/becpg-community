@@ -272,7 +272,8 @@ public class PpwrSubstances implements ScoreCalculatingPlugin {
 
 	private ScorePart toStep(Verdict verdict, CheckContext checkContext) {
 		String label = stepLabel(verdict.packagingName(), claimLabel(verdict.claimCode(), checkContext));
-		return new ScorePart(partCode(verdict.status())).withLabel(label).withScoreClass(classOf(verdict.status()));
+		return new ScorePart(partCode(verdict.status())).withLabel(label).withScoreClass(classOf(verdict.status()))
+				.withCriterion(verdict.claimCode());
 	}
 
 	private String partCode(Status status) {

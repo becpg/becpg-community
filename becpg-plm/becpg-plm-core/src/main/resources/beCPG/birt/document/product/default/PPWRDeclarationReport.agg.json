@@ -1,0 +1,50 @@
+{
+  "header": {
+    "enabled": true,
+    "logo": "becpg-logo.png",
+    "title": "becpg.report.ppwr.title",
+    "subtitle": "${legalName}",
+    "date": "${cm:modified?date}",
+    "startNumberingAt": 1
+  },
+
+  "tableOfContents": {
+    "enabled": false
+  },
+
+  "pagination": {
+    "enabled": true,
+    "format": "Page ${page} / ${total}",
+    "startNumberingAt": 1,
+    "font": "Arial",
+    "size": 8,
+    "color": "#404040"
+  },
+
+  "componentHeadingStyle": {
+    "font": "Arial-Bold",
+    "size": 11,
+    "color": "#004254",
+    "prefix": "> "
+  },
+
+  "placeholderStyle": {
+    "font": "Arial-Bold",
+    "size": 9,
+    "color": "#000000"
+  },
+
+  "annexes": [
+    {
+      "annexIdResolver": "bcpg:documentTypeRef|cm:name=PPWRDeclaration",
+      "title": "becpg.report.ppwr.annex.supplierdeclarations.title",
+      "scope": "PACKAGING_CHILDREN",
+      "componentHeading": true,
+      "emptyPlaceholder": "becpg.report.ppwr.annex.supplierdeclarations.placeholder",
+      "sort": "COMPO_ORDER",
+      "dedup": true,
+      "required": true,
+      "mimeTypes": ["application/pdf"]
+    }
+  ]
+}

@@ -188,6 +188,27 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 	 */
 	private static final String PIF_REPORT_PARAMETERS = "{\"prefs\":{\"assocsToExtract\":\"mpm:plStep,bcpg:subsidiaryRef\"}}";
 
+	/** Document type of the suppliers' declarations annexed to the PPWR declaration, stored on the packagings */
+	private static final String PPWR_DECLARATION_DOCUMENT_TYPE = "PPWRDeclaration";
+
+	private static final String PACKAGING_MATERIAL_TYPE = "bcpg:packagingMaterial";
+
+	private static final String PPWR_DECLARATION_FOLDER = "beCPG/birt/document/product/default/";
+
+	private static final String PPWR_DECLARATION_TEMPLATE = PPWR_DECLARATION_FOLDER + "PPWRDeclarationReport.rptdesign";
+
+	private static final String PPWR_DECLARATION_AGGREGATE = PPWR_DECLARATION_FOLDER + "PPWRDeclarationReport.agg.json";
+
+	private static final String PPWR_DECLARATION_BUNDLE = PPWR_DECLARATION_FOLDER + "PPWRDeclarationReport%s.properties";
+
+	private static final List<String> PPWR_DECLARATION_BUNDLE_SUFFIXES = Arrays.asList("", "_fr", "_es", "_it", "_nl", "_sv", "_fi", "_ru", "_pt");
+
+	/**
+	 * Extraction preferences of the PPWR declaration: the manufacturer is the subsidiary of the product, the place of
+	 * manufacture comes from its plants and the packaging table needs the materials of every packaging line.
+	 */
+	private static final String PPWR_DECLARATION_PARAMETERS = "{\"prefs\":{\"assocsToExtract\":\"bcpg:plants,bcpg:subsidiaryRef\",\"extractPackagingMaterials\":\"true\"}}";
+
 	/**
 	 * The cost sheet reads the cost of a composition line in the cost list of its component, and those of the
 	 * packaging and resources. The components keep to their properties and the extracted entities to the four lists
@@ -648,7 +669,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 				"CPSR",
 				"StabilityMicro",
 				"ClaimEfficacy",
-				"GMPAnimalTesting"
+				"GMPAnimalTesting",
+				PPWR_DECLARATION_DOCUMENT_TYPE
 		);
 
 		for (String docTypeName : defaultDocumentTypes) {
@@ -669,6 +691,9 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 				props.put(ContentModel.PROP_NAME, docTypeName);
 				props.put(BeCPGModel.PROP_CHARACT_NAME, mltValue);
 				props.put(BeCPGModel.PROP_DOCUMENT_TYPE_IS_MANDATORY, Boolean.FALSE);
+				if (PPWR_DECLARATION_DOCUMENT_TYPE.equals(docTypeName)) {
+					props.put(BeCPGModel.PROP_DOCUMENT_TYPE_LINKED_TYPES, new ArrayList<>(List.of(PACKAGING_MATERIAL_TYPE)));
+				}
 
 				mlNodeService.createNode(documentTypesFolder, ContentModel.ASSOC_CONTAINS, ContentModel.ASSOC_CHILDREN,
 						BeCPGModel.TYPE_DOCUMENT_TYPE, props);
@@ -1996,6 +2021,42 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 	 * @param reportPath the classpath of the report design
 	 * @return the locales supported by the template
 	 */
+	/**
+	 * Creates the PPWR declaration of conformity template of the finished products: an aggregate report whose
+	 * annexes are the suppliers' declarations stored on the packagings.
+	 *
+	 * @param folderNodeRef the report templates folder of the product type
+	 * @param productType the product type
+	 * @param resources the resources shared by the product report templates
+	 */
+	private void createPpwrDeclarationTemplate(NodeRef folderNodeRef, QName productType, List<NodeRef> resources) {
+		try {
+			List<NodeRef> declarationResources = new ArrayList<>(resources);
+			declarationResources.add(reportTplService.createTplRessource(folderNodeRef, PPWR_DECLARATION_AGGREGATE, true));
+			for (String suffix : PPWR_DECLARATION_BUNDLE_SUFFIXES) {
+				declarationResources.add(reportTplService.createTplRessource(folderNodeRef, String.format(PPWR_DECLARATION_BUNDLE, suffix), true));
+			}
+
+			ReportTplInformation tplInfo = new ReportTplInformation();
+			tplInfo.setReportType(ReportType.Document);
+			tplInfo.setReportFormat(ReportFormat.PDF);
+			tplInfo.setNodeType(productType);
+			tplInfo.setDefaultTpl(false);
+			tplInfo.setSystemTpl(false);
+			tplInfo.setResources(declarationResources);
+			tplInfo.setSupportedLocale(supportedLocale);
+			tplInfo.setTextParameter(PPWR_DECLARATION_PARAMETERS);
+
+			NodeRef tplNodeRef = reportTplService.createTplRptDesign(folderNodeRef,
+					TranslateHelper.getTranslatedPath(PlmRepoConsts.PATH_PPWR_DECLARATION_REPORT), PPWR_DECLARATION_TEMPLATE, tplInfo, false);
+			nodeService.setProperty(tplNodeRef, ReportModel.PROP_REPORT_TPL_IS_AGGREGATE, true);
+			nodeService.setProperty(tplNodeRef, ContentModel.PROP_TITLE,
+					TranslateHelper.getTranslatedPathMLText(PlmRepoConsts.PATH_PPWR_DECLARATION_REPORT));
+		} catch (Exception e) {
+			logger.error("Failed to create PPWR declaration of conformity report template", e);
+		}
+	}
+
 	static List<String> getReportTemplateLocales(String reportPath) {
 		List<String> locales = new ArrayList<>(supportedLocale);
 		locales.add(POLISH_LOCALE);
@@ -2233,6 +2294,8 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 					} catch (Exception e) {
 						logger.error("Failed to create PIF aggregate report template", e);
 					}
+
+					createPpwrDeclarationTemplate(folderNodeRef, productType, resources);
 				}
 
 				i++;
