@@ -534,6 +534,69 @@ public class FormulationChannelServiceIT extends PLMBaseTestCase {
 		assertEquals(formulatedDate, inReadTx(() -> nodeService.getProperty(rawMaterialNodeRef, BeCPGModel.PROP_FORMULATED_DATE)));
 	}
 
+	@Test
+	public void testProductWithChannelListModifiedTooRecentlyIsLeftForLaterRun() throws InterruptedException {
+		NodeRef rawMaterialNodeRef = inWriteTx(() -> {
+			RawMaterialData rawMaterial = new RawMaterialData();
+			rawMaterial.setName("RM with channel list modified too recently test");
+			rawMaterial.setParentNodeRef(getTestFolderNodeRef());
+			return alfrescoRepository.save(rawMaterial).getNodeRef();
+		});
+		inWriteTx(() -> publicationChannelService.getOrCreateChannelListNodeRef(rawMaterialNodeRef, FormulationChannelService.FORMULATE_ENTITIES_CHANNEL_ID));
+		Date formulatedDate = formulateByHand(rawMaterialNodeRef);
+		inWriteTx(() -> {
+			nodeService.setProperty(rawMaterialNodeRef, ContentModel.PROP_DESCRIPTION, MODIFICATION_AFTER_FORMULATION);
+			return null;
+		});
+		doReturn(MIN_HOURS_SINCE_MODIFICATION).when(systemConfigurationService).confValue("beCPG.formulation.channel.minHoursSinceModification");
+		mockChannelEntities(List.of(rawMaterialNodeRef));
+
+		BatchInfo batchInfo = inWriteTx(() -> formulationChannelService.reformulateEntities());
+		assertBatchQueued("Batch should run", batchInfo);
+		waitForBatchEnd(batchInfo);
+
+		assertIsNotPublished(rawMaterialNodeRef);
+		assertEquals(formulatedDate, inReadTx(() -> nodeService.getProperty(rawMaterialNodeRef, BeCPGModel.PROP_FORMULATED_DATE)));
+	}
+
+	@Test
+	public void testMarkedWhereUsedProductModifiedLongAgoIsFormulatedDespiteDelay() throws InterruptedException {
+		NodeRef finishedProductNodeRef = inWriteTx(() -> {
+			FinishedProductData finishedProduct = new FinishedProductData();
+			finishedProduct.setName("FP marked where used modified long ago test");
+			finishedProduct.setParentNodeRef(getTestFolderNodeRef());
+			return alfrescoRepository.save(finishedProduct).getNodeRef();
+		});
+		Date formulatedDate = formulateByHand(finishedProductNodeRef);
+		inWriteTx(() -> publicationChannelService.getOrCreateChannelListNodeRef(finishedProductNodeRef, FormulationChannelService.FORMULATE_ENTITIES_CHANNEL_ID));
+		backdateModification(finishedProductNodeRef);
+		doReturn(MIN_HOURS_SINCE_MODIFICATION).when(systemConfigurationService).confValue("beCPG.formulation.channel.minHoursSinceModification");
+		mockChannelEntities(List.of(finishedProductNodeRef));
+
+		BatchInfo batchInfo = inWriteTx(() -> formulationChannelService.reformulateEntities());
+		assertBatchQueued("Batch should run", batchInfo);
+		waitForBatchEnd(batchInfo);
+
+		assertIsPublished(finishedProductNodeRef);
+		assertNotEquals(formulatedDate, inReadTx(() -> nodeService.getProperty(finishedProductNodeRef, BeCPGModel.PROP_FORMULATED_DATE)));
+	}
+
+	/**
+	 * Moves the modified date of an entity back beyond the configured delay, as for a product
+	 * nobody has edited for a while and that is only marked by the formulation of a component.
+	 *
+	 * @param entityNodeRef the entity to backdate
+	 */
+	private void backdateModification(NodeRef entityNodeRef) {
+		Date longAgo = new Date(System.currentTimeMillis() - (Integer.parseInt(MIN_HOURS_SINCE_MODIFICATION) + 1) * 3600L * 1000L);
+		inWriteTx(() -> {
+			policyBehaviourFilter.disableBehaviour(ContentModel.ASPECT_AUDITABLE);
+			nodeService.setProperty(entityNodeRef, ContentModel.PROP_MODIFIED, longAgo);
+			return null;
+		});
+		assertEquals(longAgo, inReadTx(() -> nodeService.getProperty(entityNodeRef, ContentModel.PROP_MODIFIED)));
+	}
+
 	/**
 	 * Creates a finished product holding the given component in its composition, left unformulated.
 	 *
