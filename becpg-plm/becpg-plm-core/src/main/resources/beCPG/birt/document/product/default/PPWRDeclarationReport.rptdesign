@@ -1167,7 +1167,7 @@ parts.join(" / ");</expression>
                     <cell id="20120">
                         <property name="style">becpg-cell-data-left</property><property name="colSpan">7</property>
         <text-data id="20119">
-            <expression name="valueExpr" type="javascript">var parts = ppwr.scores["PPWR"] != null ? (ppwr.scores["PPWR"].parts || []) : []; var r = ""; for (var i = 0; i &lt; parts.length; i++) { if (parts[i].code == "PPWR_" + String(row["level"]).toUpperCase()) { r = " - " + ppwrMsg("becpg.report.ppwr.packaging.recyclability") + " " + parts[i].weight + " % (" + parts[i]["class"] + ")"; } } "&lt;b&gt;" + ppwrHtml(row["levelLabel"]) + "&lt;/b&gt;" + ppwrHtml(r)</expression>
+            <expression name="valueExpr" type="javascript">var parts = ppwr.scores["PPWR"] != null ? (ppwr.scores["PPWR"].parts || []) : []; var r = ""; for (var i = 0; i &lt; parts.length; i++) { if (parts[i].code == "PPWR_" + String(row["level"]).toUpperCase()) { r = " - " + ppwrMsg("becpg.report.ppwr.packaging.recyclability") + " " + (Math.round(parts[i].weight * 10) / 10) + " % (" + parts[i]["class"] + ")"; } } "&lt;b&gt;" + ppwrHtml(row["levelLabel"]) + "&lt;/b&gt;" + ppwrHtml(r)</expression>
             <property name="contentType">html</property>
         </text-data>
                     </cell>
