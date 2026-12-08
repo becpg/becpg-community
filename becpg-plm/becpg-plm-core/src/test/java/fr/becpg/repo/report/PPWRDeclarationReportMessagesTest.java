@@ -64,7 +64,7 @@ public class PPWRDeclarationReportMessagesTest {
 	public void theSuppliersDeclarationsAreCollectedFromEveryPackaging() throws IOException {
 		String aggregate = new String(readResource(AGGREGATE), StandardCharsets.UTF_8);
 		assertTrue(aggregate.contains("\"scope\": \"PACKAGING_CHILDREN\""));
-		assertTrue(aggregate.contains("bcpg:documentTypeRef|bcpg:charactName=PPWR declaration of conformity"));
+		assertTrue(aggregate.contains("bcpg:documentTypeRef|cm:name=PPWRDeclaration"));
 		assertTrue("Every packaging level is collected", !aggregate.contains("pkgLevel"));
 	}
 

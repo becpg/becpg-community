@@ -813,7 +813,7 @@ parts.join(" / ");</expression>
                     <cell id="20035">
                         <property name="style">becpg-cell-data-left</property>
         <text-data id="20032">
-            <expression name="valueExpr" type="javascript">BirtDateTime.today().toLocaleDateString()</expression>
+            <expression name="valueExpr" type="javascript">Formatter.format(new Date(), "dd/MM/yyyy")</expression>
             <property name="contentType">html</property>
         </text-data>
                     </cell>

@@ -36,7 +36,7 @@
 
   "annexes": [
     {
-      "annexIdResolver": "bcpg:documentTypeRef|bcpg:charactName=PPWR declaration of conformity",
+      "annexIdResolver": "bcpg:documentTypeRef|cm:name=PPWRDeclaration",
       "title": "becpg.report.ppwr.annex.supplierdeclarations.title",
       "scope": "PACKAGING_CHILDREN",
       "componentHeading": true,
