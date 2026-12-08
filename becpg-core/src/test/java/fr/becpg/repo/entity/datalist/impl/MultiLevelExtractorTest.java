@@ -1,6 +1,7 @@
 package fr.becpg.repo.entity.datalist.impl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -91,6 +92,32 @@ public class MultiLevelExtractorTest {
         extractInTransaction(TxnReadState.TXN_READ_WRITE);
 
         verify(userPreferenceWriter).savePreferencesUnlessLocked(eq(USER_NAME), anyMap());
+    }
+
+    @Test
+    public void storedDepthReturnedAsStringIsNotSavedAgain() {
+        when(preferenceService.getPreference(anyString(), anyString())).thenReturn("0");
+
+        extractInTransaction(TxnReadState.TXN_READ_WRITE);
+
+        verify(userPreferenceWriter, never()).savePreferencesUnlessLocked(anyString(), anyMap());
+    }
+
+    @Test
+    public void storedDepthReturnedAsStringIsUpdatedWhenItDiffers() {
+        when(preferenceService.getPreference(anyString(), anyString())).thenReturn("2");
+
+        extractInTransaction(TxnReadState.TXN_READ_WRITE);
+
+        verify(userPreferenceWriter).savePreferencesUnlessLocked(eq(USER_NAME), anyMap());
+    }
+
+    @Test
+    public void sameDepthComparesStoredValueWhateverItsType() {
+        assertTrue(MultiLevelExtractor.isSameDepth("3", 3));
+        assertTrue(MultiLevelExtractor.isSameDepth(3, 3));
+        assertFalse(MultiLevelExtractor.isSameDepth("1", 3));
+        assertFalse(MultiLevelExtractor.isSameDepth(null, 0));
     }
 
     @Test
