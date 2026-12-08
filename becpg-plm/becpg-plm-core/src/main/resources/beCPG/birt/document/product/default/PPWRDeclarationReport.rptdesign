@@ -76,7 +76,7 @@ function ppwrRecyclabilityStatus() {
 function ppwrRecycledStatus() {
 	var score = ppwr.scores["PPWRRECYCLED"];
 	if (score == null || score["class"] == null) {
-		return ppwr.scores["PPWR"] != null ? "NA" : "NOT_EVALUATED";
+		return "NOT_EVALUATED";
 	}
 	return score["class"] == "OK" ? "YES" : "NO";
 }
@@ -243,7 +243,7 @@ parts.join(" / ");</expression>
         <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="ppwrMaterials" id="20003">
             <property name="nullsOrdering">nulls lowest</property>
             <property name="dataSource">DataXml</property>
-            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/packagingLists/packagingList/packMaterialLists/packMaterialList]#:#{level;STRING;../../@packagingListPkgLevel},{levelLabel;STRING;../../@packagingListPkgLevelTranslation},{code;STRING;../../@code},{packaging;STRING;../../@packagingListProduct},{legalName;STRING;../../@legalName},{foodContact;STRING;../../@foodContact},{tare;STRING;../../@tare},{tareUnit;STRING;../../@tareUnit},{length;STRING;../../@length},{width;STRING;../../@width},{height;STRING;../../@height},{material;STRING;/@pmlMaterial},{materialWeight;STRING;/@pmlWeight},{recycled;STRING;/@pmlRecycledPercentage}]]></xml-property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/packagingLists/packagingList/packMaterialLists/packMaterialList]#:#{level;STRING;../../@packagingListPkgLevel},{levelLabel;STRING;../../@packagingListPkgLevelTranslation},{code;STRING;../../@code},{packaging;STRING;../../@packagingListProduct},{legalName;STRING;../../@legalName},{foodContact;STRING;../@foodContact},{tare;STRING;../../@tare},{tareUnit;STRING;../../@tareUnit},{length;STRING;../../@length},{width;STRING;../../@width},{height;STRING;../../@height},{material;STRING;/@pmlMaterial},{materialWeight;STRING;/@pmlWeight},{recycled;STRING;/@pmlRecycledPercentage}]]></xml-property>
         </oda-data-set>
     </data-sets>
     <styles>

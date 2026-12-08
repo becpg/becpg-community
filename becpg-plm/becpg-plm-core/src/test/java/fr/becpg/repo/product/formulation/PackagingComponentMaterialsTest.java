@@ -1,6 +1,7 @@
 package fr.becpg.repo.product.formulation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
@@ -47,6 +48,24 @@ public class PackagingComponentMaterialsTest {
 		PackagingComponentListDataItem cap = component("Cap", PP, 2d, 1d);
 
 		assertEquals(List.of(cap), PackagingComponentMaterials.declaredComponents(List.of(omitted, cap)));
+	}
+
+	@Test
+	public void aPackagingIsInContactWhenOneDeclaredComponentIs() {
+		PackagingComponentListDataItem pot = component("Pot", PP, 10d, 1d);
+		pot.setFoodContact(true);
+
+		assertTrue(PackagingComponentMaterials.anyInContactWithProduct(List.of(component("Label", PP, 1d, 1d), pot)));
+	}
+
+	@Test
+	public void anOmittedComponentInContactDoesNotCount() {
+		PackagingComponentListDataItem seal = component("Seal", PP, 1d, 1d);
+		seal.setFoodContact(true);
+		seal.setDeclType(DeclarationType.Omit);
+
+		assertFalse(PackagingComponentMaterials.anyInContactWithProduct(List.of(seal, component("Label", PP, 1d, 1d))));
+		assertFalse(PackagingComponentMaterials.anyInContactWithProduct(null));
 	}
 
 	@Test
