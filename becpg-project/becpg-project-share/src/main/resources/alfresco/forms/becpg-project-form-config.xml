@@ -855,7 +855,7 @@
 					  <show id="survey:advSearchSlDateComment4" force="true" />
 				</field-visibility>
 				<appearance>
-					<set id="main" />
+					<set appearance="bordered-panel" id="main" label-id="becpg.forms.set.project-criteria.label" />
 					<field id="cm:name" set="main" >
 						<control>
 							<control-param name="forceEditable">true</control-param>
@@ -866,7 +866,7 @@
 							<control-param name="forceEditable">true</control-param>
 						</control>
 					</field>
-					<set id="mainInfo" template="/org/alfresco/components/form/2-column-set.ftl" />
+					<set appearance="bordered-panel" id="mainInfo" template="/org/alfresco/components/form/2-column-set.ftl" label-id="becpg.forms.set.project-classification-criteria.label" />
 					<field id="pjt:projectPriority" set="mainInfo">
 						<control template="/org/alfresco/components/form/controls/selectone.ftl">
 							<control-param name="options">1|priority.high,2|priority.medium,3|priority.low</control-param>
@@ -918,7 +918,7 @@
 
 					<field id="entity_pjt:projectCurrentTasks_pjt:taskList" set="mainInfo" />
 
-					<set id="main2" />
+					<set appearance="bordered-panel" id="main2" label-id="becpg.forms.set.project-dates-criteria.label" />
 					<field id="pjt:projectStartDate" set="main2">
 						<control template="/org/alfresco/components/form/controls/daterange.ftl" >
 							<control-param name="forceEditable">true</control-param>
