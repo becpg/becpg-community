@@ -65,6 +65,8 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 
 	private Double recycledPerc;
 
+	private String recycledOrigin;
+
 	private Double perc;
 
 	private String featureCode;
@@ -229,6 +231,27 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 	 */
 	public void setRecycledPerc(Double recycledPerc) {
 		this.recycledPerc = recycledPerc;
+	}
+
+	/**
+	 * Origin of the recycled material: household packaging waste, other streams or not eligible
+	 * to the recycled material premium.
+	 *
+	 * @return the origin code, {@code null} when not stated
+	 */
+	@AlfProp
+	@AlfQname(qname = "pack:pclRecycledOrigin")
+	public String getRecycledOrigin() {
+		return recycledOrigin;
+	}
+
+	/**
+	 * <p>Setter for the field <code>recycledOrigin</code>.</p>
+	 *
+	 * @param recycledOrigin the origin code of the recycled material
+	 */
+	public void setRecycledOrigin(String recycledOrigin) {
+		this.recycledOrigin = recycledOrigin;
 	}
 
 	/**
@@ -653,6 +676,7 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		this.unit = o.unit;
 		this.process = o.process;
 		this.recycledPerc = o.recycledPerc;
+		this.recycledOrigin = o.recycledOrigin;
 		this.perc = o.perc;
 		this.featureCode = o.featureCode;
 		this.foodContact = o.foodContact;
@@ -684,7 +708,7 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		int result = super.hashCode();
 		result = prime * result
 				+ Objects.hash(component, declType, depthLevel, featureCode, foodContact, material, perc, process, product, qty, recycledPerc,
-						regulatoryCountriesRef, regulatoryMessage, regulatoryType, regulatoryUsagesRef, tare, tareUnit, unit);
+						recycledOrigin, regulatoryCountriesRef, regulatoryMessage, regulatoryType, regulatoryUsagesRef, tare, tareUnit, unit);
 		return result;
 	}
 
@@ -701,6 +725,7 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		return Objects.equals(component, other.component) && (declType == other.declType) && Objects.equals(depthLevel, other.depthLevel)
 				&& Objects.equals(material, other.material) && Objects.equals(perc, other.perc) && Objects.equals(process, other.process)
 				&& Objects.equals(product, other.product) && Objects.equals(qty, other.qty) && Objects.equals(recycledPerc, other.recycledPerc)
+				&& Objects.equals(recycledOrigin, other.recycledOrigin)
 				&& Objects.equals(tare, other.tare) && (tareUnit == other.tareUnit) && (unit == other.unit)
 				&& Objects.equals(featureCode, other.featureCode) && Objects.equals(foodContact, other.foodContact)
 				&& (regulatoryType == other.regulatoryType) && Objects.equals(regulatoryMessage, other.regulatoryMessage)

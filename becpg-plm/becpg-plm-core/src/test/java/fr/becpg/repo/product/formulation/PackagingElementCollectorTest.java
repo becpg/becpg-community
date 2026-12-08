@@ -132,6 +132,21 @@ public class PackagingElementCollectorTest {
 	}
 
 	@Test
+	public void theOriginOfTheRecycledMaterialIsCarriedWithTheComponent() {
+		PackagingMaterialData jar = packaging(jarRef);
+		PackagingComponentListDataItem component = PackagingComponentListDataItem.build().withMaterial(plastic).withTare(4d, TareUnit.g)
+				.withRecycledPerc(30d);
+		component.setRecycledOrigin("OtherStreams");
+		jar.setPackagingComponentList(new ArrayList<>(List.of(component)));
+		withPackaging(PackagingListDataItem.build().withProduct(jarRef).withQty(6d).withUnit(ProductUnit.P).withPkgLevel(PackagingLevel.Primary));
+
+		PackagingElement element = collector.elementsOf(product).get(0);
+
+		assertEquals("OtherStreams", element.recycledOrigin());
+		assertEquals(7.2d, element.productRecycledWeight(), 0.0001d);
+	}
+
+	@Test
 	public void foodContactOfTheSheetAppliesToEveryComponent() {
 		PackagingMaterialData jar = packaging(jarRef);
 		jar.setPackagingComponentList(new ArrayList<>(List.of(PackagingComponentListDataItem.build().withMaterial(plastic).withTare(12d, TareUnit.g),

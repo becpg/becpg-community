@@ -53,6 +53,12 @@ public class RepTariffTableTest {
 
 	private static final String MALUS_NO_PREMIUM = "C27M_1003";
 
+	private static final String ORIGIN_HOUSEHOLD = "Household";
+
+	private static final String ORIGIN_OTHER_STREAMS = "OtherStreams";
+
+	private static final String ORIGIN_NOT_ELIGIBLE = "NotEligible";
+
 	@Test
 	public void bonusesMalusesAndPremiumMinRatesAreParsedAndNotReadAsWeightTariffs() {
 		RepTariffTable table = tableOf(
@@ -171,6 +177,26 @@ public class RepTariffTableTest {
 		assertTrue(table.bonusOf("bonus1").isEmpty());
 		assertTrue(table.malusOf("malus1").isEmpty());
 		assertEquals(0d, table.premiumMinRateOf(CLEAR_PET), DELTA);
+	}
+
+	@Test
+	public void theOriginOfTheRecycledMaterialWeighsThePremiumOfItsCategory() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_RECYCLED_PREMIUM, RIGID_PP, null, 0.55d),
+				threshold(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_OTHER_STREAMS, null, 0.45d),
+				threshold(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_NOT_ELIGIBLE, null, 0d));
+
+		assertEquals(1d, table.premiumFactorOf(RIGID_PP, Map.of()), DELTA);
+		assertEquals(0.45d / 0.55d, table.premiumFactorOf(RIGID_PP, Map.of(ORIGIN_OTHER_STREAMS, 10d)), DELTA);
+		assertEquals(0d, table.premiumFactorOf(RIGID_PP, Map.of(ORIGIN_NOT_ELIGIBLE, 10d)), DELTA);
+		assertEquals(0.5d, table.premiumFactorOf(RIGID_PP, Map.of(ORIGIN_NOT_ELIGIBLE, 10d, ORIGIN_HOUSEHOLD, 10d)), DELTA);
+	}
+
+	@Test
+	public void theReusableReductionIsReadAndNotTakenForAWeightTariff() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_REUSABLE, null, null, 50d));
+
+		assertEquals(50d, table.reusableRate(), DELTA);
+		assertTrue(table.weightTariffOf(RepTariffTable.CATEGORY_REUSABLE).isEmpty());
 	}
 
 	private RepTariffTable tableOf(ScoreThresholdListDataItem... items) {

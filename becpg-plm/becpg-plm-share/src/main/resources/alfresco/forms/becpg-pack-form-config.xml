@@ -465,6 +465,7 @@
 					<show id="pack:tareUnit" force="true" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
 					<show id="pack:pclFoodContact" />
 					<show id="pack:pclProcess" />
 					<show id="pack:length" force="true" />
@@ -505,6 +506,7 @@
 						</control>
 					</field>
 					<field id="pack:pclRecycledPerc" set="materialInfo" />
+					<field id="pack:pclRecycledOrigin" set="materialInfo" />
 					<field id="pack:pclFoodContact" set="materialInfo" />
 					<field id="pack:length" force="true" set="materialInfo" />
 					<field id="pack:width" force="true" set="materialInfo" />
@@ -531,6 +533,7 @@
 					<show id="pack:pclPerc" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
 					<show id="pack:pclFoodContact" />
 					<show id="pack:pclProcess" />
 					<show id="pack:length" force="true" />
@@ -583,6 +586,7 @@
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclFoodContact" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
 					<show id="pack:pclPerc" />
 					<show id="bcpg:regulatoryCountries" force="true" />
 					<show id="bcpg:regulatoryUsageRef" force="true" />
@@ -611,6 +615,7 @@
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclFoodContact" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
 					<show id="pack:pclPerc" />
 					<show id="bcpg:regulatoryCountries" force="true" />
 					<show id="bcpg:regulatoryUsageRef" force="true" />
@@ -643,6 +648,7 @@
 					<show id="pack:pclPerc" />
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
 					<show id="pack:pclFoodContact" />
 					<show id="pack:pclProcess" />
 					<show id="pack:length" force="true" />
@@ -685,6 +691,7 @@
 					<show id="pack:pclMaterial" />
 					<show id="pack:pclFoodContact" />
 					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
 					<show id="pack:pclPerc" />
 					<show id="bcpg:regulatoryCountries" force="true" />
 					<show id="bcpg:regulatoryUsageRef" force="true" />

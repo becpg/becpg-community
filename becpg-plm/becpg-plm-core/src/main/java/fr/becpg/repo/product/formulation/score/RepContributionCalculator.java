@@ -14,6 +14,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static fr.becpg.repo.product.formulation.score.RepAmounts.NOISE_FREE_SCALE;
+import static fr.becpg.repo.product.formulation.score.RepAmounts.perKilo;
+import static fr.becpg.repo.product.formulation.score.RepAmounts.percentageRoundUp;
+import static fr.becpg.repo.product.formulation.score.RepAmounts.rateOf;
+import static fr.becpg.repo.product.formulation.score.RepAmounts.round;
+import static fr.becpg.repo.product.formulation.score.RepAmounts.roundUp;
+
 import fr.becpg.repo.product.formulation.score.RepTariffTable.Malus;
 import fr.becpg.repo.product.formulation.score.RepTariffTable.RecycledDiscount;
 
@@ -50,22 +57,34 @@ import fr.becpg.repo.product.formulation.score.RepTariffTable.RecycledDiscount;
  */
 public final class RepContributionCalculator {
 
-	private static final BigDecimal GRAMS_PER_KILO = BigDecimal.valueOf(1000d);
-
 	private static final BigDecimal PERCENT = BigDecimal.valueOf(100d);
-
-	/** A euro cent is rounded to its fourth decimal, the sixth of a euro */
-	private static final int EURO_SCALE = 6;
-
-	private static final int NOISE_FREE_SCALE = 10;
 
 	/**
 	 * What a sales unit holds of one material category.
 	 *
 	 * @param weight the weight of the category, in grams
 	 * @param recycledWeight the weight of recycled material in it, in grams
+	 * @param premiumFactor the share of the premium of the category its recycled material earns, given its origin
 	 */
-	public record CategoryWeight(double weight, double recycledWeight) {
+	public record CategoryWeight(double weight, double recycledWeight, double premiumFactor) {
+
+		/**
+		 * A category whose recycled material earns the full premium.
+		 *
+		 * @param weight the weight of the category, in grams
+		 * @param recycledWeight the weight of recycled material in it, in grams
+		 */
+		public CategoryWeight(double weight, double recycledWeight) {
+			this(weight, recycledWeight, 1d);
+		}
+
+		/**
+		 * @param factor the share of the premium the recycled material earns
+		 * @return the category with that factor
+		 */
+		public CategoryWeight withPremiumFactor(double factor) {
+			return new CategoryWeight(weight, recycledWeight, factor);
+		}
 
 		/**
 		 * @param added the weight of a further line, in grams
@@ -74,7 +93,7 @@ public final class RepContributionCalculator {
 		 */
 		public CategoryWeight plus(double added, Double recycledPercentage) {
 			double recycled = recycledPercentage != null ? (added * recycledPercentage) / PERCENT.doubleValue() : 0d;
-			return new CategoryWeight(weight + added, recycledWeight + recycled);
+			return new CategoryWeight(weight + added, recycledWeight + recycled, premiumFactor);
 		}
 	}
 
@@ -160,7 +179,7 @@ public final class RepContributionCalculator {
 				weightTotal = weightTotal.add(amount);
 				discount = discount.add(discountOf(category, categoryWeight, amount));
 			}
-			double premiumRate = tariff.recycledPremiumOf(category);
+			double premiumRate = tariff.recycledPremiumOf(category) * categoryWeight.premiumFactor();
 			if ((premiumRate > 0d) && (categoryWeight.recycledWeight() > 0d)) {
 				BigDecimal eligibleWeight = eligibleRecycledWeight(category, categoryWeight, category.equals(mainCategory));
 				if (eligibleWeight.signum() > 0) {
@@ -273,17 +292,6 @@ public final class RepContributionCalculator {
 		return recycled.min(aboveMinimum);
 	}
 
-	private BigDecimal percentageRoundUp(BigDecimal gross, double rate) {
-		if (rate == 0d) {
-			return BigDecimal.ZERO;
-		}
-		return roundUp(gross.multiply(rateOf(rate)));
-	}
-
-	private BigDecimal rateOf(double percent) {
-		return BigDecimal.valueOf(percent).divide(PERCENT);
-	}
-
 	private BigDecimal unitsContribution(PackagingUnitCount count) {
 		BigDecimal sectorUnit = BigDecimal.valueOf(tariff.sectorUnit());
 		BigDecimal full = count.units() > 0 ? roundUp(sectorUnit.multiply(BigDecimal.valueOf(tariff.coefficientFor(count.units()))))
@@ -292,18 +300,5 @@ public final class RepContributionCalculator {
 				? roundUp(sectorUnit.multiply(BigDecimal.valueOf(tariff.lightUnitShare())).multiply(BigDecimal.valueOf(count.lightUnits())))
 				: BigDecimal.ZERO;
 		return full.add(light);
-	}
-
-	private BigDecimal perKilo(BigDecimal grams, double eurosPerKilo) {
-		return roundUp(grams.multiply(BigDecimal.valueOf(eurosPerKilo)).divide(GRAMS_PER_KILO));
-	}
-
-	private BigDecimal round(BigDecimal euros) {
-		return euros.setScale(EURO_SCALE, RoundingMode.HALF_UP);
-	}
-
-	private BigDecimal roundUp(BigDecimal euros) {
-		// the noise of floating point parameters is cleared first, or it would round a whole amount up
-		return euros.setScale(NOISE_FREE_SCALE, RoundingMode.HALF_UP).setScale(EURO_SCALE, RoundingMode.UP);
 	}
 }

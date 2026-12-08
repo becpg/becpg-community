@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.namespace.QName;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +20,6 @@ import org.springframework.extensions.surf.util.I18NUtil;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.GS1Model;
-import fr.becpg.model.PackModel;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ScorableEntity;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
@@ -71,6 +69,12 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	/** Part stating the contribution for the number of packaging units */
 	public static final String PART_UNITS = "REP_UNITS";
 
+	/** Step stating the number of packaging units of standard weight */
+	public static final String STEP_UNITS_STANDARD = "REP_UNITS_STANDARD";
+
+	/** Step stating the number of packaging units counted apart for their low weight */
+	public static final String STEP_UNITS_LIGHT = "REP_UNITS_LIGHT";
+
 	/** Part stating the reuse contribution */
 	public static final String PART_REUSE = "REP_REUSE";
 
@@ -111,6 +115,8 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 
 	private final PackagingElementCollector packagingElementCollector;
 
+	private final RepPackagingReader packagingReader;
+
 	/**
 	 * <p>Constructor for RepEcoModulation.</p>
 	 *
@@ -126,6 +132,7 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 		this.scoreResultWriter = scoreResultWriter;
 		this.nodeService = nodeService;
 		this.packagingElementCollector = packagingElementCollector;
+		this.packagingReader = new RepPackagingReader(nodeService);
 	}
 
 	/** {@inheritDoc} */
@@ -175,8 +182,9 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	private ScoreContext buildContext(ProductData product, ScoreDefinitionItem definition) {
 		ScoreContext context = newContext(definition);
 		RepTariffTable tariff = RepTariffTable.of(definition);
-		Map<String, CategoryWeight> categories = weighCategories(product);
-		PackagingUnitCount count = countUnits(product, tariff);
+		List<PackagingElement> elements = packagingElementCollector.elementsOf(product);
+		Map<String, CategoryWeight> categories = weighCategories(product, tariff, elements);
+		PackagingUnitCount count = countUnits(product, tariff, elements);
 		List<String> bonusCriteria = criteriaOf(product, GS1Model.PROP_SORTING_BONUS_CRITERIA);
 		List<String> malusCriteria = criteriaOf(product, GS1Model.PROP_SORTING_MALUS_CRITERIA);
 
@@ -190,6 +198,7 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 		}
 		if (!context.getParts().isEmpty()) {
 			addOtherParts(context, contribution, count);
+			addUnitSteps(context, count);
 			addCriteriaSteps(context, tariff.bonusRatesByFamily(bonusCriteria), STEP_BONUS_PREFIX);
 			addCriteriaSteps(context, tariff.malusRatesByGroup(malusCriteria), STEP_MALUS_PREFIX);
 			context.setValue(contribution.net().doubleValue());
@@ -205,6 +214,16 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	private void addCriteriaSteps(ScoreContext context, Map<String, Double> rates, String prefix) {
 		for (Map.Entry<String, Double> rate : rates.entrySet()) {
 			context.getSteps().add(new ScorePart(prefix + rate.getKey()).withValue(rate.getValue(), PERCENT));
+		}
+	}
+
+	/**
+	 * States the packaging units of standard weight and the light ones apart, as the declaration counts them.
+	 */
+	private void addUnitSteps(ScoreContext context, PackagingUnitCount count) {
+		if (!count.isEmpty()) {
+			context.getSteps().add(new ScorePart(STEP_UNITS_STANDARD).withValue((double) count.units(), null));
+			context.getSteps().add(new ScorePart(STEP_UNITS_LIGHT).withValue((double) count.lightUnits(), null));
 		}
 	}
 
@@ -277,9 +296,9 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 
 	/**
 	 * <p>Weight of each Citeo category, and of the recycled material it holds, in declaration order, tertiary
-	 * packaging left out.</p>
+	 * packaging left out. The premium each category earns depends on the origin of its recycled material.</p>
 	 */
-	private Map<String, CategoryWeight> weighCategories(ProductData product) {
+	private Map<String, CategoryWeight> weighCategories(ProductData product, RepTariffTable tariff, List<PackagingElement> elements) {
 		Map<String, CategoryWeight> weights = new LinkedHashMap<>();
 
 		for (PackMaterialListDataItem line : CompositePackMaterials.materialsOf(product.getPackMaterialList())) {
@@ -294,19 +313,26 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 			}
 		}
 
+		applyRecycledOrigins(weights, tariff, elements);
 		return weights;
+	}
+
+	private void applyRecycledOrigins(Map<String, CategoryWeight> weights, RepTariffTable tariff, List<PackagingElement> elements) {
+		List<PackagingElement> household = elements.stream().filter(element -> !PackagingLevel.Tertiary.equals(element.level())).toList();
+		Map<String, Map<String, Double>> origins = packagingReader.recycledWeightByOrigin(household);
+		weights.replaceAll((category, weight) -> weight.withPremiumFactor(tariff.premiumFactorOf(category, origins.getOrDefault(category, Map.of()))));
 	}
 
 	/**
 	 * <p>Number of packaging units of the product: the one it states, or else the count of its
 	 * primary packaging elements.</p>
 	 */
-	private PackagingUnitCount countUnits(ProductData product, RepTariffTable tariff) {
+	private PackagingUnitCount countUnits(ProductData product, RepTariffTable tariff, List<PackagingElement> elements) {
 		Optional<Integer> stated = statedUnits(product);
 		if (stated.isPresent()) {
 			return PackagingUnitCount.stated(stated.get());
 		}
-		List<PackagingElement> primary = packagingElementCollector.elementsOf(product).stream().filter(PackagingElement::isPrimary).toList();
+		List<PackagingElement> primary = elements.stream().filter(PackagingElement::isPrimary).toList();
 		return PackagingUnitCount.of(primary, tariff.lightUnitWeight());
 	}
 
@@ -353,14 +379,6 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	 * <p>Citeo category declared on the material of a line.</p>
 	 */
 	private String categoryOf(PackMaterialListDataItem line) {
-		NodeRef material = line.getPmlMaterial();
-
-		if (material == null) {
-			return null;
-		}
-
-		String category = (String) nodeService.getProperty(material, PackModel.PROP_PACK_MATERIAL_ECOTAXE_CATEGORY);
-
-		return ((category == null) || category.isBlank()) ? null : category.trim();
+		return packagingReader.categoryOf(line.getPmlMaterial()).orElse(null);
 	}
 }
