@@ -134,10 +134,11 @@
          // Load preferences (after which the appropriate tasks will be displayed)
          this.PREFERENCES_TASKS_DASHLET = this.services.preferences.getDashletId(this, "tasks");
          this.PREFERENCES_TASKS_DASHLET_FILTER = this.PREFERENCES_TASKS_DASHLET + ".filter";
-         var prefs = this.services.preferences.get();
+         // The filter only lays out the dashlet: it lives in the browser (#37683)
+         this.services.localPreferences = new beCPG.service.LocalPreferences();
 
          // Select the preferred filter in the ui
-         var filter = Alfresco.util.findValueByDotNotation(prefs, this.PREFERENCES_TASKS_DASHLET_FILTER, "activeTasks");
+         var filter = this.services.localPreferences.get(this.PREFERENCES_TASKS_DASHLET_FILTER) || "activeTasks";
          filter = this.options.filters.hasOwnProperty(filter) ? filter : "activeTasks";
          this.widgets.filterMenuButton.set("label", beCPG.util.withMenuArrow(this.msg("filter." + filter)));
          this.widgets.filterMenuButton.value = filter;
@@ -263,7 +264,7 @@
             this.widgets.alfrescoDataTable.loadDataTable(parameters);
 
             // Save preferences
-            this.services.preferences.set(this.PREFERENCES_TASKS_DASHLET_FILTER, menuItem.value);
+            this.services.localPreferences.set(this.PREFERENCES_TASKS_DASHLET_FILTER, menuItem.value);
          }
       },
 

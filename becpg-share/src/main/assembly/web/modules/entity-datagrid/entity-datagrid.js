@@ -198,6 +198,12 @@
         MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 220, ASSOCIATION_KEY_PREFIX = "assoc_";
 
     /**
+     * Cache buster of the column configuration, kept in the browser: posting it to the repository
+     * preferences cost one write per grid of the page on every formulation or export (#37683)
+     */
+    var COLUMN_CACHE_TIMESTAMP_PREF = "fr.becpg.column.cache.timeStamp";
+
+    /**
      * Characteristic column fitted to its longest name while the user has not dragged it: narrowest
      * and widest width, share of the grid it may take at most, cell padding added to the name width,
      * the change under which the column is left as it is, and the rows measured at most so that a
@@ -301,6 +307,7 @@
         }
 
         this.services.preferences = new Alfresco.service.Preferences();
+        this.services.localPreferences = new beCPG.service.LocalPreferences();
 
         /**
          * Decoupled event listeners
@@ -2973,7 +2980,7 @@
                     var cacheTimeStamp = this.cacheTimeStamp
 
                     if (!cacheTimeStamp) {
-                        cacheTimeStamp = Alfresco.util.findValueByDotNotation(this.services.preferences.get(), "fr.becpg.column.cache.timeStamp");
+                        cacheTimeStamp = this.services.localPreferences.get(COLUMN_CACHE_TIMESTAMP_PREF);
                     }
 
                     if (cacheTimeStamp && cacheTimeStamp != null) {
@@ -4652,7 +4659,7 @@
 
                         if (obj.clearCache != null && obj.clearCache == true && obj.cacheTimeStamp) {
                             this.cacheTimeStamp = obj.cacheTimeStamp;
-                            this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": obj.cacheTimeStamp });
+                            this.services.localPreferences.set(COLUMN_CACHE_TIMESTAMP_PREF, obj.cacheTimeStamp);
                             // Same list, new columns (column picker): the grid keeps its sideways position
                             if (!obj.dataList) {
                                 this._keepGridScrollLeft();
@@ -4743,17 +4750,9 @@
                         this.services.preferences = new Alfresco.service.Preferences();
                     }
                     this.cacheTimeStamp = (new Date().getTime());
-                    var prefs = this._getColumnPrefsPath(itemType);
-                    this.services.preferences.set(prefs, obj.selectedColumns, {
-                        successCallback: function() {
-                            this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": this.cacheTimeStamp }, {
-                                successCallback: function() {
-                                    this.populateDataGrid();
-                                }
-                            });
-                        }
-
-                    });
+                    this.services.localPreferences.set(COLUMN_CACHE_TIMESTAMP_PREF, this.cacheTimeStamp);
+                    // the columns stay in the repository preferences: the server renders the grid from them
+                    this.services.preferences.set(this._getColumnPrefsPath(itemType), obj.selectedColumns);
 
                 },
                 /**
@@ -4787,7 +4786,7 @@
                     var obj = args[1];
                     if ((obj !== null) && obj.clearCache != null && obj.clearCache == true && obj.cacheTimeStamp) {
                         this.cacheTimeStamp = obj.cacheTimeStamp;
-                        this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": obj.cacheTimeStamp });
+                        this.services.localPreferences.set(COLUMN_CACHE_TIMESTAMP_PREF, obj.cacheTimeStamp);
                     }
 
                     this._updateDataGrid.call(this,

@@ -81,7 +81,7 @@
 						{ value: "Dates", text: instance.msg("button.gantt-caption.dates") }
 					];
 
-					var currentType = Alfresco.util.findValueByDotNotation(instance.services.preferences.get(), PREF_CAPTION_TYPE);
+					var currentType = new beCPG.service.LocalPreferences().get(PREF_CAPTION_TYPE);
 					if (currentType == null || currentType.length === 0) {
 						currentType = "Resource";
 					}
@@ -109,7 +109,7 @@
 						var menuItem = p_aArgs[1];
 						if (menuItem) {
 							widget.set("label", menuItem.cfg.getProperty("text"));
-							instance.services.preferences.set(PREF_CAPTION_TYPE, menuItem.value);
+							new beCPG.service.LocalPreferences().set(PREF_CAPTION_TYPE, menuItem.value);
 							if (typeof g !== "undefined" && g != null) {
 								g.setCaptionType(menuItem.value);
 								g.Draw();
@@ -279,7 +279,7 @@
 
 						Dom.addClass(divEl, "targetDatesCkeckbox");
 						
-						var showTargetDateOn = "true" === Alfresco.util.findValueByDotNotation(instance.services.preferences.get(), PREF_SHOW_TARGET_DATE);
+						var showTargetDateOn = "true" === new beCPG.service.LocalPreferences().get(PREF_SHOW_TARGET_DATE);
 						
 						if(showTargetDateOn){
 							var el = YAHOO.util.Dom.get("alf-content");
@@ -299,10 +299,10 @@
 
 							if (YAHOO.util.Dom.hasClass(el, "show-target-dates")) {
 								YAHOO.util.Dom.removeClass(el, "show-target-dates");
-								instance.services.preferences.set(PREF_SHOW_TARGET_DATE, "false");
+								new beCPG.service.LocalPreferences().set(PREF_SHOW_TARGET_DATE, "false");
 							} else {
 								YAHOO.util.Dom.addClass(el, "show-target-dates");
-								instance.services.preferences.set(PREF_SHOW_TARGET_DATE, "true");
+								new beCPG.service.LocalPreferences().set(PREF_SHOW_TARGET_DATE, "true");
 							}
 
 						});

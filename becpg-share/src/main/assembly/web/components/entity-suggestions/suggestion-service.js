@@ -328,8 +328,7 @@
 			 */
 			_getDockedWidth: function() {
 				if (this.dockedWidth === null) {
-					var preferences = new Alfresco.service.Preferences().get();
-					var savedWidth = parseInt(Alfresco.util.findValueByDotNotation(preferences, PREF_DOCKED_WIDTH), 10);
+					var savedWidth = parseInt(new beCPG.service.LocalPreferences().get(PREF_DOCKED_WIDTH), 10);
 					this.dockedWidth = isNaN(savedWidth) ? Math.max(DOCKED_DEFAULT_MIN_WIDTH,
 						Math.round(Dom.getViewportWidth() * DOCKED_DEFAULT_RATIO)) : savedWidth;
 				}
@@ -492,7 +491,7 @@
 						overlayEl.style.width = me.dockedWidth + "px";
 					}, function() {
 						me._reservePageSpace();
-						new Alfresco.service.Preferences().set(PREF_DOCKED_WIDTH, me.dockedWidth);
+						new beCPG.service.LocalPreferences().set(PREF_DOCKED_WIDTH, me.dockedWidth);
 					});
 				});
 			}
