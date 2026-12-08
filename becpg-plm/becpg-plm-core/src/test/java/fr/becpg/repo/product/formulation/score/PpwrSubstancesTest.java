@@ -250,6 +250,7 @@ public class PpwrSubstancesTest {
 		ScorePart step = context.getSteps().get(0);
 		assertEquals(DECLARED_PART, step.getCode());
 		assertEquals(CARTON_NAME + " - " + HEAVY_METALS_NAME, step.getLabel());
+		assertEquals(HEAVY_METALS_CODE, step.getCriterion());
 		assertTrue(product.getReqCtrlList().isEmpty());
 	}
 

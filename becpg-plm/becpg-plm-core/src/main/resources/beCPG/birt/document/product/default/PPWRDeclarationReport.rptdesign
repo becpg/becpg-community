@@ -1,0 +1,1657 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<report xmlns="http://www.eclipse.org/birt/2005/design" version="3.2.23" id="1">
+    <property name="author">beCPG</property>
+    <property name="createdBy">Eclipse BIRT Designer Version 4.7.0</property>
+    <simple-property-list name="includeResource">
+        <value>./ProductReport</value>
+        <value>./PPWRDeclarationReport</value>
+    </simple-property-list>
+    <property name="units">in</property>
+    <list-property name="cssStyleSheets">
+        <structure>
+            <property name="fileName">becpg-report.css</property>
+            <property name="useExternalCss">true</property>
+        </structure>
+    </list-property>
+    <method name="initialize"><![CDATA[
+var ppwr = { scores: {}, levels: {}, reusable: false, plants: [] };
+
+function ppwrMsg(key) {
+	return reportContext.getMessage(key, reportContext.getLocale());
+}
+
+function ppwrAddPlant(name, city, zip) {
+	if (name != null) {
+		ppwr.plants.push({ name: name, city: city, zip: zip });
+	}
+}
+
+function ppwrAddScore(details, scoreClass) {
+	if (details != null && details.length > 0) {
+		var parsed = eval("(" + details + ")");
+		if (parsed.code != null) {
+			parsed.reportedClass = scoreClass;
+			ppwr.scores[parsed.code] = parsed;
+		}
+	}
+}
+
+function ppwrAddLine(itemType, level, isRecycle) {
+	if (itemType != "bcpg:packagingKit" && level != null) {
+		ppwr.levels[level] = true;
+	}
+	if (isRecycle == "true") {
+		ppwr.reusable = true;
+	}
+}
+
+function ppwrSubstanceStatus(criterion) {
+	var score = ppwr.scores["PPWRSUBSTANCES"];
+	if (score == null) {
+		return "NOT_EVALUATED";
+	}
+	var found = false, refused = false, missing = false;
+	var steps = score.steps || [];
+	for (var i = 0; i < steps.length; i++) {
+		if (steps[i].criterion == criterion) {
+			found = true;
+			if (steps[i].code == "PPWRSUBSTANCES_REFUSED") {
+				refused = true;
+			} else if (steps[i].code == "PPWRSUBSTANCES_NOT_STATED") {
+				missing = true;
+			}
+		}
+	}
+	return refused ? "NO" : (missing ? "NOT_STATED" : (found ? "YES" : "NA"));
+}
+
+function ppwrRecyclabilityStatus() {
+	var score = ppwr.scores["PPWR"];
+	if (score == null || score["class"] == null) {
+		return "NOT_EVALUATED";
+	}
+	return (score["class"] == "A" || score["class"] == "B" || score["class"] == "C") ? "YES" : "NO";
+}
+
+function ppwrRecycledStatus() {
+	var score = ppwr.scores["PPWRRECYCLED"];
+	if (score == null || score["class"] == null) {
+		return ppwr.scores["PPWR"] != null ? "NA" : "NOT_EVALUATED";
+	}
+	return score["class"] == "OK" ? "YES" : "NO";
+}
+
+function ppwrStatus(article) {
+	switch (article) {
+	case "5.1": return ppwrSubstanceStatus("PACK_WITHOUT_SVHC");
+	case "5.4": return ppwrSubstanceStatus("PPWR_HEAVY_METALS");
+	case "5.5": return ppwrSubstanceStatus("PPWR_PFAS_FREE");
+	case "BPA": return ppwrSubstanceStatus("BPA_FREE");
+	case "6": return ppwrRecyclabilityStatus();
+	case "7": return ppwrRecycledStatus();
+	case "11": return ppwr.reusable ? "YES" : "NA";
+	default: return "TO_COMPLETE";
+	}
+}
+
+function ppwrStatusLabel(article) {
+	var status = ppwrStatus(article);
+	var label = ppwrMsg("becpg.report.ppwr.status." + status);
+	if (article == "6" && status != "NOT_EVALUATED") {
+		label += " (" + ppwr.scores["PPWR"]["class"] + ")";
+	}
+	return label;
+}
+
+var PPWR_BLOCKING_ARTICLES = ["5.1", "5.4", "5.5", "BPA", "6", "7"];
+
+function ppwrIssues() {
+	var issues = [];
+	for (var i = 0; i < PPWR_BLOCKING_ARTICLES.length; i++) {
+		var article = PPWR_BLOCKING_ARTICLES[i];
+		var status = ppwrStatus(article);
+		if (status == "NO" || status == "NOT_STATED" || status == "NOT_EVALUATED") {
+			issues.push(ppwrMsg("becpg.report.ppwr.article." + article) + " : " + ppwrMsg("becpg.report.ppwr.status." + status));
+		}
+	}
+	ppwrStepIssues(ppwr.scores["PPWRSUBSTANCES"], ["PPWRSUBSTANCES_REFUSED", "PPWRSUBSTANCES_NOT_STATED"], issues);
+	ppwrStepIssues(ppwr.scores["PPWRRECYCLED"], ["PPWRRECYCLED_BELOW_MINIMUM", "PPWRRECYCLED_NOT_STATED"], issues);
+	return issues;
+}
+
+function ppwrStepIssues(score, codes, issues) {
+	if (score == null) {
+		return;
+	}
+	var steps = score.steps || [];
+	for (var i = 0; i < steps.length; i++) {
+		if (codes.indexOf(steps[i].code) >= 0 && steps[i].label != null) {
+			issues.push("- " + steps[i].label + " : " + ppwrMsg("becpg.report.ppwr.step." + steps[i].code));
+		}
+	}
+}
+
+function ppwrHtml(text) {
+	return text == null ? "" : String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function ppwrIssuesHtml() {
+	var issues = ppwrIssues();
+	var html = "";
+	for (var i = 0; i < issues.length; i++) {
+		html += ppwrHtml(issues[i]) + "<br/>";
+	}
+	return html;
+}
+
+function ppwrNature() {
+	var checked = "&#9746; ", unchecked = "&#9744; ";
+	var lines = [];
+	lines.push((ppwr.reusable ? unchecked : checked) + ppwrMsg("becpg.report.ppwr.nature.singleuse"));
+	lines.push((ppwr.reusable ? checked : unchecked) + ppwrMsg("becpg.report.ppwr.nature.reusable"));
+	lines.push((ppwr.levels["Primary"] ? checked : unchecked) + ppwrMsg("becpg.report.ppwr.nature.sales"));
+	lines.push((ppwr.levels["Secondary"] || ppwr.levels["InnerPack"] ? checked : unchecked) + ppwrMsg("becpg.report.ppwr.nature.grouped"));
+	lines.push((ppwr.levels["Tertiary"] ? checked : unchecked) + ppwrMsg("becpg.report.ppwr.nature.transport"));
+	return lines.join("<br/>");
+}
+
+function ppwrPlantsHtml() {
+	var lines = [];
+	for (var i = 0; i < ppwr.plants.length; i++) {
+		var p = ppwr.plants[i];
+		var place = [p.zip, p.city].filter(function (v) { return v != null && v.length > 0; }).join(" ");
+		lines.push(ppwrHtml(p.name) + (place.length > 0 ? " - " + ppwrHtml(place) : ""));
+	}
+	return lines.length > 0 ? lines.join("<br/>") : ppwrMsg("becpg.report.ppwr.status.TO_COMPLETE");
+}
+
+function ppwrIssuedAt() {
+	return ppwr.plants.length > 0 && ppwr.plants[0].city != null ? ppwrHtml(ppwr.plants[0].city) : "";
+}
+]]></method>
+    <data-sources>
+        <oda-data-source extensionID="org.eclipse.datatools.enablement.oda.xml" name="DataXml" id="452">
+            <property name="FILELIST">beCPG/birt/document/product/default/ProductReport.xml</property>
+        </oda-data-source>
+    </data-sources>
+    <data-sets>
+        <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="Product" id="453">
+            <property name="nullsOrdering">nulls lowest</property>
+            <list-property name="computedColumns">
+                <structure>
+                    <property name="name">versionLabelToShow</property>
+                    <expression name="expression">if(row["versionLabelBcpg"] != null){
+	row["versionLabelBcpg"]
+} else if(row["versionLabel"] != null){
+	row["versionLabel"]
+} else "1.0"</expression>
+                    <property name="dataType">string</property>
+                </structure>
+                <structure>
+                    <property name="name">fullProductTitle</property>
+                    <expression name="expression">var n = row["name"] != null ? row["name"] : "";
+var c = row["code"] != null ? " - " + row["code"] : "";
+n + c;</expression>
+                    <property name="dataType">string</property>
+                </structure>
+                <structure>
+                    <property name="name">codeAndVersion</property>
+                    <expression name="expression">var c = row["code"] != null ? row["code"] : "";
+var v = row["versionLabelToShow"] != null ? " (" + row["versionLabelToShow"] + ")" : "";
+c + v;</expression>
+                    <property name="dataType">string</property>
+                </structure>
+                <structure>
+                    <property name="name">netContent</property>
+                    <expression name="expression">var parts = [];
+if (row["netVolume"] != null) {
+	parts.push(row["netVolume"] + " L");
+}
+if (row["netWeight"] != null) {
+	parts.push(row["netWeight"] + " kg");
+}
+parts.join(" / ");</expression>
+                    <property name="dataType">string</property>
+                </structure>
+            </list-property>
+            <property name="dataSource">DataXml</property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity]#:#{code;STRING;/code},{name;STRING;/name},{title;STRING;/title},{legalName;STRING;/legalName},{description;STRING;/description},{preparationTips;STRING;/preparationTips},{storageConditionsDescription;STRING;/storageConditions/description},{precautionOfUseDescription;STRING;/precautionOfUse/description},{versionLabel;STRING;/versionLabel},{versionLabelBcpg;STRING;/versionLabel[@prefix='bcpg']},{productState;STRING;/productState},{modified;TIMESTAMP;/modified},{created;TIMESTAMP;/created},{creator;STRING;/creator},{modifier;STRING;/modifier},{netWeight;DOUBLE;/netWeight},{productUnit;STRING;/productUnit},{productHierarchy1;STRING;/productHierarchy1},{productHierarchy2;STRING;/productHierarchy2},{eanCode;STRING;/eanCode},{erpCode;STRING;/erpCode},{netVolume;STRING;/netVolume},{periodAfterOpening;STRING;/periodAfterOpening},{regulatoryUseMode;STRING;/regulatoryUseMode/@translation},{regulatoryApplicationZones;STRING;/regulatoryApplicationZones/@translation},{regulatoryMucousContact;STRING;/regulatoryMucousContact},{subsidiaryRef;STRING;/subsidiaryRef/subsidiary/name},{responsiblePersonAddress;STRING;/subsidiaryRef/subsidiary/locationAddress1},{subsidiaryZip;STRING;/subsidiaryRef/subsidiary/locationZip},{subsidiaryCity;STRING;/subsidiaryRef/subsidiary/locationCity}]]></xml-property>
+        </oda-data-set>
+        <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="imgLogo" id="12186">
+            <property name="nullsOrdering">nulls lowest</property>
+            <property name="dataSource">DataXml</property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/images/image]#:#{id;STRING;/@id},{entityName;STRING;/@entityName},{name;STRING;/@name},{entityType;STRING;/@entityType}]]></xml-property>
+        </oda-data-set>
+        <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="ppwrPlants" id="20000">
+            <property name="nullsOrdering">nulls lowest</property>
+            <method name="onFetch"><![CDATA[ppwrAddPlant(row["name"], row["city"], row["zip"]);]]></method>
+            <property name="dataSource">DataXml</property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/plants/plant]#:#{name;STRING;/name},{city;STRING;/locationCity},{zip;STRING;/locationZip}]]></xml-property>
+        </oda-data-set>
+        <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="ppwrScores" id="20001">
+            <property name="nullsOrdering">nulls lowest</property>
+            <method name="onFetch"><![CDATA[ppwrAddScore(row["details"], row["scoreClass"]);]]></method>
+            <property name="dataSource">DataXml</property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/regulatoryScoreLists/regulatoryScoreList]#:#{details;STRING;/@rslDetails},{scoreClass;STRING;/@rslClass}]]></xml-property>
+        </oda-data-set>
+        <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="ppwrPackagingLines" id="20002">
+            <property name="nullsOrdering">nulls lowest</property>
+            <method name="onFetch"><![CDATA[ppwrAddLine(row["itemType"], row["level"], row["isRecycle"]);]]></method>
+            <property name="dataSource">DataXml</property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/packagingLists/packagingList]#:#{itemType;STRING;/@itemType},{level;STRING;/@packagingListPkgLevel},{isRecycle;STRING;/@packagingListIsRecycle}]]></xml-property>
+        </oda-data-set>
+        <oda-data-set extensionID="org.eclipse.datatools.enablement.oda.xml.dataSet" name="ppwrMaterials" id="20003">
+            <property name="nullsOrdering">nulls lowest</property>
+            <property name="dataSource">DataXml</property>
+            <xml-property name="queryText"><![CDATA[table0#-TNAME-#table0#:#[/entity/dataLists/packagingLists/packagingList/packMaterialLists/packMaterialList]#:#{level;STRING;../../@packagingListPkgLevel},{levelLabel;STRING;../../@packagingListPkgLevelTranslation},{code;STRING;../../@code},{packaging;STRING;../../@packagingListProduct},{legalName;STRING;../../@legalName},{foodContact;STRING;../../@foodContact},{tare;STRING;../../@tare},{tareUnit;STRING;../../@tareUnit},{length;STRING;../../@length},{width;STRING;../../@width},{height;STRING;../../@height},{material;STRING;/@pmlMaterial},{materialWeight;STRING;/@pmlWeight},{recycled;STRING;/@pmlRecycledPercentage}]]></xml-property>
+        </oda-data-set>
+    </data-sets>
+    <styles>
+        <style name="report" id="2">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">10pt</property>
+        </style>
+        <style name="becpg-header-type" id="12189">
+            <property name="color">black</property>
+            <property name="fontWeight">bold</property>
+            <property name="fontSize">12pt</property>
+            <property name="textAlign">center</property>
+            <property name="fontFamily">"arial"</property>
+            <property name="marginBottom">2pt</property>
+        </style>
+        <style name="becpg-meta-grid" id="12190">
+            <property name="fontSize">7.5pt</property>
+            <property name="fontFamily">"arial"</property>
+            <property name="textAlign">left</property>
+            <property name="width">100%</property>
+        </style>
+        <style name="becpg-meta-cell-label" id="12191"/>
+        <style name="becpg-meta-cell-data" id="12192">
+            <property name="fontWeight">bold</property>
+        </style>
+        <style name="becpg-header-table" id="12193">
+            <property name="width">100%</property>
+            <property name="textAlign">center</property>
+        </style>
+        <style name="becpg-header-title" id="12194">
+            <property name="marginTop">2pt</property>
+        </style>
+        <style name="becpg-chapter-header" id="4">
+            <property name="backgroundColor">#004254</property>
+            <property name="fontFamily">sans-serif</property>
+            <property name="fontSize">10pt</property>
+            <property name="fontWeight">bold</property>
+            <property name="color">#FFFFFF</property>
+            <property name="textAlign">center</property>
+        </style>
+        <style name="UnderlinedSubTitle" id="6">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">9pt</property>
+            <property name="fontWeight">bold</property>
+            <property name="color">#000000</property>
+            <property name="textUnderline">underline</property>
+            <property name="textTransform">uppercase</property>
+            <property name="paddingTop">8pt</property>
+            <property name="paddingBottom">4pt</property>
+        </style>
+        <style name="rowHeaderUpper" id="7">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">8pt</property>
+            <property name="fontWeight">bold</property>
+            <property name="color">#000000</property>
+            <property name="paddingLeft">2pt</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+        </style>
+        <style name="becpg-cell-data" id="8">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">8pt</property>
+            <property name="color">#000000</property>
+            <property name="paddingLeft">4pt</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+        </style>
+        <style name="becpg-toc-title" id="9">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">9pt</property>
+            <property name="fontWeight">bold</property>
+            <property name="color">#000000</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+        </style>
+        <style name="becpg-toc-page" id="12199">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">8.5pt</property>
+            <property name="fontWeight">bold</property>
+            <property name="color">#000000</property>
+            <property name="textAlign">right</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+        </style>
+        <style name="becpg-row-border" id="11">
+            <property name="borderBottomStyle">solid</property>
+            <property name="borderBottomWidth">thin</property>
+            <property name="borderBottomColor">#E0E0E0</property>
+        </style>
+        <style name="becpg-cell-header" id="620">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">8pt</property>
+            <property name="color">#000000</property>
+            <property name="fontWeight">bold</property>
+            <property name="textAlign">center</property>
+            <property name="verticalAlign">middle</property>
+            <property name="paddingLeft">3pt</property>
+            <property name="paddingRight">3pt</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+            <property name="borderTopColor">#000000</property>
+            <property name="borderTopStyle">solid</property>
+            <property name="borderTopWidth">thin</property>
+            <property name="borderBottomColor">#000000</property>
+            <property name="borderBottomStyle">solid</property>
+            <property name="borderBottomWidth">thin</property>
+            <property name="borderLeftColor">#000000</property>
+            <property name="borderLeftStyle">solid</property>
+            <property name="borderLeftWidth">thin</property>
+            <property name="borderRightColor">#000000</property>
+            <property name="borderRightStyle">solid</property>
+            <property name="borderRightWidth">thin</property>
+        </style>
+        <style name="becpg-cell-dynamic-header-left" id="621">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">8pt</property>
+            <property name="color">#000000</property>
+            <property name="fontWeight">bold</property>
+            <property name="textAlign">left</property>
+            <property name="verticalAlign">middle</property>
+            <property name="paddingLeft">3pt</property>
+            <property name="paddingRight">3pt</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+            <property name="borderTopColor">#000000</property>
+            <property name="borderTopStyle">solid</property>
+            <property name="borderTopWidth">thin</property>
+            <property name="borderBottomColor">#000000</property>
+            <property name="borderBottomStyle">solid</property>
+            <property name="borderBottomWidth">thin</property>
+            <property name="borderLeftColor">#000000</property>
+            <property name="borderLeftStyle">solid</property>
+            <property name="borderLeftWidth">thin</property>
+            <property name="borderRightColor">#000000</property>
+            <property name="borderRightStyle">solid</property>
+            <property name="borderRightWidth">thin</property>
+        </style>
+        <style name="becpg-cell-data-left" id="622">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">8pt</property>
+            <property name="color">#000000</property>
+            <property name="textAlign">left</property>
+            <property name="verticalAlign">middle</property>
+            <property name="paddingLeft">3pt</property>
+            <property name="paddingRight">3pt</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+            <property name="borderTopColor">#000000</property>
+            <property name="borderTopStyle">solid</property>
+            <property name="borderTopWidth">thin</property>
+            <property name="borderBottomColor">#000000</property>
+            <property name="borderBottomStyle">solid</property>
+            <property name="borderBottomWidth">thin</property>
+            <property name="borderLeftColor">#000000</property>
+            <property name="borderLeftStyle">solid</property>
+            <property name="borderLeftWidth">thin</property>
+            <property name="borderRightColor">#000000</property>
+            <property name="borderRightStyle">solid</property>
+            <property name="borderRightWidth">thin</property>
+        </style>
+        <style name="becpg-cell-data-center" id="623">
+            <property name="fontFamily">"arial"</property>
+            <property name="fontSize">8pt</property>
+            <property name="color">#000000</property>
+            <property name="textAlign">center</property>
+            <property name="verticalAlign">middle</property>
+            <property name="paddingLeft">3pt</property>
+            <property name="paddingRight">3pt</property>
+            <property name="paddingTop">3pt</property>
+            <property name="paddingBottom">3pt</property>
+            <property name="borderTopColor">#000000</property>
+            <property name="borderTopStyle">solid</property>
+            <property name="borderTopWidth">thin</property>
+            <property name="borderBottomColor">#000000</property>
+            <property name="borderBottomStyle">solid</property>
+            <property name="borderBottomWidth">thin</property>
+            <property name="borderLeftColor">#000000</property>
+            <property name="borderLeftStyle">solid</property>
+            <property name="borderLeftWidth">thin</property>
+            <property name="borderRightColor">#000000</property>
+            <property name="borderRightStyle">solid</property>
+            <property name="borderRightWidth">thin</property>
+        </style>
+    </styles>
+    <page-setup>
+        <simple-master-page name="Simple MasterPage" id="10">
+            <property name="type">a4</property>
+            <property name="orientation">portrait</property>
+            <property name="topMargin">1cm</property>
+            <property name="leftMargin">1.5cm</property>
+            <property name="bottomMargin">0.4cm</property>
+            <property name="rightMargin">1.5cm</property>
+            <property name="headerHeight">1.2in</property>
+            <property name="footerHeight">0.3in</property>
+            <page-header>
+                <grid id="765">
+                    <property name="style">becpg-header-table</property>
+                    <column id="766"/>
+                    <column id="767">
+                        <property name="width">50%</property>
+                    </column>
+                    <column id="768"/>
+                    <row id="769">
+                        <cell id="770">
+                            <property name="paddingLeft">1pt</property>
+                            <property name="textAlign">left</property>
+                            <image name="customLogo" id="12231">
+                                <property name="height">0.8in</property>
+                                <property name="dataSet">imgLogo</property>
+                                <list-property name="boundDataColumns">
+                                    <structure>
+                                        <property name="name">img</property>
+                                        <text-property name="displayName">img</text-property>
+                                        <expression name="expression" type="javascript">reportContext.getAppContext().get("logo.png");</expression>
+                                        <property name="dataType">blob</property>
+                                        <property name="allowExport">true</property>
+                                    </structure>
+                                </list-property>
+                                <property name="source">expr</property>
+                                <expression name="valueExpr">row["img"]</expression>
+                            </image>
+                        </cell>
+                        <cell id="772">
+                            <label id="773">
+                                <property name="style">becpg-header-type</property>
+                                <text-property name="text" key="becpg.report.ppwr.title">EU DECLARATION OF CONFORMITY (PPWR)</text-property>
+                            </label>
+                            <data id="3333">
+                                <property name="style">becpg-header-title</property>
+                                <property name="fontSize">9pt</property>
+                                <property name="dataSet">Product</property>
+                                <list-property name="boundDataColumns">
+                                    <structure>
+                                        <property name="name">title</property>
+                                        <expression name="expression" type="javascript">if(dataSetRow["title"] != null &amp;&amp; dataSetRow["title"] != ""){ dataSetRow["title"] } else { dataSetRow["name"] }</expression>
+                                        <property name="dataType">string</property>
+                                    </structure>
+                                </list-property>
+                                <property name="resultSetColumn">title</property>
+                            </data>
+                        </cell>
+                        <cell id="776">
+                            <grid id="777">
+                                <property name="style">becpg-meta-grid</property>
+                                <property name="dataSet">Product</property>
+                                <list-property name="boundDataColumns">
+                                    <structure>
+                                        <property name="name">created</property>
+                                        <text-property name="displayName">created</text-property>
+                                        <expression name="expression" type="javascript">dataSetRow["created"]</expression>
+                                        <property name="dataType">date-time</property>
+                                    </structure>
+                                    <structure>
+                                        <property name="name">modified</property>
+                                        <text-property name="displayName">modified</text-property>
+                                        <expression name="expression" type="javascript">dataSetRow["modified"]</expression>
+                                        <property name="dataType">date-time</property>
+                                    </structure>
+                                    <structure>
+                                        <property name="name">code</property>
+                                        <text-property name="displayName">code</text-property>
+                                        <expression name="expression" type="javascript">dataSetRow["code"]</expression>
+                                        <property name="dataType">string</property>
+                                    </structure>
+                                    <structure>
+                                        <property name="name">versionLabelToShow</property>
+                                        <text-property name="displayName">versionLabelToShow</text-property>
+                                        <expression name="expression" type="javascript">dataSetRow["versionLabelToShow"]</expression>
+                                        <property name="dataType">string</property>
+                                    </structure>
+                                    <structure>
+                                        <property name="name">erpCode</property>
+                                        <text-property name="displayName">erpCode</text-property>
+                                        <expression name="expression" type="javascript">dataSetRow["erpCode"]</expression>
+                                        <property name="dataType">string</property>
+                                    </structure>
+                                </list-property>
+                                <column id="778">
+                                    <property name="width">55%</property>
+                                </column>
+                                <column id="1519"/>
+                                <row id="7352">
+                                    <cell id="7260">
+                                        <property name="style">becpg-meta-cell-label</property>
+                                        <property name="textAlign">right</property>
+                                         <label id="3406">
+                                             <text-property name="text" key="becpg.report.ppwr.header.created">Created :</text-property>
+                                         </label>
+                                     </cell>
+                                     <cell id="7261">
+                                         <property name="style">becpg-meta-cell-data</property>
+                                         <property name="textAlign">right</property>
+                                         <data id="3407">
+                                             <structure name="dateTimeFormat">
+                                                 <property name="category">Medium Date</property>
+                                                 <property name="pattern">Medium Date</property>
+                                             </structure>
+                                             <property name="dataSet">Product</property>
+                                             <list-property name="boundDataColumns">
+                                                 <structure>
+                                                     <property name="name">created</property>
+                                                     <text-property name="displayName">created</text-property>
+                                                     <expression name="expression" type="javascript">dataSetRow["created"]</expression>
+                                                     <property name="dataType">date-time</property>
+                                                 </structure>
+                                             </list-property>
+                                             <property name="resultSetColumn">created</property>
+                                         </data>
+                                     </cell>
+                                 </row>
+                                 <row id="779">
+                                     <cell id="780">
+                                         <property name="style">becpg-meta-cell-label</property>
+                                         <property name="textAlign">right</property>
+                                         <label id="1520">
+                                             <text-property name="text" key="becpg.report.ppwr.header.modified">Modified :</text-property>
+                                         </label>
+                                     </cell>
+                                     <cell id="1516">
+                                         <property name="style">becpg-meta-cell-data</property>
+                                         <property name="textAlign">right</property>
+                                         <data id="1522">
+                                             <structure name="dateTimeFormat">
+                                                 <property name="category">Medium Date</property>
+                                                 <property name="pattern">Medium Date</property>
+                                             </structure>
+                                             <property name="whiteSpace">nowrap</property>
+                                             <property name="dataSet">Product</property>
+                                             <list-property name="boundDataColumns">
+                                                 <structure>
+                                                     <property name="name">modified</property>
+                                                     <text-property name="displayName">modified</text-property>
+                                                     <expression name="expression" type="javascript">dataSetRow["modified"]</expression>
+                                                     <property name="dataType">date</property>
+                                                     <property name="allowExport">true</property>
+                                                 </structure>
+                                             </list-property>
+                                             <property name="resultSetColumn">modified</property>
+                                         </data>
+                                     </cell>
+                                 </row>
+                                 <row id="783">
+                                     <cell id="784">
+                                         <property name="style">becpg-meta-cell-label</property>
+                                         <property name="textAlign">right</property>
+                                         <label id="1521">
+                                             <text-property name="text" key="becpg.report.ppwr.header.code">Code :</text-property>
+                                         </label>
+                                     </cell>
+                                     <cell id="1517">
+                                         <property name="style">becpg-meta-cell-data</property>
+                                         <property name="textAlign">right</property>
+                                         <data id="1523">
+                                             <property name="whiteSpace">nowrap</property>
+                                             <property name="dataSet">Product</property>
+                                             <list-property name="boundDataColumns">
+                                                 <structure>
+                                                     <property name="name">code</property>
+                                                     <text-property name="displayName">code</text-property>
+                                                     <expression name="expression" type="javascript">dataSetRow["code"]</expression>
+                                                     <property name="dataType">string</property>
+                                                 </structure>
+                                             </list-property>
+                                             <property name="resultSetColumn">code</property>
+                                         </data>
+                                     </cell>
+                                 </row>
+                                 <row id="786">
+                                     <cell id="787">
+                                         <property name="style">becpg-meta-cell-label</property>
+                                         <property name="textAlign">right</property>
+                                         <label id="788">
+                                             <text-property name="text" key="becpg.report.ppwr.header.version">Version :</text-property>
+                                        </label>
+                                    </cell>
+                                    <cell id="789">
+                                        <property name="style">becpg-meta-cell-data</property>
+                                        <property name="textAlign">right</property>
+                                        <data id="790">
+                                            <property name="dataSet">Product</property>
+                                            <list-property name="boundDataColumns">
+                                                <structure>
+                                                    <property name="name">versionLabelToShow</property>
+                                                    <text-property name="displayName">versionLabelToShow</text-property>
+                                                    <expression name="expression" type="javascript">dataSetRow["versionLabelToShow"]</expression>
+                                                    <property name="dataType">string</property>
+                                                </structure>
+                                            </list-property>
+                                            <property name="resultSetColumn">versionLabelToShow</property>
+                                        </data>
+                                    </cell>
+                                </row>
+                            </grid>
+                        </cell>
+                    </row>
+                </grid>
+            </page-header>
+        </simple-master-page>
+    </page-setup>
+    <body>
+        <table id="20004">
+                <list-property name="visibility">
+                    <structure>
+                        <property name="format">all</property>
+                        <expression name="valueExpr" type="javascript">true</expression>
+                    </structure>
+                </list-property>
+            <property name="dataSet">Product</property>
+            <list-property name="boundDataColumns">
+                    <structure>
+                        <property name="name">code</property>
+                        <expression name="expression" type="javascript">dataSetRow["code"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+            </list-property>
+            <column id="20005"/>
+            <detail>
+                <row id="20006">
+                    <cell id="20007">
+                        <data id="20008">
+                            <property name="resultSetColumn">code</property>
+                        </data>
+                    </cell>
+                </row>
+            </detail>
+        </table>
+        <table id="20009">
+                <list-property name="visibility">
+                    <structure>
+                        <property name="format">all</property>
+                        <expression name="valueExpr" type="javascript">true</expression>
+                    </structure>
+                </list-property>
+            <property name="dataSet">ppwrPlants</property>
+            <list-property name="boundDataColumns">
+                    <structure>
+                        <property name="name">name</property>
+                        <expression name="expression" type="javascript">dataSetRow["name"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+            </list-property>
+            <column id="20010"/>
+            <detail>
+                <row id="20011">
+                    <cell id="20012">
+                        <data id="20013">
+                            <property name="resultSetColumn">name</property>
+                        </data>
+                    </cell>
+                </row>
+            </detail>
+        </table>
+        <table id="20014">
+                <list-property name="visibility">
+                    <structure>
+                        <property name="format">all</property>
+                        <expression name="valueExpr" type="javascript">true</expression>
+                    </structure>
+                </list-property>
+            <property name="dataSet">ppwrScores</property>
+            <list-property name="boundDataColumns">
+                    <structure>
+                        <property name="name">details</property>
+                        <expression name="expression" type="javascript">dataSetRow["details"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+            </list-property>
+            <column id="20015"/>
+            <detail>
+                <row id="20016">
+                    <cell id="20017">
+                        <data id="20018">
+                            <property name="resultSetColumn">details</property>
+                        </data>
+                    </cell>
+                </row>
+            </detail>
+        </table>
+        <table id="20019">
+                <list-property name="visibility">
+                    <structure>
+                        <property name="format">all</property>
+                        <expression name="valueExpr" type="javascript">true</expression>
+                    </structure>
+                </list-property>
+            <property name="dataSet">ppwrPackagingLines</property>
+            <list-property name="boundDataColumns">
+                    <structure>
+                        <property name="name">level</property>
+                        <expression name="expression" type="javascript">dataSetRow["level"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+            </list-property>
+            <column id="20020"/>
+            <detail>
+                <row id="20021">
+                    <cell id="20022">
+                        <data id="20023">
+                            <property name="resultSetColumn">level</property>
+                        </data>
+                    </cell>
+                </row>
+            </detail>
+        </table>
+        <text-data id="20024">
+            <list-property name="visibility">
+                <structure>
+                    <property name="format">all</property>
+                    <expression name="valueExpr" type="javascript">ppwrIssues().length == 0</expression>
+                </structure>
+            </list-property>
+            <property name="backgroundColor">#F8D7DA</property>
+            <property name="color">#842029</property>
+            <property name="paddingTop">4pt</property>
+            <property name="paddingBottom">4pt</property>
+            <property name="paddingLeft">4pt</property>
+            <property name="marginBottom">6pt</property>
+            <expression name="valueExpr" type="javascript">"&lt;b&gt;" + ppwrHtml(ppwrMsg("becpg.report.ppwr.draft.title")) + "&lt;/b&gt;&lt;br/&gt;" + ppwrIssuesHtml()</expression>
+            <property name="contentType">html</property>
+        </text-data>
+        <label id="20025">
+            <property name="style">becpg-cell-data-left</property>
+            <text-property name="text" key="becpg.report.ppwr.legal.intro">This EU declaration of conformity is issued under the sole responsibility of the manufacturer.</text-property>
+        </label>
+        <label id="20026">
+            <property name="style">becpg-cell-data-left</property>
+            <text-property name="text" key="becpg.report.ppwr.legal.assessment">Conformity assessment: article 38 and annex VII of Regulation (EU) 2025/40.</text-property>
+        </label>
+        <label id="20027">
+            <property name="style">becpg-chapter-header</property>
+            <property name="marginTop">8pt</property>
+            <text-property name="text" key="becpg.report.ppwr.section.declaration">1. Declaration</text-property>
+        </label>
+        <grid id="20040">
+            <property name="width">100%</property>
+            <column id="20036"><property name="width">35%</property></column>
+            <column id="20037"><property name="width">65%</property></column>
+            <row id="20038">
+                    <cell id="20030">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20029">
+            <text-property name="text" key="becpg.report.ppwr.declaration.number">Declaration number</text-property>
+        </label>
+                    </cell>
+                    <cell id="20031">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20028">
+                            <property name="dataSet">Product</property>
+                            <list-property name="boundDataColumns">
+                                <structure>
+                                    <property name="name">codeAndVersion</property>
+                                    <expression name="expression" type="javascript">dataSetRow["codeAndVersion"]</expression>
+                                    <property name="dataType">string</property>
+                                </structure>
+                            </list-property>
+                            <property name="resultSetColumn">codeAndVersion</property>
+                        </data>
+                    </cell>
+            </row>
+            <row id="20039">
+                    <cell id="20034">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20033">
+            <text-property name="text" key="becpg.report.ppwr.declaration.date">Date of issue</text-property>
+        </label>
+                    </cell>
+                    <cell id="20035">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20032">
+            <expression name="valueExpr" type="javascript">BirtDateTime.today().toLocaleDateString()</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+        </grid>
+        <label id="20041">
+            <property name="style">becpg-chapter-header</property>
+            <property name="marginTop">8pt</property>
+            <text-property name="text" key="becpg.report.ppwr.section.manufacturer">2. Manufacturer (article 3(13))</text-property>
+        </label>
+        <grid id="20059">
+            <property name="width">100%</property>
+            <column id="20054"><property name="width">35%</property></column>
+            <column id="20055"><property name="width">65%</property></column>
+            <row id="20056">
+                    <cell id="20044">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20043">
+            <text-property name="text" key="becpg.report.ppwr.manufacturer.name">Name</text-property>
+        </label>
+                    </cell>
+                    <cell id="20045">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20042">
+                            <property name="dataSet">Product</property>
+                            <list-property name="boundDataColumns">
+                                <structure>
+                                    <property name="name">subsidiaryRef</property>
+                                    <expression name="expression" type="javascript">dataSetRow["subsidiaryRef"]</expression>
+                                    <property name="dataType">string</property>
+                                </structure>
+                            </list-property>
+                            <property name="resultSetColumn">subsidiaryRef</property>
+                        </data>
+                    </cell>
+            </row>
+            <row id="20057">
+                    <cell id="20048">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20047">
+            <text-property name="text" key="becpg.report.ppwr.manufacturer.address">Address</text-property>
+        </label>
+                    </cell>
+                    <cell id="20049">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20046">
+                            <property name="dataSet">Product</property>
+                            <list-property name="boundDataColumns">
+                                <structure>
+                                    <property name="name">responsiblePersonAddress</property>
+                                    <expression name="expression" type="javascript">dataSetRow["responsiblePersonAddress"]</expression>
+                                    <property name="dataType">string</property>
+                                </structure>
+                            </list-property>
+                            <property name="resultSetColumn">responsiblePersonAddress</property>
+                        </data>
+                    </cell>
+            </row>
+            <row id="20058">
+                    <cell id="20052">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20051">
+            <text-property name="text" key="becpg.report.ppwr.manufacturer.city">Postcode and city</text-property>
+        </label>
+                    </cell>
+                    <cell id="20053">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20050">
+                            <property name="dataSet">Product</property>
+                            <list-property name="boundDataColumns">
+                                <structure>
+                                    <property name="name">subsidiaryCity</property>
+                                    <expression name="expression" type="javascript">dataSetRow["subsidiaryCity"]</expression>
+                                    <property name="dataType">string</property>
+                                </structure>
+                            </list-property>
+                            <property name="resultSetColumn">subsidiaryCity</property>
+                        </data>
+                    </cell>
+            </row>
+        </grid>
+        <label id="20060">
+            <property name="style">becpg-chapter-header</property>
+            <property name="marginTop">8pt</property>
+            <text-property name="text" key="becpg.report.ppwr.section.product">3. Product and object of the declaration</text-property>
+        </label>
+        <grid id="20093">
+            <property name="width">100%</property>
+            <column id="20085"><property name="width">35%</property></column>
+            <column id="20086"><property name="width">65%</property></column>
+            <row id="20087">
+                    <cell id="20063">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20062">
+            <text-property name="text" key="becpg.report.ppwr.product.code">Product code</text-property>
+        </label>
+                    </cell>
+                    <cell id="20064">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20061">
+                            <property name="dataSet">Product</property>
+                            <list-property name="boundDataColumns">
+                                <structure>
+                                    <property name="name">code</property>
+                                    <expression name="expression" type="javascript">dataSetRow["code"]</expression>
+                                    <property name="dataType">string</property>
+                                </structure>
+                            </list-property>
+                            <property name="resultSetColumn">code</property>
+                        </data>
+                    </cell>
+            </row>
+            <row id="20088">
+                    <cell id="20067">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20066">
+            <text-property name="text" key="becpg.report.ppwr.product.erpCode">ERP code</text-property>
+        </label>
+                    </cell>
+                    <cell id="20068">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20065">
+                            <property name="dataSet">Product</property>
+                            <list-property name="boundDataColumns">
+                                <structure>
+                                    <property name="name">erpCode</property>
+                                    <expression name="expression" type="javascript">dataSetRow["erpCode"]</expression>
+                                    <property name="dataType">string</property>
+                                </structure>
+                            </list-property>
+                            <property name="resultSetColumn">erpCode</property>
+                        </data>
+                    </cell>
+            </row>
+            <row id="20089">
+                    <cell id="20071">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20070">
+            <text-property name="text" key="becpg.report.ppwr.product.legalName">Legal name</text-property>
+        </label>
+                    </cell>
+                    <cell id="20072">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20069">
+                            <property name="dataSet">Product</property>
+                            <list-property name="boundDataColumns">
+                                <structure>
+                                    <property name="name">legalName</property>
+                                    <expression name="expression" type="javascript">dataSetRow["legalName"]</expression>
+                                    <property name="dataType">string</property>
+                                </structure>
+                            </list-property>
+                            <property name="resultSetColumn">legalName</property>
+                        </data>
+                    </cell>
+            </row>
+            <row id="20090">
+                    <cell id="20075">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20074">
+            <text-property name="text" key="becpg.report.ppwr.product.nature">Nature of the packaging</text-property>
+        </label>
+                    </cell>
+                    <cell id="20076">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20073">
+            <expression name="valueExpr" type="javascript">ppwrNature()</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20091">
+                    <cell id="20079">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20078">
+            <text-property name="text" key="becpg.report.ppwr.product.plants">Place of manufacture</text-property>
+        </label>
+                    </cell>
+                    <cell id="20080">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20077">
+            <expression name="valueExpr" type="javascript">ppwrPlantsHtml()</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20092">
+                    <cell id="20083">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20082">
+            <text-property name="text" key="becpg.report.ppwr.product.use">Intended use</text-property>
+        </label>
+                    </cell>
+                    <cell id="20084">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20081">
+            <text-property name="text" key="becpg.report.ppwr.product.use.value">Packaging intended to contain, protect, handle and present the product placed on the EU market.</text-property>
+        </label>
+                    </cell>
+            </row>
+        </grid>
+        <label id="20136">
+            <property name="style">becpg-chapter-header</property>
+            <property name="marginTop">8pt</property>
+            <text-property name="text" key="becpg.report.ppwr.section.packaging">4. Packaging description</text-property>
+        </label>
+        <table id="20094">
+            <property name="width">100%</property>
+            <property name="dataSet">ppwrMaterials</property>
+            <list-property name="boundDataColumns">
+                    <structure>
+                        <property name="name">level</property>
+                        <expression name="expression" type="javascript">dataSetRow["level"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">levelLabel</property>
+                        <expression name="expression" type="javascript">dataSetRow["levelLabel"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">code</property>
+                        <expression name="expression" type="javascript">dataSetRow["code"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">packaging</property>
+                        <expression name="expression" type="javascript">dataSetRow["packaging"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">legalName</property>
+                        <expression name="expression" type="javascript">dataSetRow["legalName"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">foodContact</property>
+                        <expression name="expression" type="javascript">dataSetRow["foodContact"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">tare</property>
+                        <expression name="expression" type="javascript">dataSetRow["tare"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">tareUnit</property>
+                        <expression name="expression" type="javascript">dataSetRow["tareUnit"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">length</property>
+                        <expression name="expression" type="javascript">dataSetRow["length"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">width</property>
+                        <expression name="expression" type="javascript">dataSetRow["width"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">height</property>
+                        <expression name="expression" type="javascript">dataSetRow["height"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">material</property>
+                        <expression name="expression" type="javascript">dataSetRow["material"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">materialWeight</property>
+                        <expression name="expression" type="javascript">dataSetRow["materialWeight"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                    <structure>
+                        <property name="name">recycled</property>
+                        <expression name="expression" type="javascript">dataSetRow["recycled"]</expression>
+                        <property name="dataType">string</property>
+                    </structure>
+                <structure>
+                    <property name="name">levelOrder</property>
+                    <expression name="expression" type="javascript">var o = { "Primary": 1, "InnerPack": 2, "Secondary": 3, "Tertiary": 4 }; o[row["level"]] || 9</expression>
+                    <property name="dataType">integer</property>
+                </structure>
+            </list-property>
+            <list-property name="sort">
+                <structure>
+                    <expression name="key" type="javascript">row["levelOrder"]</expression>
+                    <property name="direction">asc</property>
+                </structure>
+            </list-property>
+            <column id="20095"><property name="width">10%</property></column>
+            <column id="20096"><property name="width">24%</property></column>
+            <column id="20097"><property name="width">22%</property></column>
+            <column id="20098"><property name="width">10%</property></column>
+            <column id="20099"><property name="width">10%</property></column>
+            <column id="20100"><property name="width">14%</property></column>
+            <column id="20101"><property name="width">10%</property></column>
+            <header>
+                <row id="20102">
+                    <cell id="20104">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20103">
+            <text-property name="text" key="becpg.report.ppwr.packaging.code">Code</text-property>
+        </label>
+                    </cell>
+                    <cell id="20106">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20105">
+            <text-property name="text" key="becpg.report.ppwr.packaging.name">Packaging</text-property>
+        </label>
+                    </cell>
+                    <cell id="20108">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20107">
+            <text-property name="text" key="becpg.report.ppwr.packaging.material">Material</text-property>
+        </label>
+                    </cell>
+                    <cell id="20110">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20109">
+            <text-property name="text" key="becpg.report.ppwr.packaging.contact">Food contact</text-property>
+        </label>
+                    </cell>
+                    <cell id="20112">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20111">
+            <text-property name="text" key="becpg.report.ppwr.packaging.weight">Weight (g)</text-property>
+        </label>
+                    </cell>
+                    <cell id="20114">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20113">
+            <text-property name="text" key="becpg.report.ppwr.packaging.dimensions">Dimensions (mm)</text-property>
+        </label>
+                    </cell>
+                    <cell id="20116">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20115">
+            <text-property name="text" key="becpg.report.ppwr.packaging.recycled">Recycled (%)</text-property>
+        </label>
+                    </cell>
+                </row>
+            </header>
+            <group id="20117">
+                <property name="groupName">level</property>
+                <expression name="keyExpr" type="javascript">row["levelOrder"]</expression>
+                <header>
+                    <row id="20118">
+                    <cell id="20120">
+                        <property name="style">becpg-cell-data-left</property><property name="colSpan">7</property>
+        <text-data id="20119">
+            <expression name="valueExpr" type="javascript">var parts = ppwr.scores["PPWR"] != null ? (ppwr.scores["PPWR"].parts || []) : []; var r = ""; for (var i = 0; i &lt; parts.length; i++) { if (parts[i].code == "PPWR_" + String(row["level"]).toUpperCase()) { r = " - " + ppwrMsg("becpg.report.ppwr.packaging.recyclability") + " " + parts[i].weight + " % (" + parts[i]["class"] + ")"; } } "&lt;b&gt;" + ppwrHtml(row["levelLabel"]) + "&lt;/b&gt;" + ppwrHtml(r)</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    </row>
+                </header>
+            </group>
+            <detail>
+                <row id="20121">
+                    <cell id="20123">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20122">
+                            <property name="resultSetColumn">code</property>
+                        </data>
+                    </cell>
+                    <cell id="20125">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20124">
+            <expression name="valueExpr" type="javascript">ppwrHtml(row["packaging"])</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20127">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20126">
+                            <property name="resultSetColumn">material</property>
+                        </data>
+                    </cell>
+                    <cell id="20129">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20128">
+            <expression name="valueExpr" type="javascript">row["foodContact"] == "true" ? ppwrMsg("becpg.report.ppwr.status.YES") : (row["foodContact"] == "false" ? ppwrMsg("becpg.report.ppwr.no") : "")</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20131">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20130">
+                            <property name="resultSetColumn">materialWeight</property>
+                        </data>
+                    </cell>
+                    <cell id="20133">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20132">
+            <expression name="valueExpr" type="javascript">[row["length"], row["width"], row["height"]].filter(function (v) { return v != null; }).join(" x ")</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20135">
+                        <property name="style">becpg-cell-data-left</property>
+                        <data id="20134">
+                            <property name="resultSetColumn">recycled</property>
+                        </data>
+                    </cell>
+                </row>
+            </detail>
+        </table>
+        <label id="20197">
+            <property name="style">becpg-chapter-header</property>
+            <property name="marginTop">8pt</property>
+            <text-property name="text" key="becpg.report.ppwr.section.conformity">5. Conformity with Regulation (EU) 2025/40</text-property>
+        </label>
+        <label id="20198">
+            <property name="style">becpg-cell-data-left</property>
+            <text-property name="text" key="becpg.report.ppwr.conformity.intro">The packaging described above complies with the following requirements:</text-property>
+        </label>
+        <grid id="20212">
+            <property name="width">100%</property>
+            <column id="20199"><property name="width">50%</property></column>
+            <column id="20200"><property name="width">22%</property></column>
+            <column id="20201"><property name="width">28%</property></column>
+            <row id="20202">
+                    <cell id="20138">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20137">
+            <text-property name="text" key="becpg.report.ppwr.conformity.article">Article</text-property>
+        </label>
+                    </cell>
+                    <cell id="20140">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20139">
+            <text-property name="text" key="becpg.report.ppwr.conformity.compliance">Compliance</text-property>
+        </label>
+                    </cell>
+                    <cell id="20142">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20141">
+            <text-property name="text" key="becpg.report.ppwr.conformity.basis">Based on</text-property>
+        </label>
+                    </cell>
+            </row>
+            <row id="20203">
+                    <cell id="20144">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20143">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.5.1"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20146">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20145">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("5.1"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20148">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20147">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.supplier"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20204">
+                    <cell id="20150">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20149">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.5.4"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20152">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20151">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("5.4"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20154">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20153">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.supplier"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20205">
+                    <cell id="20156">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20155">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.5.5"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20158">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20157">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("5.5"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20160">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20159">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.supplier"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20206">
+                    <cell id="20162">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20161">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.6"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20164">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20163">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("6"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20166">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20165">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.recyclability"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20207">
+                    <cell id="20168">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20167">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.7"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20170">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20169">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("7"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20172">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20171">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.recycled"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20208">
+                    <cell id="20174">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20173">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.9"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20176">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20175">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("9"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20178">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20177">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.none"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20209">
+                    <cell id="20180">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20179">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.10"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20182">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20181">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("10"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20184">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20183">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.none"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20210">
+                    <cell id="20186">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20185">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.11"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20188">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20187">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("11"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20190">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20189">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.reuse"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20211">
+                    <cell id="20192">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20191">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.article.BPA"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20194">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20193">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrStatusLabel("BPA"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+                    <cell id="20196">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20195">
+            <expression name="valueExpr" type="javascript">ppwrHtml(ppwrMsg("becpg.report.ppwr.basis.supplier"))</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+        </grid>
+        <label id="20213">
+            <property name="style">becpg-chapter-header</property>
+            <property name="marginTop">8pt</property>
+            <text-property name="text" key="becpg.report.ppwr.section.standards">6. Harmonised standards and technical specifications</text-property>
+        </label>
+        <label id="20246">
+            <property name="style">becpg-cell-data-left</property>
+            <text-property name="text" key="becpg.report.ppwr.standards.note">Harmonised standards are not published yet: list the specifications used.</text-property>
+        </label>
+        <grid id="20255">
+            <property name="width">100%</property>
+            <column id="20247"><property name="width">25%</property></column>
+            <column id="20248"><property name="width">20%</property></column>
+            <column id="20249"><property name="width">20%</property></column>
+            <column id="20250"><property name="width">35%</property></column>
+            <row id="20251">
+                    <cell id="20215">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20214">
+            <text-property name="text" key="becpg.report.ppwr.standards.unit">Packaging unit</text-property>
+        </label>
+                    </cell>
+                    <cell id="20217">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20216">
+            <text-property name="text" key="becpg.report.ppwr.standards.material">Material</text-property>
+        </label>
+                    </cell>
+                    <cell id="20219">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20218">
+            <text-property name="text" key="becpg.report.ppwr.standards.article">PPWR article</text-property>
+        </label>
+                    </cell>
+                    <cell id="20221">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20220">
+            <text-property name="text" key="becpg.report.ppwr.standards.reference">Standard or specification</text-property>
+        </label>
+                    </cell>
+            </row>
+            <row id="20252">
+                    <cell id="20223">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20222">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20225">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20224">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20227">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20226">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20229">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20228">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+            </row>
+            <row id="20253">
+                    <cell id="20231">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20230">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20233">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20232">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20235">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20234">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20237">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20236">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+            </row>
+            <row id="20254">
+                    <cell id="20239">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20238">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20241">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20240">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20243">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20242">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+                    <cell id="20245">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20244">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+            </row>
+        </grid>
+        <label id="20256">
+            <property name="style">becpg-chapter-header</property>
+            <property name="marginTop">8pt</property>
+            <text-property name="text" key="becpg.report.ppwr.section.signature">7. Signature</text-property>
+        </label>
+        <grid id="20279">
+            <property name="width">100%</property>
+            <column id="20273"><property name="width">35%</property></column>
+            <column id="20274"><property name="width">65%</property></column>
+            <row id="20275">
+                    <cell id="20259">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20258">
+            <text-property name="text" key="becpg.report.ppwr.signature.place">Issued at</text-property>
+        </label>
+                    </cell>
+                    <cell id="20260">
+                        <property name="style">becpg-cell-data-left</property>
+        <text-data id="20257">
+            <expression name="valueExpr" type="javascript">ppwrIssuedAt()</expression>
+            <property name="contentType">html</property>
+        </text-data>
+                    </cell>
+            </row>
+            <row id="20276">
+                    <cell id="20263">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20262">
+            <text-property name="text" key="becpg.report.ppwr.signature.date">Date</text-property>
+        </label>
+                    </cell>
+                    <cell id="20264">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20261">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+            </row>
+            <row id="20277">
+                    <cell id="20267">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20266">
+            <text-property name="text" key="becpg.report.ppwr.signature.name">Name and function</text-property>
+        </label>
+                    </cell>
+                    <cell id="20268">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20265">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+            </row>
+            <row id="20278">
+                    <cell id="20271">
+                        <property name="style">becpg-cell-header</property>
+        <label id="20270">
+            <text-property name="text" key="becpg.report.ppwr.signature.signature">Signature</text-property>
+        </label>
+                    </cell>
+                    <cell id="20272">
+                        <property name="style">becpg-cell-data-left</property>
+        <label id="20269">
+            <text-property name="text" key="becpg.report.ppwr.blank"> </text-property>
+        </label>
+                    </cell>
+            </row>
+        </grid>
+    </body>
+</report>
