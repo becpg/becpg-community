@@ -17,6 +17,7 @@ import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.junit.Test;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import fr.becpg.model.PLMModel;
@@ -92,6 +93,11 @@ public class ScoreSpelFunctionsTest {
 			wrapperOf(bare).has(REP);
 			wrapperOf(bare).part(REP, "REP_UNITS");
 		} finally {
+			// Alfresco keeps the resources of the cache in its own thread local until the transaction completes:
+			// complete it, or they leak into the next tests of the same JVM
+			for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+				synchronization.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+			}
 			TransactionSynchronizationManager.clearSynchronization();
 		}
 
