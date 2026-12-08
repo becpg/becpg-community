@@ -3,6 +3,7 @@ package fr.becpg.repo.product.formulation;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -77,7 +78,11 @@ public class PackagingHelper implements InitializingBean {
 	 * @return a {@link fr.becpg.repo.product.data.packaging.VariantPackagingData} object.
 	 */
 	public VariantPackagingData getDefaultVariantPackagingData(ProductData productData) {
-		PackagingData packagingData = getPackagingData(productData);
+		return getDefaultVariantPackagingData(productData, new HashSet<>());
+	}
+
+	private VariantPackagingData getDefaultVariantPackagingData(ProductData productData, Set<NodeRef> visited) {
+		PackagingData packagingData = getPackagingData(productData, visited);
 		return packagingData.getVariants().get(getDefaultVariant(productData));
 	}
 
@@ -88,6 +93,10 @@ public class PackagingHelper implements InitializingBean {
 	 * @return a {@link fr.becpg.repo.product.data.packaging.PackagingData} object.
 	 */
 	public PackagingData getPackagingData(ProductData productData) {
+		return getPackagingData(productData, new HashSet<>());
+	}
+
+	private PackagingData getPackagingData(ProductData productData, Set<NodeRef> visited) {
 		PackagingData packagingData = new PackagingData(productData.getVariants());
 		if (productData.hasPackagingListEl()) {
 			for (PackagingListDataItem dataItem : productData.getPackagingList(new EffectiveFilters<>(EffectiveFilters.EFFECTIVE))) {
@@ -96,6 +105,8 @@ public class PackagingHelper implements InitializingBean {
 				}
 			}
 		}
+
+		inheritComponentMasters(productData, packagingData, visited);
 
 		for (VariantPackagingData variantPackagingData : packagingData.getVariants().values()) {
 			if (productData.getAspects().contains(GS1Model.ASPECT_MEASURES_ASPECT)) {
@@ -138,6 +149,98 @@ public class PackagingHelper implements InitializingBean {
 		}
 
 		return packagingData;
+	}
+
+	/**
+	 * Gives the levels without master packaging the dimensions of the master packaging of a component, the first
+	 * one in composition order, a component taking them from its own components in turn (#31701). Raw materials
+	 * are skipped, as for the composition tare, and nothing is inherited when the packaging of the components
+	 * is dropped.
+	 *
+	 * @param productData the product whose packaging data is completed
+	 * @param packagingData its packaging data, read from its own packaging list
+	 * @param visited the products already walked on the current branch, guarding against a cyclic composition
+	 */
+	private void inheritComponentMasters(ProductData productData, PackagingData packagingData, Set<NodeRef> visited) {
+		if (!hasLevelWithoutMaster(packagingData) || Boolean.TRUE.equals(productData.getDropPackagingOfComponents())) {
+			return;
+		}
+		NodeRef productNodeRef = productData.getNodeRef();
+		if ((productNodeRef != null) && !visited.add(productNodeRef)) {
+			return;
+		}
+		try {
+			Set<PackagingLevel> inheritedLevels = EnumSet.noneOf(PackagingLevel.class);
+			for (CompoListDataItem compoList : productData
+					.getCompoList(Arrays.asList(new EffectiveFilters<>(EffectiveFilters.EFFECTIVE), new VariantFilters<>()))) {
+				VariantPackagingData component = getComponentPackagingData(compoList, visited);
+				if (component != null) {
+					warnOnIgnoredMasters(productData, inheritedLevels, component);
+					inheritedLevels.addAll(newlyInheritedLevels(packagingData, component));
+				}
+			}
+		} finally {
+			visited.remove(productNodeRef);
+		}
+	}
+
+	/**
+	 * Gives every variant the master dimensions of the component it still lacks.
+	 *
+	 * @return the levels the component gave to the product
+	 */
+	private static Set<PackagingLevel> newlyInheritedLevels(PackagingData packagingData, VariantPackagingData component) {
+		Set<PackagingLevel> levels = EnumSet.noneOf(PackagingLevel.class);
+		for (VariantPackagingData variantPackagingData : packagingData.getVariants().values()) {
+			Set<PackagingLevel> before = levelsWithMaster(variantPackagingData);
+			variantPackagingData.inheritMasterDimensions(component);
+			Set<PackagingLevel> after = levelsWithMaster(variantPackagingData);
+			after.removeAll(before);
+			levels.addAll(after);
+		}
+		return levels;
+	}
+
+	private static void warnOnIgnoredMasters(ProductData productData, Set<PackagingLevel> inheritedLevels, VariantPackagingData component) {
+		Set<PackagingLevel> ignored = levelsWithMaster(component);
+		ignored.retainAll(inheritedLevels);
+		if (!ignored.isEmpty()) {
+			logger.warn("Several components give a master packaging at level " + ignored + ", the first one is kept for: " + productData.getName());
+		}
+	}
+
+	private static Set<PackagingLevel> levelsWithMaster(VariantPackagingData variantPackagingData) {
+		Set<PackagingLevel> levels = EnumSet.noneOf(PackagingLevel.class);
+		if (!variantPackagingData.isManualPrimary()) {
+			levels.add(PackagingLevel.Primary);
+		}
+		if (!variantPackagingData.isManualSecondary()) {
+			levels.add(PackagingLevel.Secondary);
+		}
+		if (!variantPackagingData.isManualTertiary()) {
+			levels.add(PackagingLevel.Tertiary);
+		}
+		return levels;
+	}
+
+	private VariantPackagingData getComponentPackagingData(CompoListDataItem compoList, Set<NodeRef> visited) {
+		if ((compoList.getProduct() == null) || PLMModel.TYPE_RAWMATERIAL.equals(nodeService.getType(compoList.getProduct()))) {
+			return null;
+		}
+		ProductData subProduct = alfrescoRepository.findOne(compoList.getProduct());
+		if (!subProduct.hasPackagingListEl() && !subProduct.hasCompoListEl()) {
+			return null;
+		}
+		return getDefaultVariantPackagingData(subProduct, visited);
+	}
+
+	private static boolean hasLevelWithoutMaster(PackagingData packagingData) {
+		for (VariantPackagingData variantPackagingData : packagingData.getVariants().values()) {
+			if (variantPackagingData.hasLevelWithoutMaster()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
