@@ -100,9 +100,9 @@ public class TareFormulationHandler extends FormulationBaseHandler<ProductData> 
 
 		if (variantPackagingData != null) {
 
-			// #31701: secondary/tertiary/inner packaging declared on the sub-components must be counted
-			// at every level (added flat, without re-multiplication by productPerBoxes / boxesPerPallet).
-			VariantPackagingData compositionTare = PackagingHelper.getCompositionTareByLevel(formulatedProduct);
+			// #31701: the inner, secondary and tertiary packaging of the components counts for each unit of the product
+			LogisticTares logisticTares = new LogisticTares(tarePrimary, variantPackagingData,
+					PackagingHelper.getCompositionTareByLevel(formulatedProduct));
 
 			if (variantPackagingData.getProductPerInnerPack() != null) {
 				Integer productPerInnerPack = variantPackagingData.getProductPerInnerPack();
@@ -111,8 +111,7 @@ public class TareFormulationHandler extends FormulationBaseHandler<ProductData> 
 				BigDecimal netWeightInnerPack = netWeightPrimary.multiply(BigDecimal.valueOf(productPerInnerPack));
 
 				// Calculate gross weight inner pack (kg): (Net weight * Nb products / inner pack) + (tare * Nb products / inner pack) + innerTare
-				BigDecimal tareInnerPack = tarePrimary.multiply(BigDecimal.valueOf(productPerInnerPack)).add(variantPackagingData.getTareInner())
-						.add(compositionTare.getTareInner());
+				BigDecimal tareInnerPack = logisticTares.innerTare(productPerInnerPack);
 				BigDecimal weightInnerPack = tareInnerPack.add(netWeightInnerPack);
 
 				formulatedProduct.getExtraProperties().put(GS1Model.PROP_PRODUCT_PER_INNER_PACK, productPerInnerPack);
@@ -123,12 +122,7 @@ public class TareFormulationHandler extends FormulationBaseHandler<ProductData> 
 
 			if ((variantPackagingData.getProductPerBoxes() != null)) {
 
-				// Own secondary tare (product's own packaging), used as the base for the tertiary roll-up
-				// so the composition secondary tare is not re-multiplied by boxesPerPallet.
-				BigDecimal tareSecondaryOwn = tarePrimary.multiply(BigDecimal.valueOf(variantPackagingData.getProductPerBoxes()))
-						.add(variantPackagingData.getTareSecondary());
-
-				BigDecimal tareSecondary = tareSecondaryOwn.add(compositionTare.getTareSecondary());
+				BigDecimal tareSecondary = logisticTares.secondaryTare(variantPackagingData.getProductPerBoxes());
 
 				BigDecimal netWeightSecondary = netWeightPrimary.multiply(BigDecimal.valueOf(variantPackagingData.getProductPerBoxes()));
 				BigDecimal weightSecondary = tareSecondary.add(netWeightSecondary);
@@ -137,8 +131,8 @@ public class TareFormulationHandler extends FormulationBaseHandler<ProductData> 
 
 				if (variantPackagingData.getBoxesPerPallet() != null) {
 
-					BigDecimal tareTertiary = tareSecondaryOwn.multiply(BigDecimal.valueOf(variantPackagingData.getBoxesPerPallet()))
-							.add(variantPackagingData.getTareTertiary()).add(compositionTare.getTareTertiary());
+					BigDecimal tareTertiary = logisticTares.tertiaryTare(variantPackagingData.getProductPerBoxes(),
+							variantPackagingData.getBoxesPerPallet());
 
 					BigDecimal netWeightTertiary = netWeightSecondary.multiply(BigDecimal.valueOf(variantPackagingData.getBoxesPerPallet()));
 					BigDecimal weightTertiary = tareTertiary.add(netWeightTertiary);

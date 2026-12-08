@@ -24,6 +24,7 @@ import org.alfresco.service.cmr.repository.NodeRef;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.junit.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
@@ -41,10 +42,16 @@ import fr.becpg.test.repo.product.AbstractFinishedProductTest;
  * Reproduces #31701: the weight of a SECONDARY packaging (e.g. a "caisse") declared on a
  * sub-component must be counted at every composition level, not only when the packaging is
  * on the finished product itself. Only the PRIMARY packaging of components used to propagate.
+ * The composition tare is given for one unit of the product; the case and pallet weights multiply it by the
+ * products of the logistic unit (see LogisticTaresTest). A level without master packaging on the product takes the
+ * master packaging of its components.
  */
 public class SecondaryPackagingWeightIT extends AbstractFinishedProductTest {
 
 	private static final Log logger = LogFactory.getLog(SecondaryPackagingWeightIT.class);
+
+	@Autowired
+	private PackagingHelper packagingHelper;
 
 	@Override
 	public void setUp() throws Exception {
@@ -131,13 +138,29 @@ public class SecondaryPackagingWeightIT extends AbstractFinishedProductTest {
 			logger.info("#31701 composition secondary tare with caisse=" + secWith + " kg ; without=" + secWithout + " kg");
 			logger.info("#31701 tare (primary) with=" + with.getTare() + " without=" + without.getTare());
 
-			// The component's 50 g secondary caisse must be counted once (0.05 kg), scaled by qty (=1),
-			// without re-multiplication by productPerBoxes.
+			// The component's 50 g secondary caisse is counted once per unit of the product (0.05 kg), scaled by qty (=1).
 			assertEquals("Component secondary caisse (50 g) must be aggregated at the secondary level", 0.05d, secWith, 0.0005d);
 			assertEquals("No secondary caisse -> no secondary composition tare", 0d, secWithout, 0.0005d);
 
 			// Primary tare must be identical (the caisse is secondary, not primary) -> proves no regression on primary.
 			assertEquals("Primary tare must not be affected by a component secondary caisse", without.getTare(), with.getTare(), 0.0001);
+			return null;
+		});
+	}
+
+	@Test
+	public void testSecondaryMasterOfComponentIsInherited() {
+
+		NodeRef fpWith = formulate(createFinishedProductUsing("FP inheriting SF caisse", createSemiFinished("SF master caisse", true)));
+		NodeRef fpWithout = formulate(createFinishedProductUsing("FP without SF master", createSemiFinished("SF no master", false)));
+
+		inReadTx(() -> {
+			VariantPackagingData with = packagingHelper.getDefaultVariantPackagingData((ProductData) alfrescoRepository.findOne(fpWith));
+			VariantPackagingData without = packagingHelper.getDefaultVariantPackagingData((ProductData) alfrescoRepository.findOne(fpWithout));
+
+			assertFalse("The secondary master of the component must be inherited", with.isManualSecondary());
+			assertTrue("Without master on the components the secondary level stays manual", without.isManualSecondary());
+			assertFalse("The primary master of the product itself is kept", with.isManualPrimary());
 			return null;
 		});
 	}

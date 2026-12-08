@@ -76,6 +76,7 @@ import fr.becpg.repo.product.data.productList.ResourceParamListItem;
 import fr.becpg.repo.product.formulation.CompositePackMaterials;
 import fr.becpg.repo.product.formulation.CostCalculatingHelper;
 import fr.becpg.repo.product.formulation.FormulationHelper;
+import fr.becpg.repo.product.formulation.LogisticTares;
 import fr.becpg.repo.product.formulation.PackagingComponentMaterials;
 import fr.becpg.repo.product.formulation.PackagingHelper;
 import fr.becpg.repo.product.formulation.nutrient.RegulationFormulationHelper;
@@ -883,10 +884,11 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 			BigDecimal grossWeightPrimary = tarePrimary.add(netWeightPrimary);
 
 			PackagingData packagingData = packagingHelper.getPackagingData(productData);
-			// #31701: secondary/tertiary packaging of the sub-components counted at every level (added flat).
+			// #31701: the packaging of the components counts for each unit of the product, as in the formulation
 			VariantPackagingData compositionTare = PackagingHelper.getCompositionTareByLevel(productData);
 			for (Map.Entry<NodeRef, VariantPackagingData> kv : packagingData.getVariants().entrySet()) {
 				VariantPackagingData variantPackagingData = kv.getValue();
+				LogisticTares logisticTares = new LogisticTares(tarePrimary, variantPackagingData, compositionTare);
 
 				Element packgLevelMesuresElt = packagingListElt.addElement(TAG_PACKAGING_LEVEL_MEASURES);
 				if (kv.getKey() != null) {
@@ -904,9 +906,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 
 				if (variantPackagingData.getProductPerBoxes() != null) {
 
-					BigDecimal tareSecondaryOwn = tarePrimary.multiply(BigDecimal.valueOf(variantPackagingData.getProductPerBoxes()))
-							.add(variantPackagingData.getTareSecondary());
-					BigDecimal tareSecondary = tareSecondaryOwn.add(compositionTare.getTareSecondary());
+					BigDecimal tareSecondary = logisticTares.secondaryTare(variantPackagingData.getProductPerBoxes());
 
 					BigDecimal netWeightSecondary = netWeightPrimary.multiply(BigDecimal.valueOf(variantPackagingData.getProductPerBoxes()));
 					BigDecimal grossWeightSecondary = tareSecondary.add(netWeightSecondary);
@@ -918,8 +918,8 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 
 					if (variantPackagingData.getBoxesPerPallet() != null) {
 
-						BigDecimal tareTertiary = tareSecondaryOwn.multiply(BigDecimal.valueOf(variantPackagingData.getBoxesPerPallet()))
-								.add(variantPackagingData.getTareTertiary()).add(compositionTare.getTareTertiary());
+						BigDecimal tareTertiary = logisticTares.tertiaryTare(variantPackagingData.getProductPerBoxes(),
+								variantPackagingData.getBoxesPerPallet());
 						BigDecimal netWeightTertiary = netWeightSecondary.multiply(BigDecimal.valueOf(variantPackagingData.getBoxesPerPallet()));
 						packgLevelMesuresElt.addAttribute(ATTR_PKG_TARE_LEVEL_3, toString(tareTertiary));
 						packgLevelMesuresElt.addAttribute(ATTR_PKG_NET_WEIGHT_LEVEL_3, toString(netWeightTertiary));
