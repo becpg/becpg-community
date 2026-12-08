@@ -8,6 +8,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -15,6 +17,7 @@ import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.junit.Test;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import fr.becpg.model.PLMModel;
 import fr.becpg.repo.product.data.FinishedProductData;
@@ -76,6 +79,23 @@ public class ScoreSpelFunctionsTest {
 				.thenReturn(new ArrayList<>(List.of(citeoScore())));
 
 		assertEquals(Double.valueOf(8d), wrapperOf(bare).part(REP, "REP_UNITS"));
+	}
+
+	@Test
+	public void theScoresOfAnEntityKnownByItsNodeAreReadOncePerTransaction() {
+		RegulatoryScoreListDataItem bare = new RegulatoryScoreListDataItem();
+		bare.setNodeRef(PRODUCT);
+		when(repository.loadDataList(PRODUCT, PLMModel.TYPE_ENTITY_SCORE_LIST.getLocalName(), PLMModel.TYPE_ENTITY_SCORE_LIST))
+				.thenReturn(new ArrayList<>(List.of(citeoScore())));
+		TransactionSynchronizationManager.initSynchronization();
+		try {
+			wrapperOf(bare).has(REP);
+			wrapperOf(bare).part(REP, "REP_UNITS");
+		} finally {
+			TransactionSynchronizationManager.clearSynchronization();
+		}
+
+		verify(repository, times(1)).loadDataList(PRODUCT, PLMModel.TYPE_ENTITY_SCORE_LIST.getLocalName(), PLMModel.TYPE_ENTITY_SCORE_LIST);
 	}
 
 	private ScoreSpelFunctionsWrapper wrapperOf(RepositoryEntity entity) {
