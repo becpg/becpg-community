@@ -214,6 +214,7 @@
 	
 	<bean id="webscript.fr.becpg.publication.channelBatch.put" class="fr.becpg.repo.web.scripts.publication.RemoteChannelBatchWebScript" >
 		<property name="namespaceService" ref="namespaceService" />
+		<property name="permissionService" ref="permissionService" />
 		<property name="nodeService" ref="nodeService" />
 		<property name="associationService" ref="associationService" />
 		<property name="publicationChannelService" ref="publicationChannelService" />
@@ -221,6 +222,7 @@
 	
 	<bean id="webscript.fr.becpg.publication.channelBatch.post" class="fr.becpg.repo.web.scripts.publication.RemoteChannelBatchWebScript" >
 		<property name="namespaceService" ref="namespaceService" />
+		<property name="permissionService" ref="permissionService" />
 		<property name="nodeService" ref="nodeService" />
 		<property name="associationService" ref="associationService" />
 		<property name="publicationChannelService" ref="publicationChannelService" />
