@@ -33,6 +33,8 @@ import java.util.Set;
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.repo.template.TemplateNode;
+import org.alfresco.service.cmr.action.Action;
+import org.alfresco.service.cmr.action.ActionService;
 import org.alfresco.service.cmr.model.FileInfo;
 import org.alfresco.service.cmr.repository.ChildAssociationRef;
 import org.alfresco.service.cmr.repository.ContentWriter;
@@ -59,6 +61,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.RepoConsts;
+import fr.becpg.repo.action.executer.UserImporterActionExecuter;
 import fr.becpg.repo.authentication.BeCPGUserAccount;
 import fr.becpg.repo.authentication.BeCPGUserAccountService;
 import fr.becpg.repo.authentication.provider.IdentityServiceAccountProvider;
@@ -91,6 +94,10 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 
 	private static final String PASSWORD_POLICY_VIOLATION = "Password does not match the security policy";
 
+	private static final long DEFERRED_IMPORT_TIMEOUT_MS = 60000L;
+
+	private static final long DEFERRED_IMPORT_POLL_MS = 500L;
+
 	@Autowired
 	private UserImporterService userImporterService;
 
@@ -99,6 +106,9 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 
 	@Autowired
 	private BeCPGUserAccountService beCPGUserAccountService;
+
+	@Autowired
+	private ActionService actionService;
 
 	private static final Log logger = LogFactory.getLog(UserImportServiceIT.class);
 
@@ -285,6 +295,41 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 			assertNotNull("Generated password should not be null", generatedPassword);
 			assertFalse("Generated password should not be empty", generatedPassword.isBlank());
 			assertTrue("Generated password should be at least 14 characters", generatedPassword.length() >= 14);
+		} finally {
+			ReflectionTestUtils.setField(beCPGUserAccountService, "beCPGMailService", originalMailService);
+		}
+	}
+
+	/**
+	 * A synchronous import rule used to import the users inside the upload transaction: rows locked
+	 * until that transaction ended, and every retry of the upload sent the account mails again. The
+	 * import must start only once the upload is committed, and send one mail per account.
+	 */
+	@Test
+	public void testImportUserRuleShouldImportOnlyOnceTheUploadIsCommitted() throws InterruptedException {
+		BeCPGMailService originalMailService = (BeCPGMailService) ReflectionTestUtils.getField(beCPGUserAccountService,
+				"beCPGMailService");
+		BeCPGMailService mockMailService = Mockito.mock(BeCPGMailService.class);
+		ReflectionTestUtils.setField(beCPGUserAccountService, "beCPGMailService", mockMailService);
+
+		try {
+			String username = buildUsername("deferred");
+			trackUserForCleanup(username);
+			String csvContent = createCsvContent(
+					new String[] { "username", "cm:firstName", "cm:lastName", "cm:email", "should_generate_password", "notify" },
+					new String[] { username, "DeferredFirst", "DeferredLast", "deferred.user@test.com", "true", "true" });
+
+			inWriteTx(() -> {
+				NodeRef csv = createCsvImport(buildFileName("deferred", ".csv"), csvContent);
+				Action importUserAction = actionService.createAction(UserImporterActionExecuter.NAME);
+				actionService.executeAction(importUserAction, csv, false, false);
+				assertFalse("Users must not be imported inside the upload transaction", personService.personExists(username));
+				return null;
+			});
+
+			waitForUser(username);
+			assertUserProperties(username, "DeferredFirst", "DeferredLast", "deferred.user@test.com", false);
+			Mockito.verify(mockMailService, Mockito.times(1)).sendMailNewUser(Mockito.any(NodeRef.class), Mockito.eq(username), Mockito.anyString());
 		} finally {
 			ReflectionTestUtils.setField(beCPGUserAccountService, "beCPGMailService", originalMailService);
 		}
@@ -636,6 +681,14 @@ public class UserImportServiceIT extends PLMBaseTestCase {
 			trackHomeFolderForCleanup((NodeRef) nodeService.getProperty(personNodeRef, ContentModel.PROP_HOMEFOLDER));
 			return personNodeRef;
 		});
+	}
+
+	private void waitForUser(String username) throws InterruptedException {
+		long deadline = System.currentTimeMillis() + DEFERRED_IMPORT_TIMEOUT_MS;
+		while (Boolean.FALSE.equals(inReadTx(() -> personService.personExists(username)))) {
+			assertTrue("User not imported after the upload commit: " + username, System.currentTimeMillis() < deadline);
+			Thread.sleep(DEFERRED_IMPORT_POLL_MS);
+		}
 	}
 
 	private void trackUserForCleanup(String username) {
