@@ -43,6 +43,9 @@
     <bean id="import-user" class="fr.becpg.repo.action.executer.UserImporterActionExecuter" parent="action-executer">
      	<property name="userImporterService" ref="userImporterService"/>
      	<property name="importService" ref="importService" />
+     	<property name="transactionService" ref="TransactionService" />
+     	<property name="nodeService" ref="NodeService" />
+     	<property name="importThreadExecuter" ref="beCPGImportThreadPoolExecutor" />
     </bean>  
     
     <!-- I18N -->
