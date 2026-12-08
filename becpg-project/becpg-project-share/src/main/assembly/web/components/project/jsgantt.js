@@ -798,7 +798,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 	JSGantt.GanttChart = function(pGanttVar, pDiv, pFormat, pIsMultilevel) {
 
 
-		var preferences = new Alfresco.service.Preferences();
+		var preferences = new beCPG.service.LocalPreferences();
 
 		/**
 		 * the name of the gantt chart variable
@@ -840,7 +840,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 		if (pFormat != null && pFormat.length > 0) {
 			vFormat = pFormat;
 		} else {
-			vFormat = Alfresco.util.findValueByDotNotation(preferences.get(), JSGantt.PREF_GANTT_FORMAT);
+			vFormat = preferences.get(JSGantt.PREF_GANTT_FORMAT);
 			if (!vFormat) {
 				vFormat = 'day';
 			}

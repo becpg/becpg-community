@@ -53,8 +53,7 @@
                                                     g.setFormatSelectorHost(Dom.get(this.id + "-gantt-formats"));
                                                     g.setDateInputFormat("mediumDate");
                                                     g.setDateDisplayFormat("mediumDate");
-                                                    var captionType = Alfresco.util.findValueByDotNotation(this.services.preferences.get(),
-                                                            "org.alfresco.share.project.gantt.captionType");
+                                                    var captionType = new beCPG.service.LocalPreferences().get("org.alfresco.share.project.gantt.captionType");
                                                     g.setCaptionType(captionType != null && captionType.length > 0 ? captionType : 'Resource');
                                                     var start = new Date();
                                                     var previousTask = null;

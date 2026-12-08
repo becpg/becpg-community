@@ -10,6 +10,7 @@
       beCPG.constants.CONTENT_LOCALE = <#if userContentLocale??>"${userContentLocale?js_string}"<#else>null</#if>;
    </@>
     <@script type="text/javascript" src="${url.context}/res/components/basket/basket-service.js"  group="template-common" />
+    <@script type="text/javascript" src="${url.context}/res/components/preferences/local-preferences-service.js"  group="template-common" />
     <@script type="text/javascript" src="${url.context}/res/components/entity-suggestions/suggestion-service.js"  group="template-common" />
 </@markup>
 

@@ -46,6 +46,8 @@
 
       // Initialise prototype properties
       this.preferencesService = new Alfresco.service.Preferences();
+      // the chart type only lays out the dashlet: it stays in the browser, the query stays on the server (#37683)
+      this.localPreferencesService = new beCPG.service.LocalPreferences();
 
    };
 
@@ -121,12 +123,8 @@
          var scope = this;
          if (menuItem) {
             scope.chartTypePicker.value = menuItem.value;
-            scope.preferencesService.set(scope.getPreference(PREF_CHART_TYPE), scope.chartTypePicker.value, {
-               successCallback : {
-                  fn : scope.render(),
-                  scope : this
-               }
-            });
+            scope.localPreferencesService.set(scope.getPreference(PREF_CHART_TYPE), scope.chartTypePicker.value);
+            scope.render();
          }
       },
       /**
@@ -236,8 +234,7 @@
                      me.selectMenuValue(me.chartPicker, queryPreference);
                   }
 
-                  var chartTypePreference = Alfresco.util.findValueByDotNotation(p_oResponse.json, me
-                        .getPreference(PREF_CHART_TYPE), null);
+                  var chartTypePreference = me.localPreferencesService.get(me.getPreference(PREF_CHART_TYPE));
                   if (chartTypePreference !== null) {
                      me.selectMenuValue(me.chartTypePicker, chartTypePreference);
 
@@ -248,6 +245,10 @@
             },
             failureCallback : {
                fn : function() {
+                  var chartTypePreference = me.localPreferencesService.get(me.getPreference(PREF_CHART_TYPE));
+                  if (chartTypePreference !== null) {
+                     me.selectMenuValue(me.chartTypePicker, chartTypePreference);
+                  }
                   me.loadChartData();
                },
                scope : this
