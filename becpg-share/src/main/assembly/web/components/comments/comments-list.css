@@ -207,3 +207,44 @@ div.comment-content
 {
    margin-left: 3em;
 }
+
+.comment-mentions
+{
+   position: absolute;
+   z-index: 15000;
+   margin: 0;
+   padding: 2px 0;
+   min-width: 240px;
+   max-width: 420px;
+   list-style: none;
+   background: #fff;
+   border: 1px solid #ccc;
+   border-radius: 3px;
+   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.comment-mentions.hidden
+{
+   display: none;
+}
+
+.comment-mentions li
+{
+   padding: 4px 8px;
+   cursor: pointer;
+   white-space: nowrap;
+   overflow: hidden;
+   text-overflow: ellipsis;
+}
+
+.comment-mentions li.selected,
+.comment-mentions li:hover
+{
+   background: #e8f0fb;
+}
+
+.comment-mentions .comment-mentions-detail
+{
+   margin-left: 0.5em;
+   color: #777;
+}
