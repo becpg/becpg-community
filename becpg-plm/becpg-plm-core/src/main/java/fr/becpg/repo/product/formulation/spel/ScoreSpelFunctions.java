@@ -6,8 +6,13 @@ package fr.becpg.repo.product.formulation.spel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
+import org.alfresco.repo.transaction.AlfrescoTransactionSupport;
+import org.alfresco.repo.transaction.AlfrescoTransactionSupport.TxnReadState;
+import org.alfresco.repo.transaction.TransactionalResourceHelper;
+import org.alfresco.service.cmr.repository.NodeRef;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
@@ -45,6 +50,9 @@ import fr.becpg.repo.score.data.RegulatoryScoreListDataItem;
  */
 @Service
 public class ScoreSpelFunctions implements CustomSpelFunctions {
+
+	/** Transaction resource holding the scores already read for an entity known by its node */
+	private static final String SCORE_CACHE_KEY = ScoreSpelFunctions.class.getName() + ".scores";
 
 	private final AlfrescoRepository<RepositoryEntity> alfrescoRepository;
 
@@ -239,14 +247,23 @@ public class ScoreSpelFunctions implements CustomSpelFunctions {
 			if ((entity == null) || (entity.getNodeRef() == null)) {
 				return Collections.emptyList();
 			}
+			if (AlfrescoTransactionSupport.getTransactionReadState() == TxnReadState.TXN_NONE) {
+				return readScores(entity.getNodeRef());
+			}
+			// a search export evaluates several formulas per row: the list is read once per entity and transaction
+			Map<NodeRef, List<RegulatoryScoreListDataItem>> cache = TransactionalResourceHelper.getMap(SCORE_CACHE_KEY);
+			return cache.computeIfAbsent(entity.getNodeRef(), this::readScores);
+		}
+
+		private List<RegulatoryScoreListDataItem> readScores(NodeRef nodeRef) {
 			List<RegulatoryScoreListDataItem> loaded = new ArrayList<>();
-			for (RepositoryEntity item : alfrescoRepository.loadDataList(entity.getNodeRef(), PLMModel.TYPE_ENTITY_SCORE_LIST.getLocalName(),
+			for (RepositoryEntity item : alfrescoRepository.loadDataList(nodeRef, PLMModel.TYPE_ENTITY_SCORE_LIST.getLocalName(),
 					PLMModel.TYPE_ENTITY_SCORE_LIST)) {
 				if (item instanceof RegulatoryScoreListDataItem score) {
 					loaded.add(score);
 				}
 			}
-			return loaded;
+			return Collections.unmodifiableList(loaded);
 		}
 
 	}

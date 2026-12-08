@@ -34,7 +34,7 @@ import fr.becpg.repo.report.search.impl.ExcelExportCache;
  * goods ({@code 1} or {@code 0}), its weight in kilos by material column of the template, its code and
  * the codes of the products using it. The template turns them into the values Citeo expects.</p>
  * <p>The packagings are listed by {@link CiteoProPackagingCollector}: the tertiary level, kits
- * unfolded, reused packaging left out.</p>
+ * unfolded, reused packaging left out. A packaging the user exporting may not read is left out.</p>
  *
  * @author matthieu
  */
@@ -105,6 +105,9 @@ public class CiteoProPackagingExcelReportSearchPlugin extends DefaultExcelReport
 		ExcelCellStyles excelCellStyles = cache.getCellStyles(sheet.getWorkbook());
 		int currentRownum = rownum;
 		for (Map.Entry<NodeRef, Set<NodeRef>> packaging : packagingCollector.professionalPackagingsOf(productsOf(searchResults, mainType)).entrySet()) {
+			if (!isReadable(packaging.getKey())) {
+				continue;
+			}
 			Map<String, Object> item = packagingColumns(packaging.getKey(), packaging.getValue());
 			addFormulaColumns(packaging.getKey(), metadataFields, item);
 			currentRownum = createEmptyEntityRow(sheet, currentRownum, attributeExtractorService.extractPropName(packaging.getKey()), metadataFields,
@@ -167,9 +170,11 @@ public class CiteoProPackagingExcelReportSearchPlugin extends DefaultExcelReport
 
 	/** beCPG code of a node, left empty when the user exporting may not read it. */
 	private Serializable codeOf(NodeRef nodeRef) {
-		if (permissionService.hasReadPermission(nodeRef) != AccessStatus.ALLOWED) {
-			return null;
-		}
-		return nodeService.getProperty(nodeRef, BeCPGModel.PROP_CODE);
+		return isReadable(nodeRef) ? nodeService.getProperty(nodeRef, BeCPGModel.PROP_CODE) : null;
+	}
+
+	/** Whether the user exporting may read the node: a packaging they may not read is left out of the sheet. */
+	private boolean isReadable(NodeRef nodeRef) {
+		return permissionService.hasReadPermission(nodeRef) == AccessStatus.ALLOWED;
 	}
 }

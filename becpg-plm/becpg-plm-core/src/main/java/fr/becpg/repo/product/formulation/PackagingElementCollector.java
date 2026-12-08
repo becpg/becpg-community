@@ -100,13 +100,13 @@ public class PackagingElementCollector {
 		}
 		for (PackagingListDataItem line : product.getPackagingList(FormulationFilters.EFFECTIVE_VARIANT_PACKAGING)) {
 			if ((line.getProduct() != null) && !Boolean.TRUE.equals(line.getIsRecycle())) {
-				addElements(line, pieces * piecesOf(line), elements);
+				ProductData packaging = alfrescoRepository.findOne(line.getProduct());
+				addElements(line, packaging, pieces * piecesOf(product, line, packaging), elements);
 			}
 		}
 	}
 
-	private void addElements(PackagingListDataItem line, double pieces, List<PackagingElement> elements) {
-		ProductData packaging = alfrescoRepository.findOne(line.getProduct());
+	private void addElements(PackagingListDataItem line, ProductData packaging, double pieces, List<PackagingElement> elements) {
 		if (PLMModel.TYPE_PACKAGINGKIT.equals(nodeService.getType(line.getProduct()))) {
 			addElements(packaging, pieces, elements);
 		} else {
@@ -158,9 +158,19 @@ public class PackagingElementCollector {
 		return Boolean.TRUE.equals(nodeService.getProperty(packaging, PLMModel.PROP_FOOD_CONTACT));
 	}
 
-	private double piecesOf(PackagingListDataItem line) {
-		boolean counted = (line.getQty() != null) && (line.getQty() > 0d) && ProductUnit.P.equals(line.getPackagingListUnit());
-		return counted ? line.getQty() : ONE_PIECE;
+	/**
+	 * Number of packagings of a line one product carries, read as the formulation reads it: a quantity in pieces
+	 * ({@code P}), or one packaging for that many products ({@code PP}), divided by the products per case for the
+	 * secondary level and per pallet for the tertiary level.
+	 */
+	private double piecesOf(ProductData product, PackagingListDataItem line, ProductData packaging) {
+		boolean counted = (line.getQty() != null) && (line.getQty() > 0d)
+				&& (ProductUnit.P.equals(line.getPackagingListUnit()) || ProductUnit.PP.equals(line.getPackagingListUnit()));
+		if (!counted) {
+			return ONE_PIECE;
+		}
+		Double pieces = FormulationHelper.getQtyForProductByPackagingLevel(product, line, packaging);
+		return (pieces != null) && (pieces > 0d) ? pieces : ONE_PIECE;
 	}
 
 	private double piecesOf(PackagingComponentListDataItem component) {

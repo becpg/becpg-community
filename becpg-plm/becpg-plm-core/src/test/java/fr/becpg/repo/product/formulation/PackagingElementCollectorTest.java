@@ -28,6 +28,7 @@ import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.constraints.TareUnit;
+import fr.becpg.repo.product.data.packaging.VariantPackagingData;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingListDataItem;
@@ -144,6 +145,26 @@ public class PackagingElementCollectorTest {
 
 		assertEquals("OtherStreams", element.recycledOrigin());
 		assertEquals(7.2d, element.productRecycledWeight(), 0.0001d);
+	}
+
+	@Test
+	public void aPackagingForManyProductsIsSharedBetweenThem() {
+		packaging(jarRef);
+		withPackaging(PackagingListDataItem.build().withProduct(jarRef).withQty(720d).withUnit(ProductUnit.PP).withPkgLevel(PackagingLevel.Tertiary));
+
+		assertEquals(1d / 720d, collector.elementsOf(product).get(0).units(), 0.000001d);
+	}
+
+	@Test
+	public void aTertiaryPackagingInPiecesIsDividedByTheProductsPerPallet() {
+		packaging(jarRef);
+		VariantPackagingData packagingData = new VariantPackagingData();
+		packagingData.setProductPerBoxes(12);
+		packagingData.setBoxesPerPallet(120);
+		product.setDefaultVariantPackagingData(packagingData);
+		withPackaging(PackagingListDataItem.build().withProduct(jarRef).withQty(1d).withUnit(ProductUnit.P).withPkgLevel(PackagingLevel.Tertiary));
+
+		assertEquals(1d / 1440d, collector.elementsOf(product).get(0).units(), 0.000001d);
 	}
 
 	@Test
