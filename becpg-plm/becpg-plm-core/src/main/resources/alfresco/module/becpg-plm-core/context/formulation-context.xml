@@ -320,6 +320,7 @@
 							<ref bean="lcaAggregatedScore"/>
 							<ref bean="planetScore"/>
 							<ref bean="repEcoModulation"/>
+							<ref bean="repProContribution"/>
 							<ref bean="ppwrRecyclability"/>
 							<ref bean="ppwrRecycledContent"/>
 							<ref bean="ppwrSubstances"/>
@@ -381,6 +382,7 @@
 							<ref bean="lcaAggregatedScore"/>
 							<ref bean="planetScore"/>
 							<ref bean="repEcoModulation"/>
+							<ref bean="repProContribution"/>
 							<ref bean="ppwrRecyclability"/>
 							<ref bean="ppwrRecycledContent"/>
 							<ref bean="ppwrSubstances"/>
