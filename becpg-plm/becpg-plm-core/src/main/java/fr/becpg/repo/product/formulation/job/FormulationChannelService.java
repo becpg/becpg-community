@@ -111,15 +111,19 @@ public class FormulationChannelService implements BatchQueuePlugin {
 		/** The product is up to date, typically formulated by hand: publish it and formulate its where-used products. */
 		PUBLISH_AND_PROPAGATE,
 		/** The product is archived: only publish it. */
-		PUBLISH,
+		PUBLISH_ONLY,
 		/** The product changed too recently: leave it untouched so that a later run picks it up again. */
 		WAIT;
-
-		private boolean isPublishedOnly() {
-			return this == PUBLISH_AND_PROPAGATE || this == PUBLISH;
+		
+		private boolean isFormulate() {
+			return this == FORMULATE;
 		}
 
-		private boolean propagatesToWhereUsed() {
+		private boolean isPublish() {
+			return this == PUBLISH_AND_PROPAGATE || this == PUBLISH_ONLY;
+		}
+
+		private boolean isPropagate() {
 			return this == FORMULATE || this == PUBLISH_AND_PROPAGATE;
 		}
 	}
@@ -356,13 +360,13 @@ public class FormulationChannelService implements BatchQueuePlugin {
 				if (logger.isDebugEnabled()) {
 					logger.debug("Channel product " + channelProduct + " action: " + channelProductAction + ", reference date: " + referenceDate);
 				}
-				if (channelProductAction == ChannelProductAction.FORMULATE && toFormulateProductsSet.add(channelProduct)) {
+				if (channelProductAction.isFormulate() && toFormulateProductsSet.add(channelProduct)) {
 					toFormulateProducts.add(channelProduct);
 				}
-				if (channelProductAction.isPublishedOnly() && toPublishProductsSet.add(channelProduct)) {
+				if (channelProductAction.isPublish() && toPublishProductsSet.add(channelProduct)) {
 					toPublishProducts.add(channelProduct);
 				}
-				if (channelProductAction.propagatesToWhereUsed()) {
+				if (channelProductAction.isPropagate()) {
 					impactedProducts.addAll(getWhereUsedProducts(channelProduct, referenceDate));
 				}
 			}
@@ -510,7 +514,7 @@ public class FormulationChannelService implements BatchQueuePlugin {
 			
 			if (cpuUsage > 0 && maxCpuUsage() > 0 && cpuUsage >= maxCpuUsage()) {
 				if (logger.isDebugEnabled()) {
-					logger.debug("System load average too high: " + cpuUsage + " >= " + maxCpuUsage());
+					logger.debug(String.format("CPU usage too high: %.0f%% >= %.0f%%", cpuUsage * 100, maxCpuUsage() * 100));
 				}
 				return false;
 			}
@@ -667,15 +671,35 @@ public class FormulationChannelService implements BatchQueuePlugin {
 	}
 	
 	/**
-	 * Decides what the channel does with a product it found.
+	 * Decides what the channel does with a product it found. A product to formulate that was
+	 * modified within the configured delay is left for a later run, whatever made it eligible.
 	 *
 	 * @param channelProduct the product found in the channel
 	 * @return the action to apply to the product
 	 */
-	@SuppressWarnings("unchecked")
 	private ChannelProductAction evaluateChannelProductAction(NodeRef channelProduct) {
+		ChannelProductAction action = evaluateChannelProductState(channelProduct);
+		Date modifiedDate = (Date) nodeService.getProperty(channelProduct, ContentModel.PROP_MODIFIED);
+		if (action.isFormulate() && !hasEnoughTimePassedSinceModification(modifiedDate)) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("Product modified too recently, waiting for the next run: " + channelProduct);
+			}
+			return ChannelProductAction.WAIT;
+		}
+		return action;
+	}
+
+	/**
+	 * Decides what the channel does with a product from its state alone, before the delay since
+	 * its last modification is applied.
+	 *
+	 * @param channelProduct the product found in the channel
+	 * @return the action the state of the product calls for
+	 */
+	@SuppressWarnings("unchecked")
+	private ChannelProductAction evaluateChannelProductState(NodeRef channelProduct) {
 		if (nodeService.hasAspect(channelProduct, BeCPGModel.ASPECT_ARCHIVED_ENTITY)) {
-			return ChannelProductAction.PUBLISH;
+			return ChannelProductAction.PUBLISH_ONLY;
 		}
 		List<String> channelIds = (List<String>) nodeService.getProperty(channelProduct, PublicationModel.PROP_CHANNELIDS);
 		if (channelIds != null && channelIds.contains(FORMULATE_ENTITIES_CHANNEL_ID)) {
@@ -688,12 +712,6 @@ public class FormulationChannelService implements BatchQueuePlugin {
 		Date modifiedDate = (Date) nodeService.getProperty(channelProduct, ContentModel.PROP_MODIFIED);
 		if (modifiedDate == null || !modifiedDate.after(formulatedDate)) {
 			return ChannelProductAction.PUBLISH_AND_PROPAGATE;
-		}
-		if (!hasEnoughTimePassedSinceModification(modifiedDate)) {
-			if (logger.isDebugEnabled()) {
-				logger.debug("Product modified too recently, waiting for the next run: " + channelProduct);
-			}
-			return ChannelProductAction.WAIT;
 		}
 		return ChannelProductAction.FORMULATE;
 	}
