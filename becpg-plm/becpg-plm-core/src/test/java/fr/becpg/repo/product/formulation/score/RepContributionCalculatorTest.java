@@ -114,6 +114,9 @@ public class RepContributionCalculatorTest {
 		thresholds.add(line(RepTariffTable.CATEGORY_MALUS, MALUS_CUMULABLE_COMBINED, "m10", 50d));
 		thresholds.add(line(RepTariffTable.CATEGORY_MALUS, MALUS_M50_NO_PREMIUM, "m50|" + RepTariffTable.RESULT_NO_PREMIUM, 50d));
 		thresholds.add(line(RepTariffTable.CATEGORY_MALUS, MALUS_M100_NO_PREMIUM, "m100|" + RepTariffTable.RESULT_NO_PREMIUM, 100d));
+		ScoreThresholdListDataItem paperDiscount = line(RepTariffTable.CATEGORY_RECYCLED_DISCOUNT, PAPER, 10d);
+		paperDiscount.setLowerBound(50d);
+		thresholds.add(paperDiscount);
 		ScoreThresholdListDataItem lightUnit = line(RepTariffTable.CATEGORY_LIGHT_UNIT, null, 0.05d);
 		lightUnit.setUpperBound(0.1d);
 		thresholds.add(lightUnit);
@@ -162,6 +165,37 @@ public class RepContributionCalculatorTest {
 
 		assertAmount("0.007037", contribution.units());
 		assertAmount("0.027644", contribution.net());
+	}
+
+	@Test
+	public void aCartonOfMostlyRecycledFibresIsDiscountedByTenPercent() {
+		Contribution contribution = calculator.contributionOf(Map.of(PAPER, weight(20d, 60d)), new PackagingUnitCount(1, 0));
+
+		assertAmount("0.005286", contribution.byCategory().get(PAPER));
+		assertAmount("0.000529", contribution.discount());
+		assertAmount("0.006191", contribution.net());
+	}
+
+	@Test
+	public void aCartonAtExactlyHalfRecycledFibresIsDiscounted() {
+		Contribution contribution = calculator.contributionOf(Map.of(PAPER, weight(20d, 50d)), new PackagingUnitCount(1, 0));
+
+		assertAmount("0.000529", contribution.discount());
+	}
+
+	@Test
+	public void aCartonBelowHalfRecycledFibresIsNotDiscounted() {
+		Contribution contribution = calculator.contributionOf(Map.of(PAPER, weight(20d, 40d)), new PackagingUnitCount(1, 0));
+
+		assertAmount("0", contribution.discount());
+		assertAmount("0.006720", contribution.net());
+	}
+
+	@Test
+	public void recycledPlasticEarnsNoFibreDiscount() {
+		Contribution contribution = calculator.contributionOf(Map.of(RIGID_PET, weight(4.9d, 80d)), new PackagingUnitCount(1, 0));
+
+		assertAmount("0", contribution.discount());
 	}
 
 	@Test

@@ -15,6 +15,7 @@ import org.junit.Test;
 import fr.becpg.repo.product.formulation.score.RepTariffTable.Bonus;
 import fr.becpg.repo.product.formulation.score.RepTariffTable.Malus;
 import fr.becpg.repo.product.formulation.score.RepTariffTable.PremiumMinRate;
+import fr.becpg.repo.product.formulation.score.RepTariffTable.RecycledDiscount;
 import fr.becpg.repo.score.data.ScoreDefinitionItem;
 import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
 
@@ -26,6 +27,8 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
 public class RepTariffTableTest {
 
 	private static final double DELTA = 0.000001d;
+
+	private static final String PAPER = "3";
 
 	private static final String CLEAR_PET = "6.1";
 
@@ -107,6 +110,19 @@ public class RepTariffTableTest {
 				threshold(RepTariffTable.CATEGORY_PREMIUM_MIN_RATE, CLEAR_PET, null, 25d));
 
 		assertEquals(25d, unrestrictedTable.premiumMinRateOf(CLEAR_PET), DELTA);
+	}
+
+	@Test
+	public void aRecycledDiscountAppliesFromItsMinimumRecycledShare() {
+		ScoreThresholdListDataItem paperDiscount = threshold(RepTariffTable.CATEGORY_RECYCLED_DISCOUNT, PAPER, null, 10d);
+		paperDiscount.setLowerBound(50d);
+		RecycledDiscount discount = tableOf(paperDiscount).recycledDiscountOf(PAPER).orElseThrow();
+
+		assertEquals(10d, discount.rate(), 0d);
+		assertTrue(discount.appliesTo(20d, 10d));
+		assertFalse(discount.appliesTo(20d, 9.9d));
+		assertFalse(discount.appliesTo(0d, 0d));
+		assertFalse(tableOf(paperDiscount).weightTariffOf(PAPER).isPresent());
 	}
 
 	@Test

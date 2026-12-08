@@ -76,6 +76,7 @@ import fr.becpg.repo.product.data.productList.ResourceParamListItem;
 import fr.becpg.repo.product.formulation.CompositePackMaterials;
 import fr.becpg.repo.product.formulation.CostCalculatingHelper;
 import fr.becpg.repo.product.formulation.FormulationHelper;
+import fr.becpg.repo.product.formulation.PackagingComponentMaterials;
 import fr.becpg.repo.product.formulation.PackagingHelper;
 import fr.becpg.repo.product.formulation.nutrient.RegulationFormulationHelper;
 import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsPanelRenderer;
@@ -2353,10 +2354,26 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 		BigDecimal tare = FormulationHelper.getTareInKg(dataItem, packagingMaterial).multiply(KG_TO_G);
 
 		if ((packagingMaterial.getPackMaterialList() != null) && !packagingMaterial.getPackMaterialList().isEmpty()) {
-			extractPackMaterialList(packagingElt.addElement(TAG_PACK_MATERIAL_LISTS), packagingMaterial, tare, context);
+			extractPackMaterialList(addPackMaterialListsElement(packagingElt, packagingMaterial), packagingMaterial, tare, context);
 		} else if ((packagingMaterial.getPackagingMaterials() != null) && !packagingMaterial.getPackagingMaterials().isEmpty()) {
-			extractPackagingMaterialRefs(packagingElt.addElement(TAG_PACK_MATERIAL_LISTS), packagingMaterial, tare);
+			extractPackagingMaterialRefs(addPackMaterialListsElement(packagingElt, packagingMaterial), packagingMaterial, tare);
 		}
+	}
+
+	/**
+	 * Adds the element detailing the materials of a packaging line. It states whether the packaging is in contact
+	 * with the product, through its sheet or one of its declared components, as the packaging formulation does.
+	 *
+	 * @param packagingElt the element of the packaging line
+	 * @param packagingMaterial the packaging of the line
+	 * @return the added element
+	 */
+	private Element addPackMaterialListsElement(Element packagingElt, PackagingMaterialData packagingMaterial) {
+		Element packMaterialListsElt = packagingElt.addElement(TAG_PACK_MATERIAL_LISTS);
+		boolean foodContact = Boolean.TRUE.equals(nodeService.getProperty(packagingMaterial.getNodeRef(), PLMModel.PROP_FOOD_CONTACT))
+				|| PackagingComponentMaterials.anyInContactWithProduct(packagingMaterial.getPackagingComponentList());
+		packMaterialListsElt.addAttribute(PLMModel.PROP_FOOD_CONTACT.getLocalName(), Boolean.toString(foodContact));
+		return packMaterialListsElt;
 	}
 
 	/**
