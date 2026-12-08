@@ -239,6 +239,38 @@ public class RepEcoModulationTest {
 		assertEquals(0.011812d, context().getValue(), 0.0000001d);
 	}
 
+	@Test
+	public void tertiaryPackagingIsLeftToTheProfessionalScheme() {
+		product.setPackMaterialList(new ArrayList<>(List.of(
+				PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d).withPkgLevel(PackagingLevel.Primary),
+				PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(20000d).withPkgLevel(PackagingLevel.Tertiary))));
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(Double.valueOf(12d), part(RIGID_PP).getValue());
+		assertEquals(0.011812d, context().getValue(), 0.0000001d);
+	}
+
+	@Test
+	public void theSelectedCriteriaAreStatedPerFamilyAndGroupEvenWhenAMalusCancelsTheBonus() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_BONUS_CRITERIA)).thenReturn(new ArrayList<>(List.of(BONUS_REFILL)));
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA)).thenReturn(new ArrayList<>(List.of(MALUS_CUMULABLE)));
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(Double.valueOf(8d), step(RepEcoModulation.STEP_BONUS_PREFIX + "reduction").getValue());
+		assertEquals(Double.valueOf(25d), step(RepEcoModulation.STEP_MALUS_PREFIX + "m10").getValue());
+	}
+
+	private ScorePart step(String code) {
+		for (ScorePart step : context().getSteps()) {
+			if (code.equals(step.getCode())) {
+				return step;
+			}
+		}
+		throw new AssertionError("No step " + code);
+	}
+
 	private boolean hasPart(String code) {
 		for (ScorePart part : context().getParts()) {
 			if (code.equals(part.getCode())) {

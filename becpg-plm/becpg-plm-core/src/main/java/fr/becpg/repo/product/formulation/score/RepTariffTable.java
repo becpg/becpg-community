@@ -4,7 +4,9 @@
 package fr.becpg.repo.product.formulation.score;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -315,6 +317,38 @@ public final class RepTariffTable {
 	 */
 	public Optional<Bonus> bonusOf(String code) {
 		return code == null ? Optional.empty() : Optional.ofNullable(bonuses.get(code));
+	}
+
+	/**
+	 * Highest rate of the selected bonus criteria in each bonus family, as the simulator keeps one bonus per family.
+	 *
+	 * @param codes the bonus criterion codes selected on a product, may be null
+	 * @return the rate in percent of each family, in the order the families first appear
+	 */
+	public Map<String, Double> bonusRatesByFamily(Collection<String> codes) {
+		Map<String, Double> rates = new LinkedHashMap<>();
+		if (codes != null) {
+			for (String code : codes) {
+				bonusOf(code).ifPresent(bonus -> rates.merge(bonus.family() != null ? bonus.family() : bonus.code(), bonus.rate(), Math::max));
+			}
+		}
+		return rates;
+	}
+
+	/**
+	 * Highest rate of the selected malus criteria in each malus group, as the simulator keeps one malus per group.
+	 *
+	 * @param codes the malus criterion codes selected on a product, may be null
+	 * @return the rate in percent of each group, in the order the groups first appear
+	 */
+	public Map<String, Double> malusRatesByGroup(Collection<String> codes) {
+		Map<String, Double> rates = new LinkedHashMap<>();
+		if (codes != null) {
+			for (String code : codes) {
+				malusOf(code).ifPresent(malus -> rates.merge(malus.group() != null ? malus.group() : malus.code(), malus.rate(), Math::max));
+			}
+		}
+		return rates;
 	}
 
 	/**
