@@ -190,7 +190,7 @@ public class MultiLevelDataListWebscript extends AbstractWebScript {
 
 		Map<String, Serializable> prefs = preferenceService.getPreferences(username);
 
-		Integer depth = (Integer) prefs.get(MultiLevelExtractor.PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName());
+		Integer depth = MultiLevelExtractor.toDepth(prefs.get(MultiLevelExtractor.PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName()));
 
 		return depth != null ? depth : 1;
 	}

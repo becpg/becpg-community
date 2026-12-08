@@ -342,6 +342,26 @@ public class MultiLevelExtractor extends SimpleExtractor {
 	}
 
 	/**
+	 * Reads a depth preference, stored as a number by this extractor but as text when Share wrote it.
+	 *
+	 * @param preference the stored preference value, possibly null
+	 * @return the depth, or null when no depth or no valid depth is stored
+	 */
+	public static Integer toDepth(Serializable preference) {
+		if (preference instanceof Number number) {
+			return number.intValue();
+		}
+		if (preference instanceof String text) {
+			try {
+				return Integer.valueOf(text.trim());
+			} catch (NumberFormatException e) {
+				logger.warn("Ignoring a depth preference that is not a number: " + text);
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Saves the depth of the filter as the user's preference for this list type.
 	 * Skipped outside a read-write transaction: the pages of an asynchronous export are
 	 * extracted in read-only transactions and must not persist UI preferences.
@@ -360,7 +380,7 @@ public class MultiLevelExtractor extends SimpleExtractor {
 
 		String depthPreference = PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName();
 
-		Integer depth = (Integer) preferenceService.getPreference(username, depthPreference);
+		Integer depth = toDepth(preferenceService.getPreference(username, depthPreference));
 		if ((depth == null) || !depth.equals(dataListFilter.getMaxDepth())) {
 			if (logger.isDebugEnabled()) {
 				logger.debug("Update (" + depthPreference + "):" + dataListFilter.getMaxDepth() + "  for " + username);
@@ -382,7 +402,7 @@ public class MultiLevelExtractor extends SimpleExtractor {
 
 		Map<String, Serializable> prefs = preferenceService.getPreferences(username);
 
-		Integer depth = (Integer) prefs.get(PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName());
+		Integer depth = toDepth(prefs.get(PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName()));
 		if (logger.isDebugEnabled()) {
 			logger.debug(
 					"Getting (" + PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName() + "):" + depth + " from history for " + username);

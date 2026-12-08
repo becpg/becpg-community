@@ -1,6 +1,7 @@
 package fr.becpg.repo.entity.datalist.impl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -91,6 +92,27 @@ public class MultiLevelExtractorTest {
         extractInTransaction(TxnReadState.TXN_READ_WRITE);
 
         verify(userPreferenceWriter).savePreferencesUnlessLocked(eq(USER_NAME), anyMap());
+    }
+
+    @Test
+    public void depthPreferenceStoredAsTextDoesNotBreakTheExtraction() {
+        when(preferenceService.getPreference(USER_NAME, MultiLevelExtractor.PREF_DEPTH_PREFIX + ING_LIST_TYPE.getLocalName())).thenReturn("1");
+
+        extractInTransaction(TxnReadState.TXN_READ_WRITE);
+
+        verify(userPreferenceWriter).savePreferencesUnlessLocked(eq(USER_NAME), anyMap());
+    }
+
+    @Test
+    public void toDepthReadsNumbersAndText() {
+        assertEquals(Integer.valueOf(2), MultiLevelExtractor.toDepth(2));
+        assertEquals(Integer.valueOf(3), MultiLevelExtractor.toDepth(" 3 "));
+    }
+
+    @Test
+    public void toDepthIgnoresMissingOrInvalidValues() {
+        assertNull(MultiLevelExtractor.toDepth(null));
+        assertNull(MultiLevelExtractor.toDepth("deep"));
     }
 
     @Test
