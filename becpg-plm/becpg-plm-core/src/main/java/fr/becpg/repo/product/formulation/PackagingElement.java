@@ -26,12 +26,34 @@ import fr.becpg.repo.product.data.constraints.PackagingLevel;
  * @param recycledPercentage the share of recycled material, {@code null} when not stated
  * @param foodContact whether the element touches the product
  * @param label the name the element is entered under, may be {@code null}
+ * @param recycledOrigin the origin of its recycled material ({@code Household}, {@code OtherStreams}, {@code NotEligible}),
+ *            {@code null} when not stated
  * @author matthieu
  */
 public record PackagingElement(NodeRef source, PackagingLevel level, String featureCode, NodeRef material, double weight, double unitWeight,
-		double units, Double recycledPercentage, boolean foodContact, String label) {
+		double units, Double recycledPercentage, boolean foodContact, String label, String recycledOrigin) {
 
 	private static final double ONE_PIECE = 1d;
+
+	private static final double PERCENT = 100d;
+
+	/**
+	 * An element whose recycled material has no stated origin.
+	 * @param source the packaging the element belongs to
+	 * @param level the packaging level
+	 * @param featureCode the GS1 packaging feature, {@code null} for a container
+	 * @param material the material of the element
+	 * @param weight the weight this line brings to one packaging, in grams
+	 * @param unitWeight the weight of one piece of the line, in grams
+	 * @param units the number of pieces one product carries
+	 * @param recycledPercentage the share of recycled material, {@code null} when not stated
+	 * @param foodContact whether the element touches the product
+	 * @param label the name the element is entered under
+	 */
+	public PackagingElement(NodeRef source, PackagingLevel level, String featureCode, NodeRef material, double weight, double unitWeight,
+			double units, Double recycledPercentage, boolean foodContact, String label) {
+		this(source, level, featureCode, material, weight, unitWeight, units, recycledPercentage, foodContact, label, null);
+	}
 
 	/**
 	 * An element known by its weight only: one piece, no recycled share stated, no food contact.
@@ -54,5 +76,21 @@ public record PackagingElement(NodeRef source, PackagingLevel level, String feat
 	 */
 	public boolean isPrimary() {
 		return (level == null) || PackagingLevel.Primary.equals(level);
+	}
+
+	/**
+	 * Weight the element brings to one product: the weight of a piece times the pieces it carries.
+	 * @return the weight in grams
+	 */
+	public double productWeight() {
+		return unitWeight * units;
+	}
+
+	/**
+	 * Weight of recycled material the element brings to one product.
+	 * @return the weight in grams, zero when no recycled share is stated
+	 */
+	public double productRecycledWeight() {
+		return recycledPercentage != null ? (productWeight() * recycledPercentage) / PERCENT : 0d;
 	}
 }

@@ -132,7 +132,8 @@ public class PackagingElementCollector {
 			double componentPieces = piecesOf(component);
 			boolean foodContact = sheetFoodContact || Boolean.TRUE.equals(component.getFoodContact());
 			elements.add(new PackagingElement(source, used.level(), blankToNull(component.getFeatureCode()), component.getMaterial(), weight,
-					weight / componentPieces, used.pieces() * componentPieces, component.getRecycledPerc(), foodContact, component.getComponent()));
+					weight / componentPieces, used.pieces() * componentPieces, component.getRecycledPerc(), foodContact, component.getComponent(),
+					blankToNull(component.getRecycledOrigin())));
 		}
 		return elements;
 	}

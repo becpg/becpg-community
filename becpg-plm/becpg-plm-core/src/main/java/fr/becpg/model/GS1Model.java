@@ -108,6 +108,12 @@ public interface GS1Model {
 	/** Constant <code>PROP_PACK_UNIT_NUMBER</code> */
 	QName PROP_PACK_UNIT_NUMBER = QName.createQName(GS1_URI, "packUnitNumber");
 
+	/** Whether the packaging is marked as returnable, that is reusable */
+	QName PROP_IS_PACKAGING_MARKED_RETURNABLE = QName.createQName(GS1_URI, "isPackagingMarkedReturnable");
+
+	/** Whether the trade item is or holds a dangerous substance */
+	QName PROP_IS_DANGEROUS_SUBSTANCE = QName.createQName(GS1_URI, "isDangerousSubstance");
+
 	/** Constant <code>PROP_PACKAGING_FEATURE_CODE</code> */
 	QName PROP_PACKAGING_FEATURE_CODE = QName.createQName(GS1_URI, "packagingFeatureCode");
 

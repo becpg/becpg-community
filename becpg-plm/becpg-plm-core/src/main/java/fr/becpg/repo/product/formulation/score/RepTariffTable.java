@@ -31,6 +31,12 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  * <li>{@value #CATEGORY_REUSE}: the points are the reuse contribution per sales unit, in euro;</li>
  * <li>{@value #CATEGORY_RECYCLED_PREMIUM}: the criterion code is a material category, the
  * points the premium per kilo of recycled material it holds, in euro;</li>
+ * <li>{@value #CATEGORY_RECYCLED_ORIGIN}: the criterion code is an origin of the recycled
+ * material ({@code Household}, {@code OtherStreams}, {@code NotEligible}), the points the premium
+ * per kilo of recycled material of that origin, in euro; it replaces the premium of the category
+ * for the recycled material whose origin is stated;</li>
+ * <li>{@value #CATEGORY_REUSABLE}: the points are the reduction, in percent, of the weight
+ * contribution of a reusable packaging put on the market for the first time;</li>
  * <li>{@value #CATEGORY_PREMIUM_MIN_RATE}: the criterion code is a material category, the
  * result the Citeo sector to which the minimum applies (empty for every sector), and the points
  * the minimum recycled share in percent deducted from the eligible weight when that category is
@@ -69,6 +75,12 @@ public final class RepTariffTable {
 
 	/** Category of the lines giving the premium per kilo of recycled material */
 	public static final String CATEGORY_RECYCLED_PREMIUM = "recycledPremium";
+
+	/** Category of the lines giving the premium per kilo of recycled material by origin of that material */
+	public static final String CATEGORY_RECYCLED_ORIGIN = "recycledOrigin";
+
+	/** Category of the line giving the reduction granted to a new reusable packaging */
+	public static final String CATEGORY_REUSABLE = "reusable";
 
 	/** Category of the lines giving the minimum recycled share, in percent, required for the recycled premium */
 	public static final String CATEGORY_PREMIUM_MIN_RATE = "premiumMinRate";
@@ -174,6 +186,8 @@ public final class RepTariffTable {
 
 	private final Map<String, Double> recycledPremiums = new HashMap<>();
 
+	private final Map<String, Double> recycledOriginPremiums = new HashMap<>();
+
 	private final Map<String, PremiumMinRate> premiumMinRates = new HashMap<>();
 
 	private final Map<String, RecycledDiscount> recycledDiscounts = new HashMap<>();
@@ -191,6 +205,8 @@ public final class RepTariffTable {
 	private double lightUnitWeight = 0d;
 
 	private double lightUnitShare = 0d;
+
+	private double reusableRate = 0d;
 
 	private RepTariffTable() {
 		// Built by its factory
@@ -277,6 +293,44 @@ public final class RepTariffTable {
 	 */
 	public double recycledPremiumOf(String category) {
 		return recycledPremiums.getOrDefault(category, 0d);
+	}
+
+	/**
+	 * @param origin an origin of recycled material, may be {@code null}
+	 * @return the premium per kilo of recycled material of that origin, empty when the tariff states none
+	 */
+	public Optional<Double> recycledOriginPremiumOf(String origin) {
+		return origin == null ? Optional.empty() : Optional.ofNullable(recycledOriginPremiums.get(origin));
+	}
+
+	/**
+	 * Share of the premium of a category that its recycled material earns, given the origin of that
+	 * material: {@code 1} when every origin earns the premium of the category, less when part of it comes
+	 * from a stream the tariff rewards less, {@code 0} when none of it is eligible.
+	 *
+	 * @param category a material category
+	 * @param recycledWeightByOrigin the weight of recycled material of each origin, {@code null} for an unstated origin
+	 * @return the factor to apply to the premium of the category
+	 */
+	public double premiumFactorOf(String category, Map<String, Double> recycledWeightByOrigin) {
+		double categoryPremium = recycledPremiumOf(category);
+		double weight = 0d;
+		double earned = 0d;
+		for (Map.Entry<String, Double> entry : recycledWeightByOrigin.entrySet()) {
+			weight += entry.getValue();
+			earned += entry.getValue() * recycledOriginPremiumOf(entry.getKey()).orElse(categoryPremium);
+		}
+		if ((categoryPremium <= 0d) || (weight <= 0d)) {
+			return 1d;
+		}
+		return earned / (weight * categoryPremium);
+	}
+
+	/**
+	 * @return the reduction, in percent, of the weight contribution of a new reusable packaging
+	 */
+	public double reusableRate() {
+		return reusableRate;
 	}
 
 	/**
@@ -380,6 +434,8 @@ public final class RepTariffTable {
 		String code = trim(threshold.getNutCode());
 		if (CATEGORY_REUSE.equals(category)) {
 			reuse = threshold.getPoints();
+		} else if (CATEGORY_REUSABLE.equals(category)) {
+			reusableRate = threshold.getPoints();
 		} else if (CATEGORY_LIGHT_UNIT.equals(category)) {
 			lightUnitShare = threshold.getPoints();
 			lightUnitWeight = threshold.getUpperBound() != null ? threshold.getUpperBound() : 0d;
@@ -393,6 +449,8 @@ public final class RepTariffTable {
 			sectorUnits.put(code, threshold.getPoints());
 		} else if (CATEGORY_RECYCLED_PREMIUM.equals(category)) {
 			recycledPremiums.put(code, threshold.getPoints());
+		} else if (CATEGORY_RECYCLED_ORIGIN.equals(category)) {
+			recycledOriginPremiums.put(code, threshold.getPoints());
 		} else if (CATEGORY_PREMIUM_MIN_RATE.equals(category)) {
 			premiumMinRates.put(code, new PremiumMinRate(code, trim(threshold.getResult()), threshold.getPoints()));
 		} else if (CATEGORY_RECYCLED_DISCOUNT.equals(category)) {

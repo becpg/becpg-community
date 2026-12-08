@@ -55,6 +55,8 @@ public class RepEcoModulationTest {
 
 	private static final String MALUS_NO_PREMIUM = "C27M_1003";
 
+	private static final String ORIGIN_OTHER_STREAMS = "OtherStreams";
+
 	private final NodeRef productRef = new NodeRef("workspace://SpacesStore/product");
 
 	private final NodeRef jar = new NodeRef("workspace://SpacesStore/jar");
@@ -91,6 +93,7 @@ public class RepEcoModulationTest {
 		step.setUpperBound(5d);
 		thresholds.add(step);
 		thresholds.add(line(RepTariffTable.CATEGORY_RECYCLED_PREMIUM, RIGID_PP, 0.55d));
+		thresholds.add(line(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_OTHER_STREAMS, 0.45d));
 		thresholds.add(line(RepTariffTable.CATEGORY_BONUS, BONUS_REFILL, "reduction", 8d));
 		thresholds.add(line(RepTariffTable.CATEGORY_MALUS, MALUS_CUMULABLE, "m10", 25d));
 		thresholds.add(line(RepTariffTable.CATEGORY_MALUS, MALUS_NO_PREMIUM, "m50|" + RepTariffTable.RESULT_NO_PREMIUM, 50d));
@@ -260,6 +263,26 @@ public class RepEcoModulationTest {
 
 		assertEquals(Double.valueOf(8d), step(RepEcoModulation.STEP_BONUS_PREFIX + "reduction").getValue());
 		assertEquals(Double.valueOf(25d), step(RepEcoModulation.STEP_MALUS_PREFIX + "m10").getValue());
+	}
+
+	@Test
+	public void theStandardAndLightUnitsAreStatedApart() {
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(Double.valueOf(2d), step(RepEcoModulation.STEP_UNITS_STANDARD).getValue());
+		assertEquals(Double.valueOf(0d), step(RepEcoModulation.STEP_UNITS_LIGHT).getValue());
+	}
+
+	@Test
+	public void recycledMaterialFromOtherStreamsEarnsTheirLowerPremium() {
+		product.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d)
+				.withRecycledPerc(50d).withPkgLevel(PackagingLevel.Primary))));
+		when(collector.elementsOf(product)).thenReturn(List.of(
+				new PackagingElement(jar, PackagingLevel.Primary, null, polypropylene, 12d, 12d, 1d, 50d, false, null, ORIGIN_OTHER_STREAMS)));
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(-0.0027d, part(RepEcoModulation.PART_PREMIUM).getContribution(), 0.0000001d);
 	}
 
 	private ScorePart step(String code) {
