@@ -7938,7 +7938,6 @@
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
                     <show id="bcpg:compoListDeclType" />
-                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:variantIds" force="true" />
                 </field-visibility>
 
