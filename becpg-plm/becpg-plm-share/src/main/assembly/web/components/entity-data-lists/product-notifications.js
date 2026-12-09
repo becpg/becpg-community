@@ -204,6 +204,21 @@
                         },
                         
 
+                        /**
+                         * The count of forbidden requirements sits beside the button: pressing it opens or
+                         * closes the panel as the button does, so that the whole control answers the click.
+                         *
+                         * @param countSpan {HTMLElement} the count beside the button
+                         */
+                        openPanelFromCount : function(countSpan) {
+                            var button = this.widgets.showNotificationsButton;
+                            YAHOO.util.Event.on(countSpan, "mousedown", function(e) {
+                                button._onMouseDown(e);
+                                // The panel closes on a press outside it and its button: the count is part of the button
+                                YAHOO.util.Event.stopPropagation(e);
+                            });
+                        },
+
                         createShowNotificationButton : function(instance, actionName, containerDiv, fn) {
 
                             var template = Dom.get("custom-toolBar-template-button"), buttonWidget = null;
@@ -422,6 +437,7 @@
                                         errorSpan = document.createElement("span");
                                         errorSpan.className = "warning";
                                         instance.options.containerDiv.appendChild(errorSpan);
+                                        instance.openPanelFromCount(errorSpan);
                                     }
 
                                     errorSpan.innerHTML = (totalForbidden != undefined && totalForbidden != null
@@ -595,11 +611,10 @@
                          * @return {String} the usage followed by its country chips
                          */
                         renderRegulatoryGroup : function ProductNotifications_renderRegulatoryGroup(group) {
-                            var html = '<li class="' + REGULATORY_GROUP_CLASS + '">';
-                            if (group.usage.length > 0) {
-                                html += '<span class="' + REGULATORY_USAGE_CLASS + '">' + Alfresco.util.encodeHTML(group.usage) + '</span>';
-                            }
-                            html += '<ul class="' + REGULATORY_COUNTRIES_CLASS + '">';
+                            // The usage cell is written even when empty: the groups share one grid of two columns
+                            var html = '<li class="' + REGULATORY_GROUP_CLASS + '">'
+                                + '<span class="' + REGULATORY_USAGE_CLASS + '">' + Alfresco.util.encodeHTML(group.usage) + '</span>'
+                                + '<ul class="' + REGULATORY_COUNTRIES_CLASS + '">';
                             for (var i = 0; i < group.tags.length; i++) {
                                 html += this.renderRegulatoryTag(group.tags[i]);
                             }
