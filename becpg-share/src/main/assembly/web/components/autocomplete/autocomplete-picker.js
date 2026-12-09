@@ -35,6 +35,38 @@
      */
     var LOADING_CLASS = "ac-loading";
 
+    /**
+     * Class of the choices of a dialog field while they float over the page
+     */
+    var FLOATING_CHOICES_CLASS = "ac-floating";
+
+    /**
+     * Gap in pixels kept between the floating choices, their field and the window edges
+     */
+    var FLOATING_CHOICES_GAP = 8;
+
+    /**
+     * Places the floating choices under their field, or above it when the room below is too short, within
+     * the window width.
+     *
+     * @param container {HTMLElement} the container of the choices
+     * @param fieldBody {HTMLElement} the element holding the input and its toggle
+     */
+    function AutoCompletePicker_placeFloatingChoices(container, fieldBody) {
+        var field = fieldBody.getBoundingClientRect(),
+            roomBelow = window.innerHeight - field.bottom - FLOATING_CHOICES_GAP,
+            roomAbove = field.top - FLOATING_CHOICES_GAP;
+        container.style.setProperty("--ac-width", field.width + "px");
+        container.style.setProperty("--ac-room", Math.max(roomBelow, roomAbove) + "px");
+        var choices = container.firstChild,
+            height = choices ? choices.offsetHeight : 0,
+            width = choices ? choices.offsetWidth : field.width,
+            top = height > roomBelow && roomAbove > roomBelow ? field.top - height - FLOATING_CHOICES_GAP : field.bottom,
+            left = Math.max(FLOATING_CHOICES_GAP, Math.min(field.left, window.innerWidth - width - FLOATING_CHOICES_GAP));
+        container.style.setProperty("--ac-top", top + "px");
+        container.style.setProperty("--ac-left", left + "px");
+    }
+
     beCPG.component.AutoCompletePicker = function AutoCompletePicker_constructor(controlId, fieldHtmlId, isAssoc) {
         beCPG.component.AutoCompletePicker.superclass.constructor.call(this, "beCPG.component.AutoCompletePicker",
             controlId, ["button", "menu", "container"]);
@@ -381,6 +413,7 @@
 
                         me._showLoadingWhileQuerying(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
                         me._keepChoicesInView(me.widgets.oAC);
+                        me._floatChoicesOverDialog(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
 
                         me.widgets.oAC.containerExpandEvent.subscribe(function() {
                             Dom.addClass(bToggler, "openToggle");
@@ -883,6 +916,40 @@
                     });
                     autoComplete.itemArrowToEvent.subscribe(function(type, args) {
                         args[1].scrollIntoView({ block: "nearest" });
+                    });
+                },
+
+                /**
+                 * In a dialog, the choices float over the page instead of lengthening the scrolling body of
+                 * the dialog: they open under the field, or above it when the room below is too short, and
+                 * follow the field while the dialog or the page scrolls.
+                 *
+                 * @method _floatChoicesOverDialog
+                 * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
+                 * @param fieldBody {HTMLElement} the element holding the input and its toggle
+                 * @private
+                 */
+                _floatChoicesOverDialog: function AutoCompletePicker__floatChoicesOverDialog(autoComplete, fieldBody) {
+                    if (!fieldBody || !Dom.getAncestorByClassName(fieldBody, "yui-panel")) {
+                        return;
+                    }
+                    var container = autoComplete._elContainer,
+                        place = function() {
+                            AutoCompletePicker_placeFloatingChoices(container, fieldBody);
+                        };
+                    autoComplete.containerExpandEvent.subscribe(function() {
+                        Dom.addClass(container, FLOATING_CHOICES_CLASS);
+                        place();
+                        window.addEventListener("scroll", place, true);
+                        window.addEventListener("resize", place);
+                    });
+                    autoComplete.dataReturnEvent.subscribe(function() {
+                        setTimeout(place, 0);
+                    });
+                    autoComplete.containerCollapseEvent.subscribe(function() {
+                        window.removeEventListener("scroll", place, true);
+                        window.removeEventListener("resize", place);
+                        Dom.removeClass(container, FLOATING_CHOICES_CLASS);
                     });
                 },
 
