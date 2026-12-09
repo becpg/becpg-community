@@ -380,6 +380,7 @@
                         });
 
                         me._showLoadingWhileQuerying(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
+                        me._keepChoicesInView(me.widgets.oAC);
 
                         me.widgets.oAC.containerExpandEvent.subscribe(function() {
                             Dom.addClass(bToggler, "openToggle");
@@ -866,6 +867,23 @@
                     });
                     autoComplete.dataReturnEvent.subscribe(stopLoading);
                     autoComplete.dataErrorEvent.subscribe(stopLoading);
+                },
+
+                /**
+                 * The themes cap the height of the choices so that the pager stays under them: each new page
+                 * starts at its first choice, and the choice reached with the arrow keys is scrolled into view.
+                 *
+                 * @method _keepChoicesInView
+                 * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
+                 * @private
+                 */
+                _keepChoicesInView: function AutoCompletePicker__keepChoicesInView(autoComplete) {
+                    autoComplete.dataReturnEvent.subscribe(function() {
+                        autoComplete._elBody.scrollTop = 0;
+                    });
+                    autoComplete.itemArrowToEvent.subscribe(function(type, args) {
+                        args[1].scrollIntoView({ block: "nearest" });
+                    });
                 },
 
                 beforeFormRuntimeInit: function(layer, args) {

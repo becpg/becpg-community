@@ -469,16 +469,11 @@ div.selected-items, div.item-select {
 	margin: 0;
 }
 
-.search .yuimenu[id$="-adv-search-panel"] {
-	overflow: hidden;
-}
-
+/* The panel grows with its form and the page scrolls: a scrolling panel clipped the date pickers,
+   which open inside it */
 .search .yuimenu[id$="-adv-search-panel"] .bd {
 	box-sizing: border-box;
 	width: min(820px, calc(100vw - 48px));
-	max-height: calc(100vh - 200px);
-	overflow-x: hidden;
-	overflow-y: auto;
 	padding: 0 16px 12px;
 }
 
