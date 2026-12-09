@@ -101,7 +101,7 @@
 <#-- Air a horizontal rule leaves on each side of a vertical rule it stops at. -->
 <#assign COLUMN_RULE_GAP = 1.5>
 
-<#-- Air kept above a caption that a rule would otherwise touch -->
+<#-- Air kept above a caption, or a footnote, that a rule would otherwise touch -->
 <#assign CAPTION_LEAD = 3>
 
 <#-- Ratio of the Arial cap height to the font size, to place a baseline from the top of a line -->
@@ -237,10 +237,18 @@
 	<#return LETTER_REGULAR_RATIO>
 </#function>
 
+<#-- Smallest size the FDA lets a serving size shrink to when it does not fit beside its wording. -->
+<#assign SERVING_MIN_SIZE = 8>
+<#assign SERVING_SIZE_STEP = 0.5>
+
 <#--
-  "Serving size" on the left margin and the serving itself on the right one. A serving too long
-  to stand beside its wording, half an em of air kept between them, goes to the next line rather
-  than running into it. Leaves the ordinate under the serving in cursorY.
+  "Serving size" on the left margin and the serving itself on the right one, 21 CFR
+  101.9(d)(3)(ii): the serving is set at the size of its wording, and only when it does not fit
+  beside it, half an em of air kept between them, it is set smaller, down to 8 points. A serving
+  still too long at 8 points stays at 8 points and is broken after its last word that fits beside
+  the wording, the rest going on the next line, both lines against the right margin. A serving
+  whose first word alone does not fit goes on the next line as a whole. Leaves the ordinate under
+  the serving in cursorY.
 -->
 <#macro servingSizeLine data y size=SERVING_SIZE rowHeight=SERVING_ROW_H>
 	<#local wording = data.label("servingSize")>
@@ -248,12 +256,57 @@
 	<text x="${PAD}" y="${baseline(cursorY, size)}" font-size="${size}" font-weight="${HEAVY_WEIGHT}">${wording}</text>
 	<#if data.serving().servingSize()??>
 	<#local serving = data.serving().servingSize()>
-	<#if (heavyWidth(wording, size) + size / 2 + heavyWidth(serving, size) gt contentWidth())>
-	<#assign cursorY = cursorY + rowHeight>
+	<#local room = contentWidth() - heavyWidth(wording, size) - size / 2>
+	<#local fitting = servingSize(serving, room, size)>
+	<#if (fitting gt 0)>
+	<@servingSizePart text=serving y=cursorY size=size partSize=fitting/>
+	<#else>
+	<#list servingSizeParts(serving, room, SERVING_MIN_SIZE) as part>
+	<#if (part?index gt 0)><#assign cursorY = cursorY + rowHeight></#if>
+	<@servingSizePart text=part y=cursorY size=size partSize=SERVING_MIN_SIZE/>
+	</#list>
 	</#if>
-	<text x="${right()}" y="${baseline(cursorY, size)}" font-size="${size}" font-weight="${HEAVY_WEIGHT}" text-anchor="end">${serving}</text>
 	</#if>
 	<#assign cursorY = cursorY + rowHeight>
+</#macro>
+
+<#--
+  Largest size, from the size of the wording down to SERVING_MIN_SIZE, at which the serving fits
+  in the room left beside its wording; 0 when it does not fit even at the smallest one.
+-->
+<#function servingSize serving room size>
+	<#list 0..[((size - SERVING_MIN_SIZE) / SERVING_SIZE_STEP)?floor, 0]?max as step>
+		<#local candidate = size - step * SERVING_SIZE_STEP>
+		<#if (heavyWidth(serving, candidate) lte room)>
+		<#return candidate>
+		</#if>
+	</#list>
+	<#return 0>
+</#function>
+
+<#--
+  A serving too long for its line, broken in two: the words that fit beside the wording, then the
+  rest. When not even its first word fits, the first part is empty and the serving goes on the
+  next line as a whole.
+-->
+<#function servingSizeParts serving room size>
+	<#local first = "">
+	<#local words = serving?trim?split(r"\s+", "r")>
+	<#list words as word>
+		<#local candidate = first?has_content?then(first + " " + word, word)>
+		<#if (heavyWidth(candidate, size) gt room)>
+		<#return [first, words[word?index..]?join(" ")]>
+		</#if>
+		<#local first = candidate>
+	</#list>
+	<#return [first]>
+</#function>
+
+<#-- One part of a serving size, against the right margin and on the baseline of its wording. -->
+<#macro servingSizePart text y size partSize>
+	<#if text?has_content>
+	<text x="${right()}" y="${baseline(y, size)}" font-size="${partSize}" font-weight="${HEAVY_WEIGHT}" text-anchor="end">${text}</text>
+	</#if>
 </#macro>
 
 <#--
@@ -384,7 +437,7 @@
 
 	<#if data.footNote()?has_content>
 	<@rule y=cursorY height=RULE_MEDIUM/>
-	<#assign cursorY = cursorY + RULE_MEDIUM + 1>
+	<#assign cursorY = cursorY + RULE_MEDIUM + CAPTION_LEAD>
 	<@footNote text=data.footNote() y=cursorY/>
 	</#if>
 
@@ -901,6 +954,8 @@
   each other, by a vertical rule: with four columns of figures, nothing else tells the reader
   which figure belongs to which serving. Each amount starts just after the rule opening its
   column and each percentage ends just before the next one, air kept on both sides of the rule.
+  The column headers, "Per serving" and "Per container", end where the figures under them end,
+  as the FDA figure sets them.
 -->
 <#macro dualColumnBody data y labelW=100 footNoteSize=FOOTNOTE_SIZE>
 	<#assign cursorY = y>
@@ -914,8 +969,8 @@
 	<#assign cursorY = cursorY + RULE_THICK + CAPTION_LEAD>
 	<#local columnsTop = cursorY>
 
-	<text x="${labelW + columnW / 2}" y="${baseline(cursorY, CAPTION_SIZE)}" font-size="${CAPTION_SIZE}" font-weight="${HEAVY_WEIGHT}" text-anchor="middle">${data.label("perServing")}</text>
-	<text x="${labelW + columnW + columnW / 2}" y="${baseline(cursorY, CAPTION_SIZE)}" font-size="${CAPTION_SIZE}" font-weight="${HEAVY_WEIGHT}" text-anchor="middle">${data.label("perContainer")}</text>
+	<text x="${servingPercentX}" y="${baseline(cursorY, CAPTION_SIZE)}" font-size="${CAPTION_SIZE}" font-weight="${HEAVY_WEIGHT}" text-anchor="end">${data.label("perServing")}</text>
+	<text x="${containerPercentX}" y="${baseline(cursorY, CAPTION_SIZE)}" font-size="${CAPTION_SIZE}" font-weight="${HEAVY_WEIGHT}" text-anchor="end">${data.label("perContainer")}</text>
 	<#assign cursorY = cursorY + CAPTION_ROW_H>
 
 	<#if data.calories()??>
@@ -963,7 +1018,7 @@
 
 	<#if data.footNote()?has_content>
 	<@rule y=cursorY height=RULE_MEDIUM/>
-	<#assign cursorY = cursorY + RULE_MEDIUM + 1>
+	<#assign cursorY = cursorY + RULE_MEDIUM + CAPTION_LEAD>
 	<@footNote text=data.footNote() y=cursorY size=footNoteSize/>
 	</#if>
 
@@ -987,13 +1042,16 @@
   One nutrient across the four columns of figures. The name is printed alone, its amount going
   to the serving column, so that nothing overlaps whatever the length of the wording. The
   abbreviated wording is what fits the narrower label column, "Incl. Added Sugars" being the
-  case the FDA spells out.
+  case the FDA spells out, and "Total Carb." the one its dual column figure prints.
 -->
+<#assign DUAL_COLUMN_ABBREVIATED_CODES = ["CHO-"]>
+
 <#macro dualColumnRow line y servingValueX servingPercentX containerValueX containerPercentX boldPercent=true>
 	<#local top = y + 2>
 	<#local base = baseline(top, NUTRIENT_SIZE)>
 	<#local x = PAD + (line.indentLevel() - 1) * INDENT>
-	<text x="${x}" y="${base}" font-size="${NUTRIENT_SIZE}"<#if line.bold()> font-weight="${HEAVY_WEIGHT}"</#if>><@wording text=line.columnLabel()/></text>
+	<#local label = DUAL_COLUMN_ABBREVIATED_CODES?seq_contains(line.nutCode())?then(line.plainAbbreviatedLabel(), line.columnLabel())>
+	<text x="${x}" y="${base}" font-size="${NUTRIENT_SIZE}"<#if line.bold()> font-weight="${HEAVY_WEIGHT}"</#if>><@wording text=label/></text>
 	<#if line.value()??>
 	<text x="${servingValueX}" y="${base}" font-size="${NUTRIENT_SIZE}">${line.value()}</text>
 	</#if>
@@ -1020,7 +1078,7 @@
 	<#local declarations = linearDeclarations(data)>
 	<#local segments = []>
 	<#list declarations as declaration>
-		<#local segments = segments + [declaration.name, text(declaration.figures + (declaration?is_last)?then(last, ","))]>
+		<#local segments = segments + [declaration.name, glued(declaration.figures + (declaration?is_last)?then(last, ","))]>
 	</#list>
 	<#return segments>
 </#function>
@@ -1028,10 +1086,12 @@
 <#--
   Declarations of the US linear sentence, each a styled name and the figures that follow it.
 
-  Only the nutrients the regulation emphasises in a column format keep the heavy face, and a name
-  never breaks across two lines. A vitamin or a mineral is stated by its percentage alone, "Vit. D
-  (4% DV)". A line whose wording embeds its amount goes inside the parenthesis of the line above
-  it, "Total Sugars 12g (Incl. 10g Added Sugars, 20% DV)", which is how the FDA words it.
+  Only the nutrients the regulation emphasises in a column format keep the heavy face, and a
+  declaration never breaks across two lines: its name, its amount and its parenthesis are glued
+  together, "Sat. Fat 5g (25% DV)", the line breaking before a nutrient. A vitamin or a mineral
+  is stated by its percentage alone, "Vit. D (4% DV)". A line whose wording embeds its amount goes
+  inside the parenthesis of the line above it, "Total Sugars 12g (Incl. 10g Added Sugars, 20% DV)",
+  which is how the FDA words it.
 -->
 <#function linearDeclarations data>
 	<#local lines = data.nutrients() + data.micronutrients()>
@@ -1157,6 +1217,16 @@
 <#-- The same run set at another size than the paragraph, the calories of a linear panel. -->
 <#function sized segment size>
 	<#return segment + {"size": size}>
+</#function>
+
+<#-- Text whose last two words a wrapped line keeps together, "4 servings" over "per container". -->
+<#function lastWordsTogether value>
+	<#local trimmed = value?trim>
+	<#local cut = trimmed?last_index_of(" ")>
+	<#if (cut lt 0)>
+	<#return trimmed>
+	</#if>
+	<#return trimmed[0..<cut] + NBSP + trimmed[(cut + 1)..]>
 </#function>
 
 <#-- Text whose words a wrapped line must keep together, a nutrient name or a whole declaration. -->
