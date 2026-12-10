@@ -14,7 +14,8 @@
 <#if themeBases[theme]??><#assign themeSkinClasses = themeSkinClasses + " yui-skin-" + themeBases[theme] /></#if>
 <#-- beCPG (#39520): light or dark rendering chosen by the user, set by fr.becpg.web.theme.BeCPGPageView for the
      themes that offer a dark rendering; written on <html> so that the first paint is already in the right scheme -->
-<#assign bcpgColorScheme = (context.getValue("becpgColorScheme"))!"light" />
+<#assign bcpgColorScheme = (context.properties["becpgColorScheme"])!"light" />
+<#if !["light", "dark", "system"]?seq_contains(bcpgColorScheme)><#assign bcpgColorScheme = "light" /></#if>
 <#--
    UTILITY METHODS
    - <@script> & <@link> macros are now directives to improve resource handling

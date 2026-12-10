@@ -10,6 +10,18 @@ var DARK_MODE_THEMES = [ "ember-light" ];
 
 var COLOR_SCHEMES = [ "light", "dark", "system" ];
 
+/** Themes listed first, in this order, as in the Application console tool; the others follow by title */
+var FEATURED_THEMES = [ "ember-light", "becpg", "cosmechic-violet", "magoani-cosmechic", "magoani" ];
+
+/**
+ * @param themeId {string} id of a theme
+ * @return {number} its featured rank, or after all featured themes
+ */
+function themeRank(themeId) {
+    var rank = FEATURED_THEMES.indexOf(String(themeId));
+    return rank === -1 ? FEATURED_THEMES.length : rank;
+}
+
 /**
  * @return {object} the fr.becpg.ui branch of the user preferences, empty when unreadable
  */
@@ -36,7 +48,7 @@ function getThemes(selectedTheme) {
         });
     }
     themes.sort(function(a, b) {
-        return a.title < b.title ? -1 : (a.title > b.title ? 1 : 0);
+        return (themeRank(a.id) - themeRank(b.id)) || a.title.toLowerCase().localeCompare(b.title.toLowerCase());
     });
     return themes;
 }
