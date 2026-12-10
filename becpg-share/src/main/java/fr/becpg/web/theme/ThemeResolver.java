@@ -25,7 +25,8 @@ import java.util.function.Predicate;
  * Chooses the theme of a page, from the strongest setting to the weakest:
  * <ol>
  * <li>the global theme, when the administrator imposed it;</li>
- * <li>the site theme, when the site manager imposed it;</li>
+ * <li>the site theme, when the site manager imposed it; a site that follows the application theme then
+ * imposes the application theme on its members;</li>
  * <li>the theme the user chose;</li>
  * <li>the site theme;</li>
  * <li>the global theme.</li>
@@ -56,8 +57,11 @@ public final class ThemeResolver {
 		if (settings.globalForced() && isInstalled(settings.globalTheme())) {
 			return Optional.of(settings.globalTheme());
 		}
-		if (settings.siteForced() && isInstalled(settings.siteTheme())) {
-			return Optional.of(settings.siteTheme());
+		if (settings.siteForced()) {
+			Optional<String> siteTheme = firstInstalled(settings.siteTheme(), settings.globalTheme());
+			if (siteTheme.isPresent()) {
+				return siteTheme;
+			}
 		}
 		return firstInstalled(settings.userTheme(), settings.siteTheme(), settings.globalTheme());
 	}
