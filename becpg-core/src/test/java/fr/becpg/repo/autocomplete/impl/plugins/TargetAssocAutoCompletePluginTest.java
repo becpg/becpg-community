@@ -2,15 +2,23 @@ package fr.becpg.repo.autocomplete.impl.plugins;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.Serializable;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.junit.After;
@@ -22,12 +30,14 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.extensions.surf.util.I18NUtil;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.repo.autocomplete.AutoCompleteService;
 import fr.becpg.repo.entity.EntityDictionaryService;
+import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
- * Unit tests of the search template a target type gets from the system configuration, and of the relevance order of
- * the suggestions (#37670).
+ * Unit tests of the search template a target type gets from the system configuration, of the relevance order of
+ * the suggestions (#37670), and of the read check on the targets of an association (#39452).
  */
 public class TargetAssocAutoCompletePluginTest {
 
@@ -57,6 +67,24 @@ public class TargetAssocAutoCompletePluginTest {
 	@Mock
 	private EntityDictionaryService entityDictionaryService;
 
+	@Mock
+	private AssociationService associationService;
+
+	@Mock
+	private PermissionService permissionService;
+
+	private static final String CONTACT_ASSOC = "bcpg:contacts";
+
+	private static final QName CONTACT_ASSOC_QNAME = QName.createQName(BeCPGModel.BECPG_URI, "contacts");
+
+	private static final NodeRef ENTITY = new NodeRef("workspace://SpacesStore/entity");
+
+	private static final NodeRef PARENT = new NodeRef("workspace://SpacesStore/parent");
+
+	private static final NodeRef READABLE_CONTACT = new NodeRef("workspace://SpacesStore/readable-contact");
+
+	private static final NodeRef HIDDEN_CONTACT = new NodeRef("workspace://SpacesStore/hidden-contact");
+
 	@InjectMocks
 	private TargetAssocAutoCompletePlugin plugin;
 
@@ -66,6 +94,8 @@ public class TargetAssocAutoCompletePluginTest {
 	public void setUp() {
 		mocks = MockitoAnnotations.openMocks(this);
 		when(namespaceService.getPrefixes(BeCPGModel.BECPG_URI)).thenReturn(List.of(BeCPGModel.BECPG_PREFIX));
+		when(namespaceService.getNamespaceURI(BeCPGModel.BECPG_PREFIX)).thenReturn(BeCPGModel.BECPG_URI);
+		when(permissionService.hasReadPermission(any(NodeRef.class))).thenReturn(AccessStatus.ALLOWED);
 	}
 
 	@After
@@ -137,6 +167,43 @@ public class TargetAssocAutoCompletePluginTest {
 		when(entityDictionaryService.isSubClass(ContentModel.TYPE_PERSON, ContentModel.TYPE_PERSON)).thenReturn(true);
 
 		assertTrue(plugin.resolveLabelProperties(ContentModel.TYPE_PERSON).isEmpty());
+	}
+
+	@Test
+	public void testUnreadableSourceListsNoTarget() {
+		when(permissionService.hasReadPermission(PARENT)).thenReturn(AccessStatus.DENIED);
+
+		assertTrue(plugin.getByAssoc(CONTACT_ASSOC, propsWithParent()).isEmpty());
+		verify(associationService, never()).getTargetAssocs(any(NodeRef.class), any(QName.class));
+	}
+
+	@Test
+	public void testUnreadableTargetsAreLeftOut() {
+		when(associationService.getTargetAssocs(PARENT, CONTACT_ASSOC_QNAME)).thenReturn(List.of(HIDDEN_CONTACT, READABLE_CONTACT));
+		when(permissionService.hasReadPermission(HIDDEN_CONTACT)).thenReturn(AccessStatus.DENIED);
+
+		assertEquals(List.of(READABLE_CONTACT), plugin.getByAssoc(CONTACT_ASSOC, propsWithParent()));
+	}
+
+	@Test
+	public void testCurrentEntityIsTheSourceWithoutParent() {
+		Map<String, Serializable> props = new HashMap<>();
+		props.put(AutoCompleteService.PROP_NODEREF, ENTITY.toString());
+		when(associationService.getTargetAssocs(ENTITY, CONTACT_ASSOC_QNAME)).thenReturn(List.of(READABLE_CONTACT));
+
+		assertEquals(List.of(READABLE_CONTACT), plugin.getByAssoc(CONTACT_ASSOC, props));
+	}
+
+	@Test
+	public void testNoSourceListsNoTarget() {
+		assertTrue(plugin.getByAssoc(CONTACT_ASSOC, new HashMap<>()).isEmpty());
+	}
+
+	private Map<String, Serializable> propsWithParent() {
+		Map<String, Serializable> props = new HashMap<>();
+		props.put(AutoCompleteService.PROP_NODEREF, ENTITY.toString());
+		props.put(AutoCompleteService.PROP_PARENT, PARENT.toString());
+		return props;
 	}
 
 	private List<NodeRef> sortByRelevance(QName type, List<NodeRef> suggestions) {
