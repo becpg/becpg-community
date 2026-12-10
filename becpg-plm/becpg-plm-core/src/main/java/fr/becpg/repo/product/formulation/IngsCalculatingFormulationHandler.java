@@ -67,6 +67,9 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	/** Constant <code>MESSAGE_INCORRECT_INGLIST_TOTAL="message.formulate.incorrect.ingList.tot"{trunked}</code> */
 	private static final String MESSAGE_INCORRECT_INGLIST_TOTAL = "message.formulate.incorrect.ingList.total";
 
+	private static final double NO_CONCENTRATION = 1d;
+	private static final double MIN_EVAPORATING_QTY = 0.000000001d;
+
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(IngsCalculatingFormulationHandler.class);
 
@@ -211,6 +214,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 		}
 
 		Set<NodeRef> visited = new HashSet<>();
+		ComponentYieldLossBalance yieldLossBalance = new ComponentYieldLossBalance();
 
 		boolean shouldSort = (compoList != null) && (compoList.size() > 1);
 
@@ -228,7 +232,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 						if (!shouldOmit(componentProductData)) {
 
 							visitILOfPart(formulatedProduct, compoItem, componentProductData, retainNodes, totalQtyIngMap, totalQtyOmittedIngMap,
-									hasExplicitMaxi, reqCtrlMap, visited);
+									hasExplicitMaxi, reqCtrlMap, visited, yieldLossBalance);
 
 							Double qty = FormulationHelper.getQtyInKg(compoItem);
 							if (qty != null) {
@@ -357,6 +361,8 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 			Function<NodeRef, IngListDataItem> evaporationTarget = nodeRef -> findEvaporationTarget(formulatedProduct, yieldBalancer, nodeRef);
 
 			if (!formulatedProduct.isGeneric()) {
+				applyUnabsorbedComponentYieldLoss(formulatedProduct, new YieldEvaporation(evaporatedDataItems,
+						yieldLossBalance.getUnabsorbedLoss() / totalQtyUsedWithYield, NO_CONCENTRATION, evaporationTarget), yieldBalancer);
 				applyEvaporation(formulatedProduct, evaporatedDataItems, evaporationTarget, yieldBalancer);
 			}
 
@@ -567,7 +573,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 */
 	private void applyEvaporation(ProductData formulatedProduct, Set<EvaporatedDataItem> evaporatedDataItems,
 			Function<NodeRef, IngListDataItem> evaporationTarget, CompositeIngredientYieldBalancer yieldBalancer) {
-		applyEvaporation(formulatedProduct, new YieldEvaporation(evaporatedDataItems, formulatedProduct.getYield(), evaporationTarget),
+		applyEvaporation(formulatedProduct, YieldEvaporation.ofYield(evaporatedDataItems, formulatedProduct.getYield(), evaporationTarget),
 				IngListDataItem::getQtyPercWithYield, IngListDataItem::setQtyPercWithYield, yieldBalancer);
 	}
 
@@ -581,22 +587,49 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 */
 	private void applySecondaryEvaporation(ProductData formulatedProduct, Set<EvaporatedDataItem> evaporatedDataItems,
 			Function<NodeRef, IngListDataItem> evaporationTarget, CompositeIngredientYieldBalancer yieldBalancer) {
-		applyEvaporation(formulatedProduct, new YieldEvaporation(evaporatedDataItems, formulatedProduct.getSecondaryYield(), evaporationTarget),
+		applyEvaporation(formulatedProduct, YieldEvaporation.ofYield(evaporatedDataItems, formulatedProduct.getSecondaryYield(), evaporationTarget),
 				IngListDataItem::getQtyPercWithSecondaryYield, IngListDataItem::setQtyPercWithSecondaryYield, yieldBalancer);
 	}
 
 	/**
-	 * The evaporation of one yield: the evaporating ingredients, the yield and the way to find their list items.
+	 * Takes the yield loss of the composition lines without water ingredient from the water of the recipe.
+	 * <p>
+	 * The loss is expressed on the mass obtained after the line yields, as the percentages are at this stage:
+	 * the evaporating ingredients lose it and nothing is concentrated again (see #39057).
+	 *
+	 * @param formulatedProduct the formulated product
+	 * @param evaporation the loss to take from the evaporating ingredients
+	 * @param yieldBalancer tells which ingredients evaporate and keeps their ancestors consistent
+	 */
+	private void applyUnabsorbedComponentYieldLoss(ProductData formulatedProduct, YieldEvaporation evaporation,
+			CompositeIngredientYieldBalancer yieldBalancer) {
+		if (logger.isDebugEnabled() && evaporation.evaporates()) {
+			logger.debug("Component yield loss taken from the water of " + formulatedProduct.getName() + ": " + evaporation.evaporatingQty());
+		}
+		applyEvaporation(formulatedProduct, evaporation, IngListDataItem::getQtyPercWithYield, IngListDataItem::setQtyPercWithYield, yieldBalancer);
+	}
+
+	/**
+	 * An evaporation to apply on a "with yield" column: the evaporating ingredients, the quantity they lose,
+	 * the factor concentrating what remains and the way to find their list items.
 	 *
 	 * @param evaporatedDataItems the evaporating ingredients
-	 * @param currYield the yield, in percent
+	 * @param evaporatingQty the quantity to evaporate, in percent points
+	 * @param yieldFactor the factor the evaporating ingredients are divided by once evaporated
 	 * @param evaporationTarget finds the ingredient list item an evaporating ingredient applies to
 	 */
-	private record YieldEvaporation(Set<EvaporatedDataItem> evaporatedDataItems, Double currYield,
+	private record YieldEvaporation(Set<EvaporatedDataItem> evaporatedDataItems, double evaporatingQty, double yieldFactor,
 			Function<NodeRef, IngListDataItem> evaporationTarget) {
 
+		static YieldEvaporation ofYield(Set<EvaporatedDataItem> evaporatedDataItems, Double currYield,
+				Function<NodeRef, IngListDataItem> evaporationTarget) {
+			boolean losesWater = (currYield != null) && (currYield > 0d) && (currYield < 100d);
+			return new YieldEvaporation(evaporatedDataItems, losesWater ? 100d - currYield : 0d, losesWater ? currYield / 100d : NO_CONCENTRATION,
+					evaporationTarget);
+		}
+
 		boolean evaporates() {
-			return (currYield != null) && (currYield > 0d) && (currYield < 100d) && !evaporatedDataItems.isEmpty();
+			return (evaporatingQty > MIN_EVAPORATING_QTY) && !evaporatedDataItems.isEmpty();
 		}
 	}
 
@@ -616,10 +649,10 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 			return;
 		}
 
-		double yieldFactor = evaporation.currYield() / 100d;
+		double yieldFactor = evaporation.yieldFactor();
 		Map<IngListDataItem, Double> valuesBeforeEvaporation = captureEvaporatingSubIngredients(formulatedProduct, evaporation, getQtyPercWithYield);
 
-		EvaporatingFormulationHelper.applyEvaporation(100d - evaporation.currYield(), evaporation.evaporatedDataItems(), getQtyPercWithYield,
+		EvaporatingFormulationHelper.applyEvaporation(evaporation.evaporatingQty(), evaporation.evaporatedDataItems(), getQtyPercWithYield,
 				setQtyPercWithYield, evaporation.evaporationTarget(), IngListDataItem::getName, null);
 
 		for (EvaporatedDataItem evaporatedDataItem : evaporation.evaporatedDataItems()) {
@@ -716,10 +749,12 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 * @param reqCtrlMap map of requirement controls by node
 	 * @param visited set tracking already visited nodeRefs to avoid cycles
 	 * @param totalQtyOmittedIngMap a {@link java.util.Map} object
+	 * @param yieldLossBalance shares the yield loss of the composition lines between the water ingredients
 	 */
 	private void visitILOfPart(ProductData formulatedProduct, CompoListDataItem compoListDataItem, ProductData componentProductData,
 			List<IngListDataItem> retainNodes, Map<String, IngListDataItem> totalQtyIngMap, Map<String, IngListDataItem> totalQtyOmittedIngMap,
-			Set<String> hasExplicitMaxi, Map<NodeRef, RequirementListDataItem> reqCtrlMap, Set<NodeRef> visited) {
+			Set<String> hasExplicitMaxi, Map<NodeRef, RequirementListDataItem> reqCtrlMap, Set<NodeRef> visited,
+			ComponentYieldLossBalance yieldLossBalance) {
 
 		if (!visited.contains(componentProductData.getNodeRef())) {
 
@@ -770,11 +805,68 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 		if ((componentIngList != null) && !componentProductData.hasCompoListEl()) {
 			componentIngList = IngListHelper.scaleRelativeDepthChildren(componentIngList);
 		}
-		calculateILOfPart(formulatedProduct, componentProductData, compoListDataItem,
-				CompositeHelper.getHierarchicalCompoList(
-						IngListHelper.extractParentList(componentIngList, associationService, alfrescoRepository)),
-				formulatedProduct.getIngList(), retainNodes, totalQtyIngMap, totalQtyOmittedIngMap, hasExplicitMaxi, null,
-				formulatedProduct.isGeneric());
+		Composite<IngListDataItem> compositeIngList = CompositeHelper
+				.getHierarchicalCompoList(IngListHelper.extractParentList(componentIngList, associationService, alfrescoRepository));
+		ComponentYieldLossBalance.WaterShare waterShare = yieldLossBalance.ignoreLine();
+		if (!compositeIngList.getChildren().isEmpty()) {
+			List<Double> waterPercentages = new ArrayList<>();
+			collectWaterPercentages(compositeIngList, componentProductData, waterPercentages);
+			waterShare = yieldLossBalance.registerLine(FormulationHelper.getQtyInKg(compoListDataItem),
+					FormulationHelper.getYield(compoListDataItem), waterPercentages);
+		}
+
+		calculateILOfPart(formulatedProduct, componentProductData, compoListDataItem, compositeIngList, formulatedProduct.getIngList(), retainNodes,
+				totalQtyIngMap, totalQtyOmittedIngMap, hasExplicitMaxi, null, formulatedProduct.isGeneric(), waterShare);
+	}
+
+	/**
+	 * Collects the "with yield" percentage of every water ingredient of a component, sub-ingredients included.
+	 *
+	 * @param compositeIngList the ingredients of the component
+	 * @param componentProductData the component
+	 * @param waterPercentages the percentages found, completed here
+	 */
+	private void collectWaterPercentages(Composite<IngListDataItem> compositeIngList, ProductData componentProductData,
+			List<Double> waterPercentages) {
+		for (Composite<IngListDataItem> component : compositeIngList.getChildren()) {
+			Double qtyIngWithYield = getQtyPercWithYield(component.getData(), componentProductData);
+			if ((qtyIngWithYield != null) && isWater(component.getData())) {
+				waterPercentages.add(qtyIngWithYield);
+			}
+			if (!component.isLeaf()) {
+				collectWaterPercentages(component, componentProductData, waterPercentages);
+			}
+		}
+	}
+
+	/**
+	 * Gives the percentage of an ingredient of a component once the yield of this component is applied.
+	 *
+	 * @param ingListDataItem the ingredient of the component
+	 * @param componentProductData the component
+	 * @return the "with yield" percentage, the plain percentage when there is none or for a generic component
+	 */
+	private Double getQtyPercWithYield(IngListDataItem ingListDataItem, ProductData componentProductData) {
+		Double qtyIngWithYield = ingListDataItem.getQtyPercWithYield();
+		if ((qtyIngWithYield == null) || componentProductData.isGeneric()) {
+			return ingListDataItem.getQtyPerc();
+		}
+		return qtyIngWithYield;
+	}
+
+	/**
+	 * Tells whether an ingredient is water: it carries the water aspect or evaporates entirely.
+	 *
+	 * @param ingListDataItem the ingredient
+	 * @return true when the yield loss of a composition line is taken from this ingredient
+	 */
+	private boolean isWater(IngListDataItem ingListDataItem) {
+		NodeRef ingNodeRef = ingListDataItem.getIng();
+		if (nodeService.hasAspect(ingNodeRef, PLMModel.ASPECT_WATER)) {
+			return true;
+		}
+		Double evaporatedRate = (Double) nodeService.getProperty(ingNodeRef, PLMModel.PROP_EVAPORATED_RATE);
+		return (evaporatedRate != null) && (evaporatedRate == 100d);
 	}
 
 	/**
@@ -790,11 +882,12 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 	 * @param parentIngListDataItem a {@link fr.becpg.repo.product.data.productList.IngListDataItem} object
 	 * @param isGeneric a boolean
 	 * @param totalQtyOmittedIngMap a {@link java.util.Map} object
+	 * @param waterShare the share of the line yield loss each water ingredient of the component takes
 	 */
 	private void calculateILOfPart(ProductData formulatedProduct, ProductData componentProductData, CompoListDataItem compoListDataItem,
 			Composite<IngListDataItem> compositeIngList, List<IngListDataItem> ingList, List<IngListDataItem> retainNodes,
 			Map<String, IngListDataItem> totalQtyIngMap, Map<String, IngListDataItem> totalQtyOmittedIngMap, Set<String> hasExplicitMaxi,
-			IngListDataItem parentIngListDataItem, boolean isGeneric) {
+			IngListDataItem parentIngListDataItem, boolean isGeneric, ComponentYieldLossBalance.WaterShare waterShare) {
 
 		// OMIT is not taken in account
 		if (compoListDataItem.getDeclType() == DeclarationType.Omit || shouldOmit(componentProductData)) {
@@ -843,10 +936,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 
 			// Calculate qty
 			Double qty = FormulationHelper.getQtyInKg(compoListDataItem);
-			Double qtyIngWithYield = ingListDataItem.getQtyPercWithYield();
-			if ((qtyIngWithYield == null) || componentProductData.isGeneric()) {
-				qtyIngWithYield = ingListDataItem.getQtyPerc();
-			}
+			Double qtyIngWithYield = getQtyPercWithYield(ingListDataItem, componentProductData);
 
 			if (qty != null) {
 
@@ -867,12 +957,8 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 						totalQtyIngWithYield = 0d;
 					}
 
-					if ((FormulationHelper.getYield(compoListDataItem) != null) && (nodeService.hasAspect(ingListDataItem.getIng(),
-							PLMModel.ASPECT_WATER)
-							|| ((nodeService.getProperty(ingListDataItem.getIng(), PLMModel.PROP_EVAPORATED_RATE) != null)
-									&& ((Double) nodeService.getProperty(ingListDataItem.getIng(), PLMModel.PROP_EVAPORATED_RATE) == 100d)))) {
-
-						valueToAdd = qty * ((qtyIngWithYield) - (100d - FormulationHelper.getYield(compoListDataItem)));
+					if (isWater(ingListDataItem)) {
+						valueToAdd = qty * (qtyIngWithYield - waterShare.lossOf(qtyIngWithYield));
 					}
 
 					totalQtyIngWithYield += valueToAdd;
@@ -955,7 +1041,7 @@ public class IngsCalculatingFormulationHandler extends FormulationBaseHandler<Pr
 			// recursive
 			if (!component.isLeaf()) {
 				calculateILOfPart(formulatedProduct, componentProductData, compoListDataItem, component, ingList, retainNodes, totalQtyIngMap,
-						totalQtyOmittedIngMap, hasExplicitMaxi, newIngListDataItem, isGeneric);
+						totalQtyOmittedIngMap, hasExplicitMaxi, newIngListDataItem, isGeneric, waterShare);
 			}
 
 		}
