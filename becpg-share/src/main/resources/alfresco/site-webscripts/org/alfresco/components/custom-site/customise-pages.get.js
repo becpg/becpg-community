@@ -19,3 +19,13 @@ function addSiteIconSets() {
 }
 
 addSiteIconSets();
+
+/**
+ * Tells the Customize Site page whether the site imposes its theme on its members (#39520).
+ */
+function addSiteThemeForced() {
+    var dashboard = sitedata.getPage("site/" + page.url.templateArgs.site + "/dashboard");
+    model.siteThemeForced = dashboard != null && String(dashboard.properties[BECPG_THEME_FORCED_PROPERTY]) == "true";
+}
+
+addSiteThemeForced();

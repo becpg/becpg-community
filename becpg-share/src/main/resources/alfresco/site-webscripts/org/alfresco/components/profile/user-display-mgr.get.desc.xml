@@ -1,0 +1,5 @@
+<webscript>
+  <shortname>user-display-mgr</shortname>
+  <description>Display preferences of the user: theme and light or dark rendering (#39520)</description>
+  <url>/components/profile/user-display-mgr</url>
+</webscript>

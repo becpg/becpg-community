@@ -48,6 +48,9 @@ function main()
       p.properties[BECPG_ICON_SET_PROPERTY] = iconSet;
    }
 
+   // beCPG (#39520): whether the site imposes its theme on its members
+   p.properties[BECPG_THEME_FORCED_PROPERTY] = clientJSON.themeForced === true ? "true" : "false";
+
    // Save site object properties
    p.save();
 

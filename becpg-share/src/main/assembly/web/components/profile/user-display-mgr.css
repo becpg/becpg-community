@@ -1,0 +1,21 @@
+/* Display preferences of the user (#39520) */
+.user-display-mgr {
+	max-width: 40em;
+	margin: 1em 0 2em;
+}
+
+.user-display-mgr .form-field {
+	margin-bottom: 1em;
+}
+
+.user-display-mgr .form-field label {
+	display: block;
+	margin-bottom: 0.3em;
+	font-weight: bold;
+}
+
+.user-display-mgr .user-display-note {
+	margin-top: 0.3em;
+	color: #666;
+	font-size: 0.9em;
+}
