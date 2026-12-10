@@ -12,7 +12,6 @@
       <@region id="toolbar" scope="template" />
 	  <@region id="user-language-mgr" scope="template" />
       <@region id="user-language" scope="template" />
-      <@region id="user-display" scope="template" />
    </div>
    </@>
 </@>
