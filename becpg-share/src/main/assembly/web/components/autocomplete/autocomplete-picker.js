@@ -46,6 +46,27 @@
     var FLOATING_CHOICES_GAP = 8;
 
     /**
+     * Containers whose fields get floating choices: the dialogs, and the filter panels that clip a list
+     * opened from their last row.
+     */
+    var FLOATING_CHOICES_HOSTS = ["yui-panel", "filterform-panel"];
+
+    /**
+     * Tells whether a field lies in a dialog or a filter panel.
+     *
+     * @param fieldBody {HTMLElement} the element holding the input and its toggle
+     * @return {boolean} true when the choices of the field should float over the page
+     */
+    function AutoCompletePicker_isInFloatingHost(fieldBody) {
+        for (var i = 0; i < FLOATING_CHOICES_HOSTS.length; i++) {
+            if (Dom.getAncestorByClassName(fieldBody, FLOATING_CHOICES_HOSTS[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Places the floating choices under their field, or above it when the room below is too short, within
      * the window width.
      *
@@ -918,9 +939,9 @@
                 },
 
                 /**
-                 * In a dialog, the choices float over the page instead of lengthening the scrolling body of
-                 * the dialog: they open under the field, or above it when the room below is too short, and
-                 * follow the field while the dialog or the page scrolls.
+                 * In a dialog or a filter panel, the choices float over the page instead of lengthening the
+                 * scrolling body of the dialog or being clipped by the panel: they open under the field, or
+                 * above it when the room below is too short, and follow the field while the page scrolls.
                  *
                  * @method _floatChoicesOverDialog
                  * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
@@ -928,7 +949,7 @@
                  * @private
                  */
                 _floatChoicesOverDialog: function AutoCompletePicker__floatChoicesOverDialog(autoComplete, fieldBody) {
-                    if (!fieldBody || !Dom.getAncestorByClassName(fieldBody, "yui-panel")) {
+                    if (!fieldBody || !AutoCompletePicker_isInFloatingHost(fieldBody)) {
                         return;
                     }
                     var container = autoComplete._elContainer,

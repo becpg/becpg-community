@@ -26,7 +26,23 @@
 	/**
 	 * YUI Library aliases
 	 */
-	var Dom = YAHOO.util.Dom;
+	var Dom = YAHOO.util.Dom,
+		Event = YAHOO.util.Event;
+
+	/**
+	 * Key of the local storage entry that keeps the side panel collapsed from one page to the next.
+	 */
+	var COLLAPSED_STORAGE_KEY = "becpg.formDatagridView.collapsed";
+
+	var COLLAPSED_CLASS = "collapsed";
+
+	var EXPANDED_PANEL_WIDTH = "24%";
+
+	var EXPANDED_GRID_WIDTH = "74.2%";
+
+	var COLLAPSED_PANEL_WIDTH = "40px";
+
+	var COLLAPSED_GRID_WIDTH = "calc(100% - 48px)";
 
 	/**
 	 * Properties constructor.
@@ -133,8 +149,80 @@
 
 					});
 
+					Event.addListener(this.id + "-formDatagridToggle", "click", this.onToggleCollapse, this, true);
+
 					this.loadForm();
 				},
+
+				/**
+				 * Collapses the side panel to a strip, or opens it again, and keeps the choice for the
+				 * next pages.
+				 *
+				 * @method onToggleCollapse
+				 * @param e {Object} the click event
+				 */
+				onToggleCollapse: function FormDataGrid_onToggleCollapse(e) {
+					Event.preventDefault(e);
+					this.storeCollapsed(!this.isCollapsed());
+					this.applyPanelWidths();
+				},
+
+				/**
+				 * Tells whether the user collapsed the side panel. A browser that refuses the local storage
+				 * (private window, blocked site data) keeps the choice for the current page only.
+				 *
+				 * @method isCollapsed
+				 * @return {boolean} true when the panel is collapsed
+				 */
+				isCollapsed: function FormDataGrid_isCollapsed() {
+					try {
+						return window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === "true";
+					} catch (err) {
+						return this.collapsedFallback === true;
+					}
+				},
+
+				/**
+				 * Keeps the collapsed state of the side panel in the local storage of the browser.
+				 *
+				 * @method storeCollapsed
+				 * @param collapsed {boolean} the new state
+				 */
+				storeCollapsed: function FormDataGrid_storeCollapsed(collapsed) {
+					try {
+						window.localStorage.setItem(COLLAPSED_STORAGE_KEY, collapsed ? "true" : "false");
+					} catch (err) {
+						this.collapsedFallback = collapsed;
+					}
+				},
+
+				/**
+				 * Shares the width of the page between the grid and the side panel, open or collapsed.
+				 *
+				 * @method applyPanelWidths
+				 */
+				applyPanelWidths: function FormDataGrid_applyPanelWidths() {
+					var collapsed = this.isCollapsed(),
+						toggle = Dom.get(this.id + "-formDatagridToggle"),
+						label = this.msg(collapsed ? "label.form-metadata.expand" : "label.form-metadata.collapse");
+					if (collapsed) {
+						Dom.addClass(this.id + "-formDatagridView", COLLAPSED_CLASS);
+					} else {
+						Dom.removeClass(this.id + "-formDatagridView", COLLAPSED_CLASS);
+					}
+					Dom.setStyle(this.id + "-formDatagridView", "width", collapsed ? COLLAPSED_PANEL_WIDTH : EXPANDED_PANEL_WIDTH);
+					Dom.setStyle(this.id + "-body", "width", collapsed ? COLLAPSED_GRID_WIDTH : EXPANDED_GRID_WIDTH);
+					if (toggle) {
+						toggle.title = label;
+						toggle.setAttribute("aria-label", label);
+						toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+					}
+				},
+
+				/**
+				 * Collapsed state kept in memory when the browser refuses the local storage.
+				 */
+				collapsedFallback: null,
 
 				/**
 				 * Lists, by node and form id, whose form the server declared missing: the panel stays
@@ -184,11 +272,10 @@
 				onFormLoaded: function(response) {
 					var formEl = Dom.get(this.id + "-formContainer");
 					formEl.innerHTML = response.serverResponse.responseText;
-					Dom.removeClass(this.id + "-formDatagridView", "hidden")
-					Dom.setStyle(this.id + "-formDatagridView", "width", "24%");
+					Dom.removeClass(this.id + "-formDatagridView", "hidden");
 					Dom.setStyle(this.id + "-formDatagridView", "float", "left");
-					Dom.setStyle(this.id + "-body", "width", "74.2%");
 					Dom.setStyle(this.id + "-body", "float", "left");
+					this.applyPanelWidths();
 				},
 				onFormFailed: function() {
 					if (this.formlessLists === null) {
