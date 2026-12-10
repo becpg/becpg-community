@@ -12,6 +12,9 @@
 <#assign themeBases = { "magoani-cosmechic": "ember-light", "cosmechic-violet": "ember-light" } />
 <#assign themeSkinClasses = "yui-skin-" + theme />
 <#if themeBases[theme]??><#assign themeSkinClasses = themeSkinClasses + " yui-skin-" + themeBases[theme] /></#if>
+<#-- beCPG (#39520): light or dark rendering chosen by the user, set by fr.becpg.web.theme.BeCPGPageView for the
+     themes that offer a dark rendering; written on <html> so that the first paint is already in the right scheme -->
+<#assign bcpgColorScheme = (context.getValue("becpgColorScheme"))!"light" />
 <#--
    UTILITY METHODS
    - <@script> & <@link> macros are now directives to improve resource handling
@@ -29,7 +32,7 @@
 <#else>
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 </#if>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="${locale}" xml:lang="${locale}">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${locale}" xml:lang="${locale}" data-bc-color-scheme="${bcpgColorScheme?html}">
 <head>
    <title><@region id="head-title" scope="global" chromeless="true"/></title>
    <meta http-equiv="X-UA-Compatible" content="IE=Edge" />

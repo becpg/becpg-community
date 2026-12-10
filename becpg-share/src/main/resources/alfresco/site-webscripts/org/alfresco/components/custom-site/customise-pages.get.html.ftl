@@ -7,6 +7,8 @@
 <@markup id="becpg-site-icon-set" target="html" action="before">
    <#assign el=args.htmlid?html/>
    <div id="${el}-iconset" class="bcpg-site-icon-set hidden">
+      <label class="bcpg-theme-forced"><input type="checkbox" id="${el}-theme-forced"<#if siteThemeForced!false> checked="checked"</#if> /> ${msg("label.themeForced")?html}</label>
+      <div class="bcpg-icon-set-note">${msg("label.themeForced.note")?html}</div>
       <h2>${msg("header.iconSet")}</h2>
       <div class="flat-button">
          <select id="${el}-iconset-menu">
