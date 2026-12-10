@@ -447,9 +447,7 @@
                                         totalRecords: me.widgets.oAC.fullListSize,
                                         containers: me.fieldHtmlId + '-container-paging',
                                         initialPage: parseInt(me.widgets.oAC.page),
-                                        template: "<div>{CurrentPageReport}</div> {PreviousPageLink} {PageLinks} {NextPageLink}",
-                                        pageReportTemplate: me
-                                            .msg("autocomplete.pagination.template.page-report"),
+                                        template: "{PreviousPageLink} {PageLinks} {NextPageLink}",
                                         previousPageLinkLabel: me
                                             .msg("autocomplete.pagination.previousPageLinkLabel"),
                                         nextPageLinkLabel: me
