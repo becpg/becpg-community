@@ -36,12 +36,6 @@
             <showCancelButton>true</showCancelButton>
          </properties>
       </component>
-
-      <!-- User's display preferences: theme and appearance (#39520) -->
-      <component>
-         <region-id>user-display</region-id>
-         <url>/components/profile/user-display-mgr</url>
-      </component>
       
       
       

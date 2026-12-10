@@ -1,17 +1,8 @@
-/* Display preferences of the user (#39520) */
+/* Appearance tab of the user profile (#39520): the form of the other profile tabs lays the fields out;
+   only the notes under the fields are added here */
 .user-display-mgr {
-	max-width: 40em;
-	margin: 1em 0 2em;
-}
-
-.user-display-mgr .form-field {
-	margin-bottom: 1em;
-}
-
-.user-display-mgr .form-field label {
-	display: block;
-	margin-bottom: 0.3em;
-	font-weight: bold;
+	max-width: 50em;
+	margin: 1em 0;
 }
 
 .user-display-mgr .user-display-note {

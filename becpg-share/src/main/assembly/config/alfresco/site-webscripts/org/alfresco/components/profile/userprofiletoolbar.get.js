@@ -46,6 +46,8 @@ function main()
 	   if(isLanguageMgr(user)){
 		   addLink("user-language-link", "user-language?nodeRef="+getPersonNodeRef(user), "link.language");
 	   }
+	   // #39520: theme and light or dark appearance of the user
+	   addLink("user-display-link", "user-display", "link.display");
    }
    // Add User Sites link
    addLink("user-sites-link", "user-sites", "link.sites");
