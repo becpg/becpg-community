@@ -1,11 +1,13 @@
 <#include "include/alfresco-template.ftl" />
-<#-- Overrides the Alfresco console template: the tool panel opens at 250px so the longest tool names fit on one line -->
+<#-- Overrides the Alfresco console template (alfresco/templates of the config assembly: the copy in the
+     share jar was shadowed by the one of share.war). The tool panel opens at 260px so that the longest tool
+     names ("Composants du tableau de bord") fit on one line -->
 <@templateHeader>
    <@markup id="resizer">
    <script type="text/javascript">//<![CDATA[
       new Alfresco.widget.Resizer("Console").setOptions(
       {
-         initialWidth: 250
+         initialWidth: 260
       });
    //]]></script>
    </@>
