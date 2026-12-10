@@ -115,8 +115,20 @@ public class NutritionFactsTemplateTest {
 
 	private static final String SIMPLIFIED_TEMPLATE = "nutritionFacts-simplified.ftlx";
 
-	/** A serving size wider than the room "Serving size" leaves beside it on a vertical panel. */
-	private static final String LONG_SERVING_SIZE = "2/3 coupes de céréales (56g)";
+	/** A serving size that only fits beside "Serving size" on a 160 pt vertical panel once set smaller. */
+	private static final String LONG_SERVING_SIZE = "1 cup prepared (240g)";
+
+	/** A serving size too long to stand beside "Serving size" even at 8 points, the client's example (#36056). */
+	private static final String OVERLONG_SERVING_SIZE = "1 molten chocolate lava cake (113g)";
+
+	private static final double SERVING_SIZE = 10d;
+
+	private static final double SERVING_MIN_SIZE = 8d;
+
+	/** Medium rule closing the nutrients, and the air a footnote keeps under it. */
+	private static final double RULE_MEDIUM = 3d;
+
+	private static final double FOOTNOTE_LEAD = 3d;
 
 	private static final double CAPTION_SIZE = 6d;
 
@@ -147,6 +159,8 @@ public class NutritionFactsTemplateTest {
 	private static final double NUTRIENT_SIZE = 8d;
 
 	private static final double DUAL_COLUMN_LABEL_WIDTH = 84d;
+
+	private static final double PANEL_DUAL_COLUMN_WIDTH = 216d;
 
 	private static final String ITALIC_TRANS = "<tspan font-style=\"italic\">Trans</tspan>";
 
@@ -514,6 +528,17 @@ public class NutritionFactsTemplateTest {
 	}
 
 	@Test
+	public void testLinearFormatNeverBreaksADeclaration() throws Exception {
+		for (String template : List.of(LINEAR_TEMPLATE, LINEAR_SMALL_TEMPLATE)) {
+			for (Element text : elements(parse(renderToString(template, usLinearPanel())), "text")) {
+				String content = text.getTextContent().trim();
+				Assert.assertFalse(template + " starts a line with the figures of a nutrient: " + content,
+						content.isEmpty() || Character.isDigit(content.charAt(0)) || content.startsWith("(") || content.startsWith("Incl."));
+			}
+		}
+	}
+
+	@Test
 	public void testLinearFormatNeverBreaksANutrientName() throws Exception {
 		for (Element text : elements(parse(renderToString(LINEAR_SMALL_TEMPLATE, usLinearPanel())), "text")) {
 			String content = text.getTextContent().trim();
@@ -568,14 +593,73 @@ public class NutritionFactsTemplateTest {
 	}
 
 	@Test
-	public void testServingSizeTooLongForItsLineGoesUnderItsWording() throws Exception {
-		for (String template : List.of(SIMPLIFIED_TEMPLATE, VERTICAL_TEMPLATE)) {
-			Document panel = parse(renderToString(template, withServingSize(standardPanel(), LONG_SERVING_SIZE)));
+	public void testServingSizeFittingBesideItsWordingKeepsItsSize() throws Exception {
+		Element serving = findText(parse(renderToString(VERTICAL_TEMPLATE, standardPanel())), "2/3 cup (55g)");
 
-			Assert.assertTrue(template + " must not run the serving size into its wording",
-					y(findText(panel, LONG_SERVING_SIZE)) > y(findText(panel, "Serving size")));
-			Assert.assertEquals("end", findText(panel, LONG_SERVING_SIZE).getAttribute("text-anchor"));
+		Assert.assertEquals("A serving that fits is set at the size of its wording", SERVING_SIZE, fontSize(serving), TOLERANCE);
+	}
+
+	@Test
+	public void testServingSizeTooLongForItsLineIsSetSmallerBesideItsWording() throws Exception {
+		for (String template : List.of(VERTICAL_TEMPLATE, "nutritionFacts-sideBySide.ftlx")) {
+			Document panel = parse(renderToString(template, withServingSize(standardPanel(), LONG_SERVING_SIZE)));
+			Element serving = findText(panel, LONG_SERVING_SIZE);
+
+			Assert.assertEquals(template + " keeps the serving on the line of its wording", y(findText(panel, "Serving size")), y(serving), TOLERANCE);
+			Assert.assertTrue(template + " sets it smaller, never under 8 points",
+					(fontSize(serving) < SERVING_SIZE) && (fontSize(serving) >= SERVING_MIN_SIZE));
+			Assert.assertEquals("end", serving.getAttribute("text-anchor"));
 		}
+	}
+
+	@Test
+	public void testServingSizeTooLongEvenAtEightPointsIsBrokenAgainstTheRightMargin() throws Exception {
+		Document panel = parse(renderToString(VERTICAL_TEMPLATE, withServingSize(standardPanel(), OVERLONG_SERVING_SIZE)));
+		Element first = findText(panel, "1 molten chocolate");
+		Element second = findText(panel, "lava cake (113g)");
+
+		Assert.assertEquals("The words that fit stay beside the wording", "1 molten chocolate", first.getTextContent());
+		Assert.assertEquals(y(findText(panel, "Serving size")), y(first), TOLERANCE);
+		Assert.assertTrue("and the rest goes on the next line", y(second) > y(first));
+		for (Element part : List.of(first, second)) {
+			Assert.assertEquals("Both lines are set at 8 points", SERVING_MIN_SIZE, fontSize(part), TOLERANCE);
+			Assert.assertEquals("against the right margin", "end", part.getAttribute("text-anchor"));
+		}
+	}
+
+	@Test
+	public void testFootnoteKeepsAirUnderTheRuleAboveIt() throws Exception {
+		for (String template : List.of(VERTICAL_TEMPLATE, "nutritionFacts-sideBySide.ftlx", DUAL_COLUMN_TEMPLATE)) {
+			Document panel = parse(renderToString(template, standardPanel()));
+			Element footNote = findText(panel, "* The % Daily Value");
+			double ruleTop = lowestRuleTop(elements(panel, "rect"), RULE_MEDIUM);
+
+			Assert.assertEquals(template + " leaves air between the rule and the footnote",
+					ruleTop + RULE_MEDIUM + FOOTNOTE_LEAD + fontSize(footNote) * ASCENT_RATIO, y(footNote), TOLERANCE);
+		}
+	}
+
+	@Test
+	public void testDualColumnHeadersEndWithTheFiguresOfTheirColumn() throws Exception {
+		Document panel = parse(renderToString(DUAL_COLUMN_TEMPLATE, standardPanel()));
+		Element perServing = findText(panel, "Per serving");
+		Element perContainer = findText(panel, "Per container");
+
+		Assert.assertEquals("end", perServing.getAttribute("text-anchor"));
+		Assert.assertEquals("end", perContainer.getAttribute("text-anchor"));
+		Assert.assertEquals("Per serving ends where the percentages of its column end", textStart(panel, "10%"), textStart(panel, "Per serving"), TOLERANCE);
+		Assert.assertEquals("Per container ends on the right margin of its column", PANEL_DUAL_COLUMN_WIDTH - PAD - 4d, textStart(panel, "Per container"),
+				TOLERANCE);
+	}
+
+	@Test
+	public void testDualColumnAbbreviatesTheTotalCarbohydrateOnly() throws Exception {
+		Document panel = parse(renderToString(DUAL_COLUMN_TEMPLATE, usSmallTabularPanel()));
+
+		Assert.assertEquals("Total Carb.", findText(panel, "Total Carb").getTextContent());
+		Assert.assertEquals("The other nutrients keep their full name", "Saturated Fat", findText(panel, "Saturated").getTextContent());
+		Assert.assertEquals("The vertical panel keeps the full name", "Total Carbohydrate 37g",
+				findText(parse(renderToString(VERTICAL_TEMPLATE, usSmallTabularPanel())), "Total Carb").getTextContent());
 	}
 
 	@Test
@@ -640,6 +724,16 @@ public class NutritionFactsTemplateTest {
 			}
 		}
 		return lines;
+	}
+
+	@Test
+	public void testSmallTabularServingsKeepPerContainerTogether() throws Exception {
+		String svg = renderToString(TABULAR_SMALL_TEMPLATE, usSmallTabularPanel());
+
+		Assert.assertTrue("per and container are joined by a no-break space", svg.contains("per" + NBSP + "container"));
+		for (Element text : elements(parse(svg), "text")) {
+			Assert.assertFalse("No line ends on per", text.getTextContent().trim().endsWith(" per"));
+		}
 	}
 
 	@Test
@@ -1351,6 +1445,17 @@ public class NutritionFactsTemplateTest {
 			sentence.append(text.getTextContent().trim()).append(' ');
 		}
 		return sentence.toString().replace(NBSP, " ").replaceAll("\\s+", " ").trim();
+	}
+
+	/** Top of the lowest rule of a given thickness, the medium rule closing the nutrients for instance. */
+	private double lowestRuleTop(List<Element> rects, double height) {
+		double lowest = -1d;
+		for (Element rect : rects) {
+			if (Math.abs(Double.parseDouble(rect.getAttribute("height")) - height) < TOLERANCE) {
+				lowest = Math.max(lowest, Double.parseDouble(rect.getAttribute("y")));
+			}
+		}
+		return lowest;
 	}
 
 	private double y(Element text) {

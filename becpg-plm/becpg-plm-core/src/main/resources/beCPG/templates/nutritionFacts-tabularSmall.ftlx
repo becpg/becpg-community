@@ -94,7 +94,7 @@
 <#assign CALORIES_H = nf.lineHeight(CALORIES_LABEL) + nf.CAPTION_ROW_H>
 <#assign servingsLines = []>
 <#if nf_data.serving().hasServingsPerContainer()>
-	<#assign servingsLines = nf.wrap(nf_data.serving().servingsPerContainer() + " " + nf_data.label("servingsPerContainer"), nf.charsPerWidth(LEFT_W - 2 * nf.PAD, SERVING_SIZE))>
+	<#assign servingsLines = nf.wrap(nf_data.serving().servingsPerContainer() + " " + nf.lastWordsTogether(nf_data.label("servingsPerContainer")), nf.charsPerWidth(LEFT_W - 2 * nf.PAD, SERVING_SIZE))>
 </#if>
 
 <#assign body>
