@@ -3,7 +3,7 @@
 	<parent>
 		<groupId>fr.becpg</groupId>
 		<artifactId>alfresco-patch</artifactId>
-		<version>26.2.0.14</version>
+		<version>26.2.0.15-SNAPSHOT</version>
 		<relativePath>../</relativePath>
 	</parent>
 	<modelVersion>4.0.0</modelVersion>
@@ -79,8 +79,4 @@
 			</plugin>
 		</plugins>
 	</build>
-
-  <scm>
-    <tag>26.2.0.14</tag>
-  </scm>
 </project>
