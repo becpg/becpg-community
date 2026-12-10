@@ -34,6 +34,11 @@ public class ThemeResolverTest {
 	}
 
 	@Test
+	public void siteFollowingTheApplicationImposesTheGlobalTheme() {
+		assertEquals(Optional.of(GLOBAL), resolver.resolve(new ThemeSettings(GLOBAL, false, "", true, USER)));
+	}
+
+	@Test
 	public void userChoiceWinsOverSiteAndGlobalThemes() {
 		assertEquals(Optional.of(USER), resolver.resolve(new ThemeSettings(GLOBAL, false, SITE, false, USER)));
 	}
