@@ -6,7 +6,7 @@
 }
 
 .user-display-mgr .user-display-note {
-	margin-top: 0.3em;
-	color: #666;
+	margin: 0.3em 0 1.2em;
+	color: var(--bc-ink-faint, #666);
 	font-size: 0.9em;
 }
