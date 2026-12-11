@@ -3282,8 +3282,13 @@
                     <show id="bcpg:nutUnit" />
                     <show id="bcpg:color" />
                 </field-visibility>
+                <appearance>
+                    <field id="bcpg:nutGDA" read-only="true" />
+                    <field id="bcpg:nutUL" read-only="true" />
+                    <field id="bcpg:nutUnit" read-only="true" />
+                </appearance>
             </form>
-            
+
             <form id="export">
                 <field-visibility>
                     <show id="gs1:nutrientTypeCode" force="true" />
