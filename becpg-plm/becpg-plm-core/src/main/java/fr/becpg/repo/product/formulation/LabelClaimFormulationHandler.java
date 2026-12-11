@@ -348,7 +348,7 @@ public class LabelClaimFormulationHandler extends FormulationBaseHandler<Product
 	}
 
 	private int computeSortFactor(int sortExponent) {
-		int boundedExponent = Math.max(0, Math.min(sortExponent, MAX_SORT_EXPONENT));
+		int boundedExponent = Math.clamp(sortExponent, 0, MAX_SORT_EXPONENT);
 		return (int) Math.pow(10, boundedExponent);
 	}
 

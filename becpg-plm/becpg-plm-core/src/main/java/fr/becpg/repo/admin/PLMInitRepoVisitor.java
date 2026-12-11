@@ -2012,16 +2012,6 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 	}
 
 	/**
-	 * Returns the languages a technical sheet template is generated in.
-	 *
-	 * Every technical sheet is also translated in Polish, and the client technical sheet in Arabic.
-	 * The shared list stays without them, because it also seeds the list values, which have no
-	 * translation in these languages.
-	 *
-	 * @param reportPath the classpath of the report design
-	 * @return the locales supported by the template
-	 */
-	/**
 	 * Creates the PPWR declaration of conformity template of the finished products: an aggregate report whose
 	 * annexes are the suppliers' declarations stored on the packagings.
 	 *
@@ -2057,6 +2047,16 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 		}
 	}
 
+	/**
+	 * Returns the languages a technical sheet template is generated in.
+	 *
+	 * Every technical sheet is also translated in Polish, and the client technical sheet in Arabic.
+	 * The shared list stays without them, because it also seeds the list values, which have no
+	 * translation in these languages.
+	 *
+	 * @param reportPath the classpath of the report design
+	 * @return the locales supported by the template
+	 */
 	static List<String> getReportTemplateLocales(String reportPath) {
 		List<String> locales = new ArrayList<>(supportedLocale);
 		locales.add(POLISH_LOCALE);

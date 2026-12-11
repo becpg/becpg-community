@@ -2,6 +2,7 @@ package fr.becpg.repo.project.web.scripts;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
@@ -15,6 +16,7 @@ import org.springframework.extensions.webscripts.WebScriptException;
 import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
+import fr.becpg.repo.ProjectRepoConsts;
 import fr.becpg.repo.project.workload.ResourceWorkload;
 import fr.becpg.repo.project.workload.ResourceWorkloadRow;
 import fr.becpg.repo.project.workload.ResourceWorkloadService;
@@ -29,6 +31,7 @@ import fr.becpg.repo.project.workload.WorkloadTaskDetail;
  */
 public class ResourceWorkloadWebScript extends AbstractWebScript {
 
+	private static final ZoneId PROJECT_ZONE = ProjectRepoConsts.PROJECT_TIMEZONE.toZoneId();
 	private static final String PARAM_FROM = "from";
 	private static final String PARAM_WEEKS = "weeks";
 	private static final String PARAM_SITE = "site";
@@ -66,7 +69,7 @@ public class ResourceWorkloadWebScript extends AbstractWebScript {
 	}
 
 	private JSONObject workloadToJson(WebScriptRequest req) throws JSONException {
-		LocalDate from = parseDate(req.getParameter(PARAM_FROM), LocalDate.now().minusWeeks(WEEKS_BEFORE_TODAY));
+		LocalDate from = parseDate(req.getParameter(PARAM_FROM), LocalDate.now(PROJECT_ZONE).minusWeeks(WEEKS_BEFORE_TODAY));
 		WorkloadPeriod period = WorkloadPeriod.startingWeekOf(from, parseWeeks(req.getParameter(PARAM_WEEKS)));
 		WorkloadReport report = resourceWorkloadService.getWorkload(new WorkloadQuery(period, req.getParameter(PARAM_SITE), req.getParameter(PARAM_GROUP)));
 
@@ -76,7 +79,7 @@ public class ResourceWorkloadWebScript extends AbstractWebScript {
 			weeks.put(period.weekStart(week).toString());
 		}
 		json.put(JSON_WEEKS, weeks);
-		json.put("today", LocalDate.now().toString());
+		json.put("today", LocalDate.now(PROJECT_ZONE).toString());
 		json.put("taskCount", report.taskCount());
 		json.put("truncated", report.truncated());
 		json.put("defaultCapacity", resourceWorkloadService.getDefaultWeeklyCapacity());
@@ -112,7 +115,7 @@ public class ResourceWorkloadWebScript extends AbstractWebScript {
 			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Invalid resource: " + resource);
 		}
 		List<WorkloadTaskDetail> details = resourceWorkloadService.getTasks(new NodeRef(resource),
-				parseDate(req.getParameter(PARAM_WEEK), LocalDate.now()), req.getParameter(PARAM_SITE));
+				parseDate(req.getParameter(PARAM_WEEK), LocalDate.now(PROJECT_ZONE)), req.getParameter(PARAM_SITE));
 		JSONArray tasks = new JSONArray();
 		for (WorkloadTaskDetail detail : details) {
 			JSONObject task = new JSONObject();

@@ -128,10 +128,7 @@ public class PackagingComponentRequirementScanner extends AbstractRequirementSca
 		if ((specItem.getMaterial() != null) && !Objects.equals(specItem.getMaterial(), component.getMaterial())) {
 			return false;
 		}
-		if ((specItem.getFoodContact() != null) && (Boolean.TRUE.equals(specItem.getFoodContact()) != foodContact)) {
-			return false;
-		}
-		return true;
+		return (specItem.getFoodContact() == null) || (Boolean.TRUE.equals(specItem.getFoodContact()) == foodContact);
 	}
 
 	private boolean isExemptByWeight(PackagingComponentListDataItem specItem, PackagingComponentListDataItem component, double totalWeightKg) {

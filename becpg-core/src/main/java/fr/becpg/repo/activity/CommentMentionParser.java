@@ -34,7 +34,7 @@ public class CommentMentionParser {
 
 	private static final Pattern REPEATED_SPACES_PATTERN = Pattern.compile("[ \\t]{2,}");
 
-	private static final String NON_BREAKING_SPACE = " ";
+	private static final String NON_BREAKING_SPACE = "\u00A0";
 
 	private static final String LINE_SEPARATOR = "\n";
 

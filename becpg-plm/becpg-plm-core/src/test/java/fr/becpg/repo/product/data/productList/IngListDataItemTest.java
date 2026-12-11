@@ -2,6 +2,7 @@ package fr.becpg.repo.product.data.productList;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
@@ -88,7 +89,7 @@ public class IngListDataItemTest {
         second.setParent(first);
 
         assertEquals(first.hashCode(), first.hashCode());
-        assertFalse(first.equals(second));
+        assertNotEquals(first, second);
         assertTrue(first.toString().contains(second.getNodeRef().toString()));
     }
 
@@ -110,7 +111,7 @@ public class IngListDataItemTest {
         IngListDataItem second = new IngListDataItem();
         second.setParent(savedLine("parent-b"));
 
-        assertFalse(first.equals(second));
+        assertNotEquals(first, second);
     }
 
     @Test
