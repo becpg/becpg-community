@@ -21,6 +21,7 @@ import org.junit.Test;
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.MPMModel;
 import fr.becpg.model.PLMModel;
+import fr.becpg.repo.formulation.FormulateException;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.RawMaterialData;
@@ -997,7 +998,8 @@ public class FormulationIT extends AbstractFinishedProductTest {
 
 	/**
 	 * A raw material whose ingredient lines are each other's parent (bcpg:parentLevel loop written by a script or the
-	 * node browser) formulates instead of failing with "Loop in formulation" on a StackOverflowError (#39409).
+	 * node browser) no longer overflows the stack: formulation stops with a message naming the ingredients of the loop,
+	 * so that the user can fix their parent level (#39409).
 	 */
 	@Test
 	public void testFormulateRawMaterialWithParentLevelLoop() {
@@ -1030,16 +1032,25 @@ public class FormulationIT extends AbstractFinishedProductTest {
 			return null;
 		});
 
-		inWriteTx(() -> {
-			productService.formulate(rawMaterial1NodeRef);
-			return null;
+		List<String> loopIngredientNames = inReadTx(() -> {
+			List<String> names = new ArrayList<>();
+			for (IngListDataItem line : ((RawMaterialData) alfrescoRepository.findOne(rawMaterial1NodeRef)).getIngList()) {
+				names.add((String) nodeService.getProperty(line.getIng(), ContentModel.PROP_NAME));
+			}
+			return names;
 		});
 
-		inReadTx(() -> {
-			RawMaterialData formulatedRawMaterial = (RawMaterialData) alfrescoRepository.findOne(rawMaterial1NodeRef);
-			assertEquals("check ingList", 2, formulatedRawMaterial.getIngList().size());
-			return null;
-		});
+		try {
+			inWriteTx(() -> {
+				productService.formulate(rawMaterial1NodeRef);
+				return null;
+			});
+			fail("formulation must stop on a bcpg:parentLevel loop");
+		} catch (FormulateException e) {
+			for (String ingredientName : loopIngredientNames) {
+				assertTrue("the message names " + ingredientName + ": " + e.getMessage(), e.getMessage().contains(ingredientName));
+			}
+		}
 	}
 
 	/**
