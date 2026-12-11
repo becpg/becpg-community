@@ -31,6 +31,17 @@
 	var DOCKED_WIDTH_PROPERTY = "--suggestion-panel-width";
 
 	/**
+	 * CSS custom property holding the top of the docked panel: the bottom of a fixed Share header,
+	 * so that the header never covers the title bar and the close button of the panel
+	 */
+	var DOCKED_TOP_PROPERTY = "--suggestion-panel-top";
+
+	/**
+	 * Id of the Share header
+	 */
+	var SHARE_HEADER_ID = "SHARE_HEADER";
+
+	/**
 	 * Class set on the iframe container while the suggestions application loads
 	 */
 	var LOADING_CLASS = "loading";
@@ -308,6 +319,7 @@
 				if (this.docked) {
 					Dom.addClass(overlayEl, "docked");
 					overlayEl.style.width = this._getDockedWidth() + "px";
+					overlayEl.style.setProperty(DOCKED_TOP_PROPERTY, this._getDockedTop() + "px");
 					iframe.style.width = "";
 					iframe.style.height = "";
 				} else {
@@ -317,6 +329,22 @@
 					iframe.style.height = this.resizeData.currentHeight + "px";
 				}
 				this._reservePageSpace();
+			},
+
+			/**
+			 * Top of the docked panel: under the Share header when the theme keeps it fixed on top
+			 * of the page, otherwise the top of the window
+			 *
+			 * @method _getDockedTop
+			 * @return {number} The top in pixels
+			 * @private
+			 */
+			_getDockedTop: function() {
+				var headerEl = Dom.get(SHARE_HEADER_ID);
+				if (headerEl && Dom.getStyle(headerEl, "position") === "fixed") {
+					return Math.max(0, Math.round(headerEl.getBoundingClientRect().bottom));
+				}
+				return 0;
 			},
 
 			/**
