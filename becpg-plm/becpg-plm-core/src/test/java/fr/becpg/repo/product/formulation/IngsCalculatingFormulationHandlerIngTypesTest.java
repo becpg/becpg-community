@@ -75,9 +75,9 @@ public class IngsCalculatingFormulationHandlerIngTypesTest {
 
 	@Test
 	public void sameIngredientWithDifferentIngTypesProducesSeparateLines() {
-		RawMaterialData rm1 = rawMaterial(RM1_REF, List.of(
+		stubRawMaterial(RM1_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(100d).withIngTypes(List.of(TYPE_FLAVORING))));
-		RawMaterialData rm2 = rawMaterial(RM2_REF, List.of(
+		stubRawMaterial(RM2_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(100d).withIngTypes(List.of(TYPE_CARRIER))));
 
 		FinishedProductData fp = finishedProduct(List.of(
@@ -97,7 +97,7 @@ public class IngsCalculatingFormulationHandlerIngTypesTest {
 
 	@Test
 	public void compoListIngTypesOverridesAllIngredientsOfComponent() {
-		RawMaterialData rm1 = rawMaterial(RM1_REF, List.of(
+		stubRawMaterial(RM1_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(70d).withIngTypes(List.of(TYPE_FLAVORING)),
 				IngListDataItem.build().withIngredient(ING_WATER).withQtyPerc(30d)));
 
@@ -114,10 +114,10 @@ public class IngsCalculatingFormulationHandlerIngTypesTest {
 
 	@Test
 	public void sameIngredientWithSameIngTypesInDifferentOrderMergesIntoOneLine() {
-		RawMaterialData rm1 = rawMaterial(RM1_REF, List.of(
+		stubRawMaterial(RM1_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(100d)
 						.withIngTypes(List.of(TYPE_FLAVORING, TYPE_CARRIER))));
-		RawMaterialData rm2 = rawMaterial(RM2_REF, List.of(
+		stubRawMaterial(RM2_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(100d)
 						.withIngTypes(List.of(TYPE_CARRIER, TYPE_FLAVORING))));
 
@@ -134,7 +134,7 @@ public class IngsCalculatingFormulationHandlerIngTypesTest {
 
 	@Test
 	public void reformulationReusesExistingLinesWithoutDuplicating() {
-		RawMaterialData rm1 = rawMaterial(RM1_REF, List.of(
+		stubRawMaterial(RM1_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(100d).withIngTypes(List.of(TYPE_SOLVENT))));
 		FinishedProductData fp = finishedProduct(List.of(compoItem(RM1_REF, 100d, null)));
 
@@ -155,8 +155,8 @@ public class IngsCalculatingFormulationHandlerIngTypesTest {
 		IngListDataItem rm2Ing = IngListDataItem.build().withIngredient(ING_WATER).withQtyPerc(60d);
 		IngListDataItem rm2Filler = IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(40d);
 
-		rawMaterial(RM1_REF, List.of(rm1Ing, rm1Filler));
-		rawMaterial(RM2_REF, List.of(rm2Ing, rm2Filler));
+		stubRawMaterial(RM1_REF, List.of(rm1Ing, rm1Filler));
+		stubRawMaterial(RM2_REF, List.of(rm2Ing, rm2Filler));
 
 		FinishedProductData fp = finishedProduct(List.of(
 				compoItem(RM1_REF, 50d, null),
@@ -172,10 +172,10 @@ public class IngsCalculatingFormulationHandlerIngTypesTest {
 
 	@Test
 	public void maxiRemainsNullWhenNoComponentDefinesMaxi() {
-		rawMaterial(RM1_REF, List.of(
+		stubRawMaterial(RM1_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_WATER).withQtyPerc(80d),
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(20d)));
-		rawMaterial(RM2_REF, List.of(
+		stubRawMaterial(RM2_REF, List.of(
 				IngListDataItem.build().withIngredient(ING_WATER).withQtyPerc(60d),
 				IngListDataItem.build().withIngredient(ING_BENZYL).withQtyPerc(40d)));
 
@@ -191,12 +191,11 @@ public class IngsCalculatingFormulationHandlerIngTypesTest {
 		assertNull(waterLine.getMaxi());
 	}
 
-	private RawMaterialData rawMaterial(NodeRef nodeRef, List<IngListDataItem> ingList) {
+	private void stubRawMaterial(NodeRef nodeRef, List<IngListDataItem> ingList) {
 		RawMaterialData rm = new RawMaterialData();
 		rm.setNodeRef(nodeRef);
 		rm.setIngList(new ArrayList<>(ingList));
 		when(alfrescoRepository.findOne(nodeRef)).thenReturn(rm);
-		return rm;
 	}
 
 	private FinishedProductData finishedProduct(List<CompoListDataItem> compoList) {

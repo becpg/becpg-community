@@ -172,7 +172,7 @@ public final class PpwrSubstanceCalculator {
 		if ((verdicts == null) || verdicts.isEmpty()) {
 			return Optional.empty();
 		}
-		return countRefused(verdicts) > 0 ? Optional.of(CLASS_FAILING) : Optional.of(CLASS_COMPLIANT);
+		return Optional.of(countRefused(verdicts) > 0 ? CLASS_FAILING : CLASS_COMPLIANT);
 	}
 
 	/**

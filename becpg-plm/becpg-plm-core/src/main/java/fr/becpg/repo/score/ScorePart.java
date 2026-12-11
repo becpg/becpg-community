@@ -185,12 +185,6 @@ public class ScorePart {
 	}
 
 	/**
-	 * <p>withContribution.</p>
-	 *
-	 * @param contribution the amount this part adds to the total score
-	 * @return this part
-	 */
-	/**
 	 * <p>Class of one part, for the marks whose axes are graded on their own scale.</p>
 	 *
 	 * <p>It is kept apart from the label so the breakdown can name the axis and grade it at
@@ -235,9 +229,9 @@ public class ScorePart {
 	}
 
 	/**
-	 * <p>Sets the share this part takes in the overall score.</p>
+	 * <p>Sets the amount this part adds to the total score.</p>
 	 *
-	 * @param contribution a {@link java.lang.Double} object
+	 * @param contribution the amount this part adds to the total score
 	 * @return this part
 	 */
 	public ScorePart withContribution(Double contribution) {

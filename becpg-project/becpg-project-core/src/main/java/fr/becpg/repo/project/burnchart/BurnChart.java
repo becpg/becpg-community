@@ -24,8 +24,9 @@ public record BurnChart(List<LocalDate> dates, double[] scope, double[] done, do
 	 */
 	@Override
 	public boolean equals(Object other) {
-		return (other instanceof BurnChart chart) && (lastDoneIndex == chart.lastDoneIndex) && Objects.equals(dates, chart.dates)
-				&& Arrays.equals(scope, chart.scope) && Arrays.equals(done, chart.done) && Arrays.equals(ideal, chart.ideal);
+		return (other instanceof BurnChart(List<LocalDate> otherDates, double[] otherScope, double[] otherDone, double[] otherIdeal,
+				int otherLastDoneIndex)) && (lastDoneIndex == otherLastDoneIndex) && Objects.equals(dates, otherDates)
+				&& Arrays.equals(scope, otherScope) && Arrays.equals(done, otherDone) && Arrays.equals(ideal, otherIdeal);
 	}
 
 	/**

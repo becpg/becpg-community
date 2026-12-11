@@ -28,7 +28,7 @@ public class CharactDetailsVisitorContext {
 
 	private List<NodeRef> currentCompoIngTypes = Collections.emptyList();
 
-	private Map<NodeRef, Set<List<NodeRef>>> targetIngTypesByIng = new HashMap<>();
+	private final Map<NodeRef, Set<List<NodeRef>>> targetIngTypesByIng = new HashMap<>();
 
 	/**
 	 * <p>Constructor for CharactDetailsVisitorContext.</p>

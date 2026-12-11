@@ -96,7 +96,7 @@ public class ImportEntityJsonVisitor {
 	
 	private PermissionService permissionService;
 
-	private BehaviourFilter policyBehaviourFilter;
+	private final BehaviourFilter policyBehaviourFilter;
 
 	private ImportNodeLookupCache lookupCache;
 
