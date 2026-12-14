@@ -20,10 +20,13 @@ package fr.becpg.repo.ecm.impl;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
@@ -1284,7 +1287,13 @@ public class ECOServiceImpl implements ECOService {
 	}
 
 	/**
-	 * <p>applyToList.</p>
+	 * Applies the replacements of the change order to one list of the product.
+	 *
+	 * The source lines are tracked by identity, since their hash changes when the
+	 * change order sets their effectivity. The new lines are deduplicated per
+	 * source line only: a replacement listed twice in the change order gives one
+	 * new line, while two identical source lines each give their own, the copies
+	 * being equal as they have no node reference yet.
 	 *
 	 * @param ecoData a {@link fr.becpg.repo.ecm.data.ChangeOrderData} object
 	 * @param productData a {@link fr.becpg.repo.product.data.ProductData} object
@@ -1293,7 +1302,7 @@ public class ECOServiceImpl implements ECOService {
 	 */
 	private <T extends CompositionDataItem> void applyToList(ChangeOrderData ecoData, ProductData productData, List<T> items) {
 
-		Map<T, WUsedListDataItem> itemToWUsedData = new HashMap<>();
+		Map<T, WUsedListDataItem> itemToWUsedData = new IdentityHashMap<>();
 		
 		// map each item to the WUsed item
 		items.forEach(item -> {
@@ -1310,9 +1319,9 @@ public class ECOServiceImpl implements ECOService {
 		
 		Date ecoEffectiveDate = ecoData.getEffectiveDate();
 		
-		Set<T> newItems = new HashSet<>();
+		List<T> newItems = new ArrayList<>();
 		
-		Set<T> toRemoveItems = new HashSet<>();
+		Set<T> toRemoveItems = Collections.newSetFromMap(new IdentityHashMap<>());
 		
 		for (T item : items) {
 			if (itemToWUsedData.containsKey(item)) {
@@ -1343,6 +1352,8 @@ public class ECOServiceImpl implements ECOService {
 						
 						boolean copyItem = impactEffectivity || itemReplacements.size() > 1 || ecoData.getReplacementList().stream().anyMatch(r -> !r.equals(itemReplacements.get(0)) && getSourceItems(ecoData, r).contains(itemReplacements.get(0).getTargetItem()));
 						
+						Set<T> itemNewItems = new LinkedHashSet<>();
+						
 						for (ReplacementListDataItem itemReplacement : itemReplacements) {
 							
 							NodeRef target = null;
@@ -1355,21 +1366,23 @@ public class ECOServiceImpl implements ECOService {
 							
 							T newItem = copyOrUpdateItem(item, itemReplacement, target, wUsedData, copyItem);
 							
-							newItems.add(newItem);
-							
 							if (impactEffectivity) {
 								item.setEndEffectivity(effectiveDate);
 								newItem.setStartEffectivity(effectiveDate);
+								itemNewItems.add(newItem);
 							} else {
+								itemNewItems.add(newItem);
 								toRemoveItems.add(item);
 							}
 						}
+						
+						newItems.addAll(itemNewItems);
 					}
 				}
 			}
 		}
 		
-		items.removeAll(toRemoveItems);
+		items.removeIf(toRemoveItems::contains);
 		items.addAll(newItems);
 		
 	}
