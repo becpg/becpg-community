@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -23,6 +24,7 @@ import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.formulation.FormulationBaseHandler;
 import fr.becpg.repo.hierarchy.HierarchicalEntity;
 import fr.becpg.repo.product.data.ProductData;
+import fr.becpg.repo.product.data.productList.LabelClaimListDataItem;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
@@ -103,7 +105,7 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 			}
 
 			// Extract key data from the formulated product.
-			final List<NodeRef> packMaterialListCharactNodeRefs = getPackMaterialListCharactNodeRefs(formulatedProduct);
+			final List<NodeRef> linkedCharactNodeRefs = getLinkedCharactNodeRefs(formulatedProduct);
 			final List<String> packagingComponents = getPackagingComponents(formulatedProduct);
 			final NodeRef hierarchyNodeRef = getHierarchyNodeRef(formulatedProduct);
 			final QName productTypeQName = repositoryEntityDefReader.getType(formulatedProduct.getClass());
@@ -114,7 +116,7 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 			logger.debug("Starting SurveyQuestionFormulationHandler::process for " + formulatedProduct.getNodeRef());
 
 			// Build criteria for linking survey questions.
-			final Map<Criterion, List<? extends Serializable>> criteriaNodeRefs = buildCriteriaNodeRefs(packMaterialListCharactNodeRefs,
+			final Map<Criterion, List<? extends Serializable>> criteriaNodeRefs = buildCriteriaNodeRefs(linkedCharactNodeRefs,
 					packagingComponents, hierarchyNodeRef, productTypeQName, subsidiaryRefs != null ? subsidiaryRefs : new ArrayList<>(),
 					plants != null ? plants : new ArrayList<>());
 
@@ -145,17 +147,27 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 	}
 
 	/**
-	 * Extracts the list of character node references from the PackMaterialList.
+	 * Lists the characteristics a question can be linked to through {@code survey:fsLinkedCharactRefs}:
+	 * the packaging materials of the product and the claims it carries, a claim marked not applicable
+	 * excepted.
 	 *
-	 * @param formulatedProduct a {@link fr.becpg.repo.survey.data.SurveyableEntity} object
-	 * @return a {@link java.util.List} object
+	 * @param formulatedProduct the formulated entity
+	 * @return the characteristic node references, without duplicates
 	 */
-	private List<NodeRef> getPackMaterialListCharactNodeRefs(SurveyableEntity formulatedProduct) {
-		if (formulatedProduct instanceof ProductData productData) {
-			return CollectionUtils.emptyIfNull(productData.getPackMaterialList()).stream()
-					.map(PackMaterialListDataItem::getCharactNodeRef).distinct().toList();
+	private List<NodeRef> getLinkedCharactNodeRefs(SurveyableEntity formulatedProduct) {
+		if (!(formulatedProduct instanceof ProductData productData)) {
+			return List.of();
 		}
-		return List.of();
+		Set<NodeRef> characts = new LinkedHashSet<>();
+		for (PackMaterialListDataItem item : CollectionUtils.emptyIfNull(productData.getPackMaterialList())) {
+			characts.add(item.getCharactNodeRef());
+		}
+		for (LabelClaimListDataItem item : CollectionUtils.emptyIfNull(productData.getLabelClaimList())) {
+			if ((item.getLabelClaim() != null) && !LabelClaimListDataItem.VALUE_NA.equals(item.getLabelClaimValue())) {
+				characts.add(item.getLabelClaim());
+			}
+		}
+		return new ArrayList<>(characts);
 	}
 
 	private List<String> getPackagingComponents(SurveyableEntity formulatedProduct) {
@@ -197,7 +209,7 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 	/**
 	 * Builds a map of criteria to their associated node references.
 	 *
-	 * @param packMaterialListCharactNodeRefs a {@link java.util.List} object
+	 * @param linkedCharactNodeRefs the packaging materials and claims of the product
 	 * @param hierarchyNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
 	 * @param productTypeQName a {@link org.alfresco.service.namespace.QName} object
 	 * @param subsidiaryRefs a {@link java.util.List} object
@@ -205,14 +217,14 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 	 * @return a {@link java.util.Map} object
 	 */
 	private Map<Criterion, List<? extends Serializable>> buildCriteriaNodeRefs(
-			List<NodeRef> packMaterialListCharactNodeRefs, List<String> packagingComponents, NodeRef hierarchyNodeRef, QName productTypeQName,
+			List<NodeRef> linkedCharactNodeRefs, List<String> packagingComponents, NodeRef hierarchyNodeRef, QName productTypeQName,
 			List<NodeRef> subsidiaryRefs, List<NodeRef> plants) {
 		final Map<String, QName> qNameCache = new HashMap<>();
 		return Map.of(
-				new Criterion("PackMaterialListDataItem",
+				new Criterion("LinkedCharacts",
 						surveyQuestion -> CollectionUtils.isEmpty(surveyQuestion.getFsLinkedCharactRefs())
-								|| surveyQuestion.getFsLinkedCharactRefs().stream().anyMatch(packMaterialListCharactNodeRefs::contains)),
-				packMaterialListCharactNodeRefs,
+								|| surveyQuestion.getFsLinkedCharactRefs().stream().anyMatch(linkedCharactNodeRefs::contains)),
+				linkedCharactNodeRefs,
 				new Criterion("PackagingComponent",
 						surveyQuestion -> CollectionUtils.isEmpty(surveyQuestion.getFsLinkedPackagingComponents())
 								|| !Collections.disjoint(surveyQuestion.getFsLinkedPackagingComponents(), packagingComponents)),

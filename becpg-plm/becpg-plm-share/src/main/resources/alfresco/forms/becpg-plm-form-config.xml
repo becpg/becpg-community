@@ -5597,6 +5597,7 @@
                     <show id="cm:description" force="true" />
                     <show id="bcpg:labelClaimFormula" />
                     <show id="bcpg:labelClaimRegulatoryThreshold" />
+                    <show id="bcpg:labelClaimCustomsCodes" />
                     <show id="bcpg:isManualListItem" force="true" />
                     <show id="bcpg:isCharactPropagateUp" force="true" />
                     <show id="bcpg:isCertificationPropagateUp" force="true" />
@@ -5664,6 +5665,7 @@
                     <show id="cm:description" force="true" />
                     <show id="bcpg:labelClaimFormula" />
                     <show id="bcpg:labelClaimRegulatoryThreshold" />
+                    <show id="bcpg:labelClaimCustomsCodes" />
                     <show id="bcpg:isManualListItem" force="true" />
                     <show id="bcpg:isCharactPropagateUp" force="true" />
                     <show id="bcpg:isCertificationPropagateUp" force="true" />

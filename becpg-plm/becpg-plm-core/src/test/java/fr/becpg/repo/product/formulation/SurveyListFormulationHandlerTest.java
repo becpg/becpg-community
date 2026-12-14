@@ -22,6 +22,7 @@ import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
+import fr.becpg.repo.product.data.productList.LabelClaimListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.RepositoryEntityDefReader;
@@ -111,6 +112,40 @@ public class SurveyListFormulationHandlerTest {
 
 		List<NodeRef> generated = product.getSurveyList().stream().map(SurveyListDataItem::getQuestion).toList();
 		assertEquals(List.of(Q_CAP), generated);
+	}
+
+	@Test
+	public void generatesQuestionsLinkedToClaimsTheProductCarries() {
+		NodeRef eudrClaim = new NodeRef("workspace://SpacesStore/claim-eudr");
+		NodeRef rsoClaim = new NodeRef("workspace://SpacesStore/claim-rspo");
+		NodeRef eudrQuestion = new NodeRef("workspace://SpacesStore/q-eudr");
+		NodeRef rspoQuestion = new NodeRef("workspace://SpacesStore/q-rspo");
+		when(questionCache.getGeneratedSurveyQuestions()).thenReturn(List.of(
+				claimQuestion(eudrQuestion, eudrClaim),
+				claimQuestion(rspoQuestion, rsoClaim)));
+
+		FinishedProductData product = new FinishedProductData();
+		product.setSurveyList(new ArrayList<>());
+		product.setLabelClaimList(new ArrayList<>(List.of(claimLine(eudrClaim, null), claimLine(rsoClaim, LabelClaimListDataItem.VALUE_NA))));
+		when(collector.elementsOf(product)).thenReturn(List.of());
+
+		handler.process(product);
+
+		List<NodeRef> generated = product.getSurveyList().stream().map(SurveyListDataItem::getQuestion).toList();
+		assertEquals(List.of(eudrQuestion), generated);
+	}
+
+	private SurveyQuestion claimQuestion(NodeRef nodeRef, NodeRef claim) {
+		SurveyQuestion question = question(nodeRef, null);
+		question.setFsLinkedCharactRefs(List.of(claim));
+		return question;
+	}
+
+	private LabelClaimListDataItem claimLine(NodeRef claim, String value) {
+		LabelClaimListDataItem line = new LabelClaimListDataItem();
+		line.setLabelClaim(claim);
+		line.setLabelClaimValue(value);
+		return line;
 	}
 
 	private SurveyQuestion question(NodeRef nodeRef, List<String> components) {

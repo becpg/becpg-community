@@ -26,6 +26,11 @@
 		<property name="scoreDefinitionService" ref="scoreDefinitionService" />
 	</bean>
 
+	<bean id="regulatedClaimPolicy" class="fr.becpg.repo.product.formulation.customs.RegulatedClaimPolicy"
+		parent="abstractBeCPGPolicy" depends-on="bcpg.plm.dictionaryBootstrap">
+		<property name="regulatedClaimService" ref="regulatedClaimService" />
+	</bean>
+
 	<bean id="entityCopyPolicy"
 		class="fr.becpg.repo.product.policy.EntityCopyPolicy"
 		parent="abstractBeCPGPolicy" depends-on="bcpg.plm.dictionaryBootstrap">

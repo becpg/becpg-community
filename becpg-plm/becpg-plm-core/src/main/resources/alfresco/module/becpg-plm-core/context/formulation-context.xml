@@ -224,6 +224,12 @@
 					<property name="formulaService" ref="formulaService" />
 					<property name="mlNodeService" ref="mlAwareNodeService" />
 				</bean>
+				<!-- After the claims: a finished product is checked on the certificates its components pass up -->
+				<bean class="fr.becpg.repo.product.formulation.customs.CustomsCodeClaimFormulationHandler">
+					<property name="regulatedClaimService" ref="regulatedClaimService" />
+					<property name="nodeService" ref="nodeService" />
+					<property name="entityListDAO" ref="entityListDAO" />
+				</bean>
 				<bean class="fr.becpg.repo.product.formulation.PackagingMaterialFormulationHandler">
 					<property name="alfrescoRepository" ref="alfrescoRepository" />
 					<property name="nodeService" ref="nodeService" />
