@@ -82,6 +82,7 @@ import fr.becpg.repo.product.formulation.PackagingHelper;
 import fr.becpg.repo.product.formulation.nutrient.RegulationFormulationHelper;
 import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsPanelRenderer;
 import fr.becpg.repo.product.helper.AllocationHelper;
+import fr.becpg.repo.product.helper.ReportLocaleHelper;
 import fr.becpg.repo.product.helper.WUsedAssociationResolver;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.regulatory.RequirementListDataItem;
@@ -693,17 +694,18 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 	}
 
 	/**
-	 * <p>isCharactDisplayedForLocale.</p>
+	 * Tells whether a characteristic is displayed in the language of the report, according to its
+	 * report locales (see {@link ReportLocaleHelper#isLocaleListed}).
 	 *
-	 * @param charact a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @return a boolean.
+	 * @param charact the characteristic (nutrient, claim, allergen)
+	 * @return true if it has no report locale or if the report language is one of them
 	 */
 	public boolean isCharactDisplayedForLocale(NodeRef charact) {
 		if (mlNodeService.hasAspect(charact, ReportModel.ASPECT_REPORT_LOCALES)) {
 			@SuppressWarnings("unchecked")
 			List<String> langs = (List<String>) nodeService.getProperty(charact, ReportModel.PROP_REPORT_LOCALES);
 			if ((langs != null) && !langs.isEmpty() && !"".equals(langs.get(0))) {
-				return MLTextHelper.extractLocales(langs).contains(I18NUtil.getLocale());
+				return ReportLocaleHelper.isLocaleListed(langs, I18NUtil.getLocale());
 			}
 		}
 		return true;
@@ -1577,6 +1579,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 			Element allergenListsElt = dataListsElt.addElement(PLMModel.TYPE_ALLERGENLIST.getLocalName() + "s");
 			addDataListStateAndName(allergenListsElt, productData.getAllergenList().get(0).getParentNodeRef());
 
+			String separator = ReportLocaleHelper.getListSeparator(I18NUtil.getLocale());
 			StringBuilder volAllergens = null;
 			StringBuilder inVolAllergens = null;
 			StringBuilder inVolAllergensProcess = null;
@@ -1615,7 +1618,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 									if (volAllergens == null) {
 										volAllergens = new StringBuilder();
 									} else {
-										volAllergens.append(RepoConsts.LABEL_SEPARATOR);
+										volAllergens.append(separator);
 									}
 
 									volAllergens.append(allergen);
@@ -1624,7 +1627,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 									if (inVolAllergens == null) {
 										inVolAllergens = new StringBuilder();
 									} else {
-										inVolAllergens.append(RepoConsts.LABEL_SEPARATOR);
+										inVolAllergens.append(separator);
 									}
 									inVolAllergens.append(allergen);
 
@@ -1637,7 +1640,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 											if (inVolAllergensRawMaterial == null) {
 												inVolAllergensRawMaterial = new StringBuilder();
 											} else {
-												inVolAllergensRawMaterial.append(RepoConsts.LABEL_SEPARATOR);
+												inVolAllergensRawMaterial.append(separator);
 											}
 											inVolAllergensRawMaterial.append(allergen);
 											presentInRawMaterial = true;
@@ -1645,7 +1648,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 											if (inVolAllergensProcess == null) {
 												inVolAllergensProcess = new StringBuilder();
 											} else {
-												inVolAllergensProcess.append(RepoConsts.LABEL_SEPARATOR);
+												inVolAllergensProcess.append(separator);
 											}
 											inVolAllergensProcess.append(allergen);
 											presentInProcess = true;

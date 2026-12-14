@@ -43,6 +43,8 @@ public class MLTextHelper {
 	/** Constant <code>DEPRECATED_LOCALE_LANGUAGES</code> */
 	private static final Set<String> DEPRECATED_LOCALE_LANGUAGES = Set.of("iw", "in", "ji", "yi");
 
+	private static final String BYTE_ORDER_MARK = "\uFEFF";
+
 
 
 	/** Constant <code>logger</code> */
@@ -398,16 +400,16 @@ public class MLTextHelper {
 	}
 
 	/**
-	 * <p>extractLocales.</p>
+	 * Parses a list of locale codes. A byte order mark left in a code by a CSV import is ignored.
 	 *
-	 * @param locales a {@link java.util.List} object.
-	 * @return a {@link java.util.Set} object.
+	 * @param locales the locale codes, such as {@code fr} or {@code ar_SA}
+	 * @return the parsed locales, in the order of the codes
 	 */
 	public static Set<Locale> extractLocales(List<String> locales) {
 		Set<Locale> ret = new LinkedHashSet<>();
 
 		for (String tmp : locales) {
-			ret.add(MLTextHelper.parseLocale(tmp));
+			ret.add(MLTextHelper.parseLocale(tmp.replace(BYTE_ORDER_MARK, "")));
 		}
 		return ret;
 	}

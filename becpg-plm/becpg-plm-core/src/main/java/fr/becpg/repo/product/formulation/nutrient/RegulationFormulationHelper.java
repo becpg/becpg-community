@@ -973,7 +973,8 @@ public class RegulationFormulationHelper {
 				|| MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("es_NI")) || MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("es_CR"))) {
 			ret.add("CTA");
 		}
-		if (MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar_AE")) || MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar_BH"))
+		if (MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar"))
+				|| MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar_AE")) || MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar_BH"))
 				|| MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar_SA"))
 				|| MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar_QA"))
 				|| MLTextHelper.isSupportedLocale(MLTextHelper.parseLocale("ar_OM"))
