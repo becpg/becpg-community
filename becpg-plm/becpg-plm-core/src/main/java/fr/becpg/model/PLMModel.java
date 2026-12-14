@@ -848,6 +848,8 @@ public interface PLMModel {
 	// certification
 	/** Constant <code>TYPE_CERTIFICATION</code> */
 	QName TYPE_CERTIFICATION = QName.createQName(BeCPGModel.BECPG_URI, "certification");
+	/** Constant <code>PROP_CERTIFICATION_NUMBER</code> */
+	QName PROP_CERTIFICATION_NUMBER = QName.createQName(BeCPGModel.BECPG_URI, "certificationNumber");
 
 	// approvalNumber
 	/** Constant <code>TYPE_APPROVAL_NUMBER</code> */
@@ -862,6 +864,8 @@ public interface PLMModel {
 	QName PROP_LABEL_CLAIM_TYPE = QName.createQName(BeCPGModel.BECPG_URI, "labelClaimType");
 	/** Constant <code>PROP_LABEL_CLAIM_FORMULA</code> */
 	QName PROP_LABEL_CLAIM_FORMULA = QName.createQName(BeCPGModel.BECPG_URI, "labelClaimFormula");
+	/** Constant <code>PROP_LABEL_CLAIM_CUSTOMS_CODES</code> */
+	QName PROP_LABEL_CLAIM_CUSTOMS_CODES = QName.createQName(BeCPGModel.BECPG_URI, "labelClaimCustomsCodes");
 
 	/** Constant <code>PROP_CLAIM_REGULATORY_THRESHOLD</code> */
 	QName PROP_CLAIM_REGULATORY_THRESHOLD = QName.createQName(BeCPGModel.BECPG_URI, "labelClaimRegulatoryThreshold");
