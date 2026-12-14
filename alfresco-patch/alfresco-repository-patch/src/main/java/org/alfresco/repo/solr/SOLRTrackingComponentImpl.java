@@ -733,41 +733,10 @@ public class SOLRTrackingComponentImpl implements SearchTrackingComponent {
 
 			if (!ignoreLargeMetadata && (typeIndexFilter.isIgnorePathsForSpecificTypes() || aspectIndexFilter.isIgnorePathsForSpecificAspects()
 					|| includeParentAssociations)) {
-				// check if parent should be ignored
-				final List<ChildAssociationRef> parentAssocs = new ArrayList<>(100);
-				//beCPG Fix #30894
-				final Long[] primaryParentIdHolder = new Long[1];
-				nodeDAO.getParentAssocs(nodeId, null, null, true, new ChildAssocRefQueryCallback() {
-					@Override
-					public boolean preLoadNodes() {
-						return false;
-					}
-
-					@Override
-					public boolean orderResults() {
-						return false;
-					}
-
-					@Override
-					public boolean handle(Pair<Long, ChildAssociationRef> childAssocPair, Pair<Long, NodeRef> parentNodePair,
-							Pair<Long, NodeRef> childNodePair) {
-						ChildAssociationRef assoc = tenantService.getBaseName(childAssocPair.getSecond(), true);
-						parentAssocs.add(assoc);
-
-						if (childAssocPair.getSecond().isPrimary() && (primaryParentIdHolder[0] == null)) {
-							primaryParentIdHolder[0] = parentNodePair.getFirst();
-						}
-
-						return false;
-					}
-
-					@Override
-					public void done() {
-					}
-				});
-
-				Long parentId = primaryParentIdHolder[0];
-				if (parentId != null) {
+				// check if parent should be ignored - only the primary parent's type/aspects are relevant here (ACS-11932, covers beCPG #30894)
+				Pair<Long, ChildAssociationRef> primaryParentAssoc = nodeDAO.getPrimaryParentAssoc(nodeId);
+				if (primaryParentAssoc != null) {
+					Long parentId = primaryParentAssoc.getFirst();
 					if (typeIndexFilter.isIgnorePathsForSpecificTypes()) {
 						QName parentType = getNodeType(parentId);
 						ignoreLargeMetadata = typeIndexFilter.shouldBeIgnored(parentType);
@@ -778,6 +747,33 @@ public class SOLRTrackingComponentImpl implements SearchTrackingComponent {
 				}
 
 				if (includeParentAssociations) {
+					// Fetch all parent associations (primary and non-primary, e.g. group membership): filtering on
+					// isPrimary drops the non-primary parents once a node has more parents than the cache threshold.
+					final List<ChildAssociationRef> parentAssocs = new ArrayList<>(100);
+					nodeDAO.getParentAssocs(nodeId, null, null, null, new ChildAssocRefQueryCallback() {
+						@Override
+						public boolean preLoadNodes() {
+							return false;
+						}
+
+						@Override
+						public boolean orderResults() {
+							return false;
+						}
+
+						@Override
+						public boolean handle(Pair<Long, ChildAssociationRef> childAssocPair, Pair<Long, NodeRef> parentNodePair,
+								Pair<Long, NodeRef> childNodePair) {
+							parentAssocs.add(tenantService.getBaseName(childAssocPair.getSecond(), true));
+							return true;
+						}
+
+						@Override
+						public void done() {
+							// No action required once all parent associations have been handled.
+						}
+					});
+
 					for (ChildAssociationRef ref : categoryPaths.getCategoryParents()) {
 						parentAssocs.add(tenantService.getBaseName(ref, true));
 					}

@@ -5,7 +5,7 @@
 	<groupId>fr.becpg</groupId>
 	<artifactId>becpg-parent</artifactId>
 	<packaging>pom</packaging>
-	<version>26.2.0</version>
+	<version>26.3.0</version>
 	<name>becpg</name>
 	
 	<description>beCPG PLM core: Alfresco repository and Share modules for food, beverage and cosmetics product lifecycle management</description>
@@ -60,7 +60,7 @@
 	<repositories>
 		<repository>
 			<id>alfresco-public</id>
-			<url>https://artifacts.alfresco.com/nexus/content/groups/public</url>
+			<url>https://artifacts.hyland.dev/public/alfresco-public/maven</url>
 		</repository>
 		<!-- Public repository only: the community modules build without credentials
 		     and without the artifactregistry wagon, which tools resolving the dependency
@@ -78,7 +78,7 @@
 	<pluginRepositories>
 		<pluginRepository>
 			<id>alfresco-plugin-public</id>
-			<url>https://artifacts.alfresco.com/nexus/content/groups/public</url>
+			<url>https://artifacts.hyland.dev/public/alfresco-public/maven</url>
 		</pluginRepository>
 	</pluginRepositories>
 
@@ -126,18 +126,18 @@
         
         
          <!-- Alfresco 7.2 -->
-		<alfresco.platform.version>26.2.0</alfresco.platform.version>
-		<alfresco.share.docker.version>26.2.1</alfresco.share.docker.version>
-        <alfresco.share.version>26.2.1.2</alfresco.share.version>
-        <alfresco-repository.version>26.2.0.96</alfresco-repository.version>
-		<alfresco-remote-api.version>26.2.0.96</alfresco-remote-api.version>
-		<alfresco-data-model.version>26.2.0.96</alfresco-data-model.version>
-		<alfresco-core.version>26.2.0.96</alfresco-core.version>
-		<spring-surf.version>10.4</spring-surf.version>
-	    <spring-webscripts.version>10.2</spring-webscripts.version>
-	    <spring-webscripts-share.version>10.3</spring-webscripts-share.version>
+		<alfresco.platform.version>26.3.0</alfresco.platform.version>
+		<alfresco.share.docker.version>26.3.0</alfresco.share.docker.version>
+        <alfresco.share.version>26.3.0.110</alfresco.share.version>
+        <alfresco-repository.version>26.3.0.128</alfresco-repository.version>
+		<alfresco-remote-api.version>26.3.0.128</alfresco-remote-api.version>
+		<alfresco-data-model.version>26.3.0.128</alfresco-data-model.version>
+		<alfresco-core.version>26.3.0.128</alfresco-core.version>
+		<spring-surf.version>10.7</spring-surf.version>
+	    <spring-webscripts.version>10.6</spring-webscripts.version>
+	    <spring-webscripts-share.version>10.6</spring-webscripts-share.version>
 
-		<alfresco.aos.version>3.4.1</alfresco.aos.version>
+		<alfresco.aos.version>3.5.0</alfresco.aos.version>
 
 		<mysql.connector.version>26.7.0</mysql.connector.version>
         
@@ -168,7 +168,7 @@
 		<test.acs.endpoint.path />
 
 		<becpg.dockerbuild.name>test</becpg.dockerbuild.name>
-		<becpg.version>26.2.0</becpg.version>
+		<becpg.version>26.3.0</becpg.version>
 		<docker.becpg.tag>${project.version}</docker.becpg.tag>
 		<docker.becpg.url>becpg</docker.becpg.url>
 		<docker.becpg.ci.url>${docker.becpg.url}</docker.becpg.ci.url>

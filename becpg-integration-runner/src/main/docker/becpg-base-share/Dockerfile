@@ -15,7 +15,7 @@ ARG GROUPID=1000
 ARG IMAGEUSERNAME=alfresco
 ARG USERID=33000
 
-ENV NEXUS=https://artifacts.alfresco.com/nexus/content/groups/public
+ENV NEXUS=https://artifacts.hyland.dev/public/alfresco-public/maven
 ENV TOMCAT_DIR=/usr/local/tomcat
 
 COPY tomcat/server.xml $TOMCAT_DIR/conf/server.xml

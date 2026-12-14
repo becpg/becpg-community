@@ -1,7 +1,7 @@
 FROM ${docker.acs.image}:${alfresco.platform.version}
 
 ENV TOMCAT_DIR=/usr/local/tomcat \
-    NEXUS=https://artifacts.alfresco.com/nexus/content/groups/public \
+    NEXUS=https://artifacts.hyland.dev/public/alfresco-public/maven \
     AOS_VERSION=${alfresco.aos.version} \
     MYSQL_CONNECTOR=${mysql.connector.version}
 
