@@ -562,7 +562,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                         var nutName = oRecord._oData.itemData.assoc_bcpg_nutListNut[0].displayValue || '';
 
                         var keys = Object.keys(jsonData.v);
-                        ret += '<div id="nut-details-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">' + nutName + '</div><div class="bd" >';
+                        ret += '<div id="nut-details-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">' + Alfresco.util.encodeHTML(nutName) + '</div><div class="bd" >';
                         for (var i = 0; i < keys.length; i++) {
                             var k = keys[i];
                             var value = jsonData.v[k];
