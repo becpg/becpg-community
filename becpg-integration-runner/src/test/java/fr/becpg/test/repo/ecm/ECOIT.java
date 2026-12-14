@@ -2252,4 +2252,64 @@ public class ECOIT extends AbstractFinishedProductTest {
 		return (String) nodeService.getProperty(productNodeRef, ContentModel.PROP_VERSION_LABEL);
 	}
 
+	/**
+	 * Two identical composition lines replaced at a future date each get their
+	 * own replacing line, carrying the quantity of the line it replaces.
+	 */
+	@Test
+	public void testIdenticalCompoLinesReplacedInFutureKeepOneLineEach() throws InterruptedException {
+
+		final NodeRef componentNodeRef = createRawMaterial("RM identical lines");
+		final NodeRef replacementNodeRef = createRawMaterial("RM identical lines replacement");
+		final NodeRef productNodeRef = createProductUsingTwice(componentNodeRef, "PF identical lines");
+
+		Calendar nextMonth = Calendar.getInstance();
+		nextMonth.add(Calendar.MONTH, 1);
+
+		final NodeRef ecoNodeRef = inWriteTx(() -> {
+			ChangeOrderData changeOrderData = new ChangeOrderData("ECO identical lines", ECOState.ToCalculateWUsed, ChangeOrderType.Replacement,
+					new ArrayList<>());
+			changeOrderData.setEffectiveDate(nextMonth.getTime());
+			changeOrderData.setReplacementList(
+					Collections.singletonList(new ReplacementListDataItem(RevisionType.NoRevision, Arrays.asList(componentNodeRef), replacementNodeRef, 100)));
+			return alfrescoRepository.create(getTestFolderNodeRef(), changeOrderData).getNodeRef();
+		});
+
+		waitForBatchEnd(ecoService.calculateWUsedList(ecoNodeRef, true, false));
+		waitForBatchEnd(ecoService.apply(ecoNodeRef, false, false, false));
+
+		inReadTx(() -> {
+			FinishedProductData productData = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
+			List<CompoListDataItem> replacingLines = productData.getCompoList().stream()
+					.filter(line -> replacementNodeRef.equals(line.getProduct())).toList();
+
+			assertEquals("Check each identical line gets its own replacing line", 2, replacingLines.size());
+			for (CompoListDataItem replacingLine : replacingLines) {
+				assertEquals(0.5d, replacingLine.getQtySubFormula(), 0.0001d);
+			}
+			return null;
+		});
+	}
+
+	private NodeRef createProductUsingTwice(NodeRef componentNodeRef, String name) {
+		return inWriteTx(() -> {
+
+			FinishedProductData finishedProduct = new FinishedProductData();
+			finishedProduct.setName(name);
+			finishedProduct.setUnit(ProductUnit.kg);
+			finishedProduct.setQty(1d);
+
+			List<CompoListDataItem> compoList = new ArrayList<>();
+			for (int i = 0; i < 2; i++) {
+				CompoListDataItem line = CompoListDataItem.build().withQtyUsed(0.5d).withUnit(ProductUnit.kg).withLossPerc(0d)
+						.withDeclarationType(DeclarationType.Detail).withProduct(componentNodeRef);
+				line.setQty(0.5d);
+				compoList.add(line);
+			}
+			finishedProduct.getCompoListView().setCompoList(compoList);
+
+			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
+		});
+	}
+
 }
