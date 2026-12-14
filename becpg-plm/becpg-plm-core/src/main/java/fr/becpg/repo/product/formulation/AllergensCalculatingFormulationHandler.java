@@ -284,7 +284,9 @@ public class AllergensCalculatingFormulationHandler extends FormulationBaseHandl
 						Double inVolRegulatoryThreshold = getInVolRegulatoryThreshold(allergen);
 						if (inVolRegulatoryThreshold != null && allergenListDataItem.getQtyPerc() != null) {
 							if (inVolRegulatoryThreshold > allergenListDataItem.getQtyPerc()) {
-								allergenListDataItem.setInVoluntary(false);
+								if (!hasUnquantifiedContamination(allergenListDataItem)) {
+									allergenListDataItem.setInVoluntary(false);
+								}
 							} else if (inVolRegulatoryThreshold <= allergenListDataItem.getQtyPerc()) {
 								allergenListDataItem.setInVoluntary(true);
 							}
@@ -330,6 +332,29 @@ public class AllergensCalculatingFormulationHandler extends FormulationBaseHandl
 		}
 
 		return ret != null ? ret : allergen.getAllergenRegulatoryThreshold();
+	}
+
+	/**
+	 * Whether a process resource is among the involuntary sources of the allergen. A
+	 * cleaned line is excluded: cleaning already discards the presence declared by
+	 * the resources. A resource carries no quantity, so its share is unknown and the
+	 * computed percentage cannot rule the contamination out.
+	 *
+	 * @param allergenListDataItem the allergen line of the formulated product
+	 * @return {@code true} when the contamination cannot be quantified
+	 */
+	private boolean hasUnquantifiedContamination(AllergenListDataItem allergenListDataItem) {
+		if (Boolean.TRUE.equals(allergenListDataItem.getIsCleaned())) {
+			return false;
+		}
+
+		for (NodeRef source : allergenListDataItem.getInVoluntarySources()) {
+			if (alfrescoRepository.findOne(source) instanceof ResourceProductData) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private Double getInVolRegulatoryThreshold(AllergenItem allergen) {
@@ -488,7 +513,7 @@ public class AllergensCalculatingFormulationHandler extends FormulationBaseHandl
 								newAllergenListDataItem.setQtyPerc(allergenListDataItem.getQtyPerc());
 							}
 						}
-					} else {
+					} else if (!(partProduct instanceof ResourceProductData)) {
 
 						String message = I18NUtil.getMessage(MESSAGE_NULL_PERC, extractName(allergen));
 						RequirementListDataItem error = errors.get(message);
