@@ -102,8 +102,9 @@
 				<#elseif row.item.properties["bcpg:charactName"]?? >
 				"name": "${row.item.properties["bcpg:charactName"]!""}",
 				"title": "${row.item.properties.title!""}",
-				<#elseif row.item.hasAspect("bcpg:entityTplAspect") && (row.item.properties.title!"")?trim?has_content >
-				<#-- An entity template is shown under its multilingual title, as the autocomplete does -->
+				<#elseif (row.item.hasAspect)?? && row.item.hasAspect("bcpg:entityTplAspect") && (row.item.properties.title!"")?trim?has_content >
+				<#-- An entity template is shown under its multilingual title, as the autocomplete does.
+				     People and groups come as plain objects without hasAspect: they never are templates. -->
 				"name": "${row.item.properties.title}",
 				"title": "${row.item.properties.title}",
 				<#else>

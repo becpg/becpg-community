@@ -37,7 +37,8 @@ import fr.becpg.test.utils.TestWebscriptExecuters.Request;
 
 /**
  * Checks that the picker items web script, which renders an association in a read-only form, shows
- * an entity template under its multilingual title.
+ * an entity template under its multilingual title, and still renders people and groups, which reach
+ * the template as plain objects rather than nodes.
  */
 public class EntityTemplatePickerItemsWebScriptIT extends PLMBaseTestCase {
 
@@ -48,6 +49,8 @@ public class EntityTemplatePickerItemsWebScriptIT extends PLMBaseTestCase {
     private static final String READER_PASSWORD = "PWD";
     private static final String ENGLISH_TITLE = "Finished Product";
     private static final String FRENCH_TITLE = "Produit fini libellé";
+    private static final String ADMINISTRATORS_GROUP = "GROUP_ALFRESCO_ADMINISTRATORS";
+    private static final String ADMINISTRATORS_DISPLAY_NAME = "ALFRESCO_ADMINISTRATORS";
 
     @Test
     public void testTitledTemplateIsShownUnderTitleOfUserLanguage() throws Exception {
@@ -75,6 +78,20 @@ public class EntityTemplatePickerItemsWebScriptIT extends PLMBaseTestCase {
         });
 
         Assert.assertEquals(name, fetchPickerItemName(rawMaterialNodeRef, ENGLISH_READER));
+    }
+
+    @Test
+    public void testPersonIsShownUnderItsFullName() throws Exception {
+        NodeRef personNodeRef = inReadTx(() -> personService.getPerson(FRENCH_READER));
+
+        Assert.assertEquals("firstName lastName (" + FRENCH_READER + ")", fetchPickerItemName(personNodeRef, ENGLISH_READER));
+    }
+
+    @Test
+    public void testGroupIsShownUnderItsDisplayName() throws Exception {
+        NodeRef groupNodeRef = inReadTx(() -> authorityService.getAuthorityNodeRef(ADMINISTRATORS_GROUP));
+
+        Assert.assertEquals(ADMINISTRATORS_DISPLAY_NAME, fetchPickerItemName(groupNodeRef, ENGLISH_READER));
     }
 
     @Override
