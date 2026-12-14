@@ -260,12 +260,24 @@ public class CoreInitVisitor extends AbstractInitVisitorImpl {
 		if (RepoConsts.PATH_LICENSE.equals(folderName)) {
 			contentHelper.addFilesResources(folderNodeRef, "classpath*:beCPG/license/*.sample");
 		}
-		// addFilesResources rewrites a file still at version 1.0: the cookbook is edited in place, so it is only created
-		if (RepoConsts.PATH_AI.equals(folderName)
-				&& (nodeService.getChildByName(folderNodeRef, ContentModel.ASSOC_CONTAINS, RepoConsts.AI_COOKBOOK_FILE_NAME) == null)) {
-			contentHelper.addFilesResources(folderNodeRef, "classpath*:beCPG/ai/" + RepoConsts.AI_COOKBOOK_FILE_NAME);
+		if (RepoConsts.PATH_AI.equals(folderName)) {
+			addMissingAiFile(folderNodeRef, RepoConsts.AI_COOKBOOK_FILE_NAME);
+			addMissingAiFile(folderNodeRef, RepoConsts.AI_INSTRUCTIONS_FILE_NAME);
 		}
 
+	}
+
+	/**
+	 * Adds a file of the AI folder from its classpath resource, only when it is missing: addFilesResources rewrites
+	 * a file still at version 1.0, and these files are edited in place by the administrators.
+	 *
+	 * @param folderNodeRef the AI folder
+	 * @param fileName the name of the file and of its resource in {@code beCPG/ai}
+	 */
+	private void addMissingAiFile(NodeRef folderNodeRef, String fileName) {
+		if (nodeService.getChildByName(folderNodeRef, ContentModel.ASSOC_CONTAINS, fileName) == null) {
+			contentHelper.addFilesResources(folderNodeRef, "classpath*:beCPG/ai/" + fileName);
+		}
 	}
 
 	/**

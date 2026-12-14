@@ -130,6 +130,7 @@
 					<show for-mode="view" force="false" id="bcpg:endEffectivity" />
 					<show force="true" id="gs1:packagingTypeCode" />
 					<show force="true" id="gs1:packagingFunctionCode" />
+					<show force="true" id="gs1:packagingFeatureCode" />
 					<show force="true" id="gs1:height" />
 					<show force="true" id="gs1:width" />
 					<show force="true" id="gs1:depth" />
@@ -581,6 +582,7 @@
 						set="primaryPackaging" />
 					<field help-id="becpg.forms.help.gs1.packagingFunctionCode" id="gs1:packagingFunctionCode" mandatory="false" read-only="false"
 						set="primaryPackaging" />
+					<field id="gs1:packagingFeatureCode" mandatory="false" read-only="false" set="primaryPackaging" />
 					<field help-id="becpg.forms.help.gs1.height" id="gs1:height" mandatory="false" read-only="false" set="primaryPackaging">
 						<control template="/org/alfresco/components/form/controls/number-unit.ftl">
 							<control-param name="unit">mm</control-param>
@@ -1656,6 +1658,7 @@
 					<show force="false" id="bcpg:endEffectivity" />
 					<show force="false" id="gs1:packagingTypeCode" />
 					<show force="false" id="gs1:packagingFunctionCode" />
+					<show force="true" id="gs1:packagingFeatureCode" />
 					<show force="false" id="gs1:packagingTypeDescription" />
 					<show force="false" id="gs1:height" />
 					<show force="false" id="gs1:width" />
@@ -1922,6 +1925,7 @@
 					<show for-mode="view" force="false" id="bcpg:endEffectivity" />
 					<show force="true" id="gs1:packagingTypeCode" />
 					<show force="true" id="gs1:packagingFunctionCode" />
+					<show force="true" id="gs1:packagingFeatureCode" />
 					<show force="true" id="gs1:height" />
 					<show force="true" id="gs1:width" />
 					<show force="true" id="gs1:depth" />
@@ -2350,6 +2354,7 @@
 						set="primaryPackaging" />
 					<field help-id="becpg.forms.help.gs1.packagingFunctionCode" id="gs1:packagingFunctionCode" mandatory="false" read-only="false"
 						set="primaryPackaging" />
+					<field id="gs1:packagingFeatureCode" mandatory="false" read-only="false" set="primaryPackaging" />
 					<field help-id="becpg.forms.help.gs1.height" id="gs1:height" mandatory="false" read-only="false" set="primaryPackaging">
 						<control template="/org/alfresco/components/form/controls/number-unit.ftl">
 							<control-param name="unit">mm</control-param>

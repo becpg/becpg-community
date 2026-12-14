@@ -75,10 +75,21 @@ public class PackagingComponentFormulationHandler extends FormulationBaseHandler
 			logger.debug("Packaging components of " + formulatedProduct.getName() + ": " + components.size() + " line(s), " + totalWeight + " kg");
 		}
 
+		applyWeightShares(formulatedProduct.getPackagingComponentList(), totalWeight);
 		applyTare(formulatedProduct, totalWeight);
 		applyMaterials(formulatedProduct, aggregateMaterials(components), totalWeight);
 
 		return true;
+	}
+
+	private void applyWeightShares(List<PackagingComponentListDataItem> allComponents, BigDecimal totalWeight) {
+		for (PackagingComponentListDataItem component : allComponents) {
+			if (DeclarationType.Omit.equals(component.getDeclType())) {
+				component.setPerc(null);
+			} else {
+				component.setPerc(sharePerc(PackagingComponentMaterials.weightInKg(component), totalWeight));
+			}
+		}
 	}
 
 	/**

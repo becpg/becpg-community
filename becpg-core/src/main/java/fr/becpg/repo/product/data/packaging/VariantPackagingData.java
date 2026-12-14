@@ -785,8 +785,48 @@ public class VariantPackagingData implements Serializable {
 		}
 
 	}
-	
-	
+
+	/**
+	 * Tells whether a packaging level still has no master packaging, so that its dimensions can be taken
+	 * from a component (#31701).
+	 *
+	 * @return true when the primary, secondary or tertiary level has no master packaging
+	 */
+	public boolean hasLevelWithoutMaster() {
+		return isManualPrimary || isManualSecondary || isManualTertiary;
+	}
+
+	/**
+	 * Takes the dimensions of the master packaging of a component for each level that has none here: the
+	 * master packaging of a lower composition level then gives the dimensions of the product (#31701).
+	 * Levels already given by a master packaging of this product are left untouched.
+	 *
+	 * @param component the packaging data of a component of the product
+	 */
+	public void inheritMasterDimensions(VariantPackagingData component) {
+		if (isManualPrimary && !component.isManualPrimary()) {
+			width = component.getWidth();
+			depth = component.getDepth();
+			height = component.getHeight();
+			packagingTypeCode = component.getPackagingTypeCode();
+			packagingTermsAndConditionsCode = component.getPackagingTermsAndConditionsCode();
+			isManualPrimary = false;
+		}
+		if (isManualSecondary && !component.isManualSecondary()) {
+			secondaryWidth = component.getSecondaryWidth();
+			secondaryDepth = component.getSecondaryDepth();
+			secondaryHeight = component.getSecondaryHeight();
+			secondaryPackagingTypeCode = component.getSecondaryPackagingTypeCode();
+			isManualSecondary = false;
+		}
+		if (isManualTertiary && !component.isManualTertiary()) {
+			tertiaryWidth = component.getTertiaryWidth();
+			tertiaryDepth = component.getTertiaryDepth();
+			tertiaryPackagingTypeCode = component.getTertiaryPackagingTypeCode();
+			isManualTertiary = false;
+		}
+	}
+
 
 	/**
 	 * <p>Getter for the field <code>packagingTypeCode</code>.</p>

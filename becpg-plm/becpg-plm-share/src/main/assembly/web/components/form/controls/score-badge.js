@@ -822,7 +822,8 @@
         MOYEN: "#ffc800", MEDIOCRE: "#ff7600", "MÉDIOCRE": "#ff7600", POOR: "#ff7600",
         MAUVAIS: "#ff0100", BAD: "#ff0100",
         "1": "#00853f", "2": "#64bf21", "3": "#ff7600", "4": "#ff0100",
-        PLATINUM: "#6f7d8c", GOLD: "#c9a227", SILVER: "#9aa4ad", BRONZE: "#a1663a"
+        PLATINUM: "#6f7d8c", GOLD: "#c9a227", SILVER: "#9aa4ad", BRONZE: "#a1663a",
+        OK: "#00853f", KO: "#ff0100"
     };
 
     function renderGrade(details) {

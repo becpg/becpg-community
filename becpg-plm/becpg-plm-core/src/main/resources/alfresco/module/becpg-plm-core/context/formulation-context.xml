@@ -185,6 +185,14 @@
 							<property name="ecobalyseIngredientService" ref="ecobalyseIngredientService" />
 						</bean>
 					</property>
+					<property name="ecobalyseImpactProvider">
+						<bean class="fr.becpg.repo.product.formulation.ecobalyse.EcobalyseImpactProvider">
+							<property name="nodeService" ref="nodeService" />
+							<property name="ecobalyseIngredientService" ref="ecobalyseIngredientService" />
+							<property name="lcaDatabaseService" ref="lcaDatabaseService" />
+							<property name="beCPGCacheService" ref="beCPGCacheService" />
+						</bean>
+					</property>
 				</bean>
 				<bean class="fr.becpg.repo.product.formulation.IngsCalculatingFormulationHandler">
 					<property name="nodeService" ref="nodeService" />
@@ -215,6 +223,12 @@
 					<property name="alfrescoRepository" ref="alfrescoRepository" />
 					<property name="formulaService" ref="formulaService" />
 					<property name="mlNodeService" ref="mlAwareNodeService" />
+				</bean>
+				<!-- After the claims: a finished product is checked on the certificates its components pass up -->
+				<bean class="fr.becpg.repo.product.formulation.customs.CustomsCodeClaimFormulationHandler">
+					<property name="regulatedClaimService" ref="regulatedClaimService" />
+					<property name="nodeService" ref="nodeService" />
+					<property name="entityListDAO" ref="entityListDAO" />
 				</bean>
 				<bean class="fr.becpg.repo.product.formulation.PackagingMaterialFormulationHandler">
 					<property name="alfrescoRepository" ref="alfrescoRepository" />
@@ -258,6 +272,7 @@
   					<constructor-arg><ref bean="alfrescoRepository"/></constructor-arg>
   					<constructor-arg><ref bean="surveyService"/></constructor-arg>
   					<constructor-arg><ref bean="repositoryEntityDefReader"/></constructor-arg>
+  					<property name="packagingElementCollector" ref="packagingElementCollector" />
                 </bean>
                  <bean class="fr.becpg.repo.product.formulation.DocumentFormulationHandler">
                     <property name="fileFolderService" ref="fileFolderService" />
@@ -311,7 +326,10 @@
 							<ref bean="lcaAggregatedScore"/>
 							<ref bean="planetScore"/>
 							<ref bean="repEcoModulation"/>
+							<ref bean="repProContribution"/>
 							<ref bean="ppwrRecyclability"/>
+							<ref bean="ppwrRecycledContent"/>
+							<ref bean="ppwrSubstances"/>
 							<ref bean="novaClassification"/>
 							<ref bean="yukaScore"/>
 							<ref bean="animalWelfareLabel"/>
@@ -370,7 +388,10 @@
 							<ref bean="lcaAggregatedScore"/>
 							<ref bean="planetScore"/>
 							<ref bean="repEcoModulation"/>
+							<ref bean="repProContribution"/>
 							<ref bean="ppwrRecyclability"/>
+							<ref bean="ppwrRecycledContent"/>
+							<ref bean="ppwrSubstances"/>
 							<ref bean="novaClassification"/>
 							<ref bean="yukaScore"/>
 							<ref bean="animalWelfareLabel"/>
@@ -559,6 +580,10 @@
 					<property name="addInfoReqCtrl" value="${beCPG.formulation.specification.addInfoReqCtrl}" />
 				</bean>
 				<bean class="fr.becpg.repo.product.requirement.SvhcRequirementScanner">
+					<property name="mlNodeService" ref="mlAwareNodeService" />
+					<property name="addInfoReqCtrl" value="${beCPG.formulation.specification.addInfoReqCtrl}" />
+				</bean>
+				<bean class="fr.becpg.repo.product.requirement.PackagingComponentRequirementScanner">
 					<property name="mlNodeService" ref="mlAwareNodeService" />
 					<property name="addInfoReqCtrl" value="${beCPG.formulation.specification.addInfoReqCtrl}" />
 				</bean>

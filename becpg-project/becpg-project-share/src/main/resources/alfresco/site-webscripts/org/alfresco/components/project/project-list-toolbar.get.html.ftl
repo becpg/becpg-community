@@ -82,6 +82,22 @@
 		            </span>
 		         </div>
 		         <div class="separator">&nbsp;</div>
+		         <div class="show-kanban">
+		            <span id="${el}-show-kanban-button" class="yui-button yui-checkbox-button">
+		               <span class="first-child">
+		                  <button name="showKanban" title="${msg("button.show-kanban.description")}"></button>
+		               </span>
+		            </span>
+		         </div>
+		         <div class="separator">&nbsp;</div>
+		         <div class="show-burn">
+		            <span id="${el}-show-burn-button" class="yui-button yui-checkbox-button">
+		               <span class="first-child">
+		                  <button name="showBurn" title="${msg("button.show-burn.description")}"></button>
+		               </span>
+		            </span>
+		         </div>
+		         <div class="separator">&nbsp;</div>
 		         <div class="export-csv">
 		            <span id="${el}-export-csv-button" class="yui-button yui-checkbox-button">
 		               <span class="first-child">

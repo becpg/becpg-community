@@ -143,3 +143,28 @@
 {
    float: left;
 }
+
+.project-list-toolbar .show-kanban,
+.project-list-toolbar .show-burn
+{
+   float: left;
+}
+
+.project-list-toolbar .show-kanban span.first-child,
+.project-list-toolbar .show-burn span.first-child
+{
+   background-position: 50% 50%;
+   background-repeat: no-repeat;
+   min-height: 16px;
+   padding: 0 2px;
+}
+
+.project-list-toolbar .show-kanban span.first-child
+{
+   background-image: url("../entity-data-lists/images/columns-conf-16.png");
+}
+
+.project-list-toolbar .show-burn span.first-child
+{
+   background-image: url("images/burn-chart-16.png");
+}

@@ -143,11 +143,25 @@ public class SimpleCharactDetailsVisitor implements CharactDetailsVisitor {
 		Double netVol = FormulationHelper.getNetVolume(productData, FormulationHelper.DEFAULT_NET_WEIGHT);
 		
 
-		CharactDetailsVisitorContext context = new CharactDetailsVisitorContext(productData, maxLevel, ret);
+		CharactDetailsVisitorContext context = createVisitorContext(productData, dataListItems, maxLevel, ret);
 		
 		visitRecur(context, productData, 0, netWeight, netVol, netQty);
 
 		return ret;
+	}
+
+	/**
+	 * Creates the traversal context for {@link #visit(ProductData, List, Integer)}.
+	 *
+	 * @param productData the root product
+	 * @param dataListItems the requested data list item or characteristic nodeRefs
+	 * @param maxLevel the maximum recursion depth
+	 * @param charactDetails the details container being populated
+	 * @return the visitor context
+	 */
+	protected CharactDetailsVisitorContext createVisitorContext(ProductData productData, List<NodeRef> dataListItems, Integer maxLevel,
+			CharactDetails charactDetails) {
+		return new CharactDetailsVisitorContext(productData, maxLevel, charactDetails);
 	}
 	
 	/**
@@ -241,6 +255,10 @@ public class SimpleCharactDetailsVisitor implements CharactDetailsVisitor {
 						ProductData compoListProduct = (ProductData) alfrescoRepository.findOne(compoListDataItem.getProduct());
 						
 						FormulatedQties qties = new FormulatedQties(compoListWeight, compoListVol, parentQuantity, parentNetWeight);
+						List<NodeRef> previousCompoIngTypes = context.getCurrentCompoIngTypes();
+						if (compoListDataItem.getIngTypes() != null && !compoListDataItem.getIngTypes().isEmpty()) {
+							context.setCurrentCompoIngTypes(compoListDataItem.getIngTypes());
+						}
 						visitPart(context, subProductData, compoListProduct, compoListDataItem.getNodeRef(), qties, currLevel);
 						
 						if (shouldVisitNextLevel(currLevel, context.getMaxLevel(), compoListDataItem)) {
@@ -254,6 +272,7 @@ public class SimpleCharactDetailsVisitor implements CharactDetailsVisitor {
 							visitRecur(context, compoListProduct, currLevel + 1, compoListWeight, compoListVol, parentQuantity);
 							context.setCumulatedYieldFactor(previousYieldFactor);
 						}
+						context.setCurrentCompoIngTypes(previousCompoIngTypes);
 					}
 				}
 			}

@@ -10,6 +10,7 @@
       beCPG.constants.CONTENT_LOCALE = <#if userContentLocale??>"${userContentLocale?js_string}"<#else>null</#if>;
    </@>
     <@script type="text/javascript" src="${url.context}/res/components/basket/basket-service.js"  group="template-common" />
+    <@script type="text/javascript" src="${url.context}/res/components/preferences/local-preferences-service.js"  group="template-common" />
     <@script type="text/javascript" src="${url.context}/res/components/entity-suggestions/suggestion-service.js"  group="template-common" />
 </@markup>
 
@@ -25,4 +26,9 @@
 	<#if user.capabilities["isbeCPGExternalUser"]?? && user.capabilities["isbeCPGExternalUser"] >
     	<@link rel="stylesheet" type="text/css" href="${url.context}/res/css/external.css" group="template-common" />
    	</#if>
+    <#-- Ember Light review layer (#37314), also carried by the colour variants built on Ember Light -->
+    <#if ["ember-light", "magoani-cosmechic", "cosmechic-violet"]?seq_contains(theme)>
+    <@link rel="stylesheet" type="text/css" href="${url.context}/res/themes/ember-light/embre-review.css" group="template-common" />
+    <@script type="text/javascript" src="${url.context}/res/themes/ember-light/embre-review.js" group="template-common"/>
+    </#if>
 </@markup>

@@ -4,6 +4,11 @@
         Event = YAHOO.util.Event,
         DD = YAHOO.util.DD;
 
+    /**
+     * Class of the body of a page showing the launcher, so that the stylesheets make room for it
+     */
+    var LAUNCHER_PAGE_CLASS = "bcpg-ai-launcher";
+
     // Constructor function for beCPG.component.Watson
     beCPG.component.Watson = function(htmlId) {
         // Call superclass constructor
@@ -154,6 +159,8 @@
         onReady: function() {
 
             var me = this;
+
+            Dom.addClass(document.body, LAUNCHER_PAGE_CLASS);
 
             // Initialize resize handle
             this.initResizeHandle();

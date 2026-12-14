@@ -19,15 +19,16 @@ tr.gheader {
 
 thead.ghead-floating {
 	position: relative;
-	z-index: 5;
+	z-index: 15;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 thead.ghead-floating th {
-	background-color: #fff;
+	background-color: var(--bc-row-even, #fff);
 }
 
 thead.ghead-floating th.gheadwkend {
-	background-color: #cfcfcf;
+	background-color: var(--bc-page, #cfcfcf);
 }
 
 .project-list .projects .yui-dt .gheader th {
@@ -444,4 +445,21 @@ div.scroll {
 	font-size: 10px;
 	line-height: 14px;
 	white-space: nowrap;
+}
+
+.gtoday-btn {
+	margin-left: 8px;
+	padding: 4px 10px;
+	border: 1px solid var(--bc-field-border, #cfd8d8);
+	border-radius: var(--bc-radius, 5px);
+	background-color: var(--bc-card, #ffffff);
+	color: var(--bc-teal, #004254);
+	font-size: var(--bc-font-xs, 12px);
+	font-weight: 600;
+	cursor: pointer;
+	vertical-align: middle;
+}
+
+.gtoday-btn:hover {
+	background-color: var(--bc-mint-pale, #e3f6f0);
 }

@@ -325,6 +325,10 @@
          var editor = new Alfresco.util.RichEditor(Alfresco.constants.HTML_EDITOR, rowId + '-content', this.options.editorConfig);
          editor.addPageUnloadBehaviour(this.msg("message.unsavedChanges.comment"));
          editor.render();
+         if (Alfresco.constants.HTML_EDITOR === 'tinyMCE')
+         {
+            new Alfresco.CommentMentions(editor);
+         }
 
          // Add validation to the rich text editor
          var keyUpIdentifier;
@@ -999,4 +1003,389 @@
       }
 
    });
+})();
+
+/**
+ * CommentMentions component.
+ *
+ * Suggests the users to mention when "@" is typed in a comment editor, and inserts "@userName" for the one picked:
+ * the repository notifies the users mentioned this way. The users come from the people API, which already limits an
+ * external user to the users they are allowed to see.
+ *
+ * @namespace Alfresco
+ * @class Alfresco.CommentMentions
+ */
+(function()
+{
+   /**
+    * YUI Library aliases
+    */
+   var Dom = YAHOO.util.Dom,
+      Event = YAHOO.util.Event;
+
+   /**
+    * Alfresco Slingshot aliases
+    */
+   var $html = Alfresco.util.encodeHTML;
+
+   /**
+    * The "@" that starts a word, and the text typed after it up to the caret
+    */
+   var MENTION_QUERY_PATTERN = /(?:^|[\s(\[])@(\S{1,60})$/;
+
+   /**
+    * The zero width character TinyMCE puts where a formatting starts at the caret: it is not a separator
+    */
+   var CARET_FILLER_PATTERN = /\uFEFF/g;
+
+   var SEARCH_DELAY_MS = 300,
+      MAX_SUGGESTIONS = 8,
+      MAX_SEARCH_RESULTS = 50,
+      KEY_TAB = 9,
+      KEY_ENTER = 13,
+      KEY_ESCAPE = 27,
+      KEY_UP = 38,
+      KEY_DOWN = 40,
+      LIST_CLASS = "comment-mentions",
+      SELECTED_CLASS = "selected";
+
+   /**
+    * CommentMentions constructor.
+    *
+    * @param {Alfresco.util.RichEditor} richEditor The TinyMCE comment editor
+    * @return {Alfresco.CommentMentions} The new instance
+    * @constructor
+    */
+   Alfresco.CommentMentions = function Alfresco_CommentMentions(richEditor)
+   {
+      var me = this;
+      this.editor = richEditor.getEditor();
+      this.people = [];
+      this.selectedIndex = -1;
+      this.query = null;
+      this.requestCount = 0;
+      this.searchTimer = null;
+      this.listEl = null;
+
+      this.editor.on("keydown", function(e) { me.onKeyDown(e); }, true);
+      this.editor.on("keyup", function(e) { me.onKeyUp(e); });
+      this.editor.on("blur", function() { me.hide(); });
+      this.editor.on("remove", function() { me.destroy(); });
+      return this;
+   };
+
+   Alfresco.CommentMentions.prototype =
+   {
+      /**
+       * Moves in or picks from the open suggestion list, before the editor handles the key
+       *
+       * @method onKeyDown
+       * @param e {object} The TinyMCE key event
+       */
+      onKeyDown: function CommentMentions_onKeyDown(e)
+      {
+         if (!this.isOpen())
+         {
+            return;
+         }
+         switch (e.keyCode)
+         {
+            case KEY_DOWN:
+               this.highlight(this.selectedIndex + 1);
+               break;
+            case KEY_UP:
+               this.highlight(this.selectedIndex - 1);
+               break;
+            case KEY_ENTER:
+            case KEY_TAB:
+               this.pick(this.selectedIndex);
+               break;
+            case KEY_ESCAPE:
+               this.hide();
+               break;
+            default:
+               return;
+         }
+         e.preventDefault();
+      },
+
+      /**
+       * Searches the users matching the text typed after "@", or closes the list when the caret left the mention
+       *
+       * @method onKeyUp
+       * @param e {object} The TinyMCE key event
+       */
+      onKeyUp: function CommentMentions_onKeyUp(e)
+      {
+         var me = this;
+         if (e.keyCode === KEY_ESCAPE || (this.isOpen() && (e.keyCode === KEY_UP || e.keyCode === KEY_DOWN || e.keyCode === KEY_ENTER || e.keyCode === KEY_TAB)))
+         {
+            return;
+         }
+         window.clearTimeout(this.searchTimer);
+         this.query = this.readMentionQuery();
+         if (this.query === null)
+         {
+            this.hide();
+            return;
+         }
+         this.searchTimer = window.setTimeout(function() { me.search(me.query); }, SEARCH_DELAY_MS);
+      },
+
+      /**
+       * Reads the mention being typed before the caret
+       *
+       * @method readMentionQuery
+       * @return {object} The typed text and its position in the editor, or null when no mention is being typed
+       */
+      readMentionQuery: function CommentMentions_readMentionQuery()
+      {
+         var range = this.editor.selection.getRng(),
+            match;
+         if (!range || !range.collapsed || range.startContainer.nodeType !== 3)
+         {
+            return null;
+         }
+         match = MENTION_QUERY_PATTERN.exec(range.startContainer.data.substring(0, range.startOffset).replace(CARET_FILLER_PATTERN, ""));
+         if (!match || (match.index === 0 && match[0].charAt(0) === "@" && !this.followsSeparator(range.startContainer)))
+         {
+            return null;
+         }
+         return {
+            text: match[1],
+            node: range.startContainer,
+            start: range.startOffset - match[1].length - 1,
+            end: range.startOffset
+         };
+      },
+
+      /**
+       * Tells whether the text before a text node, in the same block, ends with a separator. The repository reads a
+       * mention only when it starts a word, inline elements such as bold text leaving no space in between.
+       *
+       * @method followsSeparator
+       * @param textNode {Text} The text node the mention starts
+       * @return {boolean} true at the start of the block, after a line break or after a space or an opening bracket
+       */
+      followsSeparator: function CommentMentions_followsSeparator(textNode)
+      {
+         var block = this.editor.dom.getParent(textNode, this.editor.dom.isBlock) || this.editor.getBody(),
+            range = this.editor.getDoc().createRange(),
+            textBefore;
+         if (textNode.previousSibling && textNode.previousSibling.nodeName === "BR")
+         {
+            return true;
+         }
+         range.setStart(block, 0);
+         range.setEnd(textNode, 0);
+         textBefore = range.toString().replace(CARET_FILLER_PATTERN, "");
+         return textBefore.length === 0 || /[\s(\[]$/.test(textBefore);
+      },
+
+      /**
+       * Asks the people API for the users matching the query; only the answer to the latest request is shown
+       *
+       * @method search
+       * @param query {object} The mention being typed
+       */
+      search: function CommentMentions_search(query)
+      {
+         var requestId = ++this.requestCount;
+         Alfresco.util.Ajax.jsonGet(
+         {
+            url: Alfresco.constants.PROXY_URI + "api/people?filter=" + encodeURIComponent(query.text) + "&maxResults=" + MAX_SEARCH_RESULTS,
+            successCallback:
+            {
+               fn: function CommentMentions_onSearchSuccess(response)
+               {
+                  if (requestId === this.requestCount && this.query === query)
+                  {
+                     this.show(response.json.people || []);
+                  }
+               },
+               scope: this
+            },
+            failureCallback:
+            {
+               fn: this.hide,
+               scope: this
+            }
+         });
+      },
+
+      /**
+       * Shows the users found under the mention being typed
+       *
+       * @method show
+       * @param people {Array} The users returned by the people API
+       */
+      show: function CommentMentions_show(people)
+      {
+         var html = "",
+            i;
+         this.people = people.slice(0, MAX_SUGGESTIONS);
+         if (this.people.length === 0)
+         {
+            this.hide();
+            return;
+         }
+         for (i = 0; i < this.people.length; i++)
+         {
+            html += this.renderPerson(this.people[i]);
+         }
+         this.getListEl().innerHTML = html;
+         // Dom.setXY cannot place a hidden element
+         Dom.removeClass(this.listEl, "hidden");
+         this.placeUnderQuery();
+         this.highlight(0);
+      },
+
+      /**
+       * Renders one suggested user: full name, then email address or user name
+       *
+       * @method renderPerson
+       * @param person {object} The user
+       * @return {string} The list item markup
+       */
+      renderPerson: function CommentMentions_renderPerson(person)
+      {
+         var fullName = YAHOO.lang.trim((person.firstName || "") + " " + (person.lastName || "")) || person.userName;
+         return '<li>' + $html(fullName) + '<span class="comment-mentions-detail">' + $html(person.email || person.userName) + '</span></li>';
+      },
+
+      /**
+       * Places the list right under the mention being typed, the editor being an iframe
+       *
+       * @method placeUnderQuery
+       */
+      placeUnderQuery: function CommentMentions_placeUnderQuery()
+      {
+         var frameXY = Dom.getXY(this.editor.iframeElement),
+            range = this.editor.getDoc().createRange(),
+            rect;
+         range.setStart(this.query.node, this.query.start);
+         range.setEnd(this.query.node, this.query.end);
+         rect = range.getBoundingClientRect();
+         Dom.setXY(this.listEl, [frameXY[0] + rect.left, frameXY[1] + rect.bottom + 2]);
+      },
+
+      /**
+       * Highlights a suggestion, the list wrapping around at both ends
+       *
+       * @method highlight
+       * @param index {int} The suggestion to highlight
+       */
+      highlight: function CommentMentions_highlight(index)
+      {
+         var items = this.listEl.getElementsByTagName("li");
+         this.selectedIndex = (index + items.length) % items.length;
+         Dom.removeClass(items, SELECTED_CLASS);
+         Dom.addClass(items[this.selectedIndex], SELECTED_CLASS);
+      },
+
+      /**
+       * Replaces the mention being typed by "@userName" of the picked user
+       *
+       * @method pick
+       * @param index {int} The picked suggestion
+       */
+      pick: function CommentMentions_pick(index)
+      {
+         var person = this.people[index],
+            query = this.query,
+            range;
+         this.hide();
+         if (!person || !query || query.end > query.node.length)
+         {
+            return;
+         }
+         range = this.editor.getDoc().createRange();
+         range.setStart(query.node, query.start);
+         range.setEnd(query.node, query.end);
+         this.editor.selection.setRng(range);
+         this.editor.insertContent("@" + $html(person.userName) + "&nbsp;");
+         this.editor.focus();
+      },
+
+      /**
+       * @method isOpen
+       * @return {boolean} true when suggestions are shown
+       */
+      isOpen: function CommentMentions_isOpen()
+      {
+         return this.listEl !== null && !Dom.hasClass(this.listEl, "hidden");
+      },
+
+      /**
+       * @method hide
+       */
+      hide: function CommentMentions_hide()
+      {
+         window.clearTimeout(this.searchTimer);
+         this.query = null;
+         this.requestCount++;
+         if (this.listEl !== null)
+         {
+            Dom.addClass(this.listEl, "hidden");
+         }
+         this.selectedIndex = -1;
+      },
+
+      /**
+       * Removes the list from the page with its editor
+       *
+       * @method destroy
+       */
+      destroy: function CommentMentions_destroy()
+      {
+         window.clearTimeout(this.searchTimer);
+         if (this.listEl !== null)
+         {
+            Event.purgeElement(this.listEl);
+            this.listEl.parentNode.removeChild(this.listEl);
+            this.listEl = null;
+         }
+      },
+
+      /**
+       * Creates the list on first use, in the page and not in the editor iframe so it is not clipped by the editor
+       *
+       * @method getListEl
+       * @return {HTMLElement} The list
+       */
+      getListEl: function CommentMentions_getListEl()
+      {
+         if (this.listEl === null)
+         {
+            this.listEl = document.createElement("ul");
+            Dom.addClass(this.listEl, LIST_CLASS);
+            Dom.addClass(this.listEl, "hidden");
+            document.body.appendChild(this.listEl);
+            Event.on(this.listEl, "mousedown", this.onListMouseDown, this, true);
+         }
+         return this.listEl;
+      },
+
+      /**
+       * Picks the clicked suggestion, keeping the focus in the editor
+       *
+       * @method onListMouseDown
+       * @param e {object} The DOM event
+       */
+      onListMouseDown: function CommentMentions_onListMouseDown(e)
+      {
+         var item = Dom.hasClass(Event.getTarget(e), "comment-mentions-detail") ? Event.getTarget(e).parentNode : Event.getTarget(e),
+            items = this.listEl.getElementsByTagName("li"),
+            i;
+         Event.preventDefault(e);
+         for (i = 0; i < items.length; i++)
+         {
+            if (items[i] === item)
+            {
+               this.pick(i);
+               return;
+            }
+         }
+      }
+   };
 })();

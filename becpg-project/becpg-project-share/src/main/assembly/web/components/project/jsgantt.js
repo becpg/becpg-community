@@ -798,7 +798,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 	JSGantt.GanttChart = function(pGanttVar, pDiv, pFormat, pIsMultilevel) {
 
 
-		var preferences = new Alfresco.service.Preferences();
+		var preferences = new beCPG.service.LocalPreferences();
 
 		/**
 		 * the name of the gantt chart variable
@@ -840,7 +840,7 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 		if (pFormat != null && pFormat.length > 0) {
 			vFormat = pFormat;
 		} else {
-			vFormat = Alfresco.util.findValueByDotNotation(preferences.get(), JSGantt.PREF_GANTT_FORMAT);
+			vFormat = preferences.get(JSGantt.PREF_GANTT_FORMAT);
 			if (!vFormat) {
 				vFormat = 'day';
 			}
@@ -2028,10 +2028,50 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 		 * @return {Void}
 		 */
 		this.bindStickyHeaders = function() {
-			if (!vStickyHeadersBound) {
-				vStickyHeadersBound = true;
-				YAHOO.util.Event.addListener(window, "scroll", this.updateStickyHeaders, this, true);
+			if (vDiv == null) {
+				return;
 			}
+			if (vDiv._ganttStickyCleanup) {
+				vDiv._ganttStickyCleanup();
+				vDiv._ganttStickyCleanup = null;
+			}
+			var me = this;
+			var rafId = null;
+			var scheduleUpdate = function() {
+				if (rafId !== null) {
+					return;
+				}
+				if (window.requestAnimationFrame) {
+					rafId = window.requestAnimationFrame(function() {
+						rafId = null;
+						me.updateStickyHeaders();
+					});
+				} else {
+					me.updateStickyHeaders();
+				}
+			};
+			YAHOO.util.Event.addListener(window, "scroll", scheduleUpdate);
+			YAHOO.util.Event.addListener(window, "resize", scheduleUpdate);
+			var resizeObserver = null;
+			if (window.ResizeObserver) {
+				var workloadEl = document.querySelector(".project-workload");
+				if (workloadEl) {
+					resizeObserver = new window.ResizeObserver(scheduleUpdate);
+					resizeObserver.observe(workloadEl);
+				}
+			}
+			vDiv._ganttStickyCleanup = function() {
+				YAHOO.util.Event.removeListener(window, "scroll", scheduleUpdate);
+				YAHOO.util.Event.removeListener(window, "resize", scheduleUpdate);
+				if (resizeObserver) {
+					resizeObserver.disconnect();
+				}
+				if (rafId !== null && window.cancelAnimationFrame) {
+					window.cancelAnimationFrame(rafId);
+					rafId = null;
+				}
+			};
+			vStickyHeadersBound = true;
 			this.updateStickyHeaders();
 		};
 
@@ -2045,20 +2085,18 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 			if (vDiv == null || vDiv.getElementsByTagName == null) {
 				return;
 			}
-			var vRect = vDiv.getBoundingClientRect != null ? vDiv.getBoundingClientRect() : null;
-			if (vRect == null) {
-				return;
-			}
 			var vTables = vDiv.getElementsByTagName("table");
 			for (var i = 0; i < vTables.length; i++) {
-				var vHead = vTables[i].tHead;
-				if (vHead != null) {
+				var vTable = vTables[i];
+				var vHead = vTable.tHead;
+				if (vHead != null && vTable.getBoundingClientRect != null) {
+					var vRect = vTable.getBoundingClientRect();
 					var vOffset = 0;
-					if (vRect.top < 0) {
-						vOffset = Math.min(-vRect.top, Math.max(vDiv.offsetHeight - vHead.offsetHeight, 0));
+					if (vRect.top < 0 && vRect.bottom > vHead.offsetHeight) {
+						vOffset = Math.min(-vRect.top, Math.max(vTable.offsetHeight - vHead.offsetHeight, 0));
 					}
 					if (vOffset > 0) {
-						vHead.style.transform = "translateY(" + vOffset + "px)";
+						vHead.style.transform = "translateY(" + Math.round(vOffset) + "px)";
 						YAHOO.util.Dom.addClass(vHead, "ghead-floating");
 					} else {
 						vHead.style.transform = "";
@@ -2110,7 +2148,31 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 				}
 			}
 
-			return vHtml + '</span>';
+			return vHtml + '</span><button type="button" class="gtoday-btn" onclick="JSGantt.scrollToToday(' + vGanttVar + ');">'
+				+ JSGantt.msg("jsgantt.today") + '</button>';
+		};
+
+		/**
+		 * Smoothly centers the horizontal Gantt viewport on the today marker line
+		 *
+		 * @method scrollToToday
+		 * @return {Void}
+		 */
+		this.scrollToToday = function() {
+			var vRight = YAHOO.util.Dom.get("rightside");
+			if (!vRight) {
+				return;
+			}
+			var vToday = vRight.querySelector ? vRight.querySelector(".gtoday") : null;
+			if (!vToday) {
+				return;
+			}
+			var vTarget = Math.max(0, vToday.offsetLeft - Math.floor(vRight.clientWidth / 2));
+			if (vRight.scrollTo) {
+				vRight.scrollTo({ left: vTarget, behavior: "smooth" });
+			} else {
+				vRight.scrollLeft = vTarget;
+			}
 		};
 
 		/**
@@ -2633,6 +2695,19 @@ JSGantt.DAY_MS = 24 * JSGantt.HOUR_MS;
 			ganttObj.DrawDependencies();
 		} else {
 			alert('Chart undefined');
+		}
+	};
+
+	/**
+	 * Centers the Gantt chart horizontal scroll on today's marker
+	 *
+	 * @method scrollToToday
+	 * @param ganttObj {GanttChart} - the gantt object
+	 * @return {void}
+	 */
+	JSGantt.scrollToToday = function(ganttObj) {
+		if (ganttObj && ganttObj.scrollToToday) {
+			ganttObj.scrollToToday();
 		}
 	};
 

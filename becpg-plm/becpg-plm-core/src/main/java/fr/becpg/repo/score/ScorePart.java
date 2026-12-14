@@ -34,6 +34,8 @@ public class ScorePart {
 	public static final String CONTRIBUTION = "contribution";
 	/** Constant <code>SHARE="share"</code> */
 	public static final String SHARE = "share";
+	/** Constant <code>CRITERION="criterion"</code> */
+	public static final String CRITERION = "criterion";
 
 	private final String code;
 
@@ -52,6 +54,8 @@ public class ScorePart {
 	private Double share;
 
 	private String scoreClass;
+
+	private String criterion;
 
 	/**
 	 * <p>Constructor for ScorePart.</p>
@@ -181,12 +185,6 @@ public class ScorePart {
 	}
 
 	/**
-	 * <p>withContribution.</p>
-	 *
-	 * @param contribution the amount this part adds to the total score
-	 * @return this part
-	 */
-	/**
 	 * <p>Class of one part, for the marks whose axes are graded on their own scale.</p>
 	 *
 	 * <p>It is kept apart from the label so the breakdown can name the axis and grade it at
@@ -210,9 +208,30 @@ public class ScorePart {
 	}
 
 	/**
-	 * <p>Sets the share this part takes in the overall score.</p>
+	 * Names the rule this part applies to, such as the code of the claim or of the material
+	 * checked, so that a report can sort the parts without reading their translated label.
 	 *
-	 * @param contribution a {@link java.lang.Double} object
+	 * @param criterion the code of the rule, or null
+	 * @return this part
+	 */
+	public ScorePart withCriterion(String criterion) {
+		this.criterion = criterion;
+		return this;
+	}
+
+	/**
+	 * <p>Getter for the field <code>criterion</code>.</p>
+	 *
+	 * @return the code of the rule this part applies to, or null
+	 */
+	public String getCriterion() {
+		return criterion;
+	}
+
+	/**
+	 * <p>Sets the amount this part adds to the total score.</p>
+	 *
+	 * @param contribution the amount this part adds to the total score
 	 * @return this part
 	 */
 	public ScorePart withContribution(Double contribution) {
@@ -236,6 +255,7 @@ public class ScorePart {
 		json.putOpt(CONTRIBUTION, contribution);
 		json.putOpt(SHARE, share);
 		json.putOpt(SCORE_CLASS, scoreClass);
+		json.putOpt(CRITERION, criterion);
 		return json;
 	}
 
@@ -255,6 +275,7 @@ public class ScorePart {
 		part.contribution = optDouble(json, CONTRIBUTION);
 		part.share = optDouble(json, SHARE);
 		part.scoreClass = json.optString(SCORE_CLASS, null);
+		part.criterion = json.optString(CRITERION, null);
 		return part;
 	}
 

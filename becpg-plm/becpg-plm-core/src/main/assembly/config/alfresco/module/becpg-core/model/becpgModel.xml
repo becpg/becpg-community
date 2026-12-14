@@ -2769,6 +2769,15 @@
 						<facetable>true</facetable>
 					</index>
 				</property>
+				<property name="bcpg:compoListIngTypes">
+					<type>d:noderef</type>
+					<mandatory>false</mandatory>
+					<multiple>true</multiple>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>true</facetable>
+					</index>
+				</property>
 			</properties>
 			<associations>
 				<association name="bcpg:compoListProduct">
@@ -3968,6 +3977,15 @@
 					<type>d:int</type>
 					<index enabled="false" />
 				</property>
+				<property name="bcpg:filIngTypes">
+					<type>d:noderef</type>
+					<mandatory>false</mandatory>
+					<multiple>true</multiple>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>true</facetable>
+					</index>
+				</property>
 			</properties>
 			<associations>
 				<association name="bcpg:filIngs">
@@ -4418,6 +4436,12 @@
 				<property name="bcpg:isCertificationPropagateUp">
 					<type>d:boolean</type>
 					<mandatory>false</mandatory>
+					<index enabled="false" />
+				</property>
+				<property name="bcpg:labelClaimCustomsCodes">
+					<type>d:text</type>
+					<mandatory>false</mandatory>
+					<multiple>true</multiple>
 					<index enabled="false" />
 				</property>
 			</properties>
@@ -6383,6 +6407,15 @@
 					<index enabled="true">
 						<tokenised>false</tokenised>
 						<facetable>false</facetable>
+					</index>
+				</property>
+				<property name="bcpg:ingTypes">
+					<type>d:noderef</type>
+					<mandatory>false</mandatory>
+					<multiple>true</multiple>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>true</facetable>
 					</index>
 				</property>
 			</properties>

@@ -30,6 +30,7 @@
 					<show force="true" id="bcpg:supplierRefCode" />
 					<show force="true" id="bcpg:plants" />
 					<show force="true" id="bcpg:productGeoOrigin" />
+					<show force="true" id="bcpg:customsCodeRef" />
 					<show force="true" id="bcpg:entityTplRef" />
 					<show force="false" id="bcpg:parentEntityRef" />
 					<show force="false" id="bcpg:linkedSearchAssociation" />
@@ -257,6 +258,11 @@
 					<field id="bcpg:supplierRefCode" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:plants" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:productGeoOrigin" mandatory="false" read-only="false" set="mainInfo" />
+					<field id="bcpg:customsCodeRef" mandatory="false" read-only="false" set="mainInfo">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="showLink">false</control-param>
+						</control>
+					</field>
 					<field id="bcpg:entityTplRef" mandatory="false" read-only="false" set="mainInfo">
 						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
 							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:rawMaterial?classNames=bcpg:entityTplAspect&amp;excludeProps=bcpg:entityTplEnabled%7Cfalse
@@ -642,6 +648,7 @@
 					<show force="true" id="bcpg:supplierRefCode" />
 					<show force="true" id="bcpg:certificateDate" />
 					<show force="true" id="bcpg:productGeoOrigin" />
+					<show force="true" id="bcpg:customsCodeRef" />
 					<show force="false" id="bcpg:productDensity" />
 					<show force="true" id="bcpg:ingTypeV2" />
 					<show force="true" id="bcpg:ingCEECode" />
@@ -700,6 +707,11 @@
 					<field id="bcpg:supplierRefCode" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:certificateDate" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:productGeoOrigin" mandatory="false" read-only="false" set="mainInfo" />
+					<field id="bcpg:customsCodeRef" mandatory="false" read-only="false" set="mainInfo">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="showLink">false</control-param>
+						</control>
+					</field>
 					<set appearance="bordered-panel" id="consumer" label-id="becpg.forms.set.consumer.label"
 						template="/org/alfresco/components/form/2-column-set.ftl" />
 					<field id="bcpg:productDensity" mandatory="false" read-only="false" set="consumer" />
@@ -897,6 +909,7 @@
 					<show force="true" id="bcpg:supplierRefCode" />
 					<show force="true" id="bcpg:plants" />
 					<show force="true" id="bcpg:productGeoOrigin" />
+					<show force="true" id="bcpg:customsCodeRef" />
 					<show force="false" id="bcpg:productUnit" />
 					<show force="true" id="bcpg:netWeight" />
 					<show force="false" id="bcpg:productDensity" />
@@ -992,6 +1005,11 @@
 					<field id="bcpg:supplierRefCode" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:plants" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:productGeoOrigin" mandatory="false" read-only="false" set="mainInfo" />
+					<field id="bcpg:customsCodeRef" mandatory="false" read-only="false" set="mainInfo">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="showLink">false</control-param>
+						</control>
+					</field>
 					<set appearance="bordered-panel" id="formulation" label-id="becpg.forms.set.formulation.label"
 						template="/org/alfresco/components/form/3-column-set.ftl" />
 					<field id="bcpg:productSpecifications" mandatory="false" read-only="false" set="formulation">
@@ -1150,6 +1168,7 @@
 					<show force="true" id="bcpg:supplierRefCode" />
 					<show force="true" id="bcpg:plants" />
 					<show force="true" id="bcpg:productGeoOrigin" />
+					<show force="true" id="bcpg:customsCodeRef" />
 					<show force="true" id="bcpg:entityTplRef" />
 					<show force="true" id="bcpg:productCollections" />
 					<show force="false" id="cm:creator" />
@@ -1299,6 +1318,11 @@
 						</control>
 					</field>
 					<field id="bcpg:productGeoOrigin" mandatory="false" read-only="false" set="2-col-product-criteria">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="isSearch">true</control-param>
+						</control>
+					</field>
+					<field id="bcpg:customsCodeRef" mandatory="false" read-only="false" set="2-col-product-criteria">
 						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
 							<control-param name="isSearch">true</control-param>
 						</control>
@@ -1748,6 +1772,7 @@
 					<show force="true" id="bcpg:supplierRefCode" />
 					<show force="true" id="bcpg:plants" />
 					<show force="true" id="bcpg:productGeoOrigin" />
+					<show force="true" id="bcpg:customsCodeRef" />
 					<show force="true" id="bcpg:entityTplRef" />
 					<show force="true" id="bcpg:parentEntityRef" />
 					<show force="true" id="bcpg:linkedSearchAssociation" />
@@ -1863,6 +1888,11 @@
 					<field id="bcpg:supplierRefCode" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:plants" mandatory="false" read-only="false" set="mainInfo" />
 					<field id="bcpg:productGeoOrigin" mandatory="false" read-only="false" set="mainInfo" />
+					<field id="bcpg:customsCodeRef" mandatory="false" read-only="false" set="mainInfo">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="showLink">false</control-param>
+						</control>
+					</field>
 					<field id="bcpg:entityTplRef" mandatory="false" read-only="false" set="mainInfo">
 						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
 							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:rawMaterial?classNames=bcpg:entityTplAspect&amp;excludeProps=bcpg:entityTplEnabled%7Cfalse

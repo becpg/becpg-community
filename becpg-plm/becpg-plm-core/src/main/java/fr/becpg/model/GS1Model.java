@@ -49,6 +49,9 @@ public interface GS1Model {
 	/** Constant <code>ASPECT_INNERPACK_ASPECT</code> */
 	QName ASPECT_INNERPACK_ASPECT = QName.createQName(GS1_URI, "innerPackAspect");
 
+	/** Constant <code>ASPECT_PACKAGING_FEATURE</code> */
+	QName ASPECT_PACKAGING_FEATURE = QName.createQName(GS1_URI, "packagingFeatureAspect");
+
 	/** Constant <code>PROP_WEIGHT</code> */
 	QName PROP_WEIGHT = QName.createQName(GS1_URI, "weight");
 	/** Constant <code>PROP_SECONDARY_WEIGHT</code> */
@@ -101,6 +104,24 @@ public interface GS1Model {
 
 	/** Constant <code>PROP_PACKAGING_TYPE_CODE</code> */
 	QName PROP_PACKAGING_TYPE_CODE = QName.createQName(GS1_URI, "packagingTypeCode");
+
+	/** Constant <code>PROP_PACK_UNIT_NUMBER</code> */
+	QName PROP_PACK_UNIT_NUMBER = QName.createQName(GS1_URI, "packUnitNumber");
+
+	/** Whether the packaging is marked as returnable, that is reusable */
+	QName PROP_IS_PACKAGING_MARKED_RETURNABLE = QName.createQName(GS1_URI, "isPackagingMarkedReturnable");
+
+	/** Whether the trade item is or holds a dangerous substance */
+	QName PROP_IS_DANGEROUS_SUBSTANCE = QName.createQName(GS1_URI, "isDangerousSubstance");
+
+	/** Constant <code>PROP_PACKAGING_FEATURE_CODE</code> */
+	QName PROP_PACKAGING_FEATURE_CODE = QName.createQName(GS1_URI, "packagingFeatureCode");
+
+	/** Constant <code>PROP_SORTING_BONUS_CRITERIA</code> */
+	QName PROP_SORTING_BONUS_CRITERIA = QName.createQName(GS1_URI, "sortingBonusCriteria");
+
+	/** Constant <code>PROP_SORTING_MALUS_CRITERIA</code> */
+	QName PROP_SORTING_MALUS_CRITERIA = QName.createQName(GS1_URI, "sortingMalusCriteria");
 
 	/** Constant <code>PROP_SECONDARY_WIDTH</code> */
 	QName PROP_SECONDARY_WIDTH = QName.createQName(GS1_URI, "secondaryWidth");

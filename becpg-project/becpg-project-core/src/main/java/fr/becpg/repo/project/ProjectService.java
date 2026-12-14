@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.QName;
 
 import fr.becpg.repo.formulation.FormulateException;
 import fr.becpg.repo.project.data.ProjectData;
@@ -133,6 +134,24 @@ public interface ProjectService {
 	 * @return a {@link java.util.List} object
 	 */
 	List<NodeRef> extractResources(NodeRef projectNodeRef, List<NodeRef> resources);
+
+	/**
+	 * Extracts concrete authorities from the given task resources by resolving project role groups.
+	 *
+	 * @param projectNodeRef the project node reference
+	 * @param resources the list of resources to resolve
+	 * @param keepUnresolvedRoles whether project role groups that resolve to no authority should be kept
+	 * @return the resolved list of resource node references
+	 */
+	List<NodeRef> extractResources(NodeRef projectNodeRef, List<NodeRef> resources, boolean keepUnresolvedRoles);
+
+	/**
+	 * Checks whether a project property or association matches an existing project role group.
+	 *
+	 * @param fieldQName the property or association qualified name
+	 * @return {@code true} if a corresponding {@code GROUP_PROJECT_*} role authority exists
+	 */
+	boolean isRoleField(QName fieldQName);
 
 	/**
 	 * <p>getReassignedResource.</p>

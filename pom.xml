@@ -184,7 +184,7 @@
 		<sonar.scm.disabled>true</sonar.scm.disabled>
 		<sonar.scanner.socketTimeout>3600</sonar.scanner.socketTimeout>
 		<sonar.language>java</sonar.language>
-		<becpg.artworks.version>25.3.0.16</becpg.artworks.version>
+		<becpg.artworks.version>25.3.0.17</becpg.artworks.version>
 		<becpg.i18n.version>1.0.180</becpg.i18n.version>
 		<becpg.supporttools.version>25.2.0.8-beCPG</becpg.supporttools.version>
 		
@@ -482,7 +482,7 @@
 			<plugin>
 				<groupId>org.codehaus.mojo</groupId>
 				<artifactId>buildnumber-maven-plugin</artifactId>
-				<version>3.3.1</version>
+				<version>3.4.1</version>
 				<executions>
 					<execution>
 						<phase>validate</phase>
@@ -536,7 +536,7 @@
 			<plugin>
 				<groupId>org.sonarsource.scanner.maven</groupId>
 				<artifactId>sonar-maven-plugin</artifactId>
-				<version>5.8.0.7211</version>
+				<version>5.9.0.7382</version>
 			</plugin>
 			
 			<plugin>

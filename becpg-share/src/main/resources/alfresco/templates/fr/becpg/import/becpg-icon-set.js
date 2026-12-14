@@ -7,8 +7,11 @@
  * the repository.
  */
 var BECPG_ICON_SET_PROPERTY = "iconSet";
+/** Theme imposed on every user (site configuration) or on the members of a site (site dashboard), #39520 */
+var BECPG_THEME_FORCED_PROPERTY = "themeForced";
 var BECPG_ICON_SET_DEFAULT = "food";
-var BECPG_ICON_SETS = [ BECPG_ICON_SET_DEFAULT, "cereals", "aromas", "cosmetic" ];
+/** "none" keeps the default product type icons and leaves the characteristic icons out of the data lists */
+var BECPG_ICON_SETS = [ BECPG_ICON_SET_DEFAULT, "cereals", "aromas", "cosmetic", "none" ];
 
 /**
  * @param value {string} candidate icon set identifier

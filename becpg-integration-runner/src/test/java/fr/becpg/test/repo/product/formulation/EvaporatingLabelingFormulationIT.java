@@ -1468,6 +1468,114 @@ public class EvaporatingLabelingFormulationIT extends AbstractFinishedProductTes
 		checkILL(finishedProductNodeRef, labelingRules, "sauce vide 34702e 64,71% (tomate 34702e 49,41%), lardons 34702e 35,29%", Locale.FRENCH);
 	}
 
+	private static final String ING_FLOUR_39057 = "farine 39057";
+	private static final String ING_WATER_39057 = "eau 39057";
+	private static final String ING_BRINE_39057 = "saumure 39057";
+	private static final String ING_SUGAR_39057 = "sucre 39057";
+	private static final double COOKING_YIELD = 91.81d;
+	private static final double NO_YIELD_LOSS = 100d;
+
+	/**
+	 * #39057 : the yield of a composition line whose component holds no water is a loss of water all the same.
+	 * It is taken from the water of the recipe, so that a yield set on every line gives the percentages of the
+	 * same yield set on the product, and the label gives the percentages of the ingredient list.
+	 * <pre>
+	 * dough 99 kg at 91.81 % -> 107.83 kg in (flour 65.35, water 42.48), sugar 1 kg at 91.81 % -> 1.089 kg in
+	 * 100 kg out : flour 65.35 %, sugar 1.09 %, water 42.48 - 8.83 (dough) - 0.09 (sugar) = 33.56 %
+	 * </pre>
+	 */
+	@Test
+	public void testYieldLossOfLineWithoutWaterIsTakenFromRecipeWater() {
+		NodeRef lineYieldProduct = inWriteTx(() -> createDoughAndSugarProduct("lignes", new double[] { COOKING_YIELD, COOKING_YIELD }, 100d));
+		NodeRef productYieldProduct = inWriteTx(() -> createDoughAndSugarProduct("produit", new double[] { NO_YIELD_LOSS, NO_YIELD_LOSS }, COOKING_YIELD));
+
+		formulate(lineYieldProduct);
+		formulate(productYieldProduct);
+
+		double[] expectedPercs = { 65.35d, 33.56d, 1.09d };
+		assertQtyPercWithYield(lineYieldProduct, expectedPercs, ING_FLOUR_39057, ING_WATER_39057, ING_SUGAR_39057);
+		assertQtyPercWithYield(productYieldProduct, expectedPercs, ING_FLOUR_39057, ING_WATER_39057, ING_SUGAR_39057);
+
+		checkILL(lineYieldProduct, labelingRulesWithYield(), "farine 39057 65,35%, eau 39057 33,56%, sucre 39057 1,09%", Locale.FRENCH);
+	}
+
+	/**
+	 * #39057 : a line added after cooking keeps its quantity. The quantity of a line carrying a yield is the
+	 * quantity obtained after this yield, so the sugar added to the cooked dough stays at 1 kg in 100 kg.
+	 * <pre>
+	 * dough 99 kg at 91.81 % -> 107.83 kg in (flour 65.35, water 42.48), sugar 1 kg without yield
+	 * 100 kg out : flour 65.35 %, water 42.48 - 8.83 = 33.65 %, sugar 1 %
+	 * </pre>
+	 */
+	@Test
+	public void testLineWithoutYieldKeepsItsQuantityNextToCookedLine() {
+		NodeRef finishedProductNodeRef = inWriteTx(() -> createDoughAndSugarProduct("mixte", new double[] { COOKING_YIELD, NO_YIELD_LOSS }, 100d));
+
+		formulate(finishedProductNodeRef);
+
+		assertQtyPercWithYield(finishedProductNodeRef, new double[] { 65.35d, 33.65d, 1d }, ING_FLOUR_39057, ING_WATER_39057, ING_SUGAR_39057);
+	}
+
+	/**
+	 * #39057 : the yield loss of a line is taken once, whatever the number of water ingredients of its component.
+	 * It is shared between them by their quantity.
+	 * <pre>
+	 * 100 kg at 90 % -> 111.11 kg in : flour 66.67, water 33.33, brine 11.11, 11.11 lost
+	 * water 33.33 - 8.33 = 25 %, brine 11.11 - 2.78 = 8.33 %, flour 66.67 %
+	 * </pre>
+	 */
+	@Test
+	public void testYieldLossOfLineIsSharedBetweenItsWaterIngredients() {
+		NodeRef finishedProductNodeRef = inWriteTx(() -> {
+			List<IngListDataItem> ingList = List.of(buildIng(ing(ING_FLOUR_39057), 60d), buildIng(water39057(), 30d),
+					buildIng(ingWithRate(ING_BRINE_39057, 100d), 10d));
+			NodeRef rawMaterialNodeRef = createRawMaterial("MP saumure 39057", ingList);
+			return createProductWithYieldLines("PF saumure 39057", 100d, yieldLine(rawMaterialNodeRef, 100d, 90d));
+		});
+
+		formulate(finishedProductNodeRef);
+
+		assertQtyPercWithYield(finishedProductNodeRef, new double[] { 66.67d, 25d, 8.33d }, ING_FLOUR_39057, ING_WATER_39057, ING_BRINE_39057);
+	}
+
+	/**
+	 * Builds the recipe of #39057 : 99 kg of cooked dough (flour 60, water 39) and 1 kg of sugar.
+	 *
+	 * @param name the suffix of the product name
+	 * @param lineYields the yield of the dough line, then of the sugar line
+	 * @param netQty the net quantity of the product, below the 100 kg of the lines when the product is cooked
+	 */
+	private NodeRef createDoughAndSugarProduct(String name, double[] lineYields, double netQty) {
+		NodeRef dough = createRawMaterial("MP pate 39057 " + name,
+				List.of(buildIng(ing(ING_FLOUR_39057), 6000d / 99d), buildIng(water39057(), 3900d / 99d)));
+		NodeRef sugar = createRawMaterial("MP sucre 39057 " + name, List.of(buildIng(ing(ING_SUGAR_39057), 100d)));
+		return createProductWithYieldLines("PF 39057 " + name, netQty, yieldLine(dough, 99d, lineYields[0]), yieldLine(sugar, 1d, lineYields[1]));
+	}
+
+	private NodeRef water39057() {
+		NodeRef water = ing(ING_WATER_39057);
+		if (!nodeService.hasAspect(water, PLMModel.ASPECT_WATER)) {
+			nodeService.addAspect(water, PLMModel.ASPECT_WATER, null);
+		}
+		return water;
+	}
+
+	private NodeRef createRawMaterial(String name, List<IngListDataItem> ingList) {
+		RawMaterialData rawMaterial = RawMaterialData.build().withName(name).withQty(1d).withUnit(ProductUnit.kg).withIngList(ingList);
+		return alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial).getNodeRef();
+	}
+
+	private CompoListDataItem yieldLine(NodeRef productNodeRef, double qtyUsed, double yieldPerc) {
+		return CompoListDataItem.build().withQtyUsed(qtyUsed).withUnit(ProductUnit.kg).withDeclarationType(DeclarationType.Declare)
+				.withProduct(productNodeRef).withYieldPerc(yieldPerc);
+	}
+
+	private NodeRef createProductWithYieldLines(String name, double netQty, CompoListDataItem... lines) {
+		FinishedProductData finishedProduct = FinishedProductData.build().withName(name).withUnit(ProductUnit.kg).withQty(netQty)
+				.withCompoList(List.of(lines));
+		return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
+	}
+
 	private NodeRef createFinishedProduct(String name, List<IngListDataItem> ingList, double netQty) {
 		RawMaterialData rawMaterial = RawMaterialData.build().withName("MP " + name).withQty(1d).withUnit(ProductUnit.kg).withIngList(ingList);
 		NodeRef rawMaterialNodeRef = alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial).getNodeRef();

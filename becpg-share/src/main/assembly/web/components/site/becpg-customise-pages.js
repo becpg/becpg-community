@@ -7,7 +7,8 @@
 (function() {
     var Dom = YAHOO.util.Dom, Selector = YAHOO.util.Selector;
 
-    var ICON_SET_BLOCK_SUFFIX = "-iconset", ICON_SET_MENU_SUFFIX = "-iconset-menu", ICON_SET_FIELD = "iconSetId";
+    var ICON_SET_BLOCK_SUFFIX = "-iconset", ICON_SET_MENU_SUFFIX = "-iconset-menu", ICON_SET_FIELD = "iconSetId",
+        THEME_FORCED_SUFFIX = "-theme-forced", THEME_FORCED_FIELD = "themeForced";
 
     var proto = Alfresco.CustomisePages.prototype, baseOnReady = proto.onReady, baseOnSaveButtonClick = proto.onSaveButtonClick;
 
@@ -30,13 +31,20 @@
     };
 
     /**
-     * Adds the chosen icon set to the request the Share component sends for the pages and the theme.
+     * Adds the chosen icon set and whether the site imposes its theme to the request the Share component
+     * sends for the pages and the theme.
      */
     proto.onSaveButtonClick = function BeCPGCustomisePages_onSaveButtonClick() {
-        var menu = Dom.get(this.id + ICON_SET_MENU_SUFFIX), ajax = Alfresco.util.Ajax, baseJsonRequest = ajax.jsonRequest;
-        if (menu) {
+        var menu = Dom.get(this.id + ICON_SET_MENU_SUFFIX), themeForced = Dom.get(this.id + THEME_FORCED_SUFFIX),
+            ajax = Alfresco.util.Ajax, baseJsonRequest = ajax.jsonRequest;
+        if (menu || themeForced) {
             ajax.jsonRequest = function BeCPGCustomisePages_jsonRequest(config) {
-                config.dataObj[ICON_SET_FIELD] = menu.value;
+                if (menu) {
+                    config.dataObj[ICON_SET_FIELD] = menu.value;
+                }
+                if (themeForced) {
+                    config.dataObj[THEME_FORCED_FIELD] = themeForced.checked;
+                }
                 return baseJsonRequest.apply(ajax, arguments);
             };
         }

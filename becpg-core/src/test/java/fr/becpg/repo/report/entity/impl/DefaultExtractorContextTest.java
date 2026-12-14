@@ -50,18 +50,27 @@ public class DefaultExtractorContextTest {
 
     @Test
     public void testRootEntityPrefixOnlyMatchesTheRootEntity() {
-        DefaultExtractorContext context = contextWithReportAssocs("entity_au:linkedProducts");
+        DefaultExtractorContext context = contextWithReportAssocs("entity_bcpg:parentEntityRef");
 
-        assertTrue(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "au:linkedProducts", ROOT_NODE_REF));
-        assertFalse(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "au:linkedProducts", CHILD_NODE_REF));
+        assertTrue(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "bcpg:parentEntityRef", ROOT_NODE_REF));
+        assertFalse(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "bcpg:parentEntityRef", CHILD_NODE_REF));
+    }
+
+    @Test
+    public void testRootEntityPrefixDoesNotMatchTheRootReachedAgainBelowIt() {
+        DefaultExtractorContext context = contextWithReportAssocs("entity_bcpg:parentEntityRef");
+        context.getExtractedNodes().add(CHILD_NODE_REF);
+
+        assertFalse(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "bcpg:parentEntityRef", ROOT_NODE_REF));
+        assertTrue(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "bcpg:plants", ROOT_NODE_REF));
     }
 
     @Test
     public void testUnprefixedAssocMatchesAtEveryLevel() {
-        DefaultExtractorContext context = contextWithReportAssocs("au:linkedProducts");
+        DefaultExtractorContext context = contextWithReportAssocs("bcpg:parentEntityRef");
 
-        assertTrue(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "au:linkedProducts", ROOT_NODE_REF));
-        assertTrue(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "au:linkedProducts", CHILD_NODE_REF));
+        assertTrue(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "bcpg:parentEntityRef", ROOT_NODE_REF));
+        assertTrue(context.prefsContainsAssoc(ASSOCS_TO_EXTRACT, SYSTEM_CONF, "bcpg:parentEntityRef", CHILD_NODE_REF));
     }
 
     @Test

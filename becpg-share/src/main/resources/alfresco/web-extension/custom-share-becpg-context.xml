@@ -193,7 +193,17 @@ http://www.springframework.org/schema/context/spring-context-2.5.xsd">
   
    
   	<!-- Locale resolver -->
-   <bean id="localeResolver" class="fr.becpg.web.resolver.BeCPGLocaleResolver" />   
+   <bean id="localeResolver" class="fr.becpg.web.resolver.BeCPGLocaleResolver" />
+
+   <!-- #39520: every page applies the theme the user chose, unless the site or the administrator imposes theirs.
+        Replaces the Share page view resolver; the themes listed offer a dark rendering -->
+   <bean id="pageViewResolver" class="fr.becpg.web.theme.BeCPGPageViewResolver" parent="abstractWebFrameworkViewResolver">
+      <property name="darkModeThemes">
+         <list>
+            <value>ember-light</value>
+         </list>
+      </property>
+   </bean>   
    
     <!-- WebSocket Initializer -->
 	<bean id="becpgWebSocketInitializer" class="fr.becpg.web.experimental.BeCPGWebSocketInitializer" />

@@ -44,7 +44,7 @@
 
       // Initialise preferences service
       this.services = this.services || {};
-      this.services.preferences = new Alfresco.service.Preferences();
+      this.services.preferences = new beCPG.service.LocalPreferences();
 
       this.hiddenStates = [];
 
@@ -225,42 +225,21 @@
 
          // Load preferences and apply them
          var me = this;
-         this.services.preferences.request(PREFERENCES_VERSIONS_GRAPH, {
-            successCallback: {
-               fn: function(p_oResponse) {
-                  var prefs = Alfresco.util.dotNotationToObject(p_oResponse.json);
-                  if (prefs && prefs.org && prefs.org.alfresco && prefs.org.alfresco.share && 
-                      prefs.org.alfresco.share.versions && prefs.org.alfresco.share.versions.graph) {
-                     var graphPrefs = prefs.org.alfresco.share.versions.graph;
-                     
-                     // Apply simple view preference
-                     if (graphPrefs.simpleView === true || graphPrefs.simpleView === "true") {
-                        me.simpleView = true;
-                        if (me.widgets.simpleDetailed !== null) {
-                           me.widgets.simpleDetailed.check(0);
-                        }
-                     }
-                     
-                     // Apply state filter preference
-                     if (graphPrefs.hiddenStates) {
-                        me.hiddenStates = graphPrefs.hiddenStates.split(",");
-                        me._populateStateFilter();
-                     }
-                  }
-                  
-                  // Initial update with preferences applied
-                  me.update();
-               },
-               scope: this
-            },
-            failureCallback: {
-               fn: function() {
-                  // Default update if preferences fail
-                  me.update();
-               },
-               scope: this
+         var simpleView = this.services.preferences.get(PREFERENCES_VERSIONS_GRAPH_VIEW);
+         if (simpleView === true || simpleView === "true") {
+            this.simpleView = true;
+            if (this.widgets.simpleDetailed !== null) {
+               this.widgets.simpleDetailed.check(0);
             }
-         });
+         }
+
+         var hiddenStates = this.services.preferences.get(PREFERENCES_VERSIONS_GRAPH_HIDDEN_STATES);
+         if (hiddenStates) {
+            this.hiddenStates = hiddenStates.split(",");
+            this._populateStateFilter();
+         }
+
+         this.update();
 
          // Name filter - keyup with debounce
          var typingTimer;

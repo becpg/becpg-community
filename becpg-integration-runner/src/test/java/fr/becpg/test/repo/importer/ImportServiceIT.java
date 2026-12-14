@@ -50,6 +50,7 @@ import fr.becpg.model.SystemState;
 import fr.becpg.repo.PlmRepoConsts;
 import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.batch.BatchInfo;
+import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.helper.ExcelHelper;
 import fr.becpg.repo.helper.TranslateHelper;
 import fr.becpg.repo.hierarchy.HierarchyHelper;
@@ -57,9 +58,13 @@ import fr.becpg.repo.hierarchy.HierarchyService;
 import fr.becpg.repo.importer.ImportService;
 import fr.becpg.repo.importer.ImporterException;
 import fr.becpg.repo.importer.impl.ImportHelper;
+import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.ProductData;
+import fr.becpg.repo.product.data.constraints.LabelingRuleType;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.CostListDataItem;
+import fr.becpg.repo.product.data.productList.IngLabelingListDataItem;
+import fr.becpg.repo.product.data.productList.LabelingRuleListDataItem;
 import fr.becpg.repo.product.data.productList.NutListDataItem;
 import fr.becpg.repo.score.ScoreEngine;
 import fr.becpg.repo.score.ScoreScale;
@@ -75,6 +80,19 @@ import fr.becpg.test.PLMBaseTestCase;
  */
 public class ImportServiceIT extends PLMBaseTestCase {
 
+	private static final String ING_LABELING_LIST_TYPE = "bcpg:ingLabelingList";
+	private static final String FINISHED_PRODUCT_TYPE = "bcpg:finishedProduct";
+	private static final String ENTITY_LIST_ITEM_IMPORT = "EntityListItem";
+	private static final String KEY_PARAM = "@Key";
+	private static final String GROUP_NAME_KEY_PARAM = "@Assoc(key=\"cm:name\")";
+	private static final String CODE_COLUMN = "bcpg:code";
+	private static final String ILL_GRP_COLUMN = "bcpg:illGrp";
+	private static final String ILL_MANUAL_VALUE_COLUMN = "bcpg:illManualValue";
+	private static final String REWORKED_LABEL = "Reworked label 38616";
+	private static final String MODEL_GROUP = "Model group 38616";
+	private static final String OWN_GROUP = "Own group 38616";
+	private static final String SHARED_GROUP = "Shared group 38616";
+	private static final String FOREIGN_GROUP = "Foreign group 38616";
 	private static final String PATH_TEMP = "Temp";
 	private static final String PATH_PRODUCTS = "Products";
 	private static final String PATH_SITE_FOLDER = "./st:sites/cm:folder";
@@ -148,6 +166,9 @@ public class ImportServiceIT extends PLMBaseTestCase {
 
 	@Autowired
 	private HierarchyService hierarchyService;
+
+	@Autowired
+	private AssociationService associationService;
 
 	/*
 	 * (non-Javadoc)
@@ -1339,6 +1360,144 @@ public class ImportServiceIT extends PLMBaseTestCase {
 		for (int i = 1; i <= count; i++) {
 			rows.add(new String[] { ImportHelper.PFX_VALUES, namePrefix + i, VALID_CURRENCY });
 		}
+	}
+
+	/**
+	 * #38616 A labeling group stored on the template of the product (group mode 'Model') is found
+	 * when the reworked labels are imported without a path on the group column.
+	 *
+	 * @throws Exception if the import fails to run
+	 */
+	@Test
+	public void testImportLabelingGroupOfTemplate() throws Exception {
+		NodeRef templateNodeRef = inWriteTx(() -> createLabelingEntity("ILL template", null, MODEL_GROUP));
+		NodeRef productNodeRef = inWriteTx(() -> createLabelingEntity("ILL product", templateNodeRef, OWN_GROUP));
+
+		importReworkedLabel(productNodeRef, MODEL_GROUP, "illGrp-template.xlsx");
+
+		assertEquals(findLabelingRule(templateNodeRef, MODEL_GROUP), findImportedLabelGroup(productNodeRef));
+	}
+
+	/**
+	 * #38616 A labeling group defined both on the product and on its template is linked to the rule of
+	 * the product.
+	 *
+	 * @throws Exception if the import fails to run
+	 */
+	@Test
+	public void testImportLabelingGroupOfProductBeforeTemplate() throws Exception {
+		NodeRef templateNodeRef = inWriteTx(() -> createLabelingEntity("ILL shared template", null, SHARED_GROUP));
+		NodeRef productNodeRef = inWriteTx(() -> createLabelingEntity("ILL shared product", templateNodeRef, SHARED_GROUP));
+
+		importReworkedLabel(productNodeRef, SHARED_GROUP, "illGrp-product.xlsx");
+
+		assertEquals(findLabelingRule(productNodeRef, SHARED_GROUP), findImportedLabelGroup(productNodeRef));
+	}
+
+	/**
+	 * #28587 non-regression: a labeling group of another product, which is not the template of the
+	 * imported one, is never linked.
+	 *
+	 * @throws Exception if the import fails to run
+	 */
+	@Test
+	public void testImportLabelingGroupOfOtherProductIsNotLinked() throws Exception {
+		inWriteTx(() -> createLabelingEntity("ILL other product", null, FOREIGN_GROUP));
+		NodeRef productNodeRef = inWriteTx(() -> createLabelingEntity("ILL lonely product", null, OWN_GROUP));
+
+		importReworkedLabel(productNodeRef, FOREIGN_GROUP, "illGrp-foreign.xlsx");
+
+		assertNull(findImportedLabelGroup(productNodeRef));
+	}
+
+	/**
+	 * #38616 Two products of the same file, each with its own group of the same name, are each linked
+	 * to their own group: the group found for the first product is not reused for the second one.
+	 *
+	 * @throws Exception if the import fails to run
+	 */
+	@Test
+	public void testImportLabelingGroupPerProductInSameFile() throws Exception {
+		NodeRef firstProductNodeRef = inWriteTx(() -> createLabelingEntity("ILL first product", null, SHARED_GROUP));
+		NodeRef secondProductNodeRef = inWriteTx(() -> createLabelingEntity("ILL second product", null, SHARED_GROUP));
+
+		List<String[]> rows = reworkedLabelHeader();
+		rows.add(reworkedLabel(firstProductNodeRef, SHARED_GROUP));
+		rows.add(reworkedLabel(secondProductNodeRef, SHARED_GROUP));
+		try {
+			importXlsx("illGrp-two-products.xlsx", rows);
+		} finally {
+			cleanTempFolder();
+		}
+
+		assertEquals(findLabelingRule(firstProductNodeRef, SHARED_GROUP), findImportedLabelGroup(firstProductNodeRef));
+		assertEquals(findLabelingRule(secondProductNodeRef, SHARED_GROUP), findImportedLabelGroup(secondProductNodeRef));
+	}
+
+	private NodeRef createLabelingEntity(String name, NodeRef templateNodeRef, String groupName) {
+		FinishedProductData entity = new FinishedProductData();
+		entity.setName(name);
+		NodeRef entityNodeRef = alfrescoRepository.create(getTestFolderNodeRef(), entity).getNodeRef();
+		FinishedProductData savedEntity = (FinishedProductData) alfrescoRepository.findOne(entityNodeRef);
+		LabelingRuleListDataItem rule = new LabelingRuleListDataItem();
+		rule.setName(groupName);
+		rule.setLabelingRuleType(LabelingRuleType.Render);
+		savedEntity.getLabelingListView().setLabelingRuleList(new ArrayList<>(List.of(rule)));
+		alfrescoRepository.save(savedEntity);
+		if (templateNodeRef != null) {
+			// linked directly: saving the template on the data object would copy its rules into the entity
+			associationService.update(entityNodeRef, BeCPGModel.ASSOC_ENTITY_TPL_REF, templateNodeRef);
+		}
+		return entityNodeRef;
+	}
+
+	private void importReworkedLabel(NodeRef productNodeRef, String groupName, String fileName) throws InterruptedException {
+		List<String[]> rows = reworkedLabelHeader();
+		rows.add(reworkedLabel(productNodeRef, groupName));
+		try {
+			importXlsx(fileName, rows);
+		} finally {
+			cleanTempFolder();
+		}
+	}
+
+	private List<String[]> reworkedLabelHeader() {
+		List<String[]> rows = new ArrayList<>();
+		rows.add(new String[] { ImportHelper.PFX_TYPE, ING_LABELING_LIST_TYPE });
+		rows.add(new String[] { ImportHelper.PFX_ENTITY_TYPE, FINISHED_PRODUCT_TYPE });
+		rows.add(new String[] { ImportHelper.PFX_IMPORT_TYPE, ENTITY_LIST_ITEM_IMPORT });
+		rows.add(new String[] { ImportHelper.PFX_COLUMNS_PARAMS, KEY_PARAM, GROUP_NAME_KEY_PARAM });
+		rows.add(new String[] { ImportHelper.PFX_COLUMS, CODE_COLUMN, ILL_GRP_COLUMN, ILL_MANUAL_VALUE_COLUMN });
+		return rows;
+	}
+
+	private String[] reworkedLabel(NodeRef productNodeRef, String groupName) {
+		String productCode = inReadTx(() -> (String) nodeService.getProperty(productNodeRef, BeCPGModel.PROP_CODE));
+		return new String[] { ImportHelper.PFX_VALUES, productCode, groupName, REWORKED_LABEL };
+	}
+
+	private NodeRef findLabelingRule(NodeRef entityNodeRef, String groupName) {
+		return inReadTx(() -> {
+			FinishedProductData entity = (FinishedProductData) alfrescoRepository.findOne(entityNodeRef);
+			for (LabelingRuleListDataItem rule : entity.getLabelingListView().getLabelingRuleList()) {
+				if (groupName.equals(rule.getName())) {
+					return rule.getNodeRef();
+				}
+			}
+			return null;
+		});
+	}
+
+	/**
+	 * @param productNodeRef the product the reworked label was imported on
+	 * @return the group of the imported reworked label, or null when no label was imported
+	 */
+	private NodeRef findImportedLabelGroup(NodeRef productNodeRef) {
+		return inReadTx(() -> {
+			FinishedProductData product = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
+			List<IngLabelingListDataItem> labels = product.getLabelingListView().getIngLabelingList();
+			return labels == null || labels.isEmpty() ? null : labels.get(0).getGrp();
+		});
 	}
 
 	private NodeRef importXlsx(String fileName, List<String[]> rows) throws InterruptedException {

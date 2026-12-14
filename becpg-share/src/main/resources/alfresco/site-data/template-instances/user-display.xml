@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<template-instance>
+   <template-type>org/alfresco/user-display</template-type>
+   <components>
+
+      <!-- Title -->
+      <component>
+         <region-id>title</region-id>
+         <url>/components/title/profile-title</url>
+      </component>
+
+      <!-- Toolbar -->
+      <component>
+         <region-id>toolbar</region-id>
+         <url>/components/profile/userprofile-toolbar</url>
+      </component>
+
+      <!-- Theme and appearance of the user (#39520) -->
+      <component>
+         <region-id>user-display</region-id>
+         <url>/components/profile/user-display-mgr</url>
+      </component>
+
+   </components>
+</template-instance>

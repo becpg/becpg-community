@@ -360,8 +360,8 @@ public class MultiLevelExtractor extends SimpleExtractor {
 
 		String depthPreference = PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName();
 
-		Integer depth = (Integer) preferenceService.getPreference(username, depthPreference);
-		if ((depth == null) || !depth.equals(dataListFilter.getMaxDepth())) {
+		Serializable storedDepth = preferenceService.getPreference(username, depthPreference);
+		if (!isSameDepth(storedDepth, dataListFilter.getMaxDepth())) {
 			if (logger.isDebugEnabled()) {
 				logger.debug("Update (" + depthPreference + "):" + dataListFilter.getMaxDepth() + "  for " + username);
 			}
@@ -369,6 +369,38 @@ public class MultiLevelExtractor extends SimpleExtractor {
 			updates.put(depthPreference, dataListFilter.getMaxDepth());
 			userPreferenceWriter.savePreferencesUnlessLocked(username, updates);
 		}
+	}
+
+	/**
+	 * Compares a stored depth preference with the depth of the filter without assuming its type:
+	 * {@code PreferenceService.getPreference} returns the JSON value as a {@code String}.
+	 *
+	 * @param storedDepth the stored preference, possibly null
+	 * @param maxDepth the depth of the filter
+	 * @return true when the stored preference already holds this depth
+	 */
+	static boolean isSameDepth(Serializable storedDepth, int maxDepth) {
+		return (storedDepth != null) && String.valueOf(maxDepth).equals(storedDepth.toString());
+	}
+
+	/**
+	 * Reads a stored depth preference without assuming its type, a number or the text of a number.
+	 *
+	 * @param preference the stored preference, possibly null
+	 * @return the depth, or null when no depth or no valid depth is stored
+	 */
+	public static Integer toDepth(Serializable preference) {
+		if (preference instanceof Number number) {
+			return number.intValue();
+		}
+		if (preference instanceof String text) {
+			try {
+				return Integer.valueOf(text.trim());
+			} catch (NumberFormatException e) {
+				logger.warn("Ignoring a depth preference that is not a number: " + text);
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -382,7 +414,7 @@ public class MultiLevelExtractor extends SimpleExtractor {
 
 		Map<String, Serializable> prefs = preferenceService.getPreferences(username);
 
-		Integer depth = (Integer) prefs.get(PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName());
+		Integer depth = toDepth(prefs.get(PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName()));
 		if (logger.isDebugEnabled()) {
 			logger.debug(
 					"Getting (" + PREF_DEPTH_PREFIX + dataListFilter.getDataType().getLocalName() + "):" + depth + " from history for " + username);

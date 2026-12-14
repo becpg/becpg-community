@@ -12,15 +12,22 @@ import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.GS1Model;
 import fr.becpg.model.PackModel;
 import fr.becpg.repo.product.ProductService;
+import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.RawMaterialData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
+import fr.becpg.repo.product.data.constraints.PackagingLevel;
+import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.constraints.TareUnit;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.data.productList.PackagingComponentListDataItem;
+import fr.becpg.repo.product.data.productList.PackagingListDataItem;
 import fr.becpg.repo.product.data.productList.SupplierPackagingListDataItem;
+import fr.becpg.repo.product.formulation.PackagingElement;
+import fr.becpg.repo.product.formulation.PackagingElementCollector;
 import fr.becpg.test.PLMBaseTestCase;
 
 /**
@@ -36,8 +43,15 @@ public class PackagingComponentFormulationIT extends PLMBaseTestCase {
 
 	private static final double DELTA = 0.01d;
 
+	private static final String LID = "LID";
+
+	private static final String SEAL = "PEEL_OFF_FOIL_LID";
+
 	@Autowired
 	private ProductService productService;
+
+	@Autowired
+	private PackagingElementCollector packagingElementCollector;
 
 	private NodeRef glassNodeRef;
 
@@ -178,6 +192,55 @@ public class PackagingComponentFormulationIT extends PLMBaseTestCase {
 			Assert.assertNull("Upstream packaging must not set the tare of the raw material", flour.getTare());
 			Assert.assertTrue("Upstream packaging must not feed the packaging materials",
 					(flour.getPackMaterialList() == null) || flour.getPackMaterialList().isEmpty());
+
+			return null;
+		});
+	}
+
+	@Test
+	public void testPackagingElementsOfAFinishedProduct() {
+
+		NodeRef jarNodeRef = inWriteTx(() -> {
+			PackagingMaterialData jar = PackagingMaterialData.build().withName("Jar with its lid");
+			jar.setPackagingComponentList(new ArrayList<>(List.of(
+					PackagingComponentListDataItem.build().withTare(12d, TareUnit.g).withMaterial(glassNodeRef).withFoodContact(true),
+					PackagingComponentListDataItem.build().withTare(4.9d, TareUnit.g).withMaterial(paperNodeRef).withFeatureCode(LID))));
+			return alfrescoRepository.create(getTestFolderNodeRef(), jar).getNodeRef();
+		});
+
+		NodeRef sealNodeRef = inWriteTx(() -> {
+			PackagingMaterialData seal = PackagingMaterialData.build().withName("Seal described by its sheet");
+			seal.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(paperNodeRef).withWeight(0.97d))));
+			NodeRef nodeRef = alfrescoRepository.create(getTestFolderNodeRef(), seal).getNodeRef();
+			nodeService.setProperty(nodeRef, GS1Model.PROP_PACKAGING_FEATURE_CODE, SEAL);
+			return nodeRef;
+		});
+
+		NodeRef productNodeRef = inWriteTx(() -> {
+			FinishedProductData product = FinishedProductData.build().withName("Product in a jar");
+			product.getPackagingListView().setPackagingList(new ArrayList<>(List.of(
+					PackagingListDataItem.build().withProduct(jarNodeRef).withQty(1d).withUnit(ProductUnit.P).withPkgLevel(PackagingLevel.Primary),
+					PackagingListDataItem.build().withProduct(sealNodeRef).withQty(1d).withUnit(ProductUnit.P)
+							.withPkgLevel(PackagingLevel.Primary))));
+			return alfrescoRepository.create(getTestFolderNodeRef(), product).getNodeRef();
+		});
+
+		inReadTx(() -> {
+			PackagingMaterialData jar = (PackagingMaterialData) alfrescoRepository.findOne(jarNodeRef);
+			Assert.assertEquals(Boolean.TRUE, jar.getPackagingComponentList().get(0).getFoodContact());
+			Assert.assertEquals(LID, jar.getPackagingComponentList().get(1).getFeatureCode());
+
+			List<PackagingElement> elements = packagingElementCollector.elementsOf((FinishedProductData) alfrescoRepository.findOne(productNodeRef));
+
+			Assert.assertEquals(3, elements.size());
+			Assert.assertNull(elements.get(0).featureCode());
+			Assert.assertEquals(glassNodeRef, elements.get(0).material());
+			Assert.assertEquals(12d, elements.get(0).weight(), DELTA);
+			Assert.assertEquals(LID, elements.get(1).featureCode());
+			Assert.assertEquals(jarNodeRef, elements.get(1).source());
+			Assert.assertEquals(SEAL, elements.get(2).featureCode());
+			Assert.assertEquals(paperNodeRef, elements.get(2).material());
+			Assert.assertTrue(elements.get(2).isPrimary());
 
 			return null;
 		});

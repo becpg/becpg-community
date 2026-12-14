@@ -28,7 +28,9 @@ import java.util.Map;
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.node.integrity.IntegrityChecker;
 import org.alfresco.repo.node.integrity.IntegrityException;
+import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.security.AccessStatus;
 import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
@@ -309,6 +311,53 @@ public class RemoteChannelBatchWebScriptIT extends PLMBaseTestCase {
 			nodeService.setProperty(entityNodeRef, ContentModel.PROP_DESCRIPTION, UPDATED_DESCRIPTION);
 			return null;
 		}));
+	}
+
+	/**
+	 * Test batch acknowledgment by a channel account that cannot read the entity: answered as if the entity did not exist.
+	 */
+	@Test
+	public void testBatchAckEntityNotReadableByChannelAccount() throws IOException {
+		inWriteTx(() -> {
+			if (authenticationDAO.userExists(CONNECTOR_ACCOUNT_TEST)) {
+				personService.deletePerson(CONNECTOR_ACCOUNT_TEST);
+			}
+			BeCPGTestHelper.createUser(CONNECTOR_ACCOUNT_TEST);
+			return null;
+		});
+		NodeRef channelNodeRef = createTestChannel("test-channel-ack-not-readable");
+		String channelId = inReadTx(() -> (String) nodeService.getProperty(channelNodeRef, PublicationModel.PROP_PUBCHANNEL_ID));
+		inWriteTx(() -> {
+			nodeService.createAssociation(channelNodeRef, personService.getPerson(CONNECTOR_ACCOUNT_TEST), PublicationModel.ASSOC_PUBCHANNEL_ACCOUNTS);
+			return null;
+		});
+		NodeRef entityNodeRef = createTestEntity("test-entity-not-readable");
+		inWriteTx(() -> {
+			permissionService.setInheritParentPermissions(entityNodeRef, false);
+			return null;
+		});
+		assertEquals(AccessStatus.DENIED, inReadTx(() -> AuthenticationUtil.runAs(
+				() -> permissionService.hasPermission(entityNodeRef, PermissionService.READ), CONNECTOR_ACCOUNT_TEST)));
+
+		JSONObject attributes = new JSONObject();
+		attributes.put("bp:pubChannelListStatus", PublicationChannelStatus.COMPLETED.toString());
+		attributes.put("bp:pubChannelListBatchId", "batch-005");
+		JSONObject requestBody = new JSONObject();
+		requestBody.put("entity", new JSONObject().put("attributes", attributes));
+
+		String url = "/becpg/remote/channel/batch/ack?channelId=" + channelId + "&nodeRef=" + entityNodeRef.toString();
+		TestWebscriptExecuters.sendRequest(new PostRequest(url, requestBody.toString(), "application/json"), Status.STATUS_NOT_FOUND,
+				CONNECTOR_ACCOUNT_TEST, CONNECTOR_PASSWORD);
+
+		inReadTx(() -> {
+			NodeRef listContainer = entityListDAO.getListContainer(entityNodeRef);
+			NodeRef listNodeRef = listContainer != null ? entityListDAO.getList(listContainer, PublicationModel.TYPE_PUBLICATION_CHANNEL_LIST) : null;
+			NodeRef channelListNodeRef = listNodeRef != null
+					? entityListDAO.getListItem(listNodeRef, PublicationModel.ASSOC_PUBCHANNELLIST_CHANNEL, channelNodeRef)
+					: null;
+			assertNull(channelListNodeRef);
+			return null;
+		});
 	}
 
 	/**

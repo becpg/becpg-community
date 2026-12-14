@@ -52,6 +52,21 @@ public final class PackagingComponentMaterials {
 	}
 
 	/**
+	 * Tells whether a declared component of a packaging is in contact with the product.
+	 *
+	 * @param components the component list of a packaging, may be null
+	 * @return true when a declared component is marked in contact with the product
+	 */
+	public static boolean anyInContactWithProduct(List<PackagingComponentListDataItem> components) {
+		for (PackagingComponentListDataItem component : declaredComponents(components)) {
+			if (Boolean.TRUE.equals(component.getFoodContact())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Weight of a component line: its unit weight times its quantity, a missing quantity counting for one.
 	 *
 	 * @param component a component line

@@ -812,12 +812,12 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 					taskListDataItem.getNotificationAuthorities(), false);
 			taskListDataItem.setNotificationAuthorities(reassignedNotficationAuthorities);
 
-			taskListDataItem.setObservers(projectService.extractResources(projectData.getNodeRef(), taskListDataItem.getObservers()));
+			taskListDataItem.setObservers(projectService.extractResources(projectData.getNodeRef(), taskListDataItem.getObservers(), true));
 		}
 
 		projectWorkflowService.checkWorkflowInstance(projectData, taskListDataItem, deliverables);
 
-		if (((taskListDataItem.getResources() != null) && !taskListDataItem.getResources().isEmpty())
+		if (!ProjectHelper.filterAssignableResources(nodeService, taskListDataItem.getResources()).isEmpty()
 				&& (((taskListDataItem.getWorkflowInstance() == null) || taskListDataItem.getWorkflowInstance().isEmpty())
 						&& (taskListDataItem.getWorkflowName() != null) && !taskListDataItem.getWorkflowName().isEmpty())) {
 			projectWorkflowService.startWorkflow(projectData, taskListDataItem, deliverables);
@@ -838,7 +838,11 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 
 		List<NodeRef> resources = new ArrayList<>();
 
-		for (NodeRef resource : projectService.extractResources(projectData.getNodeRef(), originalResources)) {
+		for (NodeRef resource : projectService.extractResources(projectData.getNodeRef(), originalResources, true)) {
+			if (ProjectHelper.isRoleAuthority(nodeService, resource)) {
+				resources.add(resource);
+				continue;
+			}
 			NodeRef reassignResource = projectService.getReassignedResource(resource, new HashSet<>());
 
 			NodeRef toAdd = resource;

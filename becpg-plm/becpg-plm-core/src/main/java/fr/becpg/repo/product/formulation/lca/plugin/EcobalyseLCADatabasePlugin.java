@@ -43,7 +43,7 @@ public class EcobalyseLCADatabasePlugin implements LCADatabasePlugin {
 	private static final String DATABASE_NAME = "ecobalyse";
 
 	/** Constant <code>METHOD="Ecobalyse"</code> */
-	private static final String METHOD = "Ecobalyse";
+	public static final String METHOD = "Ecobalyse";
 
 	/** Constant <code>ID_COLUMN="id"</code> */
 	private static final String ID_COLUMN = "id";

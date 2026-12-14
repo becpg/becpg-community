@@ -190,12 +190,25 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
 
 		for (NodeRef candidate : candidates) {
 			for (NodeRef projectNodeRef : associationService.getSourcesAssocs(candidate, ProjectModel.ASSOC_PROJECT_ENTITY)) {
-				if (OPEN_PROJECT_STATES.contains((String) nodeService.getProperty(projectNodeRef, ProjectModel.PROP_PROJECT_STATE))) {
+				if (isOpen(projectNodeRef) && isSupplierProject(projectNodeRef)) {
 					return (String) nodeService.getProperty(projectNodeRef, ContentModel.PROP_NAME);
 				}
 			}
 		}
 		return null;
+	}
+
+	private boolean isOpen(NodeRef projectNodeRef) {
+		return OPEN_PROJECT_STATES.contains((String) nodeService.getProperty(projectNodeRef, ProjectModel.PROP_PROJECT_STATE));
+	}
+
+	/**
+	 * Any project may work on the entity, starting with the one whose deliverable
+	 * creates the supplier project: only a project carrying supplier accounts
+	 * was sent to a supplier.
+	 */
+	private boolean isSupplierProject(NodeRef projectNodeRef) {
+		return !associationService.getTargetAssocs(projectNodeRef, PLMModel.ASSOC_SUPPLIER_ACCOUNTS).isEmpty();
 	}
 
 	/** {@inheritDoc} */

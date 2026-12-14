@@ -76,10 +76,13 @@ import fr.becpg.repo.product.data.productList.ResourceParamListItem;
 import fr.becpg.repo.product.formulation.CompositePackMaterials;
 import fr.becpg.repo.product.formulation.CostCalculatingHelper;
 import fr.becpg.repo.product.formulation.FormulationHelper;
+import fr.becpg.repo.product.formulation.LogisticTares;
+import fr.becpg.repo.product.formulation.PackagingComponentMaterials;
 import fr.becpg.repo.product.formulation.PackagingHelper;
 import fr.becpg.repo.product.formulation.nutrient.RegulationFormulationHelper;
 import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsPanelRenderer;
 import fr.becpg.repo.product.helper.AllocationHelper;
+import fr.becpg.repo.product.helper.ReportLocaleHelper;
 import fr.becpg.repo.product.helper.WUsedAssociationResolver;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.regulatory.RequirementListDataItem;
@@ -691,17 +694,18 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 	}
 
 	/**
-	 * <p>isCharactDisplayedForLocale.</p>
+	 * Tells whether a characteristic is displayed in the language of the report, according to its
+	 * report locales (see {@link ReportLocaleHelper#isLocaleListed}).
 	 *
-	 * @param charact a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @return a boolean.
+	 * @param charact the characteristic (nutrient, claim, allergen)
+	 * @return true if it has no report locale or if the report language is one of them
 	 */
 	public boolean isCharactDisplayedForLocale(NodeRef charact) {
 		if (mlNodeService.hasAspect(charact, ReportModel.ASPECT_REPORT_LOCALES)) {
 			@SuppressWarnings("unchecked")
 			List<String> langs = (List<String>) nodeService.getProperty(charact, ReportModel.PROP_REPORT_LOCALES);
 			if ((langs != null) && !langs.isEmpty() && !"".equals(langs.get(0))) {
-				return MLTextHelper.extractLocales(langs).contains(I18NUtil.getLocale());
+				return ReportLocaleHelper.isLocaleListed(langs, I18NUtil.getLocale());
 			}
 		}
 		return true;
@@ -759,12 +763,18 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 				Element compoListElt = dataListsElt.addElement(PLMModel.TYPE_COMPOLIST.getLocalName() + "s");
 				addDataListStateAndName(compoListElt, filteredCompos.get(0).getParentNodeRef());
 
+				List<Map.Entry<CompoListDataItem, Element>> lineElements = new ArrayList<>();
 				for (CompoListDataItem dataItem : filteredCompos) {
 					if ((dataItem.getProduct() != null) && nodeService.exists(dataItem.getProduct())) {
+						int lineIndex = compoListElt.elements().size();
 						loadCompoListItem(productData.getNodeRef(), null, compoListElt, level,
 								new CurrentLevelQuantities(alfrescoRepository, packagingHelper, productData, dataItem), context);
+						if (compoListElt.elements().size() > lineIndex) {
+							lineElements.add(Map.entry(dataItem, compoListElt.elements().get(lineIndex)));
+						}
 					}
 				}
+				costLocalSemiFinishedLines(lineElements);
 
 				loadDynamicCharactList(productData.getCompoListView().getDynamicCharactList(), compoListElt);
 				loadReqCtrlList(context, productData.getReqCtrlList(), compoListElt);
@@ -876,10 +886,11 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 			BigDecimal grossWeightPrimary = tarePrimary.add(netWeightPrimary);
 
 			PackagingData packagingData = packagingHelper.getPackagingData(productData);
-			// #31701: secondary/tertiary packaging of the sub-components counted at every level (added flat).
+			// #31701: the packaging of the components counts for each unit of the product, as in the formulation
 			VariantPackagingData compositionTare = PackagingHelper.getCompositionTareByLevel(productData);
 			for (Map.Entry<NodeRef, VariantPackagingData> kv : packagingData.getVariants().entrySet()) {
 				VariantPackagingData variantPackagingData = kv.getValue();
+				LogisticTares logisticTares = new LogisticTares(tarePrimary, variantPackagingData, compositionTare);
 
 				Element packgLevelMesuresElt = packagingListElt.addElement(TAG_PACKAGING_LEVEL_MEASURES);
 				if (kv.getKey() != null) {
@@ -897,9 +908,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 
 				if (variantPackagingData.getProductPerBoxes() != null) {
 
-					BigDecimal tareSecondaryOwn = tarePrimary.multiply(BigDecimal.valueOf(variantPackagingData.getProductPerBoxes()))
-							.add(variantPackagingData.getTareSecondary());
-					BigDecimal tareSecondary = tareSecondaryOwn.add(compositionTare.getTareSecondary());
+					BigDecimal tareSecondary = logisticTares.secondaryTare(variantPackagingData.getProductPerBoxes());
 
 					BigDecimal netWeightSecondary = netWeightPrimary.multiply(BigDecimal.valueOf(variantPackagingData.getProductPerBoxes()));
 					BigDecimal grossWeightSecondary = tareSecondary.add(netWeightSecondary);
@@ -911,8 +920,8 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 
 					if (variantPackagingData.getBoxesPerPallet() != null) {
 
-						BigDecimal tareTertiary = tareSecondaryOwn.multiply(BigDecimal.valueOf(variantPackagingData.getBoxesPerPallet()))
-								.add(variantPackagingData.getTareTertiary()).add(compositionTare.getTareTertiary());
+						BigDecimal tareTertiary = logisticTares.tertiaryTare(variantPackagingData.getProductPerBoxes(),
+								variantPackagingData.getBoxesPerPallet());
 						BigDecimal netWeightTertiary = netWeightSecondary.multiply(BigDecimal.valueOf(variantPackagingData.getBoxesPerPallet()));
 						packgLevelMesuresElt.addAttribute(ATTR_PKG_TARE_LEVEL_3, toString(tareTertiary));
 						packgLevelMesuresElt.addAttribute(ATTR_PKG_NET_WEIGHT_LEVEL_3, toString(netWeightTertiary));
@@ -1570,6 +1579,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 			Element allergenListsElt = dataListsElt.addElement(PLMModel.TYPE_ALLERGENLIST.getLocalName() + "s");
 			addDataListStateAndName(allergenListsElt, productData.getAllergenList().get(0).getParentNodeRef());
 
+			String separator = ReportLocaleHelper.getListSeparator(I18NUtil.getLocale());
 			StringBuilder volAllergens = null;
 			StringBuilder inVolAllergens = null;
 			StringBuilder inVolAllergensProcess = null;
@@ -1608,7 +1618,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 									if (volAllergens == null) {
 										volAllergens = new StringBuilder();
 									} else {
-										volAllergens.append(RepoConsts.LABEL_SEPARATOR);
+										volAllergens.append(separator);
 									}
 
 									volAllergens.append(allergen);
@@ -1617,7 +1627,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 									if (inVolAllergens == null) {
 										inVolAllergens = new StringBuilder();
 									} else {
-										inVolAllergens.append(RepoConsts.LABEL_SEPARATOR);
+										inVolAllergens.append(separator);
 									}
 									inVolAllergens.append(allergen);
 
@@ -1630,7 +1640,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 											if (inVolAllergensRawMaterial == null) {
 												inVolAllergensRawMaterial = new StringBuilder();
 											} else {
-												inVolAllergensRawMaterial.append(RepoConsts.LABEL_SEPARATOR);
+												inVolAllergensRawMaterial.append(separator);
 											}
 											inVolAllergensRawMaterial.append(allergen);
 											presentInRawMaterial = true;
@@ -1638,7 +1648,7 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 											if (inVolAllergensProcess == null) {
 												inVolAllergensProcess = new StringBuilder();
 											} else {
-												inVolAllergensProcess.append(RepoConsts.LABEL_SEPARATOR);
+												inVolAllergensProcess.append(separator);
 											}
 											inVolAllergensProcess.append(allergen);
 											presentInProcess = true;
@@ -2347,10 +2357,26 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 		BigDecimal tare = FormulationHelper.getTareInKg(dataItem, packagingMaterial).multiply(KG_TO_G);
 
 		if ((packagingMaterial.getPackMaterialList() != null) && !packagingMaterial.getPackMaterialList().isEmpty()) {
-			extractPackMaterialList(packagingElt.addElement(TAG_PACK_MATERIAL_LISTS), packagingMaterial, tare, context);
+			extractPackMaterialList(addPackMaterialListsElement(packagingElt, packagingMaterial), packagingMaterial, tare, context);
 		} else if ((packagingMaterial.getPackagingMaterials() != null) && !packagingMaterial.getPackagingMaterials().isEmpty()) {
-			extractPackagingMaterialRefs(packagingElt.addElement(TAG_PACK_MATERIAL_LISTS), packagingMaterial, tare);
+			extractPackagingMaterialRefs(addPackMaterialListsElement(packagingElt, packagingMaterial), packagingMaterial, tare);
 		}
+	}
+
+	/**
+	 * Adds the element detailing the materials of a packaging line. It states whether the packaging is in contact
+	 * with the product, through its sheet or one of its declared components, as the packaging formulation does.
+	 *
+	 * @param packagingElt the element of the packaging line
+	 * @param packagingMaterial the packaging of the line
+	 * @return the added element
+	 */
+	private Element addPackMaterialListsElement(Element packagingElt, PackagingMaterialData packagingMaterial) {
+		Element packMaterialListsElt = packagingElt.addElement(TAG_PACK_MATERIAL_LISTS);
+		boolean foodContact = Boolean.TRUE.equals(nodeService.getProperty(packagingMaterial.getNodeRef(), PLMModel.PROP_FOOD_CONTACT))
+				|| PackagingComponentMaterials.anyInContactWithProduct(packagingMaterial.getPackagingComponentList());
+		packMaterialListsElt.addAttribute(PLMModel.PROP_FOOD_CONTACT.getLocalName(), Boolean.toString(foodContact));
+		return packMaterialListsElt;
 	}
 
 	/**
@@ -2760,6 +2786,58 @@ public class ProductReportExtractorPlugin extends DefaultEntityReportExtractor {
 			}
 		}
 
+	}
+
+	/**
+	 * Writes on the line of each local semi-finished product the costs of the lines it holds, losses
+	 * included, since it has no cost list of its own (#38241).
+	 *
+	 * @param lineElements the extracted composition lines of the product with their element, in list order
+	 */
+	private void costLocalSemiFinishedLines(List<Map.Entry<CompoListDataItem, Element>> lineElements) {
+		Map<String, Element> elementsById = new HashMap<>();
+		for (Map.Entry<CompoListDataItem, Element> lineElement : lineElements) {
+			elementsById.put(lineElement.getKey().getNodeRef().toString(), lineElement.getValue());
+		}
+		List<LocalSemiFinishedLineCosts.Line> lines = new ArrayList<>(lineElements.size());
+		for (Map.Entry<CompoListDataItem, Element> lineElement : lineElements) {
+			lines.add(toCostLine(lineElement.getKey(), lineElement.getValue(), elementsById.keySet()));
+		}
+		for (Map.Entry<String, Map<String, Double>> parentCosts : LocalSemiFinishedLineCosts.costsOfParentLines(lines).entrySet()) {
+			Element parentElt = elementsById.get(parentCosts.getKey());
+			for (Map.Entry<String, Double> cost : parentCosts.getValue().entrySet()) {
+				parentElt.addAttribute(cost.getKey(), Double.toString(cost.getValue()));
+			}
+		}
+	}
+
+	/**
+	 * Reads back the quantity for cost and the costs written on an extracted composition line.
+	 *
+	 * @param dataItem the composition line
+	 * @param lineElt its element on the cost sheet
+	 * @param extractedLineIds the node references of the lines extracted on the cost sheet
+	 * @return the line, attached to its parent only when the parent is extracted too
+	 */
+	private LocalSemiFinishedLineCosts.Line toCostLine(CompoListDataItem dataItem, Element lineElt, Set<String> extractedLineIds) {
+		CompoListDataItem parent = dataItem.getParent();
+		String parentId = (parent != null) && (parent.getNodeRef() != null) && extractedLineIds.contains(parent.getNodeRef().toString())
+				? parent.getNodeRef().toString()
+				: null;
+		Map<String, Double> costs = new HashMap<>();
+		for (ComponentCostSums.CostColumn column : ComponentCostSums.CostColumn.values()) {
+			costs.put(column.attribute(), parseDouble(lineElt.attributeValue(column.attribute())));
+		}
+		return new LocalSemiFinishedLineCosts.Line(dataItem.getNodeRef().toString(), parentId,
+				parseDouble(lineElt.attributeValue(ATTR_QTY_FOR_COST)), costs);
+	}
+
+	/**
+	 * @param value an attribute value of the cost sheet, may be {@code null} or blank
+	 * @return the number it holds, 0 when it holds none
+	 */
+	private static double parseDouble(String value) {
+		return (value == null) || value.isBlank() ? 0d : Double.parseDouble(value);
 	}
 
 	/**

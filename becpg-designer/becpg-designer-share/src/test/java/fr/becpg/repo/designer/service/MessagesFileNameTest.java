@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Locale;
+
 import org.junit.Test;
 
 /**
@@ -41,19 +43,16 @@ public class MessagesFileNameTest {
 	}
 
 	@Test
-	public void testRootBundleAppliesToAllUiLocales() {
-		assertTrue(MessagesFileName.parse(BASE_NAME + ".properties").appliesToAllUiLocales("FR"));
+	public void testLanguageFileMatchesLocaleLanguageWhateverTheCase() {
+		assertTrue(MessagesFileName.parse(BASE_NAME + "_en.properties").isLanguage(Locale.UK));
+		assertTrue(MessagesFileName.parse(BASE_NAME + "_FR.properties").isLanguage(Locale.FRANCE));
 	}
 
 	@Test
-	public void testDefaultCountryBundleAppliesToAllUiLocales() {
-		assertTrue(MessagesFileName.parse(BASE_NAME + "_FR.properties").appliesToAllUiLocales("FR"));
-		assertTrue(MessagesFileName.parse(BASE_NAME + "_fr.properties").appliesToAllUiLocales("FR"));
-	}
-
-	@Test
-	public void testCountryVariantDoesNotApplyToAllUiLocales() {
-		assertFalse(MessagesFileName.parse(BASE_NAME + "_en_US.properties").appliesToAllUiLocales("US"));
+	public void testRootAndCountryVariantAreNotLanguageFiles() {
+		assertFalse(MessagesFileName.parse(BASE_NAME + ".properties").isLanguage(Locale.UK));
+		assertFalse(MessagesFileName.parse(BASE_NAME + "_en_US.properties").isLanguage(Locale.US));
+		assertFalse(MessagesFileName.parse(BASE_NAME + "_de.properties").isLanguage(Locale.UK));
 	}
 
 	@Test

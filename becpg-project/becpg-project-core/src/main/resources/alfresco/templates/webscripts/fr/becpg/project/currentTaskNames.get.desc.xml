@@ -1,0 +1,8 @@
+<webscript>
+	<shortname>Current task names</shortname>
+	<description>Most frequent names of the tasks in progress, in the order of the project plans: the columns of the board grouped by task in progress</description>
+	<url>/becpg/project/kanban/tasknames?site={site?}&amp;mine={mine?}&amp;max={max?}</url>
+	<format default="json">argument</format>
+	<authentication>user</authentication>
+	<transaction allow="readonly">required</transaction>
+</webscript>

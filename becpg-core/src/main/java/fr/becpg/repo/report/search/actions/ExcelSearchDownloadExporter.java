@@ -18,6 +18,7 @@ import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
@@ -141,11 +142,46 @@ public class ExcelSearchDownloadExporter extends AbstractSearchDownloadExporter 
 			ExcelSheetExportContext sheetContext = transactionHelper
 					.doInTransaction(() -> excelReportSearchRenderer.readHeader(templateSheet, currentMainType, parameters), true, true);
 
-			if (sheetContext != null && sheetContext.getMainType() != null) {
-				mainType = sheetContext.getMainType();
+			if (sheetContext != null) {
+				if (sheetContext.getMainType() != null) {
+					mainType = sheetContext.getMainType();
+				}
+				clearDataRows(templateSheet, sheetContext.getRownum());
 			}
 
 			context.put(templateSheet.getSheetName(), sheetContext);
+		}
+	}
+
+	/**
+	 * Remove any template row at or after {@code firstRowNum} before wrapping the workbook in an
+	 * {@link SXSSFWorkbook}: POI treats every row already present in the template sheet as flushed
+	 * to disk and rejects {@code createRow(n)} for any {@code n <= sheet.getLastRowNum()}.
+	 *
+	 * @param sheet a {@link org.apache.poi.xssf.usermodel.XSSFSheet} object
+	 * @param firstRowNum the index of the first data row that will be written
+	 */
+	private void clearDataRows(XSSFSheet sheet, int firstRowNum) {
+		if ((sheet.getPhysicalNumberOfRows() == 0) || (sheet.getLastRowNum() < firstRowNum)) {
+			return;
+		}
+
+		List<Row> rowsToRemove = new ArrayList<>();
+		for (Row row : sheet) {
+			if (row.getRowNum() >= firstRowNum) {
+				rowsToRemove.add(row);
+			}
+		}
+
+		// Ascending order keeps each removeRow() at the header boundary in both the TreeMap and XML store
+		for (Row row : rowsToRemove) {
+			sheet.removeRow(row);
+		}
+
+		for (int i = sheet.getNumMergedRegions() - 1; i >= 0; i--) {
+			if (sheet.getMergedRegion(i).getFirstRow() >= firstRowNum) {
+				sheet.removeMergedRegion(i);
+			}
 		}
 	}
 

@@ -1,14 +1,20 @@
 package fr.becpg.repo.regulatory;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+import org.alfresco.service.cmr.repository.MLText;
+import org.alfresco.service.cmr.repository.NodeRef;
+import org.springframework.extensions.surf.util.I18NUtil;
+
 import fr.becpg.repo.product.data.ing.IngItem;
 import fr.becpg.repo.product.data.ing.IngTypeItem;
+import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.RepositoryEntity;
-import org.alfresco.service.cmr.repository.MLText;
-import org.springframework.extensions.surf.util.I18NUtil;
-
-import java.util.List;
 
 /**
  * <p>RegulatoryHelper class.</p>
@@ -46,6 +52,79 @@ public class RegulatoryHelper {
 			return List.of(ingItem.getIngType());
 		}
 		return List.of();
+	}
+
+	/**
+	 * Extracts the effective ingredient type nodeRefs for an ingredient list line:
+	 * line-level {@code ingListIngTypes} if present, otherwise the ingredient's primary {@code ingTypeV2}.
+	 *
+	 * @param ingListDataItem the ingredient list line
+	 * @param alfrescoRepository the repository used to load the ingredient when no override is set
+	 * @return list of effective ingredient type nodeRefs, never null
+	 */
+	public static List<NodeRef> extractIngTypeNodeRefs(IngListDataItem ingListDataItem, AlfrescoRepository<RepositoryEntity> alfrescoRepository) {
+		if (ingListDataItem == null) {
+			return Collections.emptyList();
+		}
+		if (ingListDataItem.getIngTypes() != null && !ingListDataItem.getIngTypes().isEmpty()) {
+			return normalizeIngTypes(ingListDataItem.getIngTypes());
+		}
+		if (ingListDataItem.getIng() != null && alfrescoRepository != null) {
+			IngItem ingItem = (IngItem) alfrescoRepository.findOne(ingListDataItem.getIng());
+			if (ingItem != null && ingItem.getIngType() != null && ingItem.getIngType().getNodeRef() != null) {
+				return List.of(ingItem.getIngType().getNodeRef());
+			}
+		}
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Resolves the effective ingredient types from a composition override and an ingredient line:
+	 * {@code compoList.ingTypes} takes precedence over {@code ingList.ingTypes}.
+	 *
+	 * @param compoListDataItem the composition line, possibly null
+	 * @param ingListDataItem the ingredient list line, possibly null
+	 * @return list of effective ingredient type nodeRefs, never null
+	 */
+	public static List<NodeRef> resolveEffectiveIngTypes(CompoListDataItem compoListDataItem, IngListDataItem ingListDataItem) {
+		return resolveEffectiveIngTypes(compoListDataItem != null ? compoListDataItem.getIngTypes() : null, ingListDataItem);
+	}
+
+	/**
+	 * Resolves the effective ingredient types from a composition override list and an ingredient line.
+	 *
+	 * @param compoIngTypes the composition-level override list, possibly null or empty
+	 * @param ingListDataItem the ingredient list line, possibly null
+	 * @return list of effective ingredient type nodeRefs, never null
+	 */
+	public static List<NodeRef> resolveEffectiveIngTypes(List<NodeRef> compoIngTypes, IngListDataItem ingListDataItem) {
+		if (compoIngTypes != null && !compoIngTypes.isEmpty()) {
+			return normalizeIngTypes(compoIngTypes);
+		}
+		if (ingListDataItem != null && ingListDataItem.getIngTypes() != null && !ingListDataItem.getIngTypes().isEmpty()) {
+			return normalizeIngTypes(ingListDataItem.getIngTypes());
+		}
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Returns a deduplicated, deterministically sorted list of non-null ingredient type nodeRefs.
+	 *
+	 * @param ingTypes raw ingredient type list, possibly null
+	 * @return normalized list, never null
+	 */
+	public static List<NodeRef> normalizeIngTypes(List<NodeRef> ingTypes) {
+		if (ingTypes == null || ingTypes.isEmpty()) {
+			return Collections.emptyList();
+		}
+		List<NodeRef> normalized = new ArrayList<>();
+		for (NodeRef ref : ingTypes) {
+			if (ref != null && !normalized.contains(ref)) {
+				normalized.add(ref);
+			}
+		}
+		normalized.sort(Comparator.comparing(NodeRef::toString));
+		return normalized;
 	}
 
 	/**

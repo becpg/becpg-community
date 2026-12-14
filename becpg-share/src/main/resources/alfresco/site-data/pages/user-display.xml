@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<page>
+   <title>Appearance Settings for a User</title>
+   <title-id>page.userDisplay.title</title-id>
+   <description>Theme and light or dark appearance chosen by the user (#39520)</description>
+   <description-id>page.userDisplay.description</description-id>
+   <template-instance>user-display</template-instance>
+   <authentication>user</authentication>
+</page>

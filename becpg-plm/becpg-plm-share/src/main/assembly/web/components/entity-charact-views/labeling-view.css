@@ -247,6 +247,22 @@
 	padding-top: 15px;
 }
 
+/* Starts the reworked label from the generated one, in place of an empty card (#38976) */
+.labeling-view a.labeling-rework {
+	display: inline-block;
+	padding: 4px 12px;
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.labeling-view a.labeling-rework:hover,
+.labeling-view a.labeling-rework:focus {
+	text-decoration: none;
+	background-color: rgba(0, 0, 0, 0.05);
+}
+
 .labeling-view a.copy-to {
   background: url("../../components/documentlibrary/actions/document-copy-to-16.png") no-repeat;
   float: right;

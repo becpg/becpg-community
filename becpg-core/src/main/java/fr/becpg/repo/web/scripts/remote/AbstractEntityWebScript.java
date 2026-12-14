@@ -546,8 +546,12 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	/**
 	 * <p>findEntity.</p>
 	 *
+	 * A node the user cannot read answers 403, never 401: Share reloads the whole page on a 401,
+	 * taking it for an expired session, which sends a wizard back to its first step.
+	 *
 	 * @param req a {@link org.springframework.extensions.webscripts.WebScriptRequest} object.
 	 * @return a {@link org.alfresco.service.cmr.repository.NodeRef} object.
+	 * @throws WebScriptException 403 when the node cannot be read, 404 when it does not exist
 	 */
 	protected NodeRef findEntity(WebScriptRequest req) {
 
@@ -558,7 +562,7 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 				if (AccessStatus.ALLOWED.equals(permissionService.hasReadPermission(node))) {
 					return node;
 				} else {
-					throw new WebScriptException(Status.STATUS_UNAUTHORIZED, "You have no right to see this node");
+					throw accessDenied(node);
 				}
 			} else {
 				throw new WebScriptException(Status.STATUS_NOT_FOUND ,"Node " + nodeRef + " doesn't exist in repository");

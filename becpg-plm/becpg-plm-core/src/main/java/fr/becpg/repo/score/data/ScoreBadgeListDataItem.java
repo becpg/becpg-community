@@ -38,7 +38,7 @@ public class ScoreBadgeListDataItem extends BeCPGDataObject {
 	 * @return a {@link java.lang.String} object
 	 */
 	@AlfProp
-	@DataListIdentifierAttr
+	@DataListIdentifierAttr(isDefaultPivotAssoc = false)
 	@AlfQname(qname = "bcpg:sblClass")
 	public String getScoreClass() {
 		return scoreClass;

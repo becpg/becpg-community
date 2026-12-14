@@ -6,8 +6,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -48,6 +46,13 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	private static final String PUBLISHED_CONFIG_NAME = "publishedConfigName";
 	/** Constant <code>PROPERTIES=".properties"</code> */
 	private static final String PROPERTIES = ".properties";
+	private static final String MESSAGES_DIR = "messages";
+	private static final String CUSTOM_MESSAGES_PACKAGE = "alfresco.messages.custom.";
+	private static final String CUSTOM_MESSAGES_PATH = "/shared/classes/alfresco/messages/custom";
+	private static final String CATALINA_BASE = "catalina.base";
+	private static final String LANGUAGES_CONFIG = "Languages";
+	private static final String UI_LANGUAGES_ELEMENT = "ui-languages";
+	private static final String LOCALE_ATTRIBUTE = "locale";
 	/** Constant <code>FILE_SEPARATOR="System.getProperty(file.separator)"</code> */
 	private static final String FILE_SEPARATOR = System.getProperty("file.separator");
 
@@ -83,72 +88,41 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	}
 
 	/**
-	 * <p>loadDiskMessages.</p>
+	 * Registers, at startup, one resource bundle per base name found among the published messages files.
 	 */
 	private void loadDiskMessages() {
-		File configDir = new File(configPath + FILE_SEPARATOR + "messages");
-		if (configDir.exists()) {
-			List<File> files = new ArrayList<>(Arrays.asList(configDir.listFiles()));
-			Map<String, List<File>> groupedFiles = files.stream().collect(Collectors.groupingBy(f -> MessagesFileName.parse(f.getName()).baseName()));
-			groupedFiles.forEach((baseName, associatedFiles) -> {
-				Long bundleId = new Date().getTime();
-				File rootFile = files.stream().filter(f -> f.getName().equalsIgnoreCase(baseName + PROPERTIES)).findFirst().orElse(null);
-				if (rootFile != null) {
-					writeClassPathMessages(bundleId, rootFile);
-					files.remove(rootFile);
-				}
-				String defaultLocaleFileName = baseName + "_" + Locale.getDefault().getCountry() + PROPERTIES;
-				File defaultLocaleFile = files.stream().filter(f -> f.getName().equalsIgnoreCase(defaultLocaleFileName)).findFirst().orElse(null);
-				if (defaultLocaleFile != null) {
-					writeClassPathMessages(bundleId, defaultLocaleFile);
-					files.remove(defaultLocaleFile);
-				}
-				List<File> otherFiles = files.stream().filter(f -> isLocaleVariantOf(f.getName(), baseName)).toList();
-				for (File otherFile : otherFiles) {
-					writeClassPathMessages(bundleId, otherFile);
-				}
-				String bundleName = baseName + "-" + bundleId;
-				logger.info("Register resource bundle: " + bundleName);
-				I18NUtil.registerResourceBundle("alfresco.messages.custom." + bundleName);
-			});
-		}
+		Map<String, List<File>> groupedFiles = listMessagesFiles().stream()
+				.collect(Collectors.groupingBy(f -> MessagesFileName.parse(f.getName()).baseName()));
+		groupedFiles.forEach(this::registerBundle);
 	}
 
-	private static boolean isLocaleVariantOf(String fileName, String baseName) {
-		MessagesFileName messagesFileName = MessagesFileName.parse(fileName);
-		return messagesFileName.hasLocale() && messagesFileName.baseName().equals(baseName);
+	private List<File> listMessagesFiles() {
+		File[] files = new File(configPath + FILE_SEPARATOR + MESSAGES_DIR).listFiles((dir, name) -> name.endsWith(PROPERTIES));
+		return files == null ? List.of() : Arrays.asList(files);
 	}
 
 	/**
-	 * <p>writeClassPathMessages.</p>
+	 * Rebuilds the bundle of a base name from the published files and registers it, so that startup and
+	 * publication serve the same messages.
 	 *
-	 * @param bundleId a {@link java.lang.Long} object
-	 * @param file a {@link java.io.File} object
+	 * @param baseName the base name shared by the files
+	 * @param files the published messages files of this base name
 	 */
-	private void writeClassPathMessages(Long bundleId, File file) {
+	private void registerBundle(String baseName, List<File> files) {
 		try {
-			String fileName = file.getName();
-			logger.info("Write classpath file: " + fileName);
-			String content = Files.readString(file.toPath());
-			MessagesFileName messagesFileName = MessagesFileName.parse(fileName);
-			String locale = messagesFileName.locale();
-			String bundleName = messagesFileName.baseName() + "-" + bundleId;
-			if (messagesFileName.appliesToAllUiLocales(Locale.getDefault().getCountry())) {
-				List<String> uiLocales = configService.getConfig("Languages").getConfigElement("ui-languages").getChildren().stream()
-						.map(c -> c.getAttribute("locale")).toList();
-				for (String uiLocale : uiLocales) {
-					if (locale.isEmpty()) {
-						writeClassPathFile(content, bundleName, uiLocale);
-					} else {
-						writeClassPathFile("", bundleName, uiLocale);
-					}
-				}
-			}
-			writeClassPathFile("", bundleName, "");
-			writeClassPathFile(content, bundleName, locale);
+			String bundleName = createBundleWriter().write(baseName, files, new Date().getTime());
+			logger.info("Register resource bundle: " + bundleName);
+			I18NUtil.registerResourceBundle(CUSTOM_MESSAGES_PACKAGE + bundleName);
 		} catch (IOException e) {
-			logger.error("Error writing classpath file: " + file.getName());
+			logger.error("Error writing the resource bundle of " + baseName, e);
 		}
+	}
+
+	private MessagesBundleWriter createBundleWriter() {
+		List<String> uiLocales = configService.getConfig(LANGUAGES_CONFIG).getConfigElement(UI_LANGUAGES_ELEMENT).getChildren().stream()
+				.map(c -> c.getAttribute(LOCALE_ATTRIBUTE)).toList();
+		File classPathDir = new File(System.getProperty(CATALINA_BASE) + CUSTOM_MESSAGES_PATH);
+		return new MessagesBundleWriter(classPathDir, uiLocales, Locale.getDefault());
 	}
 
 	/**
@@ -161,54 +135,51 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	public void publishDocument(String nodeRef, String fileName, Boolean writeXml) {
 		if (fileName.endsWith(XML)) {
 			publishXml(nodeRef, fileName, writeXml);
-		} else if (fileName.endsWith(PROPERTIES)) {
-			String bundleClasspathName = publishProperties(nodeRef, fileName, null);
-			if (bundleClasspathName != null) {
-				I18NUtil.getAllMessages();
-				I18NUtil.getAllMessages(Locale.FRENCH);
-				I18NUtil.getAllMessages(Locale.ENGLISH);
-				logger.info("Register bundle: " + bundleClasspathName);
-				I18NUtil.registerResourceBundle(bundleClasspathName);
-				I18NUtil.getAllMessages();
-				I18NUtil.getAllMessages(Locale.FRENCH);
-				I18NUtil.getAllMessages(Locale.ENGLISH);
-			}
+		} else if (fileName.endsWith(PROPERTIES) && publishProperties(nodeRef, fileName)) {
+			String baseName = MessagesFileName.parse(fileName).baseName();
+			List<File> files = listMessagesFiles().stream().filter(f -> MessagesFileName.parse(f.getName()).baseName().equals(baseName)).toList();
+			loadAllMessages();
+			registerBundle(baseName, files);
+			loadAllMessages();
 		}
 	}
 
+	private void loadAllMessages() {
+		I18NUtil.getAllMessages();
+		I18NUtil.getAllMessages(Locale.FRENCH);
+		I18NUtil.getAllMessages(Locale.ENGLISH);
+	}
+
 	/**
-	 * <p>publishProperties.</p>
+	 * Publishes a messages file to the published messages directory. Publishing a root file also publishes its
+	 * locale variants.
 	 *
-	 * @param nodeRef a {@link java.lang.String} object
-	 * @param fileName a {@link java.lang.String} object
-	 * @param bundleId a {@link java.lang.Long} object
-	 * @return a {@link java.lang.String} object
+	 * @param nodeRef the node of the messages file
+	 * @param fileName the name of the messages file
+	 * @return true when the file has been published
 	 */
-	private String publishProperties(String nodeRef, String fileName, Long bundleId) {
+	private boolean publishProperties(String nodeRef, String fileName) {
 		JSONObject jsonResponse = alfrescoRequest(HttpMethod.POST, "/becpg/designer/model/publish?nodeRef=" + nodeRef + "&writeXml=false");
-		if (jsonResponse.has("type") && jsonResponse.getString("type").equals("config")) {
-			if (bundleId == null) {
-				bundleId = jsonResponse.getLong("modifiedDate");
-			}
-			JSONObject alfrescoConfigList = alfrescoRequest(HttpMethod.GET, "/becpg/designer/config/list");
-			JSONArray alfrescoConfigFiles = alfrescoConfigList.getJSONArray("items");
-			writeFileOnDisk(configPath + FILE_SEPARATOR + "messages", fileName, jsonResponse.getString("content"));
-			writeClassPathMessages(fileName, jsonResponse.getString("content"), bundleId);
-			MessagesFileName messagesFileName = MessagesFileName.parse(fileName);
-			if (messagesFileName.appliesToAllUiLocales(Locale.getDefault().getCountry())) {
-				for (int i = 0; i < alfrescoConfigFiles.length(); i++) {
-					JSONObject alfrescoConfigFile = alfrescoConfigFiles.getJSONObject(i);
-					String otherFileName = alfrescoConfigFile.getString("displayName");
-					MessagesFileName otherMessagesFileName = MessagesFileName.parse(otherFileName);
-					if (otherMessagesFileName.hasLocale() && otherMessagesFileName.rootFileName().equals(fileName)) {
-						publishProperties(alfrescoConfigFile.getString("nodeRef"), otherFileName, bundleId);
-					}
-				}
-			}
-			String bundleName = messagesFileName.baseName() + "-" + bundleId;
-			return "alfresco.messages.custom." + bundleName;
+		if (!jsonResponse.has("type") || !jsonResponse.getString("type").equals("config")) {
+			return false;
 		}
-		return null;
+		writeFileOnDisk(configPath + FILE_SEPARATOR + MESSAGES_DIR, fileName, jsonResponse.getString("content"));
+		if (!MessagesFileName.parse(fileName).hasLocale()) {
+			publishLocaleVariants(fileName);
+		}
+		return true;
+	}
+
+	private void publishLocaleVariants(String rootFileName) {
+		JSONArray alfrescoConfigFiles = alfrescoRequest(HttpMethod.GET, "/becpg/designer/config/list").getJSONArray("items");
+		for (int i = 0; i < alfrescoConfigFiles.length(); i++) {
+			JSONObject alfrescoConfigFile = alfrescoConfigFiles.getJSONObject(i);
+			String otherFileName = alfrescoConfigFile.getString("displayName");
+			MessagesFileName otherMessagesFileName = MessagesFileName.parse(otherFileName);
+			if (otherMessagesFileName.hasLocale() && otherMessagesFileName.rootFileName().equals(rootFileName)) {
+				publishProperties(alfrescoConfigFile.getString("nodeRef"), otherFileName);
+			}
+		}
 	}
 
 	/**
@@ -242,7 +213,7 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 			if (fileName.endsWith(XML)) {
 				deleteFileOnDisk(configPath, fileName);
 			} else if (fileName.endsWith(PROPERTIES)) {
-				deleteFileOnDisk(configPath + FILE_SEPARATOR + "messages", fileName);
+				deleteFileOnDisk(configPath + FILE_SEPARATOR + MESSAGES_DIR, fileName);
 			}
 		}
 	}
@@ -252,7 +223,7 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	 */
 	public void cleanConfig() {
 		cleanConfigFromPath(configPath);
-		cleanConfigFromPath(configPath + FILE_SEPARATOR + "messages");
+		cleanConfigFromPath(configPath + FILE_SEPARATOR + MESSAGES_DIR);
 		configService.reset();
 	}
 
@@ -347,71 +318,6 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 			}
 		} catch (IOException e) {
 			logger.error(e, e);
-		}
-	}
-
-	/**
-	 * <p>writeClassPathMessages.</p>
-	 *
-	 * @param fileName a {@link java.lang.String} object
-	 * @param content a {@link java.lang.String} object
-	 * @param modifiedDate a {@link java.lang.Long} object
-	 */
-	public void writeClassPathMessages(String fileName, String content, Long modifiedDate) {
-		logger.info("Write classpath messages for " + fileName);
-		MessagesFileName messagesFileName = MessagesFileName.parse(fileName);
-		String locale = messagesFileName.locale();
-		String bundleName = messagesFileName.baseName() + "-" + modifiedDate;
-		try {
-			if (messagesFileName.appliesToAllUiLocales(Locale.getDefault().getCountry())) {
-				List<String> uiLocales = configService.getConfig("Languages").getConfigElement("ui-languages").getChildren().stream()
-						.map(c -> c.getAttribute("locale")).toList();
-				for (String uiLocale : uiLocales) {
-					if (locale.isEmpty()) {
-						writeClassPathFile(content, bundleName, uiLocale);
-					} else {
-						writeClassPathFile("", bundleName, uiLocale);
-					}
-				}
-			}
-			writeClassPathFile("", bundleName, "");
-			writeClassPathFile(content, bundleName, locale);
-		} catch (IOException e) {
-			logger.error(e, e);
-		}
-	}
-
-	/**
-	 * <p>writeClassPathFile.</p>
-	 *
-	 * @param contentString a {@link java.lang.String} object
-	 * @param fileName a {@link java.lang.String} object
-	 * @param locale a {@link java.lang.String} object
-	 * @throws java.io.IOException if any.
-	 */
-	private void writeClassPathFile(String contentString, String fileName, String locale) throws IOException {
-		String pathName = System.getProperty("catalina.base") + "/shared/classes/alfresco/messages/custom";
-		File messageDir = new File(pathName);
-		if (!messageDir.exists()) {
-			messageDir.mkdirs();
-		}
-		String localeSuffix = locale.isBlank() ? "" : "_" + locale;
-		String pathname = pathName + FILE_SEPARATOR + fileName + localeSuffix + PROPERTIES;
-		File file = new File(pathname);
-		if (file.exists() && contentString.isBlank()) {
-			return;
-		}
-		if (file.exists() || file.createNewFile()) {
-			if (logger.isDebugEnabled()) {
-				if (contentString.isBlank()) {
-					logger.info("Write empty classpath file: " + pathname);
-				} else {
-					logger.info("Write classpath file: " + pathname);
-				}
-			}
-			try (InputStream in = new ByteArrayInputStream(contentString.getBytes()); OutputStream out = new FileOutputStream(file)) {
-				IOUtils.copy(in, out);
-			}
 		}
 	}
 

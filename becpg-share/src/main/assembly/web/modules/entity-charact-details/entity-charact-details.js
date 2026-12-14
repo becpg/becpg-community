@@ -51,7 +51,7 @@
         beCPG.module.EntityCharactDetails.superclass.constructor.call(this, "beCPG.module.EntityCharactDetails", fieldHtmlId, [ "button", "container", "menu", "datasource" ]);
 
         // Initialise prototype properties
-        this.preferencesService = new Alfresco.service.Preferences();
+        this.preferencesService = new beCPG.service.LocalPreferences();
 
     };
 
@@ -111,14 +111,8 @@
                             	} 
                             	
                                 scope.widgets.chartTypePicker.value = menuItem.value;
-                                scope.preferencesService.set(scope.getPreference(PREF_CHART_TYPE), scope.widgets.chartTypePicker.value,
-                                {
-                                    successCallback :
-                                    {
-                                        fn : scope.loadChartData(),
-                                        scope : this
-                                    }
-                                });
+                                scope.preferencesService.set(scope.getPreference(PREF_CHART_TYPE), scope.widgets.chartTypePicker.value);
+                                scope.loadChartData();
                             }
                         },
                         /**
@@ -200,23 +194,11 @@
 
                             this.selectMenuValue(this.widgets.chartTypePicker, "chartData");
 
-                            this.preferencesService.request(me.getPreference(),
+                            var chartTypePreference = this.preferencesService.get(me.getPreference(PREF_CHART_TYPE));
+                            if (chartTypePreference !== null)
                             {
-                                successCallback :
-                                {
-                                    fn : function(p_oResponse)
-                                    {
-
-                                        var chartTypePreference = Alfresco.util.findValueByDotNotation(p_oResponse.json, me.getPreference(PREF_CHART_TYPE), null);
-                                        if (chartTypePreference !== null)
-                                        {
-                                            me.selectMenuValue(me.widgets.chartTypePicker, chartTypePreference);
-
-                                        }
-                                    },
-                                    scope : this
-                                }
-                            });
+                                me.selectMenuValue(me.widgets.chartTypePicker, chartTypePreference);
+                            }
 
                             me.loadChartData();
 

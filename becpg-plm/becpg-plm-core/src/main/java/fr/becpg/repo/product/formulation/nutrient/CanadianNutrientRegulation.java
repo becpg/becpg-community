@@ -33,6 +33,12 @@ public class CanadianNutrientRegulation extends AbstractNutrientRegulation {
 
 	private static final BigDecimal TWO = BigDecimal.valueOf(2);
 
+	/** Lowest cholesterol declaration of a product that does not meet the "free of cholesterol" conditions, in mg. */
+	private static final double CHOLESTEROL_MINIMUM_DECLARATION = 5d;
+
+	/** Cholesterol of a "free of cholesterol" product, in mg: under this threshold it is declared as 0 mg. */
+	private static final BigDecimal CHOLESTEROL_FREE_THRESHOLD = BigDecimal.valueOf(2);
+
 
 	private static final Set<String> CLASS_II_MAX_NUTRIENTS = Set.of(NutrientCode.EnergykcalUS, NutrientCode.Fat, NutrientCode.FatSaturated,
 			NutrientCode.FatTrans, NutrientCode.Cholesterol, NutrientCode.Sodium, NutrientCode.Sugar, NutrientCode.Polyols);
@@ -86,6 +92,22 @@ public class CanadianNutrientRegulation extends AbstractNutrientRegulation {
 		super(path);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>Cholesterol is declared as 0 mg only when the product meets the "free of cholesterol"
+	 * conditions; otherwise it goes to the nearest multiple of 5 mg, starting with 5 mg (CFIA
+	 * compliance test, table 3, note s). A product holding no cholesterol at all keeps 0 mg.</p>
+	 */
+	@Override
+	protected Double roundByCode(Double value, String nutrientTypeCode, NutrientToleranceCriteria criteria) {
+		Double rounded = roundByCode(value, nutrientTypeCode);
+		if (!NutrientCode.Cholesterol.equals(nutrientTypeCode) || (value == null) || (value <= 0d) || criteria.cholesterolFree()) {
+			return rounded;
+		}
+		return Math.max(CHOLESTEROL_MINIMUM_DECLARATION, rounded);
+	}
+
 	/** {@inheritDoc} */
 	@Override
 	protected Double roundByCode(Double value, String nutrientTypeCode) {
@@ -114,9 +136,24 @@ public class CanadianNutrientRegulation extends AbstractNutrientRegulation {
 			return null;
 		}
 		ServingBasis basis = ServingBasis.of(criteria);
-		Pair<BigDecimal, BigDecimal> limits = complianceLimits(basis.toDeclaredBasis(value), nutrientTypeCode, roundingStep.get(),
+		double amount = basis.toDeclaredBasis(value);
+		BigDecimal declared = BigDecimal.valueOf(roundByCode(amount, nutrientTypeCode, criteria));
+		BigDecimal step = BigDecimal.valueOf(roundingStep.get().applyAsDouble(Math.max(0d, amount)));
+		Pair<BigDecimal, BigDecimal> limits = complianceLimits(declared, step, zeroDeclarationThreshold(nutrientTypeCode, step),
 				nutrientClass.get());
 		return new Pair<>(basis.toListBasis(limits.getFirst()), basis.toListBasis(limits.getSecond()));
+	}
+
+	/**
+	 * <p>Amount under which the nutrient is declared as 0: 2 mg for cholesterol ("free of cholesterol"),
+	 * half the rounding step for the others.</p>
+	 *
+	 * @param nutrientTypeCode the nutrient code
+	 * @param step the rounding step of the measured amount
+	 * @return the threshold of a zero declaration
+	 */
+	private BigDecimal zeroDeclarationThreshold(String nutrientTypeCode, BigDecimal step) {
+		return NutrientCode.Cholesterol.equals(nutrientTypeCode) ? CHOLESTEROL_FREE_THRESHOLD : step.divide(TWO);
 	}
 
 	/**
@@ -124,20 +161,18 @@ public class CanadianNutrientRegulation extends AbstractNutrientRegulation {
 	 * measured amount: at a band boundary the declared value alone does not tell which step
 	 * produced it (5.3 g of fat is declared 5 g with a 1 g step).</p>
 	 *
-	 * @param amount the amount on the declared basis, in the unit of the regulation
-	 * @param nutrientTypeCode the nutrient code
-	 * @param roundingStep the rounding step function of the nutrient
+	 * @param declared the declared (rounded) amount
+	 * @param step the rounding step of the measured amount
+	 * @param zeroThreshold the amount under which the nutrient is declared as 0
 	 * @param nutrientClass the CFIA class of the nutrient
 	 * @return the (maximum, minimum) compliance limits, the unbounded side being {@code null}
 	 */
-	private Pair<BigDecimal, BigDecimal> complianceLimits(double amount, String nutrientTypeCode, DoubleUnaryOperator roundingStep,
+	private Pair<BigDecimal, BigDecimal> complianceLimits(BigDecimal declared, BigDecimal step, BigDecimal zeroThreshold,
 			NutrientClass nutrientClass) {
-		BigDecimal declared = BigDecimal.valueOf(roundByCode(amount, nutrientTypeCode));
-		BigDecimal step = BigDecimal.valueOf(roundingStep.applyAsDouble(Math.max(0d, amount)));
 		return switch (nutrientClass) {
 		case CLASS_I -> new Pair<>(null, minPreRoundedValue(declared, step));
 		case CLASS_II_MIN -> new Pair<>(null, minPreRoundedValue(declared, step).subtract(CLASS_II_TOLERANCE.multiply(declared)));
-		case CLASS_II_MAX -> new Pair<>(maxComplianceLimit(declared, step), null);
+		case CLASS_II_MAX -> new Pair<>(maxComplianceLimit(declared, step, zeroThreshold), null);
 		};
 	}
 
@@ -194,20 +229,21 @@ public class CanadianNutrientRegulation extends AbstractNutrientRegulation {
 	 * <p>Compliance limit of a nutrient to limit: the maximum pre-rounded value plus 20 % of the
 	 * declared value. The CFIA gives the maximum pre-rounded value one digit finer than the rounding
 	 * step (7.4 g for 7 g of fat, 64 calories for 60). A value declared as 0 has no declared value to
-	 * take 20 % of: the tolerance is then 20 % of the maximum pre-rounded value, itself two digits
-	 * finer than the threshold (0.499 g for sugars).</p>
+	 * take 20 % of: the tolerance is then 20 % of the threshold under which it is declared as 0, and
+	 * the maximum pre-rounded value is two digits finer than that threshold (sugars: 0.499 + 0.1 g;
+	 * cholesterol: 1.99 + 0.4 mg, CFIA table 3, notes r and s).</p>
 	 *
 	 * @param declared the declared (rounded) value
 	 * @param step the rounding step of the declared value
+	 * @param zeroThreshold the amount under which the nutrient is declared as 0
 	 * @return the maximum compliance limit
 	 */
-	private BigDecimal maxComplianceLimit(BigDecimal declared, BigDecimal step) {
-		BigDecimal halfStep = step.divide(TWO);
+	private BigDecimal maxComplianceLimit(BigDecimal declared, BigDecimal step, BigDecimal zeroThreshold) {
 		if (declared.signum() == 0) {
-			BigDecimal maxPreRounded = halfStep.subtract(digitBelow(halfStep, 2));
-			return maxPreRounded.add(CLASS_II_TOLERANCE.multiply(maxPreRounded));
+			BigDecimal maxPreRounded = zeroThreshold.subtract(digitBelow(zeroThreshold, 2));
+			return maxPreRounded.add(CLASS_II_TOLERANCE.multiply(zeroThreshold));
 		}
-		BigDecimal maxPreRounded = declared.add(halfStep).subtract(digitBelow(step, 1));
+		BigDecimal maxPreRounded = declared.add(step.divide(TWO)).subtract(digitBelow(step, 1));
 		return maxPreRounded.add(CLASS_II_TOLERANCE.multiply(declared));
 	}
 

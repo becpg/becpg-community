@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T11:15:00Z",
+  "title": "Design System: beCPG Ember Light",
+  "extensions": {
+    "colorMeta": {
+      "structure-teal": {
+        "role": "primary",
+        "displayName": "Structure Teal",
+        "canonical": "#004254",
+        "tonalRamp": ["#001b24", "#002d3a", "#004254", "#1b5e70", "#427d8d", "#72a1ad", "#b1ced5", "#e4eeef"]
+      },
+      "active-mint": {
+        "role": "secondary",
+        "displayName": "Active Mint",
+        "canonical": "#00c99a",
+        "tonalRamp": ["#00382b", "#005e48", "#008768", "#00b087", "#00c99a", "#5ce0be", "#b8f5e3", "#e3f6f0"]
+      },
+      "brand-orange": {
+        "role": "tertiary",
+        "displayName": "Brand Orange",
+        "canonical": "#ff642d",
+        "tonalRamp": ["#4d1705", "#802809", "#b3370c", "#da3d06", "#ff642d", "#ff8c61", "#ffc2ab", "#ffece5"]
+      },
+      "save-terracotta": {
+        "role": "tertiary",
+        "displayName": "Save Terracotta",
+        "canonical": "#da3d06",
+        "tonalRamp": ["#421202", "#701f03", "#a32d04", "#da3d06", "#f06230", "#f79472", "#fcc8b6", "#fef0eb"]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Ink Primary",
+        "canonical": "#1a3238",
+        "tonalRamp": ["#0e1c1f", "#1a3238", "#2d454b", "#3f5155", "#56686c", "#7a8b8f", "#b4c1c4", "#e6ecee"]
+      },
+      "page-cream": {
+        "role": "neutral",
+        "displayName": "Page Cream",
+        "canonical": "#faf8f3",
+        "tonalRamp": ["#3b3831", "#5c574d", "#857f72", "#aba598", "#cec9bc", "#e3e0d8", "#f3f0e8", "#faf8f3"]
+      },
+      "danger-red": {
+        "role": "semantic",
+        "displayName": "Danger Red",
+        "canonical": "#b3261e",
+        "tonalRamp": ["#410e0b", "#6e1712", "#931f18", "#b3261e", "#d64840", "#ea837d", "#f5bbb7", "#fbe2e0"]
+      },
+      "warn-amber": {
+        "role": "semantic",
+        "displayName": "Warn Amber",
+        "canonical": "#9a5b00",
+        "tonalRamp": ["#382100", "#5e3700", "#7d4a00", "#9a5b00", "#c47d14", "#e3a64b", "#f4d097", "#fdf0d8"]
+      },
+      "success-green": {
+        "role": "semantic",
+        "displayName": "Success Green",
+        "canonical": "#1b7a3d",
+        "tonalRamp": ["#0a2e17", "#114d26", "#166331", "#1b7a3d", "#339c57", "#6abf87", "#addfc0", "#e3f4e6"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Large KPI figures and hero metrics (--bc-font-xl)." },
+      "headline": { "displayName": "Headline", "purpose": "Page titles and wizard headers (--bc-font-lg)." },
+      "title": { "displayName": "Title", "purpose": "Card and dashlet headers, form section headings (--bc-font-md)." },
+      "body": { "displayName": "Body", "purpose": "Data grid cells, form controls, and descriptions (--bc-font-sm)." },
+      "label": { "displayName": "Label", "purpose": "Table headers, form labels, and status chips (--bc-font-xs)." },
+      "micro": { "displayName": "Micro", "purpose": "Compact badges and state indicators (--bc-font-2xs)." }
+    },
+    "shadows": [
+      {
+        "name": "card-subtle",
+        "value": "0 1px 3px color-mix(in srgb, var(--bc-teal, #004254) 10%, transparent)",
+        "purpose": "Optional minimal elevation for detached floating cards (--bc-shadow)."
+      },
+      {
+        "name": "overlay-popup",
+        "value": "0 8px 24px color-mix(in srgb, var(--bc-teal, #004254) 22%, transparent)",
+        "purpose": "Floating popovers, date pickers, toast notifications, and dialogs."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px var(--bc-mint-count, #b8f5e3)",
+        "purpose": "Keyboard focus ring on interactive controls (--bc-focus-ring)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-state",
+        "value": "150ms ease",
+        "purpose": "Crisp background, border, and color shifts on hover and focus."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary non-save action in Structure Teal (Next, Add, Filter, Start Workflow).",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Formulate</button>",
+      "css": ".ds-btn-primary { background: var(--bc-teal, #004254); color: #ffffff; border: 1px solid var(--bc-teal, #004254); border-radius: var(--bc-radius, 5px); padding: 6px 14px; font-family: var(--bc-font, 'Open Sans', Arial, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: background 150ms ease, box-shadow 150ms ease; } .ds-btn-primary:hover { background: #0a5368; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bc-mint-count, #b8f5e3); }"
+    },
+    {
+      "name": "Save Button",
+      "kind": "button",
+      "refersTo": "button-save",
+      "description": "Commit action reserved for Save and Finish operations in AA-compliant Save Terracotta.",
+      "html": "<button class=\"ds-btn-save\" type=\"button\">Save</button>",
+      "css": ".ds-btn-save { background: var(--bc-save, #da3d06); color: #ffffff; border: 1px solid var(--bc-save, #da3d06); border-radius: var(--bc-radius, 5px); padding: 6px 16px; font-family: var(--bc-font, 'Open Sans', Arial, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: filter 150ms ease, box-shadow 150ms ease; } .ds-btn-save:hover { filter: brightness(0.92); } .ds-btn-save:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bc-mint-count, #b8f5e3); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outline secondary action on white cards or cream footers.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Cancel</button>",
+      "css": ".ds-btn-secondary { background: var(--bc-card, #ffffff); color: var(--bc-teal, #004254); border: 1px solid var(--bc-check-border, #aebbbd); border-radius: var(--bc-radius, 5px); padding: 6px 14px; font-family: var(--bc-font, 'Open Sans', Arial, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: background 150ms ease, border-color 150ms ease; } .ds-btn-secondary:hover { background: var(--bc-hover, #f4f7f7); border-color: var(--bc-teal, #004254); } .ds-btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bc-mint-count, #b8f5e3); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Standard form input with hairline field border and mint focus halo.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Search raw material...\" />",
+      "css": ".ds-input { background: var(--bc-card, #ffffff); color: var(--bc-ink, #1a3238); border: 1px solid var(--bc-field-border, #cfd8d8); border-radius: 4px; padding: 6px 10px; font-family: var(--bc-font, 'Open Sans', Arial, sans-serif); font-size: 14px; transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-input::placeholder { color: var(--bc-ink-muted, #6b7a7c); } .ds-input:focus-visible { outline: none; border-color: var(--bc-teal, #004254); box-shadow: 0 0 0 3px var(--bc-mint-count, #b8f5e3); }"
+    },
+    {
+      "name": "Active Status Chip",
+      "kind": "chip",
+      "refersTo": "chip-active",
+      "description": "Soft mint pill badge for active states, filters, and visibility tags.",
+      "html": "<span class=\"ds-chip\">Validated</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 10px; background: var(--bc-mint-pale, #e3f6f0); color: var(--bc-teal, #004254); font-family: var(--bc-font, 'Open Sans', Arial, sans-serif); font-size: 12px; font-weight: 600; line-height: 1.3; }"
+    },
+    {
+      "name": "Top Navigation Bar",
+      "kind": "nav",
+      "refersTo": "header-bar",
+      "description": "42px Structure Teal header anchored by the 2px Brand Orange edge.",
+      "html": "<nav class=\"ds-header\"><a class=\"ds-header-link\" href=\"#\">Products</a><a class=\"ds-header-link\" href=\"#\">Projects</a><a class=\"ds-header-link\" href=\"#\">Suppliers</a></nav>",
+      "css": ".ds-header { display: flex; align-items: center; gap: 16px; height: 42px; padding: 0 16px; background: var(--bc-teal, #004254); border-bottom: 2px solid var(--bc-orange, #ff642d); font-family: var(--bc-font, 'Open Sans', Arial, sans-serif); font-size: 14px; } .ds-header-link { color: #ffffff; text-decoration: none; padding: 6px 8px; border-radius: 3px; transition: color 150ms ease; } .ds-header-link:hover, .ds-header-link:focus-visible { color: var(--bc-header-hover, #00ffbd); outline: none; }"
+    },
+    {
+      "name": "Flat Workspace Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Flat white card with 1px hairline border and Structure Teal header.",
+      "html": "<section class=\"ds-card\"><header class=\"ds-card-hd\">Composition</header><div class=\"ds-card-bd\">Net weight: 100 g</div></section>",
+      "css": ".ds-card { background: var(--bc-card, #ffffff); border: 1px solid var(--bc-line, #e3e0d8); border-radius: var(--bc-radius, 5px); font-family: var(--bc-font, 'Open Sans', Arial, sans-serif); color: var(--bc-ink, #1a3238); } .ds-card-hd { padding: 10px 16px; border-bottom: 1px solid var(--bc-line, #e3e0d8); color: var(--bc-teal, #004254); font-size: 16px; font-weight: 600; } .ds-card-bd { padding: 12px 16px; font-size: 14px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Formulation Bench",
+    "overview": "beCPG Ember Light is a calm, high-contrast operational design system built for long daily sessions in food, cosmetic, and CPG product lifecycle management. Like a clean formulation bench, the workspace separates permanent structural chrome from active data: crisp white cards sit directly on a warm cream page canvas, anchored by a deep teal top bar with a razor-thin orange brand edge. Information density stays high for bills of materials, nutritional tables, and compliance matrices without ever feeling cramped or harsh on a monitor or video projector.",
+    "keyCharacteristics": [
+      "Flat white cards (surface-card) on a warm cream canvas (page-cream) separated by 1px sand hairlines (hairline-sand)",
+      "High-contrast ink ladder tuned for projector legibility (13.5:1 primary ink, 7.3:1 faint ink, 4.6:1 muted ink on white)",
+      "Single clean humanist sans-serif (Open Sans) with bundled real bold weights (600-700)",
+      "Outline-first iconography (Lucide, 1.8px stroke) tinted dynamically via CSS masks (--bc-teal, --bc-orange)",
+      "Swappable 23-token color layer enabling domain variants (Cosmechic Green, Cosmechic Lavender) and cross-app theming without rewriting component rules"
+    ],
+    "rules": [
+      { "name": "The Zero-Literal Rule", "body": "Colors never appear as raw hex literals in component rules; every declaration consumes a semantic --bc-* token so domain variants and sibling apps re-skin automatically.", "section": "colors" },
+      { "name": "The Projector Contrast Rule", "body": "Primary and secondary text tokens must meet WCAG AAA (>= 7:1) on white cards, and tertiary/muted values must stay >= 4.5:1 (AA). Never tint muted labels with opacity; use the dedicated --bc-ink-muted token.", "section": "colors" },
+      { "name": "The Orange Discipline Rule", "body": "Brand Orange (--bc-orange) is restricted to the 2px header edge and non-text accents; any clickable button or text in the orange family uses Save Terracotta (--bc-save) to guarantee >= 4.5:1 contrast.", "section": "colors" },
+      { "name": "The Single-Family Rule", "body": "One font token (--bc-font) governs every widget layer (YUI, Aikau, Dijit, React/Vue in sibling apps). Hierarchy comes from weight (400 / 600 / 700), size steps (10-22px), and ink tone.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Cards, dashlets, toolbars, and panels stay flat at rest with a 1px hairline border (--bc-line). Drop shadows appear only on floating layers (popups, menus, dialogs, toasts) using tinted teal shadow bases.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do declare all colors through --bc-* CSS custom properties so themes and sibling apps inherit cleanly.",
+      "Do preserve keyboard focus rings everywhere using :focus:not(:focus-visible) { outline: 0; } paired with --bc-focus-ring.",
+      "Do use CSS masks (mask-image + background-color: var(--bc-teal)) for monochrome outline icons so every variant recolors them automatically.",
+      "Do verify >= 4.5:1 contrast for all text tokens and >= 3:1 for all interactive borders and icons on their real surface.",
+      "Do keep clickable row actions and icon buttons at least 24x24px (WCAG 2.5.8)."
+    ],
+    "donts": [
+      "Don't write :focus { outline: 0; } globally or hide keyboard focus indicators.",
+      "Don't place a 3px colored bar or inset stripe down one side of a rounded card or pill; use a full border or a subtle background tint.",
+      "Don't use raw hex colors, opacity hacks on grey text, or will-change left on at rest.",
+      "Don't use Brand Orange (#ff642d) for text or thin outlines on white; use Save Terracotta (--bc-save) instead.",
+      "Don't add unbundled font families without a self-hosted @font-face declaration."
+    ]
+  }
+}

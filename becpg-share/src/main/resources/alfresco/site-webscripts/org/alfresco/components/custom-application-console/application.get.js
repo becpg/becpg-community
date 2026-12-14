@@ -48,3 +48,4 @@ function sortThemes() {
 
 sortThemes();
 addIconSets();
+model.themeForced = String(context.getSiteConfiguration().getProperty(BECPG_THEME_FORCED_PROPERTY)) == "true";

@@ -18,12 +18,9 @@ import org.junit.Before;
 import org.junit.Test;
 
 import fr.becpg.model.PLMModel;
-import fr.becpg.model.PackModel;
 import fr.becpg.repo.product.data.FinishedProductData;
-import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.data.productList.LabelClaimListDataItem;
-import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
 import fr.becpg.repo.product.formulation.ecoscore.EcoScoreContext;
 import fr.becpg.repo.product.formulation.ecoscore.EcoScoreService;
 import fr.becpg.repo.product.formulation.ecoscore.EcoScoreService.EnvironmentalFootprintValue;
@@ -52,9 +49,11 @@ public class FrenchEcoScoreTest {
 
 	private final NodeRef organic = new NodeRef("workspace://SpacesStore/organic");
 
-	private final NodeRef plastic = new NodeRef("workspace://SpacesStore/plastic");
+	private static final int PACKAGING_MALUS = -10;
 
 	private NodeService nodeService;
+
+	private GreenScorePackagingMalus packagingMalus;
 
 	private FrenchEcoScore ecoScore;
 
@@ -71,7 +70,9 @@ public class FrenchEcoScoreTest {
 		when(nodeService.getProperty(organic, PLMModel.PROP_LABEL_CLAIM_CODE)).thenReturn("EU_ORGANIC");
 		when(nodeService.hasAspect(ingredient, PLMModel.ASPECT_WATER)).thenReturn(true);
 
-		ecoScore = new FrenchEcoScore(nodeService, ecoScoreService);
+		packagingMalus = mock(GreenScorePackagingMalus.class);
+
+		ecoScore = new FrenchEcoScore(nodeService, ecoScoreService, packagingMalus);
 		product = new FinishedProductData();
 		product.setEcoScoreCategory(CATEGORY);
 	}
@@ -90,14 +91,22 @@ public class FrenchEcoScoreTest {
 	}
 
 	@Test
-	public void aNonRecyclablePackagingNoLongerCapsTheScore() {
-		withPackaging(100, true);
-
+	public void aPackagingWithoutMalusLeavesTheScoreUntouched() {
 		ecoScore.formulateScore(product);
 
 		// 100 for the life cycle, -5 for a product of unknown origin, no packaging malus
 		assertEquals(Double.valueOf(95d), product.getEcoScore());
 		assertEquals("A+", product.getEcoScoreClass());
+	}
+
+	@Test
+	public void thePackagingMalusLowersTheScore() {
+		when(packagingMalus.malusOf(product, FrenchEcoScore.SCORE_VERSION)).thenReturn(PACKAGING_MALUS);
+
+		ecoScore.formulateScore(product);
+
+		assertEquals(PACKAGING_MALUS, details().getPackagingMalus());
+		assertEquals(Double.valueOf(85d), product.getEcoScore());
 	}
 
 	@Test
@@ -142,12 +151,5 @@ public class FrenchEcoScoreTest {
 		ing.setQtyPerc(100d);
 		ing.setGeoOrigin(new ArrayList<>(List.of(france)));
 		product.setIngList(new ArrayList<>(List.of(ing)));
-	}
-
-	private void withPackaging(int materialScore, boolean notRecyclable) {
-		when(nodeService.getProperty(plastic, PackModel.PROP_PM_ECOSCORE)).thenReturn(materialScore);
-		when(nodeService.getProperty(plastic, PackModel.PROP_PM_ISNOTRECYCLABLE)).thenReturn(notRecyclable);
-		product.setPackMaterialList(
-				new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(plastic).withWeight(1d).withPkgLevel(PackagingLevel.Primary))));
 	}
 }

@@ -4,15 +4,18 @@
 package fr.becpg.test.repo.product;
 
 import java.io.ByteArrayOutputStream;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import org.alfresco.query.PagingResults;
 import org.alfresco.service.cmr.repository.ChildAssociationRef;
 import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.QName;
 import org.alfresco.util.Pair;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -21,12 +24,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.BeCPGModel.EntityFormat;
+import fr.becpg.model.DataListModel;
 import fr.becpg.model.PLMModel;
 import fr.becpg.repo.entity.EntityFormatService;
 import fr.becpg.repo.entity.EntityListDAO;
 import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteEntityService;
 import fr.becpg.repo.entity.remote.RemoteParams;
+import fr.becpg.repo.sample.CharactTestHelper;
+import fr.becpg.repo.survey.SurveyModel;
 import fr.becpg.test.BeCPGPLMTestHelper;
 import fr.becpg.test.PLMBaseTestCase;
 
@@ -34,6 +40,24 @@ import fr.becpg.test.PLMBaseTestCase;
  * Integration tests for {@link EntityFormatService}.
  */
 public class EntityFormatServiceIT extends PLMBaseTestCase {
+
+	private static final String DEFAULT_SURVEY_LIST = "surveyList";
+
+	private static final String SECONDARY_SURVEY_LIST = "surveyList@1";
+
+	private static final String SOURCE_NAME = "MP two survey lists";
+
+	private static final String TARGET_NAME = "MP two survey lists copy";
+
+	private static final String ENTITY = "entity";
+
+	private static final String ATTRIBUTES = "attributes";
+
+	private static final String NAME = "cm:name";
+
+	private static final String SURVEY_QUESTION_LABEL = "Question kept apart on import";
+
+	private static final QName ASSOC_SL_QUESTION = QName.createQName(SurveyModel.SURVEY_URI, "slQuestion");
 
 	@Autowired
 	private EntityFormatService entityFormatService;
@@ -291,5 +315,63 @@ public class EntityFormatServiceIT extends PLMBaseTestCase {
 
 			return null;
 		});
+	}
+	/**
+	 * Two lists of the same type must come back apart from the JSON format: the remote import used to
+	 * merge the rows of a secondary survey list into the default one, which made a version compared
+	 * with the current entity show differences that did not exist (#37555).
+	 */
+	@Test
+	public void testSecondaryListOfSameTypeKeepsItsNameFromJson() {
+		NodeRef sourceNodeRef = inWriteTx(() -> BeCPGPLMTestHelper.createRawMaterial(getTestFolderNodeRef(), SOURCE_NAME));
+		NodeRef targetNodeRef = inWriteTx(() -> BeCPGPLMTestHelper.createRawMaterial(getTestFolderNodeRef(), TARGET_NAME));
+
+		inWriteTx(() -> {
+			addSurveyListWithOneRow(sourceNodeRef, DEFAULT_SURVEY_LIST);
+			addSurveyListWithOneRow(sourceNodeRef, SECONDARY_SURVEY_LIST);
+			entityFormatService.convertToFormat(sourceNodeRef, EntityFormat.JSON);
+			return null;
+		});
+
+		inWriteTx(() -> {
+			entityFormatService.createOrUpdateEntityFromJson(targetNodeRef, renameEntity(entityFormatService.getEntityData(sourceNodeRef)));
+			return null;
+		});
+
+		assertEquals(1, (int) inReadTx(() -> countSurveyRows(targetNodeRef, DEFAULT_SURVEY_LIST)));
+		assertEquals(1, (int) inReadTx(() -> countSurveyRows(targetNodeRef, SECONDARY_SURVEY_LIST)));
+	}
+
+	private void addSurveyListWithOneRow(NodeRef entityNodeRef, String listName) {
+		NodeRef listContainerNodeRef = entityListDAO.getListContainer(entityNodeRef);
+		if (listContainerNodeRef == null) {
+			listContainerNodeRef = entityListDAO.createListContainer(entityNodeRef);
+		}
+		NodeRef listNodeRef = entityListDAO.getList(listContainerNodeRef, listName);
+		if (listNodeRef == null) {
+			policyBehaviourFilter.disableBehaviour(DataListModel.TYPE_DATALIST);
+			try {
+				listNodeRef = entityListDAO.createList(listContainerNodeRef, listName, SurveyModel.TYPE_SURVEY_LIST);
+			} finally {
+				policyBehaviourFilter.enableBehaviour(DataListModel.TYPE_DATALIST);
+			}
+		}
+		NodeRef questionNodeRef = CharactTestHelper.getOrCreateSurveyQuestion(nodeService, SURVEY_QUESTION_LABEL);
+		Map<QName, List<NodeRef>> associations = new HashMap<>();
+		associations.put(ASSOC_SL_QUESTION, List.of(questionNodeRef));
+		entityListDAO.createListItem(listNodeRef, SurveyModel.TYPE_SURVEY_LIST, new HashMap<>(), associations);
+	}
+
+	private String renameEntity(String entityJson) {
+		JSONObject root = new JSONObject(entityJson);
+		JSONObject entity = root.getJSONObject(ENTITY);
+		entity.put(NAME, TARGET_NAME);
+		entity.getJSONObject(ATTRIBUTES).put(NAME, TARGET_NAME);
+		return root.toString();
+	}
+
+	private int countSurveyRows(NodeRef entityNodeRef, String listName) {
+		NodeRef listNodeRef = entityListDAO.getList(entityListDAO.getListContainer(entityNodeRef), listName);
+		return listNodeRef == null ? 0 : entityListDAO.getListItems(listNodeRef, SurveyModel.TYPE_SURVEY_LIST).size();
 	}
 }

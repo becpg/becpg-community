@@ -99,6 +99,33 @@
 	padding: 0
 }
 
+/* Closed, the launcher is small and faded so that it does not hide the last row of a list; it
+   comes back on hover and on keyboard focus (#38976) */
+#watson-container:not(.transition) #watson-chatbot-chat-activate-bar,
+	#watson-container:not(.transition) #watson-chatbot-chat-activate-bar > svg {
+	width: 40px;
+	height: 40px
+}
+
+#watson-container:not(.transition) #watson-chatbot-container {
+	bottom: 16px;
+	opacity: .55;
+	-webkit-transition: opacity .2s ease;
+	transition: opacity .2s ease
+}
+
+#watson-container:not(.transition) #watson-chatbot-container:hover,
+	#watson-container:not(.transition) #watson-chatbot-container:focus-within {
+	opacity: 1
+}
+
+/* Room under the rows of a list, so that its last row scrolls clear of the launcher. Not in Excel
+   mode, whose blank rows already sit under the last row and are counted to fill the grid. watson.js flags
+   the page: a :has() on body re-styled the whole page each time a grid row changed */
+body.bcpg-ai-launcher .datagrid div.grid:not(.excel-mode) > table {
+	margin-bottom: 48px
+}
+
 /* Transparent: a white box showed under the rounded chat window and in its corners */
 #watson-container {
 	background: transparent;
