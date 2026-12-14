@@ -68,6 +68,22 @@ public class ContactListNameExtractorPlugin extends AbstractExprNameExtractor {
 		return nameBuilder.toString();
 	}
 
+	/**
+	 * Extracts the display name of a contact with the name format of the field, so that
+	 * contacts sharing the same first and last name can be told apart (by their job title for
+	 * instance). Without format, the name stays "first name last name".
+	 *
+	 * @param type the contact type
+	 * @param nodeRef the contact
+	 * @param characNameFormat the name format of the field, possibly null or blank
+	 * @return the display name of the contact
+	 */
+	@Override
+	public String extractPropName(QName type, NodeRef nodeRef, String characNameFormat) {
+		return characNameFormat != null && !characNameFormat.isBlank() ? extractExpr(nodeRef, characNameFormat)
+				: extractPropName(type, nodeRef);
+	}
+
 	/** {@inheritDoc} */
 	@Override
 	@Nonnull
