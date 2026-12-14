@@ -734,9 +734,10 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	private void filterByPath(BeCPGQueryBuilder queryBuilder, String path, NodeRef entityNodeRef) {
 
 		if ((path != null) && !path.isEmpty()) {
-			if (!path.contains("/")) {
+			if (!path.contains("/") || path.startsWith(String.valueOf(QName.NAMESPACE_BEGIN))) {
 				try {
-					QName assocQname = QName.createQName(path, namespaceService);
+					// an association name, prefixed or in its {uri}localName form: the latter holds slashes and is not a path
+					QName assocQname = QName.resolveToQName(namespaceService, path);
 
 					if (entityNodeRef != null) {
 						NodeRef targetAssocNodeRef = associationService.getTargetAssoc(entityNodeRef, assocQname);
