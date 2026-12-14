@@ -1,6 +1,7 @@
 package fr.becpg.repo.product.formulation.nutrient;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Locale;
@@ -125,6 +126,18 @@ public class RegulationFormulationHelperTest {
 		MLTextHelper.flushCache();
 		MLTextHelper.setSupportedLocales("en,es_HN");
 		assertTrue(roundedFat().getJSONObject(ROUNDED_VALUE_KEY).has(CENTRAL_AMERICA));
+	}
+
+	@Test
+	public void roundsForGsoWhenGenericArabicIsSupported() {
+		MLTextHelper.flushCache();
+		MLTextHelper.setSupportedLocales("en,ar");
+		assertTrue(roundedFat().getJSONObject(ROUNDED_VALUE_KEY).has(GSO));
+	}
+
+	@Test
+	public void doesNotRoundForGsoWithoutArabic() {
+		assertFalse(roundedFat().getJSONObject(ROUNDED_VALUE_KEY).has(GSO));
 	}
 
 	@Test

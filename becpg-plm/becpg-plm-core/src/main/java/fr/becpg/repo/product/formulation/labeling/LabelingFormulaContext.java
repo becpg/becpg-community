@@ -82,6 +82,7 @@ import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsDataBuilde
 import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsOptions;
 import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsPanelFormats;
 import fr.becpg.repo.product.helper.AllergenHelper;
+import fr.becpg.repo.product.helper.ReportLocaleHelper;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.regulatory.RequirementListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
@@ -2034,7 +2035,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		if (mlNodeService.hasAspect(allergen, ReportModel.ASPECT_REPORT_LOCALES)) {
 			List<String> langs = (List<String>) mlNodeService.getProperty(allergen, ReportModel.PROP_REPORT_LOCALES);
 			if ((langs != null) && !langs.isEmpty()) {
-				return !MLTextHelper.extractLocales(langs).contains(I18NUtil.getLocale());
+				return !ReportLocaleHelper.isLocaleListed(langs, I18NUtil.getLocale());
 			}
 		}
 		return false;
