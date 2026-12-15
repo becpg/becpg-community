@@ -108,4 +108,11 @@ public class SearchFacetCounterTest {
 	public void testGivesNoFacetWhenTheIndexCountedNoValue() {
 		assertTrue(counter(10).toFacet(CLIENTS, List.of(new FacetBucket(" ", 2L))).isEmpty());
 	}
+
+	@Test
+	public void testBareUuidFromTheIndexBecomesANodeRef() {
+		assertEquals("workspace://SpacesStore/54ac3995-c40b-4e4c-ac39-95c40bbe4c36",
+				SearchFacetCounter.toNodeRefIfUuid("54ac3995-c40b-4e4c-ac39-95c40bbe4c36"));
+		assertEquals("Simulation", SearchFacetCounter.toNodeRefIfUuid("Simulation"));
+	}
 }

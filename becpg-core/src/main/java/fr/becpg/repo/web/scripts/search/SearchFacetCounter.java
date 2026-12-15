@@ -10,8 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.regex.Pattern;
 
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.repository.StoreRef;
 import org.alfresco.service.namespace.QName;
 
 import fr.becpg.repo.search.index.FacetBucket;
@@ -47,6 +49,8 @@ public final class SearchFacetCounter {
 	 */
 	public record Facet(QName field, List<FacetValue> values) {
 	}
+
+	private static final Pattern BARE_UUID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
 	private final BiFunction<NodeRef, QName, Serializable> valueReader;
 
@@ -98,11 +102,21 @@ public final class SearchFacetCounter {
 		Map<String, Serializable> rawValues = new LinkedHashMap<>();
 		for (FacetBucket bucket : buckets) {
 			if (!bucket.value().isBlank()) {
-				counts.put(bucket.value(), (int) bucket.count());
-				rawValues.put(bucket.value(), toValue(bucket.value()));
+				String value = toNodeRefIfUuid(bucket.value());
+				counts.put(value, (int) bucket.count());
+				rawValues.put(value, toValue(value));
 			}
 		}
 		return counts.isEmpty() ? Optional.empty() : Optional.of(new Facet(field, toFacetValues(field, counts, rawValues)));
+	}
+
+	/**
+	 * The index stores the d:noderef and d:category properties as bare uuids, whereas the Java counting and the facet
+	 * filters of the UI use full node references.
+	 */
+	static String toNodeRefIfUuid(String indexValue) {
+		return BARE_UUID.matcher(indexValue).matches() ? new NodeRef(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE, indexValue).toString()
+				: indexValue;
 	}
 
 	private static Serializable toValue(String indexValue) {
