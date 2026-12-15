@@ -10,11 +10,8 @@
 	color: green;
 }
 
-/* Tolerances of the declared nutrient value, on a short line under the value */
-.datagrid .nut-tolerance {
-	color: #757575;
-	font-size: 11px;
-	line-height: 1.2;
+/* The declared nutrient value, its tolerances and its flag stay on one line */
+.datagrid :is(td.yui-dt-col-prop_bcpg_nutListRoundedValue, td.yui-dt-col-prop_bcpg_nutListRoundedValuePrepared) .yui-dt-liner {
 	white-space: nowrap;
 }
 
