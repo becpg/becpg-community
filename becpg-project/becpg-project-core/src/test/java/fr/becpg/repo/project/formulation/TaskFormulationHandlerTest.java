@@ -1,6 +1,7 @@
 package fr.becpg.repo.project.formulation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -9,6 +10,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -35,6 +38,7 @@ import fr.becpg.repo.project.data.ProjectData;
 import fr.becpg.repo.project.data.ProjectState;
 import fr.becpg.repo.project.data.projectList.TaskListDataItem;
 import fr.becpg.repo.project.data.projectList.TaskState;
+import fr.becpg.repo.project.impl.DefaultWorkingDayProvider;
 import fr.becpg.repo.project.impl.ProjectHelper;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.system.SystemConfigurationService;
@@ -44,6 +48,18 @@ public class TaskFormulationHandlerTest {
     private static final String PROJECT_MANAGER_ROLE = "GROUP_PROJECT_pjt_projectManager";
 
     private static final String WORKFLOW_NAME = "activiti$projectAdhoc";
+
+    private static final String DATE_FORMAT = "dd/MM/yyyy";
+
+    private static final String MONDAY_7_DECEMBER = "07/12/2026";
+
+    private static final String WEDNESDAY_9_DECEMBER = "09/12/2026";
+
+    private static final String MONDAY_14_DECEMBER = "14/12/2026";
+
+    private static final String FRIDAY_18_DECEMBER = "18/12/2026";
+
+    private static final int FIVE_DAYS = 5;
 
     private final NodeRef projectNodeRef = new NodeRef("workspace://SpacesStore/project");
 
@@ -156,6 +172,71 @@ public class TaskFormulationHandlerTest {
         verify(projectService).updateProjectPermission(projectNodeRef, taskNodeRef, userNodeRef, true);
         verify(projectService, never()).updateProjectPermission(projectNodeRef, taskNodeRef, roleNodeRef, true);
         verify(projectWorkflowService).startWorkflow(eq(project), eq(task), anyList());
+    }
+
+    @Test
+    public void testPlanningWithoutDueDateTargetsTheStartDate() throws ParseException {
+        ProjectData project = createPlannedProject(parseDate(MONDAY_7_DECEMBER), null, createPlannedTask(FIVE_DAYS));
+
+        handler.process(project);
+
+        assertEquals(parseDate(MONDAY_7_DECEMBER), project.getTargetStartDate());
+    }
+
+    @Test
+    public void testPlanningWithDueDateTargetsTheDueDateMinusTheDuration() throws ParseException {
+        Date dueDate = parseDate(FRIDAY_18_DECEMBER);
+        TaskListDataItem task = createPlannedTask(FIVE_DAYS);
+        ProjectData project = createPlannedProject(parseDate(MONDAY_7_DECEMBER), dueDate, task);
+
+        handler.process(project);
+
+        Date expectedTargetStart = ProjectHelper.calculateStartDate(dueDate, FIVE_DAYS, new DefaultWorkingDayProvider());
+        assertEquals(parseDate(MONDAY_14_DECEMBER), expectedTargetStart);
+        assertEquals(expectedTargetStart, project.getTargetStartDate());
+        assertEquals(expectedTargetStart, task.getTargetStart());
+        assertEquals(parseDate(MONDAY_7_DECEMBER), project.getStartDate());
+    }
+
+    @Test
+    public void testPlanningWithTightDueDateTargetsBeforeTheStartDate() throws ParseException {
+        ProjectData project = createPlannedProject(parseDate(MONDAY_7_DECEMBER), parseDate(WEDNESDAY_9_DECEMBER),
+                createPlannedTask(FIVE_DAYS));
+
+        handler.process(project);
+
+        assertTrue(project.getTargetStartDate().before(project.getStartDate()));
+    }
+
+    private ProjectData createPlannedProject(Date startDate, Date dueDate, TaskListDataItem task) {
+        ProjectData project = new ProjectData();
+        project.setNodeRef(projectNodeRef);
+        project.setName("Planned project");
+        project.setPlanningMode(PlanningMode.Planning);
+        project.setProjectState(ProjectState.Planned);
+        project.setStartDate(startDate);
+        project.setDueDate(dueDate);
+        project.setCreated(startDate);
+        project.setTaskList(new ArrayList<>(List.of(task)));
+        project.setDeliverableList(new ArrayList<>());
+        return project;
+    }
+
+    private TaskListDataItem createPlannedTask(int duration) {
+        TaskListDataItem task = TaskListDataItem.build()
+                .withNodeRef(taskNodeRef)
+                .withTaskName("Task 1")
+                .withTaskState(TaskState.Planned)
+                .withDuration(duration)
+                .withPrevTasks(new ArrayList<>())
+                .withResources(new ArrayList<>());
+        task.setNotificationAuthorities(new ArrayList<>());
+        task.setObservers(new ArrayList<>());
+        return task;
+    }
+
+    private static Date parseDate(String date) throws ParseException {
+        return ProjectHelper.removeTime(new SimpleDateFormat(DATE_FORMAT).parse(date));
     }
 
     private ProjectData createInProgressProject(TaskListDataItem task) {
