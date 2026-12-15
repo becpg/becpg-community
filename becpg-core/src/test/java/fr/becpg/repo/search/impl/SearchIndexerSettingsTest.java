@@ -39,4 +39,10 @@ public class SearchIndexerSettingsTest {
     public void testToStringHidesTheSecret() {
         assertFalse(new SearchIndexerSettings("elasticsearch", INDEXER_URL, SECRET).toString().contains(SECRET));
     }
+
+    @Test
+    public void testElasticsearchSubsystemIsDetectedWithoutIndexer() {
+        assertTrue(new SearchIndexerSettings(" ElasticSearch ", "", "").isElasticsearchSubsystem());
+        assertFalse(new SearchIndexerSettings("solr6", INDEXER_URL, "").isElasticsearchSubsystem());
+    }
 }

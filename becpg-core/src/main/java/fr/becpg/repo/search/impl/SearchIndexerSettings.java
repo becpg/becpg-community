@@ -43,7 +43,16 @@ public record SearchIndexerSettings(
      * @return {@code true} when the indexer can be asked
      */
     public boolean isIndexerAvailable() {
-        return ELASTICSEARCH_SUBSYSTEM.equalsIgnoreCase(trimmed(subsystemName)) && !trimmed(indexerUrl).isEmpty();
+        return isElasticsearchSubsystem() && !trimmed(indexerUrl).isEmpty();
+    }
+
+    /**
+     * Tells whether the Elasticsearch (OpenSearch) search subsystem is the active one.
+     *
+     * @return {@code true} when {@code index.subsystem.name} is {@code elasticsearch}
+     */
+    public boolean isElasticsearchSubsystem() {
+        return ELASTICSEARCH_SUBSYSTEM.equalsIgnoreCase(trimmed(subsystemName));
     }
 
     /**

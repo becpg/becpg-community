@@ -1,0 +1,93 @@
+package fr.becpg.repo.search.elasticsearch;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+
+import org.junit.Test;
+import org.opensearch.client.opensearch._types.SortOrder;
+import org.opensearch.client.opensearch._types.aggregations.Aggregation;
+import org.opensearch.client.opensearch._types.query_dsl.Query;
+import org.opensearch.client.opensearch.core.SearchRequest;
+
+import fr.becpg.repo.search.BeCPGSearchParameters;
+import fr.becpg.repo.search.index.IndexClosure;
+import fr.becpg.repo.search.index.IndexCondition;
+import fr.becpg.repo.search.index.IndexContract;
+import fr.becpg.repo.search.index.IndexQueryFactory;
+
+/**
+ * Unit tests of the merge of the beCPG extras into the request of the Elasticsearch subsystem.
+ */
+public class SearchRequestExtenderTest {
+
+    private static final String INDEX = "alfresco";
+    private static final String NODE_A = "workspace://SpacesStore/a";
+    private static final String FACET = "suppliers";
+    private static final String SORT_VALUE = "42";
+
+    @Test
+    public void aRequestWithoutExtraIsLeftUnchanged() {
+        SearchRequest request = request();
+
+        assertSame(request, SearchRequestExtender.extend(request, new BeCPGSearchParameters()));
+    }
+
+    @Test
+    public void clausesWrapTheSecuredQuery() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.addFilterClause(closure());
+        searchParameters.addMustNotClause(closure());
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertEquals("{\"bool\":{\"filter\":[{\"term\":{\"becpg_wused_compo\":{\"value\":\"workspace://SpacesStore/a\"}}}],"
+                + "\"must\":[{\"match_all\":{}}],\"must_not\":[{\"term\":{\"becpg_wused_compo\":{\"value\":\"workspace://SpacesStore/a\"}}}]}}",
+                extended.query().toJsonString());
+        assertEquals(Integer.valueOf(10), extended.from());
+    }
+
+    @Test
+    public void aggregationsArePrefixed() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.addAggregation(FACET, Aggregation.of(a -> a.terms(t -> t.field("bcpg%3Asuppliers"))));
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertTrue(extended.aggregations().containsKey(IndexContract.AGGREGATION_PREFIX + FACET));
+    }
+
+    @Test
+    public void searchAfterStartsAtZeroAndSortsOnTheNodeDbid() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setSearchAfter(List.of(SORT_VALUE));
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertEquals(Integer.valueOf(0), extended.from());
+        assertEquals(List.of(SORT_VALUE), extended.searchAfter());
+        assertEquals(IndexContract.NODE_DBID_FIELD, extended.sort().get(0).field().field());
+    }
+
+    @Test
+    public void theTieBreakerIsNotAddedTwice() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setSearchAfter(List.of());
+        SearchRequest sorted = request().toBuilder().sort(s -> s.field(f -> f.field(IndexContract.NODE_DBID_FIELD).order(SortOrder.Desc))).build();
+
+        SearchRequest extended = SearchRequestExtender.extend(sorted, searchParameters);
+
+        assertEquals(1, extended.sort().size());
+        assertTrue(extended.searchAfter().isEmpty());
+    }
+
+    private static SearchRequest request() {
+        return SearchRequest.of(r -> r.index(INDEX).query(q -> q.matchAll(m -> m)).from(10).size(20));
+    }
+
+    private static Query closure() {
+        return IndexQueryFactory.toQuery(IndexCondition.terms(IndexClosure.WUSED_COMPO.field(), List.of(NODE_A)));
+    }
+}

@@ -32,6 +32,8 @@ import org.alfresco.service.namespace.NamespacePrefixResolver;
 import org.alfresco.service.namespace.QName;
 import org.alfresco.util.Pair;
 
+import fr.becpg.repo.search.impl.AdvSearchIndexCompiler;
+
 /**
  * Leaves out of a remote search the entities it matched through a field the user may not read. Without
  * it, a search filtered on a field hidden by a security rule (<code>=bcpg:erpCode:"X"</code>) would tell
@@ -80,7 +82,7 @@ public class QueriedFieldsReadFilter {
 		}
 		if (criteria != null) {
 			for (String criterion : criteria.keySet()) {
-				addPrefixedFields(fields, CRITERION_FIELD.matcher(criterion), namespaceResolver);
+				addPrefixedFields(fields, CRITERION_FIELD.matcher(AdvSearchIndexCompiler.attributeKeyOf(criterion)), namespaceResolver);
 			}
 		}
 		return fields;
