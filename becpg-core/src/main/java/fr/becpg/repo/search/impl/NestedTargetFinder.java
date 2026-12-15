@@ -65,6 +65,14 @@ public class NestedTargetFinder {
 
     private static final String WILDCARD = "*";
 
+    private static final String RANGE_SEPARATOR = "..";
+
+    private static final String STARTS_WITH = "^";
+
+    private static final String RANGE_MIN = "MIN";
+
+    private static final String RANGE_MAX = "MAX";
+
     private static final String QUOTE = "\"";
 
     private static final String VALUE_SEPARATOR = ",";
@@ -123,8 +131,28 @@ public class NestedTargetFinder {
         } else if (entityDictionaryService.getAssociation(toQName(key)) != null) {
             query.andIndexCondition(IndexCondition.terms(IndexContract.field(toQName(key), namespaceService), splitValues(value)));
         } else {
-            query.andPropQuery(toQName(key), textQuery(value));
+            addPropertyCriterion(query, toQName(key), value);
         }
+    }
+
+    /**
+     * Keeps the operators of the data list grid filters: {@code a..b} is a range (open on an empty side), {@code ^a} a
+     * prefix, anything else a full text clause.
+     */
+    private static void addPropertyCriterion(BeCPGQueryBuilder query, QName property, String value) {
+        int range = value.indexOf(RANGE_SEPARATOR);
+        if (range >= 0) {
+            query.andBetween(property, boundOrDefault(value.substring(0, range), RANGE_MIN),
+                    boundOrDefault(value.substring(range + RANGE_SEPARATOR.length()), RANGE_MAX));
+        } else if (value.startsWith(STARTS_WITH)) {
+            query.andPropQuery(property, value.substring(STARTS_WITH.length()) + WILDCARD);
+        } else {
+            query.andPropQuery(property, textQuery(value));
+        }
+    }
+
+    private static String boundOrDefault(String bound, String openBound) {
+        return bound.isBlank() ? openBound : bound.trim();
     }
 
     private void addPathCriterion(BeCPGQueryBuilder query, QName first, String rest, String value) {

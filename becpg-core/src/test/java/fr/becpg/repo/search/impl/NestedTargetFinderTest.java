@@ -42,6 +42,20 @@ public class NestedTargetFinderTest {
     }
 
     @Test
+    public void rangeKeepsItsBoundsAndOpensAnEmptySide() {
+        finder.addCriterion(query, "bcpg:legalName", "10..");
+
+        verify(query).andBetween(LEGAL_NAME, "10", "MAX");
+    }
+
+    @Test
+    public void caretIsAPrefix() {
+        finder.addCriterion(query, "bcpg:legalName", "^Acme");
+
+        verify(query).andPropQuery(LEGAL_NAME, "Acme*");
+    }
+
+    @Test
     public void aPropertyIsMatchedAsAPhrase() {
         finder.addCriterion(query, "bcpg:legalName", "Acme Foods");
 
