@@ -88,6 +88,8 @@ import fr.becpg.repo.helper.AttributeExtractorService;
 import fr.becpg.repo.helper.MLTextHelper;
 import fr.becpg.repo.helper.SiteHelper;
 import fr.becpg.repo.helper.json.JsonHelper;
+import fr.becpg.repo.search.SearchWarningJson;
+import fr.becpg.repo.search.WarnedPagingResults;
 
 /**
  * <p>
@@ -191,6 +193,8 @@ public class JsonEntityVisitor extends AbstractEntityVisitor {
 	 * <p><code>pageCursor</code> is the cursor of the next page of an advanced search read from the index
 	 * with search_after (the query execution id of the page): sending it back as the
 	 * <code>pageCursor</code> parameter reads that page without an offset.</p>
+	 *
+	 * <p><code>warnings</code> tells, when present, that the results are incomplete (see {@link SearchWarningJson}).</p>
 	 */
 	private JSONObject buildPaginationObject(PagingResults<NodeRef> pagingResult) throws JSONException {
 		JSONObject pagination = new JSONObject();
@@ -203,6 +207,9 @@ public class JsonEntityVisitor extends AbstractEntityVisitor {
 		}
 		if (pagingResult.getQueryExecutionId() != null) {
 			pagination.put(PAGINATION_PAGE_CURSOR, pagingResult.getQueryExecutionId());
+		}
+		if (pagingResult instanceof WarnedPagingResults warned) {
+			SearchWarningJson.putWarnings(pagination, warned.getWarnings());
 		}
 
 		return pagination;

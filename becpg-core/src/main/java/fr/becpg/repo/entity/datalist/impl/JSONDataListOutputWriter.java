@@ -20,6 +20,7 @@ import fr.becpg.repo.entity.datalist.DataListOutputWriter;
 import fr.becpg.repo.entity.datalist.DataListSortService;
 import fr.becpg.repo.entity.datalist.PaginatedExtractedItems;
 import fr.becpg.repo.entity.datalist.data.DataListFilter;
+import fr.becpg.repo.search.SearchWarningJson;
 
 /**
  * <p>JSONDataListOutputWriter class.</p>
@@ -54,6 +55,7 @@ public class JSONDataListOutputWriter implements DataListOutputWriter {
 				if (dataListFilter.getPagination().getQueryExecutionId() != null) {
 					ret.put(PARAM_QUERY_EXECUTION_ID, dataListFilter.getPagination().getQueryExecutionId());
 				}
+				SearchWarningJson.putWarnings(ret, dataListFilter.getPagination().getWarnings());
 
 			}
 

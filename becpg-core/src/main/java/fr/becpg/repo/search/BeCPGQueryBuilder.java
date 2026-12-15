@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -193,6 +194,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
     private boolean isBulkFetchEnabled = false;
 	private IndexSearchRequest indexSearchRequest = new IndexSearchRequest();
 	private final IndexSearchResults indexSearchResults = new IndexSearchResults();
+	private final Set<SearchWarning> warnings = new LinkedHashSet<>();
 
 	/**
 	 * <p>defaultSearchTemplate.</p>
@@ -961,6 +963,26 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	 */
 	public Map<String, List<FacetBucket>> getFacets() {
 		return indexSearchResults.getFacets();
+	}
+
+	/**
+	 * Records a warning about the results of this query, for the caller to show; the same warning is kept once.
+	 *
+	 * @param warning the warning
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder addWarning(SearchWarning warning) {
+		warnings.add(warning);
+		return this;
+	}
+
+	/**
+	 * Gives the warnings recorded while the query was built or run.
+	 *
+	 * @return the warnings, in the order they were recorded, empty when the results are complete
+	 */
+	public List<SearchWarning> getWarnings() {
+		return List.copyOf(warnings);
 	}
 
 	/**
@@ -2157,6 +2179,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		builder.excludedTypes.addAll(excludedTypes);
 		builder.excludedPropQueriesMap.putAll(excludedPropQueriesMap);
 		builder.indexSearchRequest = indexSearchRequest.copy();
+		builder.warnings.addAll(warnings);
 
 		return builder;
 

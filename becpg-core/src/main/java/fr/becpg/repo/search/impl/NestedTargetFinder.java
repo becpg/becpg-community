@@ -20,8 +20,11 @@ package fr.becpg.repo.search.impl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.alfresco.service.cmr.dictionary.AssociationDefinition;
+import org.alfresco.service.cmr.dictionary.ClassAttributeDefinition;
+import org.alfresco.service.cmr.dictionary.ClassDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
@@ -32,9 +35,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
-import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.SearchWarning;
 import fr.becpg.repo.search.index.IndexCondition;
 import fr.becpg.repo.search.index.IndexContract;
 
@@ -50,8 +53,9 @@ import fr.becpg.repo.search.index.IndexContract;
  * <li>a path {@code <association>|<attribute>} follows an association of the target with a nested query of its own,
  * and {@code <data list type>|<attribute>} asks one line of a data list of the target to hold the value.</li>
  * </ul>
- * <p>The targets are few by design (a supplier, a material); at most {@value #MAX_TARGETS} are kept, and a warning
- * tells when the criteria matched more, the search being then restricted to the first ones.</p>
+ * <p>The targets are few by design (a supplier, a material); at most {@value #MAX_TARGETS} are kept. When the criteria
+ * match more, the search is restricted to the first ones and the result carries a
+ * {@link SearchWarning.Code#NESTED_TARGETS_TRUNCATED} warning for the user.</p>
  */
 @Service("nestedTargetFinder")
 public class NestedTargetFinder {
@@ -59,7 +63,7 @@ public class NestedTargetFinder {
     private static final Log logger = LogFactory.getLog(NestedTargetFinder.class);
 
     /** Maximum number of targets the entities are searched on. */
-    static final int MAX_TARGETS = RepoConsts.MAX_RESULTS_1000;
+    static final int MAX_TARGETS = 2000;
 
     private static final String PATH_SEPARATOR = "|";
 
@@ -76,6 +80,10 @@ public class NestedTargetFinder {
     private static final String QUOTE = "\"";
 
     private static final String VALUE_SEPARATOR = ",";
+
+    private static final String TITLE_SEPARATOR = ", ";
+
+    private static final String PATH_TITLE_SEPARATOR = " > ";
 
     private final EntityDictionaryService entityDictionaryService;
 
@@ -94,14 +102,15 @@ public class NestedTargetFinder {
     }
 
     /**
-     * Finds the targets of an association matching criteria.
+     * Finds the targets of an association matching criteria. One more target than the cap is asked to tell a complete
+     * list from a truncated one.
      *
      * @param association the association whose targets are searched
      * @param targetCriteria the criteria on the target, value by prefixed attribute name or path
-     * @return the targets, {@value #MAX_TARGETS} at most
+     * @return the targets, {@value #MAX_TARGETS} at most, and the warnings when some were left out
      */
-    public List<NodeRef> findTargets(QName association, Map<String, String> targetCriteria) {
-        BeCPGQueryBuilder query = BeCPGQueryBuilder.createQuery().maxResults(MAX_TARGETS);
+    public NestedTargets findTargets(QName association, Map<String, String> targetCriteria) {
+        BeCPGQueryBuilder query = newQuery().maxResults(MAX_TARGETS + 1);
         AssociationDefinition definition = entityDictionaryService.getAssociation(association);
         if (definition != null) {
             query.inType(definition.getTargetClass().getName());
@@ -109,12 +118,24 @@ public class NestedTargetFinder {
         for (Map.Entry<String, String> criterion : targetCriteria.entrySet()) {
             addCriterion(query, criterion.getKey(), criterion.getValue());
         }
-        List<NodeRef> targets = query.list();
-        if (targets.size() >= MAX_TARGETS) {
+        List<NodeRef> found = query.list();
+        List<SearchWarning> warnings = new ArrayList<>(query.getWarnings());
+        if (found.size() > MAX_TARGETS) {
             logger.warn("The nested criteria " + targetCriteria + " on " + association + " match more than " + MAX_TARGETS
                     + " targets: the search is restricted to the first ones");
+            warnings.add(SearchWarning.nestedTargetsTruncated(label(association, definition), criteriaTitles(targetCriteria), MAX_TARGETS));
+            return new NestedTargets(found.subList(0, MAX_TARGETS), warnings);
         }
-        return targets;
+        return new NestedTargets(found, warnings);
+    }
+
+    /**
+     * Creates the query on the targets.
+     *
+     * @return a new query
+     */
+    BeCPGQueryBuilder newQuery() {
+        return BeCPGQueryBuilder.createQuery();
     }
 
     /**
@@ -157,8 +178,9 @@ public class NestedTargetFinder {
 
     private void addPathCriterion(BeCPGQueryBuilder query, QName first, String rest, String value) {
         if (entityDictionaryService.getAssociation(first) != null) {
-            List<NodeRef> reached = findTargets(first, Map.of(rest, value));
-            query.andIndexCondition(IndexCondition.terms(IndexContract.field(first, namespaceService), toStrings(reached)));
+            NestedTargets reached = findTargets(first, Map.of(rest, value));
+            reached.warnings().forEach(query::addWarning);
+            query.andIndexCondition(IndexCondition.terms(IndexContract.field(first, namespaceService), toStrings(reached.targets())));
         } else if (entityDictionaryService.isSubClass(first, BeCPGModel.TYPE_ENTITYLIST_ITEM)) {
             IndexCondition line = IndexCondition.terms(IndexContract.field(toQName(rest), namespaceService), splitValues(value));
             query.andNested(first, List.of(line));
@@ -190,6 +212,42 @@ public class NestedTargetFinder {
             values.add(nodeRef.toString());
         }
         return values;
+    }
+
+    private SearchWarning.Label label(QName association, AssociationDefinition definition) {
+        String name = association.toPrefixString(namespaceService);
+        String title = definition != null ? entityDictionaryService.getTitle(definition, null) : null;
+        return new SearchWarning.Label(name, title != null ? title : name);
+    }
+
+    /**
+     * Gives the titles of the criteria, the attributes of a path being separated by {@value #PATH_TITLE_SEPARATOR}.
+     */
+    String criteriaTitles(Map<String, String> targetCriteria) {
+        List<String> titles = new ArrayList<>(targetCriteria.size());
+        for (String key : targetCriteria.keySet()) {
+            List<String> pathTitles = new ArrayList<>();
+            for (String part : key.split(Pattern.quote(PATH_SEPARATOR))) {
+                pathTitles.add(attributeTitle(part));
+            }
+            titles.add(String.join(PATH_TITLE_SEPARATOR, pathTitles));
+        }
+        return String.join(TITLE_SEPARATOR, titles);
+    }
+
+    private String attributeTitle(String prefixedName) {
+        QName name = toQName(prefixedName);
+        ClassAttributeDefinition attribute = entityDictionaryService.getProperty(name);
+        if (attribute == null) {
+            attribute = entityDictionaryService.getAssociation(name);
+        }
+        String title = attribute != null ? entityDictionaryService.getTitle(attribute, null) : classTitle(name);
+        return title != null ? title : prefixedName.trim();
+    }
+
+    private String classTitle(QName name) {
+        ClassDefinition definition = entityDictionaryService.getClass(name);
+        return definition != null ? definition.getTitle(entityDictionaryService) : null;
     }
 
     private QName toQName(String prefixedName) {

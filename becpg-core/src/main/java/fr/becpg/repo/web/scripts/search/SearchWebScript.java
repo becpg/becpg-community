@@ -49,6 +49,8 @@ import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.search.AdvSearchResults;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.search.PaginatedSearchCache;
+import fr.becpg.repo.search.SearchWarning;
+import fr.becpg.repo.search.SearchWarningJson;
 import fr.becpg.repo.search.index.FacetBucket;
 import fr.becpg.repo.search.index.IndexFacet;
 import fr.becpg.repo.search.index.IndexFacetResolver;
@@ -215,6 +217,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		if (paging.page() == FIRST_PAGE) {
 			ret.put(FACETS, facetsToJson(countFacets(results.getPage(), facetFields, indexFacets, searchQuery.queryBuilder().getFacets())));
 		}
+		SearchWarningJson.putWarnings(ret, searchQuery.queryBuilder().getWarnings());
 		return ret;
 	}
 
@@ -250,6 +253,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		String queryExecutionId = paging.queryExecutionId();
 		List<NodeRef> results = null;
 		List<SearchFacetCounter.Facet> facets = null;
+		List<SearchWarning> warnings = List.of();
 		if (queryExecutionId != null && !queryExecutionId.isEmpty() && paginatedSearchCache != null) {
 			results = paginatedSearchCache.getSearchResults(queryExecutionId);
 		}
@@ -257,6 +261,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			FacetedResults searched = search(req, paging.maxResults(), facetFields);
 			results = searched.nodes();
 			facets = searched.facets();
+			warnings = searched.warnings();
 			if (paginatedSearchCache != null) {
 				queryExecutionId = paginatedSearchCache.storeSearchResults(results);
 			}
@@ -272,6 +277,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		if (paging.page() == FIRST_PAGE) {
 			ret.put(FACETS, facetsToJson(facets));
 		}
+		SearchWarningJson.putWarnings(ret, warnings);
 		return ret;
 	}
 
@@ -301,12 +307,13 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	}
 
 	/**
-	 * The nodes of a search and the facets of the requested fields.
+	 * The nodes of a search, the facets of the requested fields and the warnings of the search.
 	 *
 	 * @param nodes the nodes found
 	 * @param facets the facets, empty when none was requested
+	 * @param warnings the warnings of the search, empty when the results are complete
 	 */
-	private record FacetedResults(List<NodeRef> nodes, List<SearchFacetCounter.Facet> facets) {
+	private record FacetedResults(List<NodeRef> nodes, List<SearchFacetCounter.Facet> facets, List<SearchWarning> warnings) {
 	}
 
 	/**
@@ -326,7 +333,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		AdvSearchResults results = advSearchService.queryAdvSearchResults(searchQuery.datatype(), searchQuery.queryBuilder(), searchQuery.criteria(),
 				maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
 		Map<String, List<FacetBucket>> buckets = results.filteredAfterQuery() ? Map.of() : searchQuery.queryBuilder().getFacets();
-		return new FacetedResults(results.nodes(), countFacets(results.nodes(), facetFields, indexFacets, buckets));
+		return new FacetedResults(results.nodes(), countFacets(results.nodes(), facetFields, indexFacets, buckets), searchQuery.queryBuilder().getWarnings());
 	}
 
 	/**

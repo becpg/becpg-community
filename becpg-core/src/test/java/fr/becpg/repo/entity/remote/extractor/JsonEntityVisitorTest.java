@@ -6,12 +6,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.io.ByteArrayOutputStream;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.query.PagingResults;
 import org.alfresco.service.cmr.dictionary.DataTypeDefinition;
 import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -20,6 +23,7 @@ import org.alfresco.service.cmr.security.AccessStatus;
 import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
+import org.alfresco.util.Pair;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
@@ -31,6 +35,10 @@ import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteEntityService;
 import fr.becpg.repo.entity.remote.RemoteParams;
 import fr.becpg.repo.entity.remote.RemoteServiceRegisty;
+import fr.becpg.repo.search.SearchWarning;
+import fr.becpg.repo.search.SearchWarningJson;
+import fr.becpg.repo.search.WarnedPagingResults;
+import fr.becpg.repo.search.index.IndexPage;
 import fr.becpg.repo.security.SecurityService;
 
 /**
@@ -52,6 +60,12 @@ public class JsonEntityVisitorTest {
 	private static final String HIDDEN_NAME = "Hidden source";
 
 	private static final String HIDDEN_CODE = "PF-HIDDEN";
+
+	private static final String PAGINATION = "pagination";
+
+	private static final String SUPPLIERS = "bcpg:suppliers";
+
+	private static final int LIMIT = 2000;
 
 	private final NodeRef product = new NodeRef("workspace://SpacesStore/product");
 
@@ -108,6 +122,34 @@ public class JsonEntityVisitorTest {
 
 		assertAccessDenied(attributes.getJSONObject(prefixed(PROP_SOURCE)));
 		assertNothingDisclosed(attributes);
+	}
+
+	@Test
+	public void theWarningsOfTheSearchAreInThePaginationBlock() throws Exception {
+		SearchWarning truncated = SearchWarning.nestedTargetsTruncated(new SearchWarning.Label(SUPPLIERS, SUPPLIERS), SUPPLIERS, LIMIT);
+
+		JSONObject pagination = exportList(new WarnedPagingResults(emptyPage(), List.of(truncated))).getJSONObject(PAGINATION);
+
+		JSONObject warning = pagination.getJSONArray(SearchWarningJson.WARNINGS).getJSONObject(0);
+		assertEquals(SUPPLIERS, warning.getString(SearchWarningJson.FIELD));
+		assertEquals(LIMIT, warning.getInt(SearchWarningJson.LIMIT));
+	}
+
+	@Test
+	public void aPageWithoutWarningHasNoWarningsKey() throws Exception {
+		JSONObject pagination = exportList(emptyPage()).getJSONObject(PAGINATION);
+
+		assertFalse(pagination.has(SearchWarningJson.WARNINGS));
+	}
+
+	private JSONObject exportList(PagingResults<NodeRef> page) throws Exception {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		visitor.visit(page, out);
+		return new JSONObject(out.toString(StandardCharsets.UTF_8));
+	}
+
+	private static IndexPage emptyPage() {
+		return new IndexPage(List.of(), false, new Pair<>(0, 0), null);
 	}
 
 	private JSONObject exportProperty(QName propName, Serializable value) throws Exception {

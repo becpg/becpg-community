@@ -64,6 +64,8 @@ import fr.becpg.repo.entity.remote.RemoteRateLimiter;
 import fr.becpg.repo.entity.remote.extractor.RemoteFieldReadAccess;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.SearchWarning;
+import fr.becpg.repo.search.WarnedPagingResults;
 import fr.becpg.repo.search.IndexWaitStatus;
 import fr.becpg.repo.search.IndexedWrite;
 import fr.becpg.repo.search.impl.IndexedWriteRunner;
@@ -485,7 +487,8 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 			if (BeCPGQueryBuilder.isIndexQuerySupported() && !isMaxResultsQuery) {
 				IndexPageRequest pageRequest = IndexPageRequest.of(page, pageSize != null ? pageSize : RepoConsts.MAX_RESULTS_256,
 						stringParam(req, jsonParams, PARAM_PAGE_CURSOR));
-				return queriedFieldsReadFilter(query, criteria).readable(advSearchService.queryAdvSearchPage(type, queryBuilder, criteria, pageRequest));
+				PagingResults<NodeRef> indexPage = advSearchService.queryAdvSearchPage(type, queryBuilder, criteria, pageRequest);
+				return withWarnings(queriedFieldsReadFilter(query, criteria).readable(indexPage), queryBuilder);
 			}
 			if (page == null || page <= 0 || isMaxResultsQuery) {
 				page = 1;
@@ -512,7 +515,7 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 			    pagingNodes = advSearchResults.subList(startIndex, endIndex);
 			}
 			boolean advSearchCapped = !isMaxResultsQuery && (advSearchResultsSize == advSearchMaxResults);
-			return new PagingResults<NodeRef>() {
+			return withWarnings(new PagingResults<NodeRef>() {
 				@Override
 				public boolean hasMoreItems() {
 					return endIndex < advSearchResultsSize;
@@ -529,7 +532,7 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 				public List<NodeRef> getPage() {
 					return pagingNodes;
 				}
-			};
+			}, queryBuilder);
 		} else {
 			if (page != null ) {
 				queryBuilder.page(page);
@@ -556,6 +559,19 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		}
 		return new EmptyPagingResults<>();
 
+	}
+
+	/**
+	 * Adds the warnings of the search to the page, for the JSON pagination block to tell the caller that the results
+	 * are incomplete.
+	 *
+	 * @param results the page found
+	 * @param queryBuilder the builder that ran the search
+	 * @return the page, with the warnings when there are some
+	 */
+	static PagingResults<NodeRef> withWarnings(PagingResults<NodeRef> results, BeCPGQueryBuilder queryBuilder) {
+		List<SearchWarning> warnings = queryBuilder.getWarnings();
+		return warnings.isEmpty() ? results : new WarnedPagingResults(results, warnings);
 	}
 
 	/**

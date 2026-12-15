@@ -201,7 +201,8 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 	/**
 	 * Compiles the {@code nested_*} criteria into index conditions: for each association, a first query finds the
 	 * targets matching the criteria on their properties ({@link NestedTargetFinder}), then the entity, or one line of
-	 * its data list for an association of a data list line, must point at one of them.
+	 * its data list for an association of a data list line, must point at one of them. When the lookup kept only the
+	 * first targets, its warnings are added to the query for the caller to show that the results are incomplete.
 	 *
 	 * @param datatype the searched type
 	 * @param criteria the advanced search criteria
@@ -215,8 +216,9 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 			Map<String, String> targetCriteria = cleanCriteria(nestedEntry.getValue());
 			if (!targetCriteria.isEmpty()) {
 				QName association = QName.createQName(nestedEntry.getKey(), namespaceService);
-				List<NodeRef> targets = nestedTargetFinder.findTargets(association, targetCriteria);
-				queryBuilder.andIndexCondition(advSearchIndexCompiler.compileAssociationTargets(datatype, association, targets));
+				NestedTargets targets = nestedTargetFinder.findTargets(association, targetCriteria);
+				targets.warnings().forEach(queryBuilder::addWarning);
+				queryBuilder.andIndexCondition(advSearchIndexCompiler.compileAssociationTargets(datatype, association, targets.targets()));
 			}
 		}
 		return true;

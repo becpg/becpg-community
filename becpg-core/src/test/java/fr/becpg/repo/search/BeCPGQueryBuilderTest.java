@@ -1,5 +1,6 @@
 package fr.becpg.repo.search;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -18,6 +19,10 @@ import fr.becpg.repo.search.index.IndexClosure;
 public class BeCPGQueryBuilderTest {
 
 	private static final String CODE = "PF-1";
+	private static final String SUPPLIERS = "bcpg:suppliers";
+	private static final String SUPPLIERS_TITLE = "Suppliers";
+	private static final String COUNTRY = "Country";
+	private static final int LIMIT = 2000;
 	private static final NodeRef NODE_REF = new NodeRef("workspace://SpacesStore/2bd2bc27-7c5b-4d9a-9b55-3c0f4a8f0e11");
 
 	@Test
@@ -72,5 +77,28 @@ public class BeCPGQueryBuilderTest {
 		String query = BeCPGQueryBuilder.createQuery().ofType(BeCPGModel.TYPE_ENTITY_V2).andWhereUsed(IndexClosure.WUSED_COMPO, List.of(NODE_REF)).toString();
 
 		assertFalse(query.contains(IndexClosure.WUSED_COMPO.field()));
+	}
+
+	@Test
+	public void keepsTheSameWarningOnce() {
+		BeCPGQueryBuilder query = BeCPGQueryBuilder.createQuery().addWarning(truncationWarning()).addWarning(truncationWarning());
+
+		assertEquals(List.of(truncationWarning()), query.getWarnings());
+	}
+
+	@Test
+	public void aCopyKeepsTheWarnings() {
+		BeCPGQueryBuilder query = BeCPGQueryBuilder.createQuery().addWarning(truncationWarning());
+
+		assertEquals(List.of(truncationWarning()), query.clone().getWarnings());
+	}
+
+	@Test
+	public void aNewQueryHasNoWarning() {
+		assertTrue(BeCPGQueryBuilder.createQuery().getWarnings().isEmpty());
+	}
+
+	private static SearchWarning truncationWarning() {
+		return SearchWarning.nestedTargetsTruncated(new SearchWarning.Label(SUPPLIERS, SUPPLIERS_TITLE), COUNTRY, LIMIT);
 	}
 }
