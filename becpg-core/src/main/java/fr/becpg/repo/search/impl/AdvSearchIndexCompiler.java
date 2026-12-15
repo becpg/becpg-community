@@ -37,6 +37,7 @@ import org.alfresco.service.namespace.RegexQNamePattern;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
@@ -120,7 +121,8 @@ public class AdvSearchIndexCompiler {
      * @param entityDictionaryService reads the data list types
      */
     @Autowired
-    public AdvSearchIndexCompiler(NamespaceService namespaceService, NodeService nodeService, AssociationService associationService,
+    public AdvSearchIndexCompiler(@Qualifier("namespaceService") NamespaceService namespaceService, @Qualifier("nodeService") NodeService nodeService,
+            AssociationService associationService,
             EntityDictionaryService entityDictionaryService) {
         this.namespaceService = namespaceService;
         this.nodeService = nodeService;
