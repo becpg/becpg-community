@@ -288,6 +288,7 @@
 		<property name="systemConfigurationService" ref="systemConfigurationService" />
 		<property name="advSearchService" ref="advSearchService" />
 		<property name="securityService" ref="securityService" />
+		<property name="indexedWriteRunner" ref="indexedWriteRunner" />
 	</bean>
 
 

@@ -19,6 +19,12 @@
 	<shortname>Create Entity</shortname>
 	<description>Create corresponding entity</description>	
 	<url>/becpg/remote/entity</url>
+	<!-- waitForIndex (optional, default false): answer only once the write is searchable. On the
+	     Elasticsearch search subsystem with the beCPG search indexer, the write runs in its own transaction
+	     and the call waits for the indexer to index its commit, at most waitForIndexTimeout seconds (default
+	     30, at most 120). The X-BeCPG-Index-Status header, and the indexStatus field of a JSON answer, tell
+	     INDEXED, NOT_INDEXED (committed but not confirmed searchable in time) or NOT_SUPPORTED (Solr: nothing
+	     awaited, the parameter is ignored). -->
 	<format default="xml">argument</format>
 	<authentication>user</authentication>
 	<transaction allow="readwrite" >required</transaction>
