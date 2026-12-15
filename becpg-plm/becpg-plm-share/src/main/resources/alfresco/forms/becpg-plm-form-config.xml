@@ -11436,7 +11436,7 @@
                     <show id="bcpg:entityDataListState" force="true" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:depthLevel" />
-                    <!-- The value, the serving, the label and the intake first, the limits and the method after (#38976) -->
+                    <!-- The value, the serving, the label, the intake and the compliance first, the limits and the method after (#38976) -->
                     <show id="bcpg:nutListNut" />
                     <show id="bcpg:nutListValue" />
                     <show id="bcpg:nutListFormulatedValue" />
@@ -11454,6 +11454,7 @@
                     <show id="bcpg:variantColumn3" force="true" />
                     <show id="bcpg:variantColumn4" force="true" />
                     <show id="bcpg:variantColumn5" force="true" />
+                    <show id="dataList_bcpg:reqCtrlList" />
                     <show id="bcpg:nutListMini" />
                     <show id="bcpg:nutListMaxi" />
                     <show id="bcpg:nutListFormulatedMini" />
@@ -11469,7 +11470,6 @@
                     <show id="entity_bcpg:nutListNut_bcpg:nut" force="true" />
                     <show id="rep:reportKinds" />
                     <show id="bcpg:nutListSources" />
-                    <show id="dataList_bcpg:reqCtrlList" />
                     <show id="bcpg:glopTarget" />
                     <show id="bcpg:glopValue" />
                 </field-visibility>

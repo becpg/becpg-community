@@ -82,6 +82,9 @@ beCPG.util.NutrientTolerance = {
     /** Only the maximum is bounded. */
     MAX: "max",
 
+    /** Between a bound and the declared value: a "<" kept with its figures by narrow no-break spaces. */
+    BOUND_SEPARATOR: "&#8239;&lt;&#8239;",
+
     /**
      * Reads the tolerances of a regulation. A minimum of 0 bounds nothing and is left out.
      *
@@ -109,6 +112,29 @@ beCPG.util.NutrientTolerance = {
             return this.RANGE;
         }
         return tolerances.min !== null ? this.MIN : this.MAX;
+    },
+
+    /**
+     * Writes the declared value between its tolerances on one line, "36,6 < 44,6 < 52,6": the
+     * bounds in red, the value in green, the unbounded side left out ("44,6 < 52,6").
+     *
+     * @param tolerances tolerances read by read(), or null
+     * @param valueHtml the declared value, already formatted
+     * @param formatBound function writing a bound as text
+     * @return the HTML of the line
+     */
+    renderBounded: function NutrientTolerance_renderBounded(tolerances, valueHtml, formatBound) {
+        var html = '<span class="green">' + valueHtml + '</span>';
+        if (tolerances === null) {
+            return html;
+        }
+        if (tolerances.min !== null) {
+            html = '<span class="red">' + formatBound(tolerances.min) + '</span>' + this.BOUND_SEPARATOR + html;
+        }
+        if (tolerances.max !== null) {
+            html += this.BOUND_SEPARATOR + '<span class="red">' + formatBound(tolerances.max) + '</span>';
+        }
+        return html;
     },
 
     /**
