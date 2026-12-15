@@ -22,6 +22,8 @@
         "dateTime": { type: "datetime-local" }
     };
 
+    var PROGRESS_PROPERTY = "--decision-tree-progress";
+
     // YUI Library aliases
     var Dom = YAHOO.util.Dom;
     var Event = YAHOO.util.Event;
@@ -63,6 +65,7 @@
         
         formRuntime: null,
         afterFormInitStack: null,
+        progressEl: null,
 
         /**
          * Configuration options
@@ -687,10 +690,100 @@
             }
 
             this._updateHiddenInput(result);
+            this._updateProgress(visible, result);
 
             if (!this.options.disabled) {
                 Bubbling.fire("mandatoryControlValueUpdated");
             }
+        },
+
+        /**
+         * Show how many of the visible questions are answered, beside the buttons of the form.
+         * @param {Array} visible Array of visible question IDs
+         * @param {Array} result Current form state
+         * @private
+         */
+        _updateProgress: function(visible, result) {
+            var progressEl = this._getProgressElement();
+            if (!progressEl) {
+                return;
+            }
+
+            var total = 0;
+            var answered = 0;
+            for (var i = 0; i < this.options.data.length; i++) {
+                var question = this.options.data[i];
+                if (question.choices && this._isQuestionVisible(visible, question.id)) {
+                    total++;
+                    if (this._isQuestionAnswered(question, result)) {
+                        answered++;
+                    }
+                }
+            }
+
+            progressEl.innerHTML = this._escapeHtml(this.msg("form.control.decision-tree.progress", answered, total));
+            progressEl.style.setProperty(PROGRESS_PROPERTY, (total > 0 ? Math.round(answered * 100 / total) : 0) + "%");
+            Dom.setStyle(progressEl, "display", total > 1 ? "" : "none");
+            if (total > 0 && answered === total) {
+                Dom.addClass(progressEl, "complete");
+            } else {
+                Dom.removeClass(progressEl, "complete");
+            }
+        },
+
+        /**
+         * Returns the progress element of an editable form, created once beside the form buttons.
+         * @return {HTMLElement} The progress element, or null when the form has no buttons
+         * @private
+         */
+        _getProgressElement: function() {
+            if (!this.progressEl && !this.options.disabled) {
+                var form = Dom.getAncestorByTagName(this.id + "-body", "form");
+                var buttons = form ? Dom.getElementsByClassName("form-buttons", "div", form)[0] : null;
+                if (buttons) {
+                    this.progressEl = document.createElement("span");
+                    this.progressEl.className = "decision-tree-progress";
+                    this.progressEl.setAttribute("aria-live", "polite");
+                    buttons.appendChild(this.progressEl);
+                }
+            }
+            return this.progressEl;
+        },
+
+        /**
+         * A question is answered by a ticked choice, a non-empty list, or the comment of a question
+         * whose only choice is hidden.
+         * @param {Object} question Question configuration
+         * @param {Array} result Current form state
+         * @return {Boolean} True if the question is answered
+         * @private
+         */
+        _isQuestionAnswered: function(question, result) {
+            for (var i = 0; i < result.length; i++) {
+                if (result[i].qid === question.id && this._isEntryAnswered(question, result[i])) {
+                    return true;
+                }
+            }
+            return false;
+        },
+
+        /**
+         * @param {Object} question Question configuration
+         * @param {Object} entry Entry of the form state for this question
+         * @return {Boolean} True if the entry carries an answer
+         * @private
+         */
+        _isEntryAnswered: function(question, entry) {
+            for (var j = 0; j < question.choices.length; j++) {
+                var choice = question.choices[j];
+                if (choice.id === entry.cid) {
+                    if (choice.list) {
+                        return !!entry.listOptions;
+                    }
+                    return choice.label !== "hidden" || !!entry.comment;
+                }
+            }
+            return false;
         },
 
         /**
