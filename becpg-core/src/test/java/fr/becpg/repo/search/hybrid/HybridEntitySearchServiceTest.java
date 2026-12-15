@@ -89,7 +89,7 @@ public class HybridEntitySearchServiceTest {
     }
 
     private HybridEntitySearchService service(boolean enabled, String subsystem) {
-        return new HybridEntitySearchService(new HybridSearchSettings(enabled, 50, 60, CODES), new SearchIndexerSettings(subsystem, "", ""),
+        return new HybridEntitySearchService(new HybridSearchSettings(enabled, 50, 60, CODES), new SearchIndexerSettings(subsystem, "", "", ""),
                 embeddingClient, knnSearcher, exactRanker);
     }
 }
