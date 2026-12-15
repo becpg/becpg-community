@@ -732,7 +732,12 @@
      */
     beCPG.util.followFullscreenInlineToolbars = function(editor) {
         var repositionToolbars = function() {
-            editor.fire(TINYMCE_REPOSITION_EVENT);
+            // "fire" was renamed "dispatch" in TinyMCE 6 and removed in TinyMCE 7
+            if (editor.dispatch) {
+                editor.dispatch(TINYMCE_REPOSITION_EVENT);
+            } else {
+                editor.fire(TINYMCE_REPOSITION_EVENT);
+            }
         };
 
         editor.on("FullscreenStateChanged", function(e) {

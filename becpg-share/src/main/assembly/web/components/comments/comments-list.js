@@ -321,6 +321,10 @@
          }, this, true);
          cancelButton.set("label", this.msg('button.cancel'));
 
+         // TinyMCE keeps the editor of a form that was rebuilt under the same id, and since TinyMCE 5 looking an
+         // editor up by id returns that stale one: drop it, or the mentions listen to an editor that left the page
+         this.removeStaleEditor(rowId + '-content');
+
          // instantiate the simple editor we use for the form
          var editor = new Alfresco.util.RichEditor(Alfresco.constants.HTML_EDITOR, rowId + '-content', this.options.editorConfig);
          editor.addPageUnloadBehaviour(this.msg("message.unsavedChanges.comment"));
@@ -449,6 +453,26 @@
          // Make sure the editors content is saved down to the form
          editor.save();
          return Alfresco.forms.validation.mandatory(field, null, event, form);
+      },
+
+      /**
+       * Removes the TinyMCE editor registered under an id when it no longer stands in the page
+       *
+       * @method removeStaleEditor
+       * @param editorId {string} The id of the textarea the editor replaces
+       */
+      removeStaleEditor: function CommentsList_removeStaleEditor(editorId)
+      {
+         var staleEditor;
+         if (Alfresco.constants.HTML_EDITOR !== 'tinyMCE' || typeof tinymce === "undefined")
+         {
+            return;
+         }
+         staleEditor = tinymce.get(editorId);
+         if (staleEditor && !document.body.contains(staleEditor.getContainer()))
+         {
+            staleEditor.remove();
+         }
       },
 
       /**
