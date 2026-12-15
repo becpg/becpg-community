@@ -366,9 +366,11 @@
 	</bean>
 
 	<bean id="webscript.fr.becpg.remote.ai.search.get" class="fr.becpg.repo.web.scripts.remote.ai.AiSearchWebScript" parent="abstractEntityWebScript">
+		<property name="hybridEntitySearchService" ref="hybridEntitySearchService" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.remote.ai.search.post" class="fr.becpg.repo.web.scripts.remote.ai.AiSearchWebScript" parent="abstractEntityWebScript">
+		<property name="hybridEntitySearchService" ref="hybridEntitySearchService" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.remote.activities.get" class="fr.becpg.repo.web.scripts.remote.GetActivitiesWebScript"  parent="abstractEntityWebScript" >
