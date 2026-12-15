@@ -43,6 +43,11 @@
 			NODEREF_PATTERN = /^\w+:\/\/\w+\/.+/;
 
 	/**
+	 * Warnings of the repository about incomplete results, one message per warning code
+	 */
+	var SEARCH_WARNING_MSG_PREFIX = "message.search-warning.", SEARCH_WARNING_SEPARATOR = " ", SEARCH_WARNING_DISPLAY_TIME = 8;
+
+	/**
 	 * List or grid of cards, kept per user in the browser
 	 */
 	var VIEW_TOGGLE_SUFFIX = "-view-toggle", VIEW_ATTRIBUTE = "data-view", GRID_VIEW = "grid", LIST_VIEW = "list", SHEET_VIEW = "sheet",
@@ -239,7 +244,8 @@
 										fullListSize : "fullListSize",
 										queryExecutionId : "queryExecutionId",
 										pageCursor : "pageCursor",
-										facets : "facets"
+										facets : "facets",
+										warnings : "warnings"
 									}
 								}
 							});
@@ -769,6 +775,10 @@
 									if (oResponse.meta.facets) {
 										me.renderFacets(oResponse.meta.facets);
 									}
+									// The index runs the search again for each page: tell it once, with the first one
+									if (me.currentPage <= 1) {
+										me.showSearchWarnings(oResponse.meta.warnings);
+									}
 
 									// clear the empty error message
 									me.widgets.dataTable.set("MSG_EMPTY", "");
@@ -895,6 +905,28 @@
 						 */
 						setupFacets : function Search_setupFacets() {
 							Event.on(this.id + FACETS_SUFFIX, "click", this.onFacetClick, this, true);
+						},
+
+						/**
+						 * Tells the user that the results are incomplete, for instance when a filter on a
+						 * linked entity matched more entities than the repository looks for.
+						 * 
+						 * @method showSearchWarnings
+						 * @param warnings {Array} code, fieldTitle, criteria and limit of each warning, may be undefined
+						 */
+						showSearchWarnings : function Search_showSearchWarnings(warnings) {
+							if (!YAHOO.lang.isArray(warnings) || warnings.length === 0) {
+								return;
+							}
+							var texts = [];
+							for (var i = 0; i < warnings.length; i++) {
+								texts.push(this.msg(SEARCH_WARNING_MSG_PREFIX + warnings[i].code, warnings[i].limit, warnings[i].fieldTitle,
+										warnings[i].criteria));
+							}
+							Alfresco.util.PopupManager.displayMessage({
+								text : texts.join(SEARCH_WARNING_SEPARATOR),
+								displayTime : SEARCH_WARNING_DISPLAY_TIME
+							});
 						},
 
 						/**
