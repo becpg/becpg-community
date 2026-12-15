@@ -17,6 +17,7 @@
  ******************************************************************************/
 package fr.becpg.test;
 
+import java.time.Duration;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -83,6 +84,7 @@ import fr.becpg.repo.publication.PublicationChannelService;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.RepositoryEntity;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.SearchIndexService;
 import fr.becpg.repo.system.SystemConfigurationService;
 import junit.framework.TestCase;
 
@@ -247,6 +249,9 @@ public abstract class RepoBaseTestCase extends TestCase implements InitializingB
 	
 	@Autowired
 	protected BatchQueueService batchQueueService;
+
+	@Autowired
+	protected SearchIndexService searchIndexService;
 	
 	@Autowired
 	protected SystemConfigurationService systemConfigurationService;
@@ -356,14 +361,29 @@ public abstract class RepoBaseTestCase extends TestCase implements InitializingB
 	}
 	
 	/**
-	 * Blocks until a marker node created here is searchable, which means the tracker has caught up
-	 * with everything this test committed. Transactions are indexed in order, so the wait also
-	 * covers the backlog left behind by the classes that ran before.
+	 * Blocks until everything committed so far is searchable.
+	 *
+	 * With the Elasticsearch subsystem and the beCPG search indexer configured, the indexer is asked
+	 * directly to confirm that the latest commit is indexed. Otherwise (Solr), a marker node created
+	 * here is polled until it is searchable, which means the tracker has caught up with everything
+	 * this test committed. Transactions are indexed in order, so the wait also covers the backlog
+	 * left behind by the classes that ran before.
 	 *
 	 * Each probe runs in its own short transaction: holding one open for the whole wait would keep
 	 * a database connection busy for minutes and slow down the very tracker being waited for.
 	 */
 	public void waitForSolr() {
+
+		long waitStart = System.currentTimeMillis();
+		if (searchIndexService.awaitLatestCommitIndexed(Duration.ofMillis(SOLR_TIMEOUT_MS))) {
+			logger.info("Waited " + (System.currentTimeMillis() - waitStart) + "ms for the search indexer");
+			return;
+		}
+
+		waitForMarkerIndexed();
+	}
+
+	private void waitForMarkerIndexed() {
 
 		Date startTime = new Date();
 
