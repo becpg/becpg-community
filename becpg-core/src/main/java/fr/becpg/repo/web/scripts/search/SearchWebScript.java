@@ -6,11 +6,16 @@ package fr.becpg.repo.web.scripts.search;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import org.alfresco.repo.dictionary.constraint.ListOfValuesConstraint;
 import org.alfresco.service.ServiceRegistry;
+import org.alfresco.service.cmr.dictionary.ClassAttributeDefinition;
 import org.alfresco.service.cmr.dictionary.ConstraintDefinition;
+import org.alfresco.service.cmr.dictionary.DictionaryService;
 import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -39,7 +44,13 @@ import fr.becpg.repo.helper.extractors.LinkDataExtractor;
 import fr.becpg.repo.helper.extractors.NodeDataExtractor;
 import fr.becpg.repo.helper.extractors.WikiDataExtractor;
 import fr.becpg.repo.helper.impl.AttributeExtractorField;
+import fr.becpg.repo.RepoConsts;
+import fr.becpg.repo.search.AdvSearchResults;
+import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.search.PaginatedSearchCache;
+import fr.becpg.repo.search.index.FacetBucket;
+import fr.becpg.repo.search.index.IndexFacet;
+import fr.becpg.repo.search.index.IndexFacetResolver;
 import fr.becpg.repo.web.scripts.WebscriptHelper;
 
 /**
@@ -114,22 +125,6 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		String queryExecutionId = req.getParameter("queryExecutionId");
 
 		try {
-			List<NodeRef> results = null;
-			if (queryExecutionId != null && !queryExecutionId.isEmpty() && paginatedSearchCache != null) {
-				results = paginatedSearchCache.getSearchResults(queryExecutionId);
-			}
-
-			if (results == null) {
-				results = doSearch(req, maxResults);
-				if (results != null && paginatedSearchCache != null) {
-					queryExecutionId = paginatedSearchCache.storeSearchResults(results);
-				}
-			}
-
-			if (results == null) {
-				results = new ArrayList<>();
-			}
-
 			if (page == null) {
 				page = FIRST_PAGE;
 			}
@@ -137,8 +132,29 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			if (pageSize == null) {
 				pageSize = 25;
 			}
+
+			List<QName> facetFields = page == FIRST_PAGE ? parseFacetFields(req.getParameter(PARAM_FACET_FIELDS)) : List.of();
+			List<NodeRef> results = null;
+			List<SearchFacetCounter.Facet> facets = null;
+			if (queryExecutionId != null && !queryExecutionId.isEmpty() && paginatedSearchCache != null) {
+				results = paginatedSearchCache.getSearchResults(queryExecutionId);
+			}
+
+			if (results == null) {
+				FacetedResults searched = search(req, maxResults, facetFields);
+				results = searched.nodes();
+				facets = searched.facets();
+				if (paginatedSearchCache != null) {
+					queryExecutionId = paginatedSearchCache.storeSearchResults(results);
+				}
+			}
+
+			if (facets == null) {
+				facets = countFacets(results, facetFields, Map.of(), Map.of());
+			}
+
 			int size = results.size();
-			JSONArray facets = page == FIRST_PAGE ? facetsToJson(countFacets(results, req.getParameter(PARAM_FACET_FIELDS))) : null;
+			JSONArray facetsJson = page == FIRST_PAGE ? facetsToJson(facets) : null;
 
 			// Pagination
 			if (size > 0) {
@@ -152,8 +168,8 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			if (queryExecutionId != null) {
 				ret.put("queryExecutionId", queryExecutionId);
 			}
-			if (facets != null) {
-				ret.put("facets", facets);
+			if (facetsJson != null) {
+				ret.put("facets", facetsJson);
 			}
 
 			res.setContentType("application/json");
@@ -188,33 +204,114 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	}
 
 	/**
-	 * Counts the values of the requested properties over the whole result list, not only the page.
+	 * The nodes of a search and the facets of the requested fields.
 	 *
-	 * @param results the nodes found
-	 * @param facetFields the requested properties, comma separated prefixed names, may be null
-	 * @return the facets, empty when none was requested
+	 * @param nodes the nodes found
+	 * @param facets the facets, empty when none was requested
 	 */
-	private List<SearchFacetCounter.Facet> countFacets(List<NodeRef> results, String facetFields) {
-		if (facetFields == null || facetFields.isBlank()) {
-			return List.of();
-		}
-		NodeService nodeService = serviceRegistry.getNodeService();
-		SearchFacetCounter counter = new SearchFacetCounter(
-				(nodeRef, field) -> nodeService.exists(nodeRef) ? nodeService.getProperty(nodeRef, field) : null, this::getFacetValueLabel,
-				MAX_FACET_VALUES);
-		return counter.count(results, parseFacetFields(facetFields));
+	private record FacetedResults(List<NodeRef> nodes, List<SearchFacetCounter.Facet> facets) {
 	}
 
+	/**
+	 * Runs the search. On the Elasticsearch subsystem the facets the index can count are asked in the same request as
+	 * the results; the others, and all of them when a plugin filtered the results afterwards, are counted over the
+	 * result list.
+	 *
+	 * @param req the search request
+	 * @param maxResults the maximum number of nodes, may be null
+	 * @param facetFields the fields to count
+	 * @return the nodes and the facets
+	 * @throws JSONException when the criteria cannot be read
+	 */
+	private FacetedResults search(WebScriptRequest req, Integer maxResults, List<QName> facetFields) throws JSONException {
+		SearchQuery searchQuery = prepareSearch(req);
+		Map<QName, IndexFacet> indexFacets = requestIndexFacets(searchQuery, facetFields);
+		AdvSearchResults results = advSearchService.queryAdvSearchResults(searchQuery.datatype(), searchQuery.queryBuilder(), searchQuery.criteria(),
+				maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
+		Map<String, List<FacetBucket>> buckets = results.filteredAfterQuery() ? Map.of() : searchQuery.queryBuilder().getFacets();
+		return new FacetedResults(results.nodes(), countFacets(results.nodes(), facetFields, indexFacets, buckets));
+	}
+
+	/**
+	 * Asks the index for the facets it can count, on the Elasticsearch subsystem only.
+	 *
+	 * @param searchQuery the query receiving the facets
+	 * @param facetFields the requested fields
+	 * @return the index facet of each field the index counts
+	 */
+	private Map<QName, IndexFacet> requestIndexFacets(SearchQuery searchQuery, List<QName> facetFields) {
+		Map<QName, IndexFacet> indexFacets = new LinkedHashMap<>();
+		if (facetFields.isEmpty() || !BeCPGQueryBuilder.isIndexQuerySupported()) {
+			return indexFacets;
+		}
+		IndexFacetResolver resolver = new IndexFacetResolver(serviceRegistry.getDictionaryService(), serviceRegistry.getNamespaceService());
+		for (QName field : facetFields) {
+			Optional<IndexFacet> indexFacet = resolver.resolve(field, searchQuery.datatype(), MAX_FACET_VALUES);
+			indexFacet.ifPresent(facet -> {
+				indexFacets.put(field, facet);
+				searchQuery.queryBuilder().facet(facet);
+			});
+		}
+		return indexFacets;
+	}
+
+	/**
+	 * Gives the facets of the requested fields, from the index buckets when it counted them, over the whole result
+	 * list otherwise.
+	 *
+	 * @param results the nodes found
+	 * @param facetFields the requested fields
+	 * @param indexFacets the facets asked to the index
+	 * @param buckets the values counted by the index, by facet name
+	 * @return the facets having at least one value, in the requested order
+	 */
+	private List<SearchFacetCounter.Facet> countFacets(List<NodeRef> results, List<QName> facetFields, Map<QName, IndexFacet> indexFacets,
+			Map<String, List<FacetBucket>> buckets) {
+		SearchFacetCounter counter = newFacetCounter();
+		List<SearchFacetCounter.Facet> facets = new ArrayList<>(facetFields.size());
+		for (QName field : facetFields) {
+			IndexFacet indexFacet = indexFacets.get(field);
+			if ((indexFacet != null) && buckets.containsKey(indexFacet.name())) {
+				counter.toFacet(field, buckets.get(indexFacet.name())).ifPresent(facets::add);
+			} else {
+				facets.addAll(counter.count(results, List.of(field)));
+			}
+		}
+		return facets;
+	}
+
+	private SearchFacetCounter newFacetCounter() {
+		NodeService nodeService = serviceRegistry.getNodeService();
+		return new SearchFacetCounter((nodeRef, field) -> nodeService.exists(nodeRef) ? nodeService.getProperty(nodeRef, field) : null,
+				this::getFacetValueLabel, MAX_FACET_VALUES);
+	}
+
+	/**
+	 * Reads the requested fields: properties, and on the Elasticsearch subsystem associations too, which only the index
+	 * counts.
+	 *
+	 * @param facetFields the requested fields, comma separated prefixed names, may be null
+	 * @return the known fields
+	 */
 	private List<QName> parseFacetFields(String facetFields) {
 		List<QName> fields = new ArrayList<>();
+		if (facetFields == null || facetFields.isBlank()) {
+			return fields;
+		}
 		NamespaceService namespaceService = serviceRegistry.getNamespaceService();
 		for (String field : facetFields.split(FACET_FIELD_SEPARATOR)) {
 			QName qName = QName.createQName(field.trim(), namespaceService);
-			if (serviceRegistry.getDictionaryService().getProperty(qName) != null) {
+			if (isFacetField(qName)) {
 				fields.add(qName);
 			}
 		}
 		return fields;
+	}
+
+	private boolean isFacetField(QName qName) {
+		DictionaryService dictionaryService = serviceRegistry.getDictionaryService();
+		return (dictionaryService.getProperty(qName) != null)
+				|| ((dictionaryService.getAssociation(qName) != null) && BeCPGQueryBuilder.isIndexQuerySupported());
 	}
 
 	/**
@@ -226,6 +323,9 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			return serviceRegistry.getNodeService().exists(nodeRef) ? attributeExtractorService.extractPropName(nodeRef) : null;
 		}
 		PropertyDefinition propertyDef = serviceRegistry.getDictionaryService().getProperty(field);
+		if (propertyDef == null) {
+			return null;
+		}
 		for (ConstraintDefinition constraintDef : propertyDef.getConstraints()) {
 			if (constraintDef.getConstraint() instanceof ListOfValuesConstraint listConstraint) {
 				return listConstraint.getDisplayLabel(value.toString(), serviceRegistry.getDictionaryService());
@@ -237,10 +337,9 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	private JSONArray facetsToJson(List<SearchFacetCounter.Facet> facets) throws JSONException {
 		JSONArray json = new JSONArray();
 		for (SearchFacetCounter.Facet facet : facets) {
-			PropertyDefinition propertyDef = serviceRegistry.getDictionaryService().getProperty(facet.field());
 			JSONObject jsonFacet = new JSONObject();
 			jsonFacet.put("field", facet.field().toPrefixString(serviceRegistry.getNamespaceService()));
-			jsonFacet.put("label", propertyDef.getTitle(serviceRegistry.getDictionaryService()));
+			jsonFacet.put("label", getFieldTitle(facet.field()));
 			JSONArray values = new JSONArray();
 			for (SearchFacetCounter.FacetValue value : facet.values()) {
 				JSONObject jsonValue = new JSONObject();
@@ -253,6 +352,15 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			json.put(jsonFacet);
 		}
 		return json;
+	}
+
+	private String getFieldTitle(QName field) {
+		DictionaryService dictionaryService = serviceRegistry.getDictionaryService();
+		ClassAttributeDefinition definition = dictionaryService.getProperty(field);
+		if (definition == null) {
+			definition = dictionaryService.getAssociation(field);
+		}
+		return definition.getTitle(dictionaryService);
 	}
 
 	/**

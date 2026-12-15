@@ -22,8 +22,12 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
+import org.opensearch.client.opensearch._types.aggregations.DoubleTermsBucket;
+import org.opensearch.client.opensearch._types.aggregations.LongTermsBucket;
+import org.opensearch.client.opensearch._types.aggregations.MultiBucketBase;
 import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 
 import fr.becpg.repo.search.BeCPGSearchResponseSink;
@@ -32,7 +36,9 @@ import fr.becpg.repo.search.BeCPGSearchResponseSink;
  * Keeps what the last OpenSearch response of a query builder carried besides the nodes: the facet buckets and the sort
  * values to start the next search_after page from.
  *
- * <p>Only string terms aggregations are read, which is what a facet on a keyword field returns.</p>
+ * <p>The terms aggregations are read, on keyword, numeric or boolean fields, and the nested facets of data list lines,
+ * whose bucket count is the number of entities given by their reverse nested sub-aggregation. Any other aggregation is
+ * ignored.</p>
  */
 public class IndexSearchResults implements BeCPGSearchResponseSink {
 
@@ -45,9 +51,7 @@ public class IndexSearchResults implements BeCPGSearchResponseSink {
     public void accept(Map<String, Aggregate> aggregations, List<String> lastSortValues) {
         Map<String, List<FacetBucket>> buckets = new LinkedHashMap<>();
         for (Map.Entry<String, Aggregate> aggregation : aggregations.entrySet()) {
-            if (aggregation.getValue().isSterms()) {
-                buckets.put(aggregation.getKey(), toBuckets(aggregation.getValue()));
-            }
+            readFacetBuckets(aggregation.getValue()).ifPresent(facetBuckets -> buckets.put(aggregation.getKey(), facetBuckets));
         }
         this.facets = Collections.unmodifiableMap(buckets);
         this.nextSearchAfter = Collections.unmodifiableList(new ArrayList<>(lastSortValues));
@@ -71,11 +75,52 @@ public class IndexSearchResults implements BeCPGSearchResponseSink {
         return nextSearchAfter;
     }
 
-    private static List<FacetBucket> toBuckets(Aggregate aggregate) {
-        List<FacetBucket> buckets = new ArrayList<>();
-        for (StringTermsBucket bucket : aggregate.sterms().buckets().array()) {
-            buckets.add(new FacetBucket(bucket.key(), bucket.docCount()));
+    /**
+     * Reads the buckets of a facet aggregation.
+     *
+     * @param aggregate the aggregation of the response
+     * @return the buckets, empty when the aggregation is not a facet
+     */
+    static Optional<List<FacetBucket>> readFacetBuckets(Aggregate aggregate) {
+        if (aggregate.isNested()) {
+            Aggregate values = aggregate.nested().aggregations().get(IndexContract.FACET_VALUES_AGGREGATION);
+            return values != null ? readTermsBuckets(values, true) : Optional.empty();
         }
-        return buckets;
+        return readTermsBuckets(aggregate, false);
+    }
+
+    private static Optional<List<FacetBucket>> readTermsBuckets(Aggregate aggregate, boolean countsEntities) {
+        List<FacetBucket> buckets = new ArrayList<>();
+        if (aggregate.isSterms()) {
+            for (StringTermsBucket bucket : aggregate.sterms().buckets().array()) {
+                buckets.add(new FacetBucket(bucket.key(), countOf(bucket, countsEntities)));
+            }
+        } else if (aggregate.isLterms()) {
+            for (LongTermsBucket bucket : aggregate.lterms().buckets().array()) {
+                buckets.add(new FacetBucket(keyOf(bucket.keyAsString(), bucket.key()), countOf(bucket, countsEntities)));
+            }
+        } else if (aggregate.isDterms()) {
+            for (DoubleTermsBucket bucket : aggregate.dterms().buckets().array()) {
+                buckets.add(new FacetBucket(keyOf(bucket.keyAsString(), String.valueOf(bucket.key())), countOf(bucket, countsEntities)));
+            }
+        } else {
+            return Optional.empty();
+        }
+        return Optional.of(buckets);
+    }
+
+    private static String keyOf(String keyAsString, String key) {
+        return keyAsString != null ? keyAsString : key;
+    }
+
+    /**
+     * Gives the count of a bucket: its documents, or for a data list line facet the entities holding such a line.
+     */
+    private static long countOf(MultiBucketBase bucket, boolean countsEntities) {
+        Aggregate entities = countsEntities ? bucket.aggregations().get(IndexContract.FACET_ENTITIES_AGGREGATION) : null;
+        if ((entities != null) && entities.isReverseNested()) {
+            return entities.reverseNested().docCount();
+        }
+        return bucket.docCount();
     }
 }

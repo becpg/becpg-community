@@ -8,15 +8,20 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
 
+import fr.becpg.repo.search.index.FacetBucket;
+
 /**
  * Counts, over the nodes a search found, how many carry each value of a few properties. The counts
  * are made on the result list itself rather than asked to the index, so they hold whatever served
- * the search (database, index, or a filter applied afterwards).
+ * the search (database, index, or a filter applied afterwards). On the Elasticsearch subsystem the
+ * counts can come from the index instead ({@link #toFacet(QName, List)}), labelled and ordered the
+ * same way.
  *
  * Dates are left out: one value per day makes no useful filter.
  *
@@ -79,6 +84,29 @@ public final class SearchFacetCounter {
 			}
 		}
 		return facets;
+	}
+
+	/**
+	 * Builds the facet of a field from the values the index counted.
+	 *
+	 * @param field the property or association
+	 * @param buckets the values and their counts, as returned by the index
+	 * @return the facet, empty when no value was counted
+	 */
+	public Optional<Facet> toFacet(QName field, List<FacetBucket> buckets) {
+		Map<String, Integer> counts = new LinkedHashMap<>();
+		Map<String, Serializable> rawValues = new LinkedHashMap<>();
+		for (FacetBucket bucket : buckets) {
+			if (!bucket.value().isBlank()) {
+				counts.put(bucket.value(), (int) bucket.count());
+				rawValues.put(bucket.value(), toValue(bucket.value()));
+			}
+		}
+		return counts.isEmpty() ? Optional.empty() : Optional.of(new Facet(field, toFacetValues(field, counts, rawValues)));
+	}
+
+	private static Serializable toValue(String indexValue) {
+		return NodeRef.isNodeRef(indexValue) ? new NodeRef(indexValue) : indexValue;
 	}
 
 	private List<FacetValue> countField(List<NodeRef> nodes, QName field) {

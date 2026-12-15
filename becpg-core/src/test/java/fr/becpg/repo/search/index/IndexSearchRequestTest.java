@@ -7,7 +7,9 @@ import static org.junit.Assert.assertTrue;
 import java.util.List;
 
 import org.junit.Test;
+import org.opensearch.client.opensearch._types.aggregations.Aggregation;
 import org.opensearch.client.opensearch._types.aggregations.TermsAggregation;
+import org.opensearch.client.opensearch.core.SearchRequest;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
 
@@ -89,5 +91,29 @@ public class IndexSearchRequestTest {
         assertEquals(7, searchParameters.getKnnClause().orElseThrow().k());
         assertEquals(1, searchParameters.getKnnClause().orElseThrow().filters().size());
         assertFalse(request.copy().isEmpty());
+    }
+
+    @Test
+    public void aLineFacetCountsTheEntitiesOfTheNestedLines() {
+        IndexFacet facet = new IndexFacet("ing", "bcpg%3AingListIng", "dl_ingList", 5);
+
+        assertEquals("{\"aggregations\":{\"facet\":{\"aggregations\":{\"values\":{\"aggregations\":{\"entities\":{\"reverse_nested\":{}}},"
+                + "\"terms\":{\"field\":\"dl_ingList.bcpg%3AingListIng\",\"size\":5}}},\"nested\":{\"path\":\"dl_ingList\"}}}}",
+                toJson(IndexSearchRequest.facetAggregation(facet)));
+    }
+
+    @Test
+    public void aTopLevelFacetIsATermsAggregationOnTheKeywordField() {
+        IndexFacet facet = new IndexFacet("state", "bcpg%3AproductState_untokenized", 15);
+
+        assertEquals("{\"aggregations\":{\"facet\":{\"terms\":{\"field\":\"bcpg%3AproductState_untokenized\",\"size\":15}}}}",
+                toJson(IndexSearchRequest.facetAggregation(facet)));
+    }
+
+    /**
+     * Serialises an aggregation as the request body carries it, under the name {@code facet}.
+     */
+    private static String toJson(Aggregation aggregation) {
+        return SearchRequest.of(r -> r.aggregations("facet", aggregation)).toJsonString();
     }
 }

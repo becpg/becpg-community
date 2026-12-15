@@ -53,6 +53,7 @@ import fr.becpg.repo.cache.BeCPGCacheService;
 import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.search.AdvSearchPlugin;
 import fr.becpg.repo.search.AdvSearchQueryFilter;
+import fr.becpg.repo.search.AdvSearchResults;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 
@@ -142,6 +143,12 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	/** {@inheritDoc} */
 	@Override
 	public List<NodeRef> queryAdvSearch(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults) {
+		return queryAdvSearchResults(datatype, beCPGQueryBuilder, criteria, maxResults).nodes();
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public AdvSearchResults queryAdvSearchResults(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults) {
 
 		SearchConfig searchConfig = getSearchConfig();
 
@@ -185,6 +192,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 							.filter(k -> criteria.get(k) != null && !criteria.get(k).isBlank()).toList()));
 		}
 
+		boolean filteredAfterQuery = searchFiltered && (!queryFilterApplied || queryFilter.requiresPostFiltering());
 		if (!queryFilterApplied || queryFilter.requiresPostFiltering()) {
 			watch = null;
 			for (AdvSearchPlugin advSearchPlugin : postFilteringPlugins) {
@@ -203,7 +211,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 			}
 		}
 
-		return nodes;
+		return new AdvSearchResults(nodes, filteredAfterQuery);
 
 	}
 

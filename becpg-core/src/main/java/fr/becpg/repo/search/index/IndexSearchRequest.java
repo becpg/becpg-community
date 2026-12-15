@@ -132,7 +132,7 @@ public class IndexSearchRequest {
             searchParameters.addMustNotClause(IndexQueryFactory.toQuery(exclusion));
         }
         for (IndexFacet facet : facets) {
-            searchParameters.addAggregation(facet.name(), termsAggregation(facet));
+            searchParameters.addAggregation(facet.name(), facetAggregation(facet));
         }
         if (searchAfterPaging) {
             searchParameters.setSearchAfter(searchAfter);
@@ -150,7 +150,22 @@ public class IndexSearchRequest {
         return new KnnClause(IndexContract.EMBEDDING_FIELD, knn.vector(), knn.k(), knnFilters);
     }
 
-    private static Aggregation termsAggregation(IndexFacet facet) {
-        return Aggregation.of(a -> a.terms(t -> t.field(facet.field()).size(facet.size())));
+    /**
+     * Builds the aggregation of a facet: a terms aggregation on a top level field, or a nested aggregation on the data
+     * list holding a terms aggregation on the line field, whose buckets count their entities with a reverse nested
+     * aggregation.
+     *
+     * @param facet the facet
+     * @return the aggregation
+     */
+    static Aggregation facetAggregation(IndexFacet facet) {
+        if (!facet.isNested()) {
+            return Aggregation.of(a -> a.terms(t -> t.field(facet.field()).size(facet.size())));
+        }
+        String lineField = IndexContract.nestedField(facet.path(), facet.field());
+        Aggregation entities = Aggregation.of(a -> a.reverseNested(r -> r));
+        Aggregation values = Aggregation.of(a -> a.terms(t -> t.field(lineField).size(facet.size()))
+                .aggregations(IndexContract.FACET_ENTITIES_AGGREGATION, entities));
+        return Aggregation.of(a -> a.nested(n -> n.path(facet.path())).aggregations(IndexContract.FACET_VALUES_AGGREGATION, values));
     }
 }

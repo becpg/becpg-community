@@ -55,6 +55,15 @@ public final class IndexContract {
     /** k-NN vector of an entity, written by the indexer when the entity vectors are enabled. */
     public static final String EMBEDDING_FIELD = "emb";
 
+    /** Suffix of the keyword field (or alias) the Alfresco mapping gives a facetable or untokenised property. */
+    public static final String UNTOKENIZED_SUFFIX = "_untokenized";
+
+    /** Name of the terms sub-aggregation of a facet on a data list line field. */
+    public static final String FACET_VALUES_AGGREGATION = "values";
+
+    /** Name of the reverse nested sub-aggregation counting the entities of a facet on a data list line field. */
+    public static final String FACET_ENTITIES_AGGREGATION = "entities";
+
     /** Node database id, used as the tie-breaker of a search_after pagination. */
     public static final String NODE_DBID_FIELD = AlfrescoQualifiedNameTranslator.encode("sys:node-dbid");
 
@@ -70,6 +79,18 @@ public final class IndexContract {
      */
     public static String field(QName qName, NamespacePrefixResolver namespaceResolver) {
         return AlfrescoQualifiedNameTranslator.encode(qName.toPrefixString(namespaceResolver));
+    }
+
+    /**
+     * Gives the keyword field of a top level property, on which a facet can be computed: the {@code _untokenized}
+     * field or alias the Alfresco mapping adds to every non text property and to the facetable text properties.
+     *
+     * @param qName the property
+     * @param namespaceResolver resolves the prefix of the QName
+     * @return the encoded keyword field name, for instance {@code bcpg%3AproductState_untokenized}
+     */
+    public static String untokenizedField(QName qName, NamespacePrefixResolver namespaceResolver) {
+        return field(qName, namespaceResolver) + UNTOKENIZED_SUFFIX;
     }
 
     /**

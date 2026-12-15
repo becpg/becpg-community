@@ -65,6 +65,19 @@ public interface AdvSearchService {
 	 */
 	List<NodeRef> queryAdvSearch(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults);
 
+	/**
+	 * Runs the advanced search as {@link #queryAdvSearch(QName, BeCPGQueryBuilder, Map, int)} does, and tells whether
+	 * the engine results were filtered in Java afterwards, so that what the engine computed with them (facets) can be
+	 * trusted or not.
+	 *
+	 * @param datatype the searched type, may be {@code null}
+	 * @param beCPGQueryBuilder the query, completed with the criteria
+	 * @param criteria the advanced search criteria, may be {@code null}
+	 * @param maxResults the maximum number of nodes
+	 * @return the nodes and the post filtering flag
+	 */
+	AdvSearchResults queryAdvSearchResults(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults);
+
 
 	/**
 	 * <p>getSearchConfig.</p>
