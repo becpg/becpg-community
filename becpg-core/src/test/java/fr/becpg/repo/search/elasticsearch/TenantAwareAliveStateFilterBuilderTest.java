@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import org.alfresco.repo.tenant.TenantService;
+import fr.becpg.repo.search.index.IndexContract;
 import org.alfresco.service.cmr.search.SearchParameters;
 import org.junit.Test;
 
@@ -39,7 +40,8 @@ public class TenantAwareAliveStateFilterBuilderTest {
     public void theDefaultDomainAlsoSeesTheDocumentsWithoutTenant() {
         when(tenantService.getCurrentUserDomain()).thenReturn("");
 
-        assertEquals("{\"bool\":{\"minimum_should_match\":\"1\",\"should\":[{\"term\":{\"TENANT\":{\"value\":\"\"}}},"
-                + "{\"bool\":{\"must_not\":[{\"exists\":{\"field\":\"TENANT\"}}]}}]}}", TenantAwareAliveStateFilterBuilder.tenantFilter("").toJsonString());
+        assertEquals("{\"bool\":{\"filter\":[" + ALIVE + ",{\"bool\":{\"minimum_should_match\":\"1\",\"should\":[{\"term\":{\"TENANT\":{\"value\":\""
+                + IndexContract.DEFAULT_TENANT + "\"}}},{\"bool\":{\"must_not\":[{\"exists\":{\"field\":\"TENANT\"}}]}}]}}]}}",
+                builder.getAliveStateFilter(new SearchParameters()).toJsonString());
     }
 }

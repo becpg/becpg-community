@@ -41,7 +41,7 @@ public final class IndexContract {
     public static final String TENANT_FIELD = "TENANT";
 
     /** Value of {@link #TENANT_FIELD} for the default (non multi-tenant) domain. */
-    public static final String DEFAULT_TENANT = "";
+    public static final String DEFAULT_TENANT = "_DEFAULT_";
 
     /** Prefix of the nested field holding the lines of a data list. */
     public static final String NESTED_LIST_PREFIX = "dl_";

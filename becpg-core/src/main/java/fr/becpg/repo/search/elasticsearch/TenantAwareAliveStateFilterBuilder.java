@@ -17,7 +17,6 @@
  ******************************************************************************/
 package fr.becpg.repo.search.elasticsearch;
 
-import java.util.Objects;
 
 import org.alfresco.repo.search.impl.elasticsearch.query.filter.AliveStateFilterBuilder;
 import org.alfresco.repo.tenant.TenantService;
@@ -78,6 +77,7 @@ public class TenantAwareAliveStateFilterBuilder extends AliveStateFilterBuilder 
     }
 
     private String currentTenant() {
-        return Objects.requireNonNullElse(tenantService.getCurrentUserDomain(), IndexContract.DEFAULT_TENANT);
+        String domain = tenantService.getCurrentUserDomain();
+        return domain == null || domain.isEmpty() ? IndexContract.DEFAULT_TENANT : domain;
     }
 }
