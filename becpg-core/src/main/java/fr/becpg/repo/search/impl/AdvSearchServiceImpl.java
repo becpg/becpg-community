@@ -101,6 +101,12 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	@Autowired
 	private Repository repository;
 
+	@Autowired
+	private SearchIndexerSettings searchIndexerSettings;
+
+	@Autowired
+	private AdvSearchIndexCompiler advSearchIndexCompiler;
+
 	/**
 	 * Constant
 	 * <code>CONFIG_PATH="/app:company_home/cm:System/cm:Config/c"{trunked}</code>
@@ -141,7 +147,8 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 		logger.debug("advSearch, dataType=" + datatype + ", \ncriteria=" + criteria + "\nplugins: " + Arrays.asList(advSearchPlugins));
 		replaceIndexedAssocs(criteria);
-		boolean searchFiltered = isSearchFiltered(criteria);
+		List<AdvSearchPlugin> postFilteringPlugins = addIndexQuery(datatype, beCPGQueryBuilder, criteria, searchConfig);
+		boolean searchFiltered = isSearchFiltered(postFilteringPlugins, criteria);
 		if (searchFiltered || (maxResults > RepoConsts.MAX_RESULTS_1000)) {
 			maxResults = RepoConsts.MAX_RESULTS_UNLIMITED;
 		} else if (maxResults <= 0) {
@@ -156,7 +163,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 			}
 		}
 
-		AdvSearchQueryFilter queryFilter = buildQueryFilter(datatype, criteria, searchConfig);
+		AdvSearchQueryFilter queryFilter = buildQueryFilter(postFilteringPlugins, datatype, criteria, searchConfig);
 		boolean queryFilterApplied = applyQueryFilter(beCPGQueryBuilder, queryFilter);
 		if (queryFilterApplied && !queryFilter.requiresPostFiltering() && maxResults == RepoConsts.MAX_RESULTS_UNLIMITED) {
 			maxResults = RepoConsts.MAX_RESULTS_1000;
@@ -178,9 +185,9 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 							.filter(k -> criteria.get(k) != null && !criteria.get(k).isBlank()).toList()));
 		}
 
-		if (advSearchPlugins != null && (!queryFilterApplied || queryFilter.requiresPostFiltering())) {
+		if (!queryFilterApplied || queryFilter.requiresPostFiltering()) {
 			watch = null;
-			for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
+			for (AdvSearchPlugin advSearchPlugin : postFilteringPlugins) {
 				if (logger.isDebugEnabled()) {
 					watch = new StopWatch();
 					watch.start();
@@ -201,19 +208,43 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	}
 
 	/**
+	 * Compiles the criteria into index conditions when the Elasticsearch search subsystem is active: the remote data
+	 * list items, then the criteria of every plugin able to do it. On Solr nothing is compiled.
+	 *
+	 * @param datatype the searched type
+	 * @param queryBuilder the query receiving the index conditions
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @return the plugins whose criteria still need the query filter and the post filtering
+	 */
+	private List<AdvSearchPlugin> addIndexQuery(QName datatype, BeCPGQueryBuilder queryBuilder, Map<String, String> criteria, SearchConfig searchConfig) {
+		List<AdvSearchPlugin> plugins = advSearchPlugins != null ? Arrays.asList(advSearchPlugins) : List.of();
+		if ((criteria == null) || !searchIndexerSettings.isElasticsearchSubsystem()) {
+			return plugins;
+		}
+		advSearchIndexCompiler.compileDataListItems(criteria).addTo(queryBuilder);
+		List<AdvSearchPlugin> postFilteringPlugins = new ArrayList<>();
+		for (AdvSearchPlugin plugin : plugins) {
+			if (!plugin.addIndexQuery(datatype, criteria, searchConfig, queryBuilder)) {
+				postFilteringPlugins.add(plugin);
+			}
+		}
+		return postFilteringPlugins;
+	}
+
+	/**
 	 * <p>buildQueryFilter.</p>
 	 *
+	 * @param plugins the plugins still filtering on the database path
 	 * @param datatype a {@link org.alfresco.service.namespace.QName} object
 	 * @param criteria a {@link java.util.Map} object
 	 * @param searchConfig a {@link fr.becpg.repo.search.impl.SearchConfig} object
 	 * @return a {@link fr.becpg.repo.search.AdvSearchQueryFilter} object
 	 */
-	private AdvSearchQueryFilter buildQueryFilter(QName datatype, Map<String, String> criteria, SearchConfig searchConfig) {
+	private AdvSearchQueryFilter buildQueryFilter(List<AdvSearchPlugin> plugins, QName datatype, Map<String, String> criteria, SearchConfig searchConfig) {
 		AdvSearchQueryFilter queryFilter = AdvSearchQueryFilter.empty();
-		if (advSearchPlugins != null) {
-			for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
-				queryFilter.merge(advSearchPlugin.buildQueryFilter(datatype, criteria, searchConfig));
-			}
+		for (AdvSearchPlugin advSearchPlugin : plugins) {
+			queryFilter.merge(advSearchPlugin.buildQueryFilter(datatype, criteria, searchConfig));
 		}
 		return queryFilter;
 	}
@@ -664,11 +695,12 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	/**
 	 * <p>isSearchFiltered.</p>
 	 *
+	 * @param plugins the plugins still filtering on the database path
 	 * @param criteria a {@link java.util.Map} object
 	 * @return a boolean
 	 */
-	private boolean isSearchFiltered(Map<String, String> criteria) {
-		for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
+	private boolean isSearchFiltered(List<AdvSearchPlugin> plugins, Map<String, String> criteria) {
+		for (AdvSearchPlugin advSearchPlugin : plugins) {
 			if (advSearchPlugin.isSearchFiltered(criteria)) {
 				return true;
 			}
