@@ -1015,7 +1015,10 @@ public class DefaultCompareEntityServicePlugin implements CompareEntityServicePl
 					Map<QName, String> properties2 = new HashMap<>();
 					for (Map.Entry<String, CompareResultDataItem> entry : comparisonMap.entrySet()) {
 						CompareResultDataItem c = entry.getValue();
-						properties2.put(c.getProperty(), c.getValues()[1]);
+						// an added line only shows the values it has, not the properties set to nothing
+						if (c.getValues()[1] != null) {
+							properties2.put(c.getProperty(), c.getValues()[1]);
+						}
 					}
 
 					if (logger.isDebugEnabled()) {
