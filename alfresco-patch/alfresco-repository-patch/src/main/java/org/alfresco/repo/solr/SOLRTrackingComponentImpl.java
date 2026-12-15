@@ -736,7 +736,9 @@ public class SOLRTrackingComponentImpl implements SearchTrackingComponent {
 				// check if parent should be ignored - only the primary parent's type/aspects are relevant here (ACS-11932, covers beCPG #30894)
 				Pair<Long, ChildAssociationRef> primaryParentAssoc = nodeDAO.getPrimaryParentAssoc(nodeId);
 				if (primaryParentAssoc != null) {
-					Long parentId = primaryParentAssoc.getFirst();
+					// beCPG: getFirst() is the id of the association, not of the parent node (ACS-11932 reads it as the
+					// node, which fails with "No node row exists" once a type or aspect filter is enabled)
+					Long parentId = nodeDAO.getNodePair(primaryParentAssoc.getSecond().getParentRef()).getFirst();
 					if (typeIndexFilter.isIgnorePathsForSpecificTypes()) {
 						QName parentType = getNodeType(parentId);
 						ignoreLargeMetadata = typeIndexFilter.shouldBeIgnored(parentType);
