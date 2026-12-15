@@ -39,7 +39,7 @@ public class SearchIndexServiceImplTest {
 
     @Test
     public void testSolrSubsystemFallsBackWithoutCallingTheIndexer() {
-        SearchIndexServiceImpl service = service(new SearchIndexerSettings(SOLR, INDEXER_URL, SECRET));
+        SearchIndexServiceImpl service = service(new SearchIndexerSettings(SOLR, INDEXER_URL, SECRET, ""));
 
         assertFalse(service.awaitIndexed(COMMIT_TIME, TIMEOUT));
         assertNull(httpClient.uri);
@@ -47,7 +47,7 @@ public class SearchIndexServiceImplTest {
 
     @Test
     public void testElasticsearchWithoutIndexerUrlFallsBack() {
-        SearchIndexServiceImpl service = service(new SearchIndexerSettings(ELASTICSEARCH, "", ""));
+        SearchIndexServiceImpl service = service(new SearchIndexerSettings(ELASTICSEARCH, "", "", ""));
 
         assertFalse(service.awaitLatestCommitIndexed(TIMEOUT));
         assertNull(httpClient.uri);
@@ -113,7 +113,7 @@ public class SearchIndexServiceImplTest {
     }
 
     private SearchIndexServiceImpl indexerService() {
-        return service(new SearchIndexerSettings(ELASTICSEARCH, INDEXER_URL, SECRET));
+        return service(new SearchIndexerSettings(ELASTICSEARCH, INDEXER_URL, SECRET, ""));
     }
 
     private SearchIndexServiceImpl service(SearchIndexerSettings settings) {

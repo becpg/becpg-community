@@ -17,6 +17,9 @@
  ******************************************************************************/
 package fr.becpg.repo.search.impl;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -26,16 +29,25 @@ import org.springframework.stereotype.Component;
  * @param subsystemName the search subsystem in use ({@code index.subsystem.name})
  * @param indexerUrl the base URL of the beCPG search indexer ({@code becpg.search.indexer.url}), empty when there is none
  * @param indexerSecret the shared secret sent to the indexer ({@code becpg.search.indexer.secret}), empty when there is none
+ * @param indexerInstance the id of this repository in a multi-instance indexer ({@code becpg.search.indexer.instance}), empty
+ *            for a single-instance indexer
  */
 @Component("searchIndexerSettings")
 public record SearchIndexerSettings(
         @Value("${index.subsystem.name:solr6}") String subsystemName,
         @Value("${becpg.search.indexer.url:}") String indexerUrl,
-        @Value("${becpg.search.indexer.secret:}") String indexerSecret) {
+        @Value("${becpg.search.indexer.secret:}") String indexerSecret,
+        @Value("${becpg.search.indexer.instance:}") String indexerInstance) {
 
     private static final String ELASTICSEARCH_SUBSYSTEM = "elasticsearch";
 
     private static final String TRAILING_SLASHES = "/+$";
+
+    private static final String API_BASE = "/becpg/api/v1";
+
+    private static final String INSTANCES_PATH = "/instances/";
+
+    private static final String AWAIT_PATH = "/await";
 
     /**
      * Tells whether the indexer can be asked: the Elasticsearch subsystem is active and the indexer URL is set.
@@ -74,13 +86,27 @@ public record SearchIndexerSettings(
     }
 
     /**
+     * Gives the path of the await endpoint: the default instance of a single-instance indexer, or this repository's
+     * instance in a multi-instance indexer.
+     *
+     * @return the path, starting with a slash
+     */
+    public String awaitPath() {
+        String instance = trimmed(indexerInstance);
+        if (instance.isEmpty()) {
+            return API_BASE + AWAIT_PATH;
+        }
+        return API_BASE + INSTANCES_PATH + URLEncoder.encode(instance, StandardCharsets.UTF_8) + AWAIT_PATH;
+    }
+
+    /**
      * Describes the settings without the secret, so they can be logged safely.
      *
      * @return the subsystem name, the indexer URL and whether a secret is set
      */
     @Override
     public String toString() {
-        return "SearchIndexerSettings[subsystemName=" + subsystemName + ", indexerUrl=" + indexerUrl + ", secret=" + (hasSecret() ? "***" : "none") + "]";
+        return "SearchIndexerSettings[subsystemName=" + subsystemName + ", indexerUrl=" + indexerUrl + ", indexerInstance=" + indexerInstance + ", secret=" + (hasSecret() ? "***" : "none") + "]";
     }
 
     private static String trimmed(String value) {

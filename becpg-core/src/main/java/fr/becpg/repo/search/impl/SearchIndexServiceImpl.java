@@ -31,7 +31,8 @@ import fr.becpg.common.BeCPGException;
 import fr.becpg.repo.search.SearchIndexService;
 
 /**
- * Asks the beCPG search indexer ({@code GET /becpg/api/v1/await}) when a commit is searchable.
+ * Asks the beCPG search indexer ({@code GET /becpg/api/v1/await}, or {@code /becpg/api/v1/instances/<id>/await} for a
+ * multi-instance indexer) when a commit is searchable.
  *
  * <p>The indexer answers 200 once everything committed up to the given time is searchable and
  * 408 when its own wait runs out. Without the Elasticsearch subsystem or without an indexer URL
@@ -43,8 +44,6 @@ import fr.becpg.repo.search.SearchIndexService;
 public class SearchIndexServiceImpl implements SearchIndexService {
 
     private static final Log logger = LogFactory.getLog(SearchIndexServiceImpl.class);
-
-    static final String AWAIT_PATH = "/becpg/api/v1/await";
 
     static final String SECRET_HEADER = "X-Becpg-Search-Secret";
 
@@ -102,7 +101,7 @@ public class SearchIndexServiceImpl implements SearchIndexService {
     }
 
     private URI buildAwaitUri(long commitTimeMs, Duration timeout) {
-        return URI.create(settings.indexerBaseUrl() + AWAIT_PATH + String.format(AWAIT_QUERY, commitTimeMs, timeout.toMillis()));
+        return URI.create(settings.indexerBaseUrl() + settings.awaitPath() + String.format(AWAIT_QUERY, commitTimeMs, timeout.toMillis()));
     }
 
     private int sendAwait(URI awaitUri, Duration timeout) {
