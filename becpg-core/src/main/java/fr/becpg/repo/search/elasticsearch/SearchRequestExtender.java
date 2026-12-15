@@ -28,6 +28,7 @@ import org.opensearch.client.opensearch._types.query_dsl.KnnQuery;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
 import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
 import org.opensearch.client.opensearch.core.SearchRequest;
+import org.opensearch.client.opensearch.core.search.TrackHits;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
 import fr.becpg.repo.search.KnnClause;
@@ -42,9 +43,10 @@ import fr.becpg.repo.search.index.IndexContract;
  * filter, so wrapping it keeps every security clause;</li>
  * <li>each aggregation is added under its name prefixed by {@value IndexContract#AGGREGATION_PREFIX}, which the
  * Alfresco aggregation handler does not know and leaves alone;</li>
- * <li>a search_after paging starts every page at offset 0, after the given sort values from the second page on, and
- * appends the node database id as a tie-breaker sort, on the first page too, when the request does not sort on it
- * already;</li>
+ * <li>a search_after paging starts every page at offset 0, after the given sort values from the second page on, counts
+ * the total hits exactly ({@code track_total_hits: true}) and appends the node database id as a tie-breaker sort, on
+ * the first page too, when the request does not sort on it already; a request ranked by relevance only is sorted on
+ * {@code _score} first, so that the tie-breaker does not replace the relevance order;</li>
  * <li>a k-NN search turns the query into {@code knn { <field>: { vector, k, filter: <the query above> } }}: the AFTS
  * query, the permission, alive and tenant filters and the extra clauses filter the candidates inside the graph search
  * (efficient filtering), and the results are ranked by similarity only.</li>
@@ -114,8 +116,12 @@ public final class SearchRequestExtender {
 
     private static void addSearchAfter(SearchRequest.Builder builder, SearchRequest request, List<String> searchAfter) {
         builder.from(0);
+        builder.trackTotalHits(TrackHits.of(t -> t.enabled(true)));
         if (!searchAfter.isEmpty()) {
             builder.searchAfter(searchAfter);
+        }
+        if (request.sort().isEmpty()) {
+            builder.sort(SortOptions.of(s -> s.score(score -> score.order(SortOrder.Desc))));
         }
         if (!sortsOnTieBreaker(request)) {
             builder.sort(SortOptions.of(s -> s.field(f -> f.field(IndexContract.NODE_DBID_FIELD).order(SortOrder.Asc))));

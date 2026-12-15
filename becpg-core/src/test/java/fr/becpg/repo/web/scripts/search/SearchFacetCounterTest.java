@@ -15,6 +15,8 @@ import org.alfresco.service.cmr.repository.StoreRef;
 import org.alfresco.service.namespace.QName;
 import org.junit.Test;
 
+import fr.becpg.repo.search.index.FacetBucket;
+
 /**
  * Unit tests of {@link SearchFacetCounter}.
  */
@@ -88,5 +90,22 @@ public class SearchFacetCounterTest {
 		List<NodeRef> nodes = List.of(node(STATE, "a"), node(STATE, "b"), node(STATE, "c"));
 
 		assertEquals(2, counter(2).count(nodes, List.of(STATE)).get(0).values().size());
+	}
+
+	@Test
+	public void testBuildsAFacetFromTheIndexBucketsLabelledAndSorted() {
+		List<FacetBucket> buckets = List.of(new FacetBucket(SIMULATION, 1L), new FacetBucket(VALID, 4L));
+
+		List<SearchFacetCounter.FacetValue> values = counter(10).toFacet(STATE, buckets).orElseThrow().values();
+
+		assertEquals(VALID, values.get(0).value());
+		assertEquals(VALID_LABEL, values.get(0).label());
+		assertEquals(4, values.get(0).count());
+		assertEquals(SIMULATION, values.get(1).label());
+	}
+
+	@Test
+	public void testGivesNoFacetWhenTheIndexCountedNoValue() {
+		assertTrue(counter(10).toFacet(CLIENTS, List.of(new FacetBucket(" ", 2L))).isEmpty());
 	}
 }

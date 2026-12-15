@@ -25,6 +25,7 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteParams;
+import fr.becpg.repo.search.IndexedWrite;
 
 /**
  * Update entity with POST xml
@@ -42,7 +43,10 @@ public class UpdateEntityDataWebScript extends AbstractEntityWebScript {
 		logger.debug("Update entity: " + entityNodeRef);
 
 		RemoteEntityFormat format = getFormat(req);
-		remoteEntityService.addOrUpdateEntityData(entityNodeRef, req.getContent().getInputStream(), new RemoteParams(format));
-		sendOKStatus(entityNodeRef, resp, format);
+		IndexedWrite<NodeRef> written = writeEntity(req, body -> {
+			remoteEntityService.addOrUpdateEntityData(entityNodeRef, body.open(), new RemoteParams(format));
+			return entityNodeRef;
+		});
+		sendOKStatus(written, resp, format);
 	}
 }

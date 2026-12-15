@@ -30,6 +30,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.query.PagingResults;
 import org.alfresco.repo.model.Repository;
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.repository.ContentReader;
@@ -41,6 +42,7 @@ import org.alfresco.service.cmr.repository.Path;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.alfresco.util.ISO9075;
+import org.alfresco.util.Pair;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,8 +55,11 @@ import fr.becpg.repo.cache.BeCPGCacheService;
 import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.search.AdvSearchPlugin;
 import fr.becpg.repo.search.AdvSearchQueryFilter;
+import fr.becpg.repo.search.AdvSearchResults;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.index.IndexPage;
+import fr.becpg.repo.search.index.IndexPageRequest;
 
 /**
  * This class do a search on the repository (association, properties and
@@ -142,69 +147,139 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	/** {@inheritDoc} */
 	@Override
 	public List<NodeRef> queryAdvSearch(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults) {
+		return queryAdvSearchResults(datatype, beCPGQueryBuilder, criteria, maxResults).nodes();
+	}
 
+	/** {@inheritDoc} */
+	@Override
+	public AdvSearchResults queryAdvSearchResults(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults) {
+		PreparedSearch prepared = prepareSearch(datatype, beCPGQueryBuilder, criteria);
+		return runAndFilter(prepared, beCPGQueryBuilder, resultLimit(prepared, maxResults));
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>When a plugin still filters the results in Java, the page is cut from the filtered list, as before.</p>
+	 */
+	@Override
+	public PagingResults<NodeRef> queryAdvSearchPage(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria,
+			IndexPageRequest pageRequest) {
+		PreparedSearch prepared = prepareSearch(datatype, beCPGQueryBuilder, criteria);
+		if (prepared.isFilteredAfterQuery()) {
+			List<NodeRef> nodes = runAndFilter(prepared, beCPGQueryBuilder, RepoConsts.MAX_RESULTS_UNLIMITED).nodes();
+			return pageOf(nodes, pageRequest);
+		}
+		pageRequest.applyTo(beCPGQueryBuilder.ofType(datatype));
+		PagingResults<NodeRef> results = beCPGQueryBuilder.pagingResults();
+		return pageRequest.toPage(results, beCPGQueryBuilder.getNextSearchAfter());
+	}
+
+	/**
+	 * What the criteria became once added to the query.
+	 *
+	 * @param datatype the searched type
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @param postFilteringPlugins the plugins whose criteria the index did not take
+	 * @param searchFiltered whether one of those plugins has a criterion to filter on
+	 * @param queryFilter the query filter built by those plugins
+	 * @param queryFilterApplied whether the query filter was added to the query
+	 */
+	private record PreparedSearch(QName datatype, Map<String, String> criteria, SearchConfig searchConfig, List<AdvSearchPlugin> postFilteringPlugins,
+			boolean searchFiltered, AdvSearchQueryFilter queryFilter, boolean queryFilterApplied) {
+
+		private boolean isPostFiltered() {
+			return !queryFilterApplied || queryFilter.requiresPostFiltering();
+		}
+
+		private boolean isFilteredAfterQuery() {
+			return searchFiltered && isPostFiltered();
+		}
+	}
+
+	/**
+	 * Adds the criteria to the query: the index conditions on the Elasticsearch subsystem, the query filter of the
+	 * plugins and the property criteria.
+	 */
+	private PreparedSearch prepareSearch(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria) {
 		SearchConfig searchConfig = getSearchConfig();
-
 		logger.debug("advSearch, dataType=" + datatype + ", \ncriteria=" + criteria + "\nplugins: " + Arrays.asList(advSearchPlugins));
 		replaceIndexedAssocs(criteria);
 		List<AdvSearchPlugin> postFilteringPlugins = addIndexQuery(datatype, beCPGQueryBuilder, criteria, searchConfig);
 		boolean searchFiltered = isSearchFiltered(postFilteringPlugins, criteria);
-		if (searchFiltered || (maxResults > RepoConsts.MAX_RESULTS_1000)) {
-			maxResults = RepoConsts.MAX_RESULTS_UNLIMITED;
-		} else if (maxResults <= 0) {
-			maxResults = RepoConsts.MAX_RESULTS_1000;
-		}
+		AdvSearchQueryFilter queryFilter = buildQueryFilter(postFilteringPlugins, datatype, criteria, searchConfig);
+		boolean queryFilterApplied = applyQueryFilter(beCPGQueryBuilder, queryFilter);
+		addCriteriaMap(beCPGQueryBuilder, criteria, ignoredFields(datatype, searchConfig));
+		return new PreparedSearch(datatype, criteria, searchConfig, postFilteringPlugins, searchFiltered, queryFilter, queryFilterApplied);
+	}
 
+	private Set<String> ignoredFields(QName datatype, SearchConfig searchConfig) {
 		Set<String> ignoredFields = new HashSet<>(IGNORED_FIELDS);
-
 		if (advSearchPlugins != null) {
 			for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
 				ignoredFields.addAll(advSearchPlugin.getIgnoredFields(datatype, searchConfig));
 			}
 		}
+		return ignoredFields;
+	}
 
-		AdvSearchQueryFilter queryFilter = buildQueryFilter(postFilteringPlugins, datatype, criteria, searchConfig);
-		boolean queryFilterApplied = applyQueryFilter(beCPGQueryBuilder, queryFilter);
-		if (queryFilterApplied && !queryFilter.requiresPostFiltering() && maxResults == RepoConsts.MAX_RESULTS_UNLIMITED) {
-			maxResults = RepoConsts.MAX_RESULTS_1000;
+	/**
+	 * Gives the number of nodes to read: every node when they are filtered afterwards, 1000 at most otherwise.
+	 */
+	private static int resultLimit(PreparedSearch prepared, int maxResults) {
+		int limit = maxResults;
+		if (prepared.searchFiltered() || (limit > RepoConsts.MAX_RESULTS_1000)) {
+			limit = RepoConsts.MAX_RESULTS_UNLIMITED;
+		} else if (limit <= 0) {
+			limit = RepoConsts.MAX_RESULTS_1000;
 		}
+		if (prepared.queryFilterApplied() && !prepared.queryFilter().requiresPostFiltering() && (limit == RepoConsts.MAX_RESULTS_UNLIMITED)) {
+			limit = RepoConsts.MAX_RESULTS_1000;
+		}
+		return limit;
+	}
 
-		addCriteriaMap(beCPGQueryBuilder, criteria, ignoredFields);
-
+	private AdvSearchResults runAndFilter(PreparedSearch prepared, BeCPGQueryBuilder beCPGQueryBuilder, int maxResults) {
 		StopWatch watch = new StopWatch();
 		watch.start();
 		if (maxResults == RepoConsts.MAX_RESULTS_UNLIMITED) {
 			// An unlimited search is filtered afterwards: batch loading would bring every node found, kept or not
 			beCPGQueryBuilder.bulkFetchEnabled(false);
 		}
-		List<NodeRef> nodes = beCPGQueryBuilder.maxResults(maxResults).ofType(datatype).inDBIfPossible().list();
+		List<NodeRef> nodes = beCPGQueryBuilder.maxResults(maxResults).ofType(prepared.datatype()).inDBIfPossible().list();
 		watch.stop();
-		if (watch.getTotalTimeSeconds() > 5 && searchFiltered) {
+		if (watch.getTotalTimeSeconds() > 5 && prepared.searchFiltered()) {
+			Map<String, String> criteria = prepared.criteria();
 			logger.warn("Slow advSearch query for user " + AuthenticationUtil.getRunAsUser() + ", executed in " + watch.getTotalTimeSeconds() + " seconds. Consider indexing assocs: "
 					+ String.join(", ", criteria.keySet().stream().filter(k -> k.startsWith(PREFIX_ASSOC))
 							.filter(k -> criteria.get(k) != null && !criteria.get(k).isBlank()).toList()));
 		}
+		if (prepared.isPostFiltered()) {
+			nodes = filterWithPlugins(prepared, nodes);
+		}
+		return new AdvSearchResults(nodes, prepared.isFilteredAfterQuery());
+	}
 
-		if (!queryFilterApplied || queryFilter.requiresPostFiltering()) {
-			watch = null;
-			for (AdvSearchPlugin advSearchPlugin : postFilteringPlugins) {
-				if (logger.isDebugEnabled()) {
-					watch = new StopWatch();
-					watch.start();
-				}
-
-				nodes = advSearchPlugin.filter(nodes, datatype, criteria, searchConfig);
-
-				if (logger.isDebugEnabled() && (watch != null)) {
-					watch.stop();
-					logger.debug("query filter " + advSearchPlugin.getClass().getName() + " executed in  " + watch.getTotalTimeSeconds()
-							+ " seconds, new size: " + nodes.size());
-				}
+	private List<NodeRef> filterWithPlugins(PreparedSearch prepared, List<NodeRef> nodes) {
+		List<NodeRef> filtered = nodes;
+		for (AdvSearchPlugin advSearchPlugin : prepared.postFilteringPlugins()) {
+			StopWatch watch = new StopWatch();
+			watch.start();
+			filtered = advSearchPlugin.filter(filtered, prepared.datatype(), prepared.criteria(), prepared.searchConfig());
+			watch.stop();
+			if (logger.isDebugEnabled()) {
+				logger.debug("query filter " + advSearchPlugin.getClass().getName() + " executed in  " + watch.getTotalTimeSeconds()
+						+ " seconds, new size: " + filtered.size());
 			}
 		}
+		return filtered;
+	}
 
-		return nodes;
-
+	private static PagingResults<NodeRef> pageOf(List<NodeRef> nodes, IndexPageRequest pageRequest) {
+		int start = Math.min((pageRequest.page() - 1) * pageRequest.pageSize(), nodes.size());
+		int end = Math.min(start + pageRequest.pageSize(), nodes.size());
+		return new IndexPage(nodes.subList(start, end), end < nodes.size(), new Pair<>(nodes.size(), nodes.size()), null);
 	}
 
 	/**

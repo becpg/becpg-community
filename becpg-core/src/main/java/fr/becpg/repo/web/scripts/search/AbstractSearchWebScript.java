@@ -147,6 +147,29 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 	 * @throws org.json.JSONException if any.
 	 */
 	protected List<NodeRef> doSearch(WebScriptRequest req, Integer maxResults) throws JSONException {
+		SearchQuery searchQuery = prepareSearch(req);
+		return advSearchService.queryAdvSearch(searchQuery.datatype(), searchQuery.queryBuilder(), searchQuery.criteria(),
+				maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
+	}
+
+	/**
+	 * The query of a search request, before the advanced search criteria are added to it.
+	 *
+	 * @param datatype the searched type, may be {@code null}
+	 * @param queryBuilder the query
+	 * @param criteria the advanced search criteria, may be {@code null}
+	 */
+	protected record SearchQuery(QName datatype, BeCPGQueryBuilder queryBuilder, Map<String, String> criteria) {
+	}
+
+	/**
+	 * Builds the query of a search request: terms, tag, site, path, data list filter and sort.
+	 *
+	 * @param req the search request
+	 * @return the query and the advanced search criteria
+	 * @throws JSONException when the query or filter data parameter is not a JSON object
+	 */
+	protected SearchQuery prepareSearch(WebScriptRequest req) throws JSONException {
 
 		String query = req.getParameter(PARAM_QUERY);
 		String sort = req.getParameter(PARAM_SORT);
@@ -223,7 +246,7 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 
 		queryBuilder.andOperator().addSort(sortMap).bulkFetchEnabled(readsEveryResult(req));
 
-		return advSearchService.queryAdvSearch(datatype, queryBuilder, criteriaMap, maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
+		return new SearchQuery(datatype, queryBuilder, criteriaMap);
 
 	}
 

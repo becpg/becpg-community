@@ -116,6 +116,7 @@ public class JsonEntityVisitor extends AbstractEntityVisitor {
 	private static final String PAGINATION_HAS_MORE_ITEMS = "hasMoreItems";
 	private static final String PAGINATION_COUNT = "count";
 	private static final String PAGINATION_TOTAL_ITEMS = "totalItems";
+	private static final String PAGINATION_PAGE_CURSOR = "pageCursor";
 	private static final String KEY_ENTITIES = "entities";
 	private static final String KEY_PAGINATION = "pagination";
 	private static final String KEY_METADATA = "metadata";
@@ -186,6 +187,10 @@ public class JsonEntityVisitor extends AbstractEntityVisitor {
 	 * <p><code>totalItems</code> is left out when the total is unknown, which happens when the database
 	 * engine served the request and stopped counting one row past the page. Publishing the count it
 	 * reports in that case would announce one entity more than the caller can actually read back.</p>
+	 *
+	 * <p><code>pageCursor</code> is the cursor of the next page of an advanced search read from the index
+	 * with search_after (the query execution id of the page): sending it back as the
+	 * <code>pageCursor</code> parameter reads that page without an offset.</p>
 	 */
 	private JSONObject buildPaginationObject(PagingResults<NodeRef> pagingResult) throws JSONException {
 		JSONObject pagination = new JSONObject();
@@ -195,6 +200,9 @@ public class JsonEntityVisitor extends AbstractEntityVisitor {
 		Pair<Integer, Integer> totalResultCount = pagingResult.getTotalResultCount();
 		if ((totalResultCount != null) && (totalResultCount.getSecond() != null)) {
 			pagination.put(PAGINATION_TOTAL_ITEMS, totalResultCount.getSecond());
+		}
+		if (pagingResult.getQueryExecutionId() != null) {
+			pagination.put(PAGINATION_PAGE_CURSOR, pagingResult.getQueryExecutionId());
 		}
 
 		return pagination;

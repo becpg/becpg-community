@@ -67,6 +67,7 @@
 		beCPG.custom.Search.superclass.constructor.call(this, htmlId);
 		this.selectedItems = {};
 		this.queryExecutionId = null;
+		this.pageCursor = null;
 		this.searchCriteria = null;
 
 		YAHOO.Bubbling.on("selectedItemsChanged", this.onSelectedItemsChanged, this);
@@ -237,6 +238,7 @@
 										pageSize : "pageSize",
 										fullListSize : "fullListSize",
 										queryExecutionId : "queryExecutionId",
+										pageCursor : "pageCursor",
 										facets : "facets"
 									}
 								}
@@ -761,6 +763,9 @@
 									me.resultsCount = oResponse.meta.fullListSize;
 									me.currentPage = oResponse.meta.page;
 									me.queryExecutionId = oResponse.meta.queryExecutionId;
+									// On the OpenSearch index the next page is read after the last hit of this one;
+									// the repository ignores the cursor when another page is asked
+									me.pageCursor = oResponse.meta.pageCursor || null;
 									if (oResponse.meta.facets) {
 										me.renderFacets(oResponse.meta.facets);
 									}
@@ -1511,10 +1516,14 @@
 							if (this.searchCriteria !== criteria) {
 								this.searchCriteria = criteria;
 								this.queryExecutionId = null;
+								this.pageCursor = null;
 							}
 
 							if (this.queryExecutionId) {
 								params += "&queryExecutionId=" + encodeURIComponent(this.queryExecutionId);
+							}
+							if (this.pageCursor) {
+								params += "&pageCursor=" + encodeURIComponent(this.pageCursor);
 							}
 							// The facets count the whole result list: the first page is enough to get them
 							var facetFields = this._getFacetFields();

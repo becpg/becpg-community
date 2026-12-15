@@ -17,7 +17,10 @@
  ******************************************************************************/
 package fr.becpg.repo.search.impl;
 
+import java.util.Optional;
+
 import org.alfresco.repo.domain.node.NodeDAO;
+import org.alfresco.repo.domain.node.Transaction;
 import org.alfresco.service.transaction.TransactionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -54,5 +57,26 @@ public class LatestCommitTimeReader {
     public long readLatestCommitTime() {
         Long commitTime = transactionService.getRetryingTransactionHelper().doInTransaction(nodeDAO::getMaxTxnCommitTime, true, false);
         return commitTime != null ? commitTime : 0L;
+    }
+
+    /**
+     * Gives the commit time of a committed transaction, read in a new transaction so that the commit is seen whatever
+     * the isolation of the calling one.
+     *
+     * @param transactionId the id of the transaction ({@code alf_transaction.id})
+     * @return the commit time in epoch milliseconds, empty when the transaction is unknown
+     */
+    public Optional<Long> readCommitTime(long transactionId) {
+        Transaction transaction = transactionService.getRetryingTransactionHelper().doInTransaction(() -> nodeDAO.getTxnById(transactionId), true, true);
+        return Optional.ofNullable(transaction).map(Transaction::getCommitTimeMs);
+    }
+
+    /**
+     * Gives the id of the current transaction, when it has written something.
+     *
+     * @return the transaction id, empty when the current transaction wrote nothing
+     */
+    public Optional<Long> readCurrentTransactionId() {
+        return Optional.ofNullable(nodeDAO.getCurrentTransactionId(false));
     }
 }

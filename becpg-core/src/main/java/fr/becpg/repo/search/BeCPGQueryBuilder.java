@@ -930,6 +930,19 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	}
 
 	/**
+	 * Asks for the most frequent values of a field among the results, counted by the index in the same request; see
+	 * {@code IndexFacetResolver} to get the keyword field of a property or an association.
+	 * They are read with {@link #getFacets()} once the query has run.
+	 *
+	 * @param facet the facet, on a top level field or on a data list line field
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder facet(IndexFacet facet) {
+		indexSearchRequest.addFacet(facet);
+		return this;
+	}
+
+	/**
 	 * Pages the results with search_after instead of an offset, which is not limited by the result window of the index.
 	 * The next position is read with {@link #getNextSearchAfter()} once the query has run.
 	 *
@@ -1726,9 +1739,13 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 			sp.setLimitBy(LimitBy.FINAL_SIZE);
 		}
 
+		boolean searchAfterPaging = indexSearchRequest.isSearchAfterPaging();
 		if (page > 0 && maxResults != RepoConsts.MAX_RESULTS_UNLIMITED) {
 			skipCount = (page - 1) * maxResults;
-			sp.setSkipCount(skipCount);
+			if (!searchAfterPaging) {
+				// A search_after page always starts at offset 0: an offset would also make the subsystem scroll
+				sp.setSkipCount(skipCount);
+			}
 			sp.setMaxPermissionChecks(page * RepoConsts.MAX_RESULTS_1000);
 		}
 
@@ -1745,10 +1762,14 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		try {
 			result = searchService.query(sp);
 			if (result != null) {
-				hasMore = result.hasMore();
 				totalFirst = (int) result.getNumberFound();
-
-				totalSecond = isExactCount(totalFirst, hasMore, skipCount, maxResults) ? totalFirst : null;
+				if (searchAfterPaging) {
+					hasMore = totalFirst > (skipCount + result.length());
+					totalSecond = totalFirst;
+				} else {
+					hasMore = result.hasMore();
+					totalSecond = isExactCount(totalFirst, hasMore, skipCount, maxResults) ? totalFirst : null;
+				}
 
 				if (AuthenticationUtil.isMtEnabled()) {
 					for (NodeRef node : result.getNodeRefs()) {
