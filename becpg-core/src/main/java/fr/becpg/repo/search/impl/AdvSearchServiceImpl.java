@@ -294,7 +294,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	 */
 	private List<AdvSearchPlugin> addIndexQuery(QName datatype, BeCPGQueryBuilder queryBuilder, Map<String, String> criteria, SearchConfig searchConfig) {
 		List<AdvSearchPlugin> plugins = advSearchPlugins != null ? Arrays.asList(advSearchPlugins) : List.of();
-		if ((criteria == null) || !searchIndexerSettings.isElasticsearchSubsystem()) {
+		if ((criteria == null) || !searchIndexerSettings.isElasticsearchSubsystem() || !isIndexed(datatype)) {
 			return plugins;
 		}
 		advSearchIndexCompiler.compileDataListItems(criteria).addTo(queryBuilder);
@@ -305,6 +305,17 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 			}
 		}
 		return postFilteringPlugins;
+	}
+
+	/**
+	 * Tells whether the searched type is in the index. Most data list item types are not: their grids are filtered on the
+	 * database, where an index condition would match nothing.
+	 *
+	 * @param datatype the searched type, {@code null} for any type
+	 * @return {@code true} when the documents of that type are indexed
+	 */
+	private static boolean isIndexed(QName datatype) {
+		return (datatype == null) || !BeCPGQueryBuilder.isExcludedFromIndex(datatype);
 	}
 
 	/**

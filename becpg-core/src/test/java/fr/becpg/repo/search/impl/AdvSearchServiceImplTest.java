@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,12 +19,14 @@ import java.util.Map;
 import org.alfresco.query.PagingResults;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.NamespaceService;
+import org.alfresco.service.namespace.QName;
 import org.alfresco.util.Pair;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Answers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 
 import fr.becpg.model.BeCPGModel;
@@ -69,6 +72,8 @@ public class AdvSearchServiceImplTest {
 	@Mock
 	private AdvSearchIndexCompiler advSearchIndexCompiler;
 
+	private static final QName COMPO_LIST = QName.createQName(BeCPGModel.BECPG_URI, "compoList");
+
 	private final AdvSearchPlugin plugin = mock(AdvSearchPlugin.class);
 
 	@InjectMocks
@@ -98,6 +103,19 @@ public class AdvSearchServiceImplTest {
 		verify(plugin, never()).buildQueryFilter(any(), any(), any());
 		verify(plugin, never()).filter(any(), any(), any(), any());
 		verify(queryBuilder).maxResults(RepoConsts.MAX_RESULTS_256);
+	}
+
+	@Test
+	public void onElasticsearchADataListItemTypeOutOfTheIndexKeepsTheDatabasePath() {
+		when(searchIndexerSettings.isElasticsearchSubsystem()).thenReturn(true);
+		try (MockedStatic<BeCPGQueryBuilder> builder = mockStatic(BeCPGQueryBuilder.class)) {
+			builder.when(() -> BeCPGQueryBuilder.isExcludedFromIndex(COMPO_LIST)).thenReturn(true);
+
+			advSearchService.queryAdvSearch(COMPO_LIST, queryBuilder, supplierCriteria(), RepoConsts.MAX_RESULTS_256);
+		}
+
+		verify(plugin, never()).addIndexQuery(any(), anyMap(), any(), any());
+		verify(advSearchIndexCompiler, never()).compileDataListItems(anyMap());
 	}
 
 	@Test
