@@ -1,12 +1,16 @@
 package fr.becpg.repo.search;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+
+import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.junit.Test;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.repo.search.index.IndexClosure;
 
 /**
  * Unit tests for the queries {@link BeCPGQueryBuilder} sends to the database engine.
@@ -53,5 +57,20 @@ public class BeCPGQueryBuilderTest {
 		String query = BeCPGQueryBuilder.createQuery().ofType(BeCPGModel.TYPE_ENTITY_V2).andNotID(NODE_REF).inDB().toString();
 
 		assertTrue(query.contains("-=ID:\"" + NODE_REF + "\""));
+	}
+
+	@Test
+	public void indexConditionsAreRefusedWithoutTheElasticsearchSubsystem() {
+		BeCPGQueryBuilder query = BeCPGQueryBuilder.createQuery().ofType(BeCPGModel.TYPE_ENTITY_V2).andWhereUsed(IndexClosure.WUSED_COMPO, List.of(NODE_REF));
+
+		assertFalse(BeCPGQueryBuilder.isIndexQuerySupported());
+		assertThrows(IllegalStateException.class, query::list);
+	}
+
+	@Test
+	public void indexConditionsLeaveTheAftsQueryUnchanged() {
+		String query = BeCPGQueryBuilder.createQuery().ofType(BeCPGModel.TYPE_ENTITY_V2).andWhereUsed(IndexClosure.WUSED_COMPO, List.of(NODE_REF)).toString();
+
+		assertFalse(query.contains(IndexClosure.WUSED_COMPO.field()));
 	}
 }
