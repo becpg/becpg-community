@@ -31,6 +31,9 @@
                  <value>{http://www.bcpg.fr/model/ecm/1.0}changeOrderListItem</value>
                  <value>{http://www.bcpg.fr/model/publication/1.0}pubChannelList</value>
                  <value>{http://www.bcpg.fr/model/quality/1.0}qualityListItem</value>
+                 <!-- Searched through their entity (nested data lists on OpenSearch, SQL on Solr) and read by the list DAO -->
+                 <value>{http://www.bcpg.fr/model/survey/1.0}surveyList</value>
+                 <value>{http://www.bcpg.fr/model/becpg/1.0}regulatoryScoreList</value>
             </list>
         </property>
          <property name="beCPGQueryBuilder" ref="beCPGQueryBuilder" />
