@@ -21,12 +21,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
+import org.opensearch.client.opensearch._types.query_dsl.Query;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
+import fr.becpg.repo.search.KnnClause;
 
 /**
  * The part of a beCPG query that only the OpenSearch index can answer: conditions every result matches, conditions no
- * result matches, facets and a search_after position. It is filled by {@code BeCPGQueryBuilder} and copied into the
+ * result matches, facets, a search_after position and a k-NN search. It is filled by {@code BeCPGQueryBuilder} and copied into the
  * {@link BeCPGSearchParameters} of the search.
  *
  * <p>Not thread-safe: it belongs to one query builder.</p>
@@ -42,6 +44,8 @@ public class IndexSearchRequest {
     private List<String> searchAfter = List.of();
 
     private boolean searchAfterPaging;
+
+    private IndexKnn knn;
 
     /**
      * Requires every result to match the condition.
@@ -82,12 +86,21 @@ public class IndexSearchRequest {
     }
 
     /**
+     * Ranks the results by their distance to a vector.
+     *
+     * @param knn the k-NN condition
+     */
+    public void setKnn(IndexKnn knn) {
+        this.knn = knn;
+    }
+
+    /**
      * Tells whether there is nothing for the index to add to the AFTS query.
      *
      * @return {@code true} when empty
      */
     public boolean isEmpty() {
-        return filters.isEmpty() && exclusions.isEmpty() && facets.isEmpty() && !searchAfterPaging;
+        return filters.isEmpty() && exclusions.isEmpty() && facets.isEmpty() && !searchAfterPaging && (knn == null);
     }
 
     /**
@@ -102,6 +115,7 @@ public class IndexSearchRequest {
         copy.facets.addAll(facets);
         copy.searchAfter = searchAfter;
         copy.searchAfterPaging = searchAfterPaging;
+        copy.knn = knn;
         return copy;
     }
 
@@ -123,6 +137,17 @@ public class IndexSearchRequest {
         if (searchAfterPaging) {
             searchParameters.setSearchAfter(searchAfter);
         }
+        if (knn != null) {
+            searchParameters.setKnnClause(knnClauseOf(knn));
+        }
+    }
+
+    private static KnnClause knnClauseOf(IndexKnn knn) {
+        List<Query> knnFilters = new ArrayList<>(knn.filters().size());
+        for (IndexCondition condition : knn.filters()) {
+            knnFilters.add(IndexQueryFactory.toQuery(condition));
+        }
+        return new KnnClause(IndexContract.EMBEDDING_FIELD, knn.vector(), knn.k(), knnFilters);
     }
 
     private static Aggregation termsAggregation(IndexFacet facet) {

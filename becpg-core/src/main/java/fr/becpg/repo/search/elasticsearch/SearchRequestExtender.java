@@ -24,11 +24,13 @@ import org.opensearch.client.opensearch._types.SortOptions;
 import org.opensearch.client.opensearch._types.SortOrder;
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
 import org.opensearch.client.opensearch._types.query_dsl.BoolQuery;
+import org.opensearch.client.opensearch._types.query_dsl.KnnQuery;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
 import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
 import org.opensearch.client.opensearch.core.SearchRequest;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
+import fr.becpg.repo.search.KnnClause;
 import fr.becpg.repo.search.index.IndexContract;
 
 /**
@@ -42,7 +44,10 @@ import fr.becpg.repo.search.index.IndexContract;
  * Alfresco aggregation handler does not know and leaves alone;</li>
  * <li>a search_after paging starts every page at offset 0, after the given sort values from the second page on, and
  * appends the node database id as a tie-breaker sort, on the first page too, when the request does not sort on it
- * already.</li>
+ * already;</li>
+ * <li>a k-NN search turns the query into {@code knn { <field>: { vector, k, filter: <the query above> } }}: the AFTS
+ * query, the permission, alive and tenant filters and the extra clauses filter the candidates inside the graph search
+ * (efficient filtering), and the results are ranked by similarity only.</li>
  * </ul>
  */
 public final class SearchRequestExtender {
@@ -62,7 +67,8 @@ public final class SearchRequestExtender {
             return request;
         }
         SearchRequest.Builder builder = request.toBuilder();
-        builder.query(extendedQuery(request.query(), searchParameters));
+        Query securedQuery = extendedQuery(request.query(), searchParameters);
+        builder.query(searchParameters.getKnnClause().map(knn -> knnQuery(knn, securedQuery)).orElse(securedQuery));
         addAggregations(builder, searchParameters.getAggregations());
         if (searchParameters.isSearchAfterPaging()) {
             addSearchAfter(builder, request, searchParameters.getSearchAfter());
@@ -81,6 +87,23 @@ public final class SearchRequestExtender {
         searchParameters.getFilterClauses().forEach(bool::filter);
         searchParameters.getMustNotClauses().forEach(bool::mustNot);
         return bool.build().toQuery();
+    }
+
+    private static Query knnQuery(KnnClause knn, Query securedQuery) {
+        Query filter = securedQuery;
+        if (!knn.filters().isEmpty()) {
+            BoolQuery.Builder bool = QueryBuilders.bool();
+            if (securedQuery != null) {
+                bool.filter(securedQuery);
+            }
+            knn.filters().forEach(bool::filter);
+            filter = bool.build().toQuery();
+        }
+        KnnQuery.Builder knnQuery = new KnnQuery.Builder().field(knn.field()).vector(knn.vector()).k(knn.k());
+        if (filter != null) {
+            knnQuery.filter(filter);
+        }
+        return knnQuery.build().toQuery();
     }
 
     private static void addAggregations(SearchRequest.Builder builder, Map<String, Aggregation> aggregations) {

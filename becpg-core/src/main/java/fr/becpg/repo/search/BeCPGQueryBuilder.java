@@ -81,6 +81,7 @@ import fr.becpg.repo.search.index.IndexClosure;
 import fr.becpg.repo.search.index.IndexCondition;
 import fr.becpg.repo.search.index.IndexContract;
 import fr.becpg.repo.search.index.IndexFacet;
+import fr.becpg.repo.search.index.IndexKnn;
 import fr.becpg.repo.search.index.IndexSearchRequest;
 import fr.becpg.repo.search.index.IndexSearchResults;
 import fr.becpg.repo.system.SystemConfigurationService;
@@ -885,6 +886,33 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	 */
 	public BeCPGQueryBuilder andWhereUsed(IndexClosure closure, Collection<NodeRef> nodeRefs) {
 		return andIndexCondition(IndexCondition.terms(closure.field(), nodeRefs.stream().map(NodeRef::toString).toList()));
+	}
+
+	/**
+	 * Ranks the results by their similarity to a vector, among the entities matching the rest of the query and readable
+	 * by the user: the AFTS query, the permission, alive and tenant filters become the filter of the k-NN search. Needs
+	 * the entity vectors of the indexer ({@code becpg.embedding.enabled}) and the Elasticsearch subsystem.
+	 *
+	 * @param vector the L2-normalised query vector, of the dimension of the index field
+	 * @param k the number of nearest neighbours
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnn(float[] vector, int k) {
+		return andKnn(vector, k, List.of());
+	}
+
+	/**
+	 * Ranks the results by their similarity to a vector, among the entities matching the rest of the query, the given
+	 * conditions and readable by the user.
+	 *
+	 * @param vector the L2-normalised query vector, of the dimension of the index field
+	 * @param k the number of nearest neighbours
+	 * @param filters additional index conditions every candidate matches
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnn(float[] vector, int k, List<IndexCondition> filters) {
+		indexSearchRequest.setKnn(new IndexKnn(vector, k, filters));
+		return this;
 	}
 
 	/**

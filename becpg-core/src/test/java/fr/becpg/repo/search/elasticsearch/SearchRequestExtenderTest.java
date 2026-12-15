@@ -13,6 +13,7 @@ import org.opensearch.client.opensearch._types.query_dsl.Query;
 import org.opensearch.client.opensearch.core.SearchRequest;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
+import fr.becpg.repo.search.KnnClause;
 import fr.becpg.repo.search.index.IndexClosure;
 import fr.becpg.repo.search.index.IndexCondition;
 import fr.becpg.repo.search.index.IndexContract;
@@ -81,6 +82,17 @@ public class SearchRequestExtenderTest {
 
         assertEquals(1, extended.sort().size());
         assertTrue(extended.searchAfter().isEmpty());
+    }
+
+    @Test
+    public void aKnnSearchIsFilteredByTheSecuredQueryAndTheExtraClauses() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setKnnClause(new KnnClause(IndexContract.EMBEDDING_FIELD, new float[] { 0.5f, 0.25f }, 5, List.of(closure())));
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertEquals("{\"knn\":{\"emb\":{\"vector\":[0.5,0.25],\"k\":5,\"filter\":{\"bool\":{\"filter\":[{\"match_all\":{}},"
+                + "{\"term\":{\"becpg_wused_compo\":{\"value\":\"workspace://SpacesStore/a\"}}}]}}}}}", extended.query().toJsonString());
     }
 
     private static SearchRequest request() {

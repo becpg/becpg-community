@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.alfresco.service.cmr.search.SearchParameters;
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
@@ -29,8 +30,8 @@ import org.opensearch.client.opensearch._types.query_dsl.Query;
 
 /**
  * Search parameters carrying OpenSearch clauses that the AFTS language cannot express: filter and exclusion clauses
- * (nested data list lines, term sets on association or closure fields), named aggregations and a search_after
- * position.
+ * (nested data list lines, term sets on association or closure fields), named aggregations, a search_after
+ * position and a k-NN search.
  *
  * <p>Only the Elasticsearch search subsystem reads the extras, through the beCPG overrides of its request and result
  * builders: they are merged into the bool query the subsystem builds, inside its permission, alive and tenant filters.
@@ -50,6 +51,8 @@ public class BeCPGSearchParameters extends SearchParameters {
     private boolean searchAfterPaging;
 
     private BeCPGSearchResponseSink responseSink = BeCPGSearchResponseSink.NONE;
+
+    private KnnClause knnClause;
 
     /**
      * Adds a clause every result must match, without scoring.
@@ -154,11 +157,30 @@ public class BeCPGSearchParameters extends SearchParameters {
     }
 
     /**
+     * Ranks the results by their distance to a vector instead of the AFTS score.
+     *
+     * @param knnClause the k-NN search
+     */
+    public void setKnnClause(KnnClause knnClause) {
+        this.knnClause = knnClause;
+    }
+
+    /**
+     * Gives the k-NN search.
+     *
+     * @return the k-NN search, empty for a plain search
+     */
+    public Optional<KnnClause> getKnnClause() {
+        return Optional.ofNullable(knnClause);
+    }
+
+    /**
      * Tells whether the request built by the subsystem has to be changed.
      *
-     * @return {@code true} when there is a clause, an aggregation or a search_after paging
+     * @return {@code true} when there is a clause, an aggregation, a search_after paging or a k-NN search
      */
     public boolean hasExtras() {
-        return !filterClauses.isEmpty() || !mustNotClauses.isEmpty() || !aggregations.isEmpty() || searchAfterPaging;
+        return !filterClauses.isEmpty() || !mustNotClauses.isEmpty() || !aggregations.isEmpty() || searchAfterPaging
+                || (knnClause != null);
     }
 }
