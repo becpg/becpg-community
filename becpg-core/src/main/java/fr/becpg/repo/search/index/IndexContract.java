@@ -52,6 +52,9 @@ public final class IndexContract {
     /** Name prefix of the aggregations added by beCPG, so that the Alfresco aggregation handler leaves them alone. */
     public static final String AGGREGATION_PREFIX = "becpg_";
 
+    /** k-NN vector of an entity, written by the indexer when the entity vectors are enabled. */
+    public static final String EMBEDDING_FIELD = "emb";
+
     /** Node database id, used as the tie-breaker of a search_after pagination. */
     public static final String NODE_DBID_FIELD = AlfrescoQualifiedNameTranslator.encode("sys:node-dbid");
 

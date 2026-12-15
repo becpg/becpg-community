@@ -19,11 +19,13 @@ package fr.becpg.repo.web.scripts.remote.ai;
 
 import java.io.IOException;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.alfresco.query.PagingResults;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
+import org.alfresco.util.Pair;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,6 +36,8 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.entity.remote.extractor.RemoteFieldReadAccess;
 import fr.becpg.repo.helper.BeCPGQueryHelper;
+import fr.becpg.repo.search.hybrid.HybridEntitySearchService;
+import fr.becpg.repo.search.hybrid.HybridSearchQuery;
 import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
 
 /**
@@ -54,6 +58,9 @@ import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
  * <p>
  * The code and the projected fields follow the field security rules of the user, like the remote export:
  * Chef AI and the MCP server search through this script (#37820).
+ * <p>
+ * With {@code becpg.search.hybrid.enabled=true} on the Elasticsearch subsystem, a first page of a plain text GET search
+ * is ranked by {@link HybridEntitySearchService}: lexical and k-NN rankings fused, exact identifier matches first.
  *
  * @author matthieu
  */
@@ -63,6 +70,19 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 
 	/** Hard cap on the number of projected fields, to keep the per-hit cost bounded. */
 	private static final int MAX_PROJECTION_FIELDS = 20;
+
+	private static final String METHOD_GET = "GET";
+
+	private HybridEntitySearchService hybridEntitySearchService;
+
+	/**
+	 * Sets the hybrid search, used only when enabled.
+	 *
+	 * @param hybridEntitySearchService the hybrid search
+	 */
+	public void setHybridEntitySearchService(HybridEntitySearchService hybridEntitySearchService) {
+		this.hybridEntitySearchService = hybridEntitySearchService;
+	}
 
 	/** {@inheritDoc} */
 	@Override
@@ -80,7 +100,7 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Malformed full-text query");
 		}
 
-		PagingResults<NodeRef> results = findEntities(req, maxResults, true);
+		PagingResults<NodeRef> results = isHybridSearch(req, query) ? findHybrid(req, query, maxResults) : findEntities(req, maxResults, true);
 
 		RemoteFieldReadAccess fieldReadAccess = new RemoteFieldReadAccess(securityService, nodeService, namespaceService);
 		AiSearchHitWriter hitWriter = new AiSearchHitWriter(namespaceService, projectedFields, fieldReadAccess::canRead);
@@ -105,6 +125,47 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 		} catch (JSONException e) {
 			throw new WebScriptException("Cannot serialize AI search result: " + e.getMessage());
 		}
+	}
+
+	private boolean isHybridSearch(WebScriptRequest req, String query) {
+		if ((hybridEntitySearchService == null) || !hybridEntitySearchService.appliesTo(query)
+				|| !METHOD_GET.equalsIgnoreCase(getDescription().getMethod())) {
+			return false;
+		}
+		Integer page = intParam(req, PARAM_PAGE);
+		return (page == null) || (page <= 1);
+	}
+
+	private PagingResults<NodeRef> findHybrid(WebScriptRequest req, String query, int maxResults) {
+		PagingResults<NodeRef> lexical = findEntities(req, hybridEntitySearchService.lexicalDepth(maxResults), true);
+		String path = decodeParam(req.getParameter(PARAM_PATH));
+		List<NodeRef> ranked = hybridEntitySearchService.rank(new HybridSearchQuery(query, lexical.getPage(), path));
+		return firstPage(ranked, maxResults);
+	}
+
+	private static PagingResults<NodeRef> firstPage(List<NodeRef> ranked, int maxResults) {
+		List<NodeRef> page = ranked.subList(0, Math.min(maxResults, ranked.size()));
+		return new PagingResults<>() {
+			@Override
+			public List<NodeRef> getPage() {
+				return page;
+			}
+
+			@Override
+			public boolean hasMoreItems() {
+				return ranked.size() > maxResults;
+			}
+
+			@Override
+			public Pair<Integer, Integer> getTotalResultCount() {
+				return new Pair<>(ranked.size(), null);
+			}
+
+			@Override
+			public String getQueryExecutionId() {
+				return null;
+			}
+		};
 	}
 
 	/**

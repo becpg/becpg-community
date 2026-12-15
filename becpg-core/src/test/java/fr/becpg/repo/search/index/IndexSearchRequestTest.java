@@ -74,4 +74,20 @@ public class IndexSearchRequestTest {
 
         assertTrue(copy.isEmpty());
     }
+
+    @Test
+    public void aKnnConditionBecomesAKnnClauseOnTheVectorField() {
+        IndexSearchRequest request = new IndexSearchRequest();
+        request.setKnn(new IndexKnn(new float[] { 1f }, 7, List.of(IndexCondition.terms(WUSED, List.of(NODE_A)))));
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+
+        request.applyTo(searchParameters);
+
+        assertFalse(request.isEmpty());
+        assertTrue(searchParameters.hasExtras());
+        assertEquals(IndexContract.EMBEDDING_FIELD, searchParameters.getKnnClause().orElseThrow().field());
+        assertEquals(7, searchParameters.getKnnClause().orElseThrow().k());
+        assertEquals(1, searchParameters.getKnnClause().orElseThrow().filters().size());
+        assertFalse(request.copy().isEmpty());
+    }
 }

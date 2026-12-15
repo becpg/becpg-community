@@ -1,0 +1,51 @@
+/*******************************************************************************
+ * Copyright (C) 2010-2026 beCPG.
+ *
+ * This file is part of beCPG
+ *
+ * beCPG is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * beCPG is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License along with beCPG. If not, see <http://www.gnu.org/licenses/>.
+ ******************************************************************************/
+package fr.becpg.repo.search.hybrid;
+
+import java.util.List;
+
+import org.alfresco.service.cmr.repository.NodeRef;
+import org.springframework.stereotype.Service;
+
+import fr.becpg.model.BeCPGModel;
+import fr.becpg.repo.search.BeCPGQueryBuilder;
+
+/**
+ * Finds the entities nearest to a vector, through the search subsystem: the AFTS part of the query (entity types, no
+ * system or version node, optional path) and the permission, alive and tenant filters the subsystem adds become the
+ * filter of the k-NN search ({@link BeCPGQueryBuilder#andKnn(float[], int)}).
+ */
+@Service("knnEntitySearcher")
+public class KnnEntitySearcher {
+
+    /**
+     * Finds the nearest entities.
+     *
+     * @param vector the L2-normalised query vector
+     * @param path the path the entities must be in, empty for the whole repository
+     * @param k the number of nearest neighbours
+     * @return the entities, nearest first
+     */
+    public List<NodeRef> findNearest(float[] vector, String path, int k) {
+        BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().excludeDefaults().ofType(BeCPGModel.TYPE_ENTITY_V2);
+        if (!path.isBlank()) {
+            queryBuilder.inPath(path);
+        }
+        return queryBuilder.andKnn(vector, k).maxResults(k).list();
+    }
+}
