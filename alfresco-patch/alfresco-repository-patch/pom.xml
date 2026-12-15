@@ -63,6 +63,7 @@
 										<exclude>org/alfresco/repo/node/getchildren/GetChildrenCannedQuery$*</exclude>
 										<exclude>org/alfresco/repo/node/getchildren/GetChildrenCannedQueryFactory**</exclude>
 										<exclude>org/alfresco/repo/search/impl/querymodel/impl/db/NodePermissionAssessor**</exclude>
+										<exclude>org/alfresco/repo/search/impl/elasticsearch/query/language/EsTypeResolver**</exclude>
 										<exclude>org/alfresco/repo/security/sync/ChainingUserRegistrySynchronizer**</exclude>
 										<exclude>org/alfresco/repo/security/sync/ldap/LDAPUserRegistry**</exclude>
 										<exclude>org/alfresco/repo/action/executer/MailActionExecuter**</exclude>
