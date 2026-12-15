@@ -224,4 +224,43 @@ public class AdvSearchIndexCompilerTest {
         filter.getPropFilters().add(qty);
         return filter;
     }
+
+    @Test
+    public void nestedTargetsOfAnEntityAssociationAreATermsQueryOnItsField() {
+        QName suppliers = QName.createQName(BeCPGModel.BECPG_URI, "suppliers");
+        sourceOf(suppliers, BeCPGModel.TYPE_ENTITY_V2);
+
+        IndexCondition condition = compiler.compileAssociationTargets(BeCPGModel.TYPE_ENTITY_V2, suppliers, List.of(new NodeRef(NODE_A)));
+
+        assertEquals("{\"term\":{\"bcpg%3Asuppliers\":{\"value\":\"workspace://SpacesStore/a\"}}}", IndexQueryFactory.toQuery(condition).toJsonString());
+    }
+
+    @Test
+    public void nestedTargetsOfALineAssociationAreSearchedOnTheNestedLines() {
+        sourceOf(ING, ING_LIST_TYPE);
+        when(entityDictionaryService.isSubClass(ING_LIST_TYPE, BeCPGModel.TYPE_ENTITYLIST_ITEM)).thenReturn(true);
+
+        IndexCondition condition = compiler.compileAssociationTargets(BeCPGModel.TYPE_ENTITY_V2, ING, List.of(new NodeRef(NODE_A), new NodeRef(NODE_B)));
+
+        assertEquals("{\"nested\":{\"path\":\"dl_ingList\",\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"dl_ingList.bcpg%3AingListIng\":"
+                + "[\"workspace://SpacesStore/a\",\"workspace://SpacesStore/b\"]}}]}},\"score_mode\":\"none\"}}",
+                IndexQueryFactory.toQuery(condition).toJsonString());
+    }
+
+    @Test
+    public void noNestedTargetMatchesNoEntity() {
+        QName suppliers = QName.createQName(BeCPGModel.BECPG_URI, "suppliers");
+
+        IndexCondition condition = compiler.compileAssociationTargets(null, suppliers, List.of());
+
+        assertEquals("{\"terms\":{\"bcpg%3Asuppliers\":[]}}", IndexQueryFactory.toQuery(condition).toJsonString());
+    }
+
+    private void sourceOf(QName association, QName sourceType) {
+        AssociationDefinition definition = mock(AssociationDefinition.class);
+        ClassDefinition sourceClass = mock(ClassDefinition.class);
+        when(sourceClass.getName()).thenReturn(sourceType);
+        when(definition.getSourceClass()).thenReturn(sourceClass);
+        when(entityDictionaryService.getAssociation(association)).thenReturn(definition);
+    }
 }

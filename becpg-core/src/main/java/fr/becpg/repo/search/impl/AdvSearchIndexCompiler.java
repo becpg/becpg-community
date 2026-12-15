@@ -18,6 +18,7 @@
 package fr.becpg.repo.search.impl;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -221,6 +222,38 @@ public class AdvSearchIndexCompiler {
         case EACH -> nodeRefs.forEach(nodeRef -> clauses.filter(IndexCondition.terms(closure.field(), List.of(nodeRef))));
         }
         return clauses;
+    }
+
+    /**
+     * Compiles a criterion on the targets of an association ({@code nested_*} criteria): the entity, or one line of its
+     * data list when the association belongs to a data list line, points at one of the targets.
+     *
+     * @param datatype the searched type, may be {@code null}
+     * @param association the association
+     * @param targets the targets found by the criteria on their properties; none gives a condition no entity matches
+     * @return the condition on the association field
+     */
+    public IndexCondition compileAssociationTargets(QName datatype, QName association, Collection<NodeRef> targets) {
+        IndexCondition condition = IndexCondition.terms(IndexContract.field(association, namespaceService), toStrings(targets));
+        QName lineType = lineTypeOf(association, datatype);
+        return lineType != null ? IndexCondition.nested(IndexContract.nestedPath(lineType), List.of(condition)) : condition;
+    }
+
+    /**
+     * Gives the data list line type an association belongs to, when the searched entities reach it through their lines.
+     *
+     * @param association the association
+     * @param datatype the searched type, may be {@code null}
+     * @return the line type, {@code null} for an association of the entity itself
+     */
+    private QName lineTypeOf(QName association, QName datatype) {
+        AssociationDefinition definition = entityDictionaryService.getAssociation(association);
+        if (definition == null) {
+            return null;
+        }
+        QName sourceType = definition.getSourceClass().getName();
+        boolean isLine = entityDictionaryService.isSubClass(sourceType, BeCPGModel.TYPE_ENTITYLIST_ITEM);
+        return (isLine && ((datatype == null) || !entityDictionaryService.isSubClass(datatype, sourceType))) ? sourceType : null;
     }
 
     /**
