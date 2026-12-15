@@ -86,6 +86,15 @@ public class IndexSearchRequest {
     }
 
     /**
+     * Tells whether the results are paged with search_after.
+     *
+     * @return {@code true} once {@link #setSearchAfter(List)} was called
+     */
+    public boolean isSearchAfterPaging() {
+        return searchAfterPaging;
+    }
+
+    /**
      * Ranks the results by their distance to a vector.
      *
      * @param knn the k-NN condition

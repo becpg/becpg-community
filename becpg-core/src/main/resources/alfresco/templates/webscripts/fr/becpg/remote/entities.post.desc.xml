@@ -20,6 +20,11 @@
 	<description>List corresponding entities</description>
 	<url>/becpg/remote/entity/list?path={path}</url>
 	<url>/becpg/remote/entity/list?query={query}</url>
+	<!-- page and maxResults (optional): page number and page size of the advanced search sent in the body.
+	     pageCursor (optional): on the Elasticsearch search subsystem, the value of pagination.pageCursor
+	     returned by the previous page; the next page is then read with search_after instead of an offset
+	     and the total count (pagination.totalItems) is exact. Ignored on Solr. -->
+	<url>/becpg/remote/entity/list?query={query}&amp;page={page?}&amp;maxResults={maxResults?}&amp;pageCursor={pageCursor?}</url>
 	<format default="xml">argument</format>
 	<authentication>user</authentication>
 	<transaction allow="readonly" >required</transaction>

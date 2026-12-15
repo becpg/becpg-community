@@ -69,7 +69,20 @@ public class SearchRequestExtenderTest {
 
         assertEquals(Integer.valueOf(0), extended.from());
         assertEquals(List.of(SORT_VALUE), extended.searchAfter());
-        assertEquals(IndexContract.NODE_DBID_FIELD, extended.sort().get(0).field().field());
+        assertTrue(extended.sort().get(0).isScore());
+        assertEquals(IndexContract.NODE_DBID_FIELD, extended.sort().get(1).field().field());
+    }
+
+    @Test
+    public void searchAfterCountsTheTotalHitsExactlyAfterTheRelevanceAndTheTieBreaker() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setSearchAfter(List.of(SORT_VALUE));
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertEquals("{\"from\":0,\"query\":{\"match_all\":{}},\"search_after\":[\"42\"],\"size\":20,"
+                + "\"sort\":[{\"_score\":{\"order\":\"desc\"}},{\"sys%3Anode%2Ddbid\":{\"order\":\"asc\"}}],\"track_total_hits\":true}",
+                extended.toJsonString());
     }
 
     @Test

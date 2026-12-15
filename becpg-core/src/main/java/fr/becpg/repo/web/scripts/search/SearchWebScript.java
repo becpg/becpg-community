@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.alfresco.query.PagingResults;
 import org.alfresco.repo.dictionary.constraint.ListOfValuesConstraint;
 import org.alfresco.service.ServiceRegistry;
 import org.alfresco.service.cmr.dictionary.ClassAttributeDefinition;
@@ -51,6 +52,7 @@ import fr.becpg.repo.search.PaginatedSearchCache;
 import fr.becpg.repo.search.index.FacetBucket;
 import fr.becpg.repo.search.index.IndexFacet;
 import fr.becpg.repo.search.index.IndexFacetResolver;
+import fr.becpg.repo.search.index.IndexPageRequest;
 import fr.becpg.repo.web.scripts.WebscriptHelper;
 
 /**
@@ -72,6 +74,18 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	private static final String FACET_FIELD_SEPARATOR = ",";
 
 	private static final int MAX_FACET_VALUES = 15;
+
+	private static final int DEFAULT_PAGE_SIZE = 25;
+
+	private static final String PARAM_QUERY_EXECUTION_ID = "queryExecutionId";
+
+	/**
+	 * Cursor of the next page on the Elasticsearch subsystem, returned with a page and sent back to read the next one
+	 * with search_after.
+	 */
+	static final String PARAM_PAGE_CURSOR = "pageCursor";
+
+	private static final String FACETS = "facets";
 
 	private ServiceRegistry serviceRegistry;
 
@@ -118,59 +132,14 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			logger.debug("SearchWebScript executeImpl()");
 		}
 
-		Integer maxResults = getNumParameter(req, PARAM_MAX_RESULTS);
 		Integer page = getNumParameter(req, PARAM_PAGE);
 		Integer pageSize = getNumParameter(req, PARAM_PAGE_SIZE);
-		List<AttributeExtractorField> metadataFields = WebscriptHelper.extractMetadataFields(req);
-		String queryExecutionId = req.getParameter("queryExecutionId");
+		SearchPaging paging = new SearchPaging(page != null ? page : FIRST_PAGE, pageSize != null ? pageSize : DEFAULT_PAGE_SIZE,
+				getNumParameter(req, PARAM_MAX_RESULTS), WebscriptHelper.extractMetadataFields(req), req.getParameter(PARAM_QUERY_EXECUTION_ID));
 
 		try {
-			if (page == null) {
-				page = FIRST_PAGE;
-			}
-
-			if (pageSize == null) {
-				pageSize = 25;
-			}
-
-			List<QName> facetFields = page == FIRST_PAGE ? parseFacetFields(req.getParameter(PARAM_FACET_FIELDS)) : List.of();
-			List<NodeRef> results = null;
-			List<SearchFacetCounter.Facet> facets = null;
-			if (queryExecutionId != null && !queryExecutionId.isEmpty() && paginatedSearchCache != null) {
-				results = paginatedSearchCache.getSearchResults(queryExecutionId);
-			}
-
-			if (results == null) {
-				FacetedResults searched = search(req, maxResults, facetFields);
-				results = searched.nodes();
-				facets = searched.facets();
-				if (paginatedSearchCache != null) {
-					queryExecutionId = paginatedSearchCache.storeSearchResults(results);
-				}
-			}
-
-			if (facets == null) {
-				facets = countFacets(results, facetFields, Map.of(), Map.of());
-			}
-
-			int size = results.size();
-			JSONArray facetsJson = page == FIRST_PAGE ? facetsToJson(facets) : null;
-
-			// Pagination
-			if (size > 0) {
-				results = results.subList(Math.max((page - 1) * pageSize, 0), Math.min(page * pageSize, size));
-			}
-
-			JSONObject ret = processResults(results, metadataFields);
-			ret.put("page", page);
-			ret.put("pageSize", pageSize);
-			ret.put("fullListSize", size);
-			if (queryExecutionId != null) {
-				ret.put("queryExecutionId", queryExecutionId);
-			}
-			if (facetsJson != null) {
-				ret.put("facets", facetsJson);
-			}
+			List<QName> facetFields = paging.page() == FIRST_PAGE ? parseFacetFields(req.getParameter(PARAM_FACET_FIELDS)) : List.of();
+			JSONObject ret = isPagedOnIndex(req, facetFields) ? searchPageOnIndex(req, paging, facetFields) : searchWithCache(req, paging, facetFields);
 
 			res.setContentType("application/json");
 			res.setContentEncoding("UTF-8");
@@ -189,6 +158,134 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 		}
 
+	}
+
+	/**
+	 * The paging parameters of a search request.
+	 *
+	 * @param page the page number, from 1
+	 * @param pageSize the number of results of a page
+	 * @param maxResults the maximum number of results of the whole list, may be null
+	 * @param metadataFields the fields to extract for each result
+	 * @param queryExecutionId the identifier of the result list returned with a previous page, may be null
+	 */
+	private record SearchPaging(int page, int pageSize, Integer maxResults, List<AttributeExtractorField> metadataFields, String queryExecutionId) {
+	}
+
+	/**
+	 * Tells whether the page is read from the index: on the Elasticsearch subsystem, when every requested facet is one
+	 * the index counts.
+	 */
+	private boolean isPagedOnIndex(WebScriptRequest req, List<QName> facetFields) throws JSONException {
+		if (!BeCPGQueryBuilder.isIndexQuerySupported()) {
+			return false;
+		}
+		QName datatype = prepareSearch(req).datatype();
+		IndexFacetResolver resolver = newFacetResolver();
+		for (QName field : facetFields) {
+			if (resolver.resolve(field, datatype, MAX_FACET_VALUES).isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Reads one page from the index: the first page and the pages reached through the cursor of the previous one with
+	 * search_after, the facets in the same request. The whole result list, which the actions on all pages read, is
+	 * only searched when such an action asks for it.
+	 *
+	 * @param req the search request
+	 * @param paging the paging parameters
+	 * @param facetFields the fields to count, on the first page
+	 * @return the response
+	 * @throws JSONException when the criteria cannot be read
+	 */
+	private JSONObject searchPageOnIndex(WebScriptRequest req, SearchPaging paging, List<QName> facetFields) throws JSONException {
+		SearchQuery searchQuery = prepareSearch(req);
+		Map<QName, IndexFacet> indexFacets = requestIndexFacets(searchQuery, facetFields);
+		IndexPageRequest pageRequest = IndexPageRequest.of(paging.page(), paging.pageSize(), req.getParameter(PARAM_PAGE_CURSOR));
+		PagingResults<NodeRef> results = advSearchService.queryAdvSearchPage(searchQuery.datatype(), searchQuery.queryBuilder(), searchQuery.criteria(),
+				pageRequest);
+		JSONObject ret = processResults(results.getPage(), paging.metadataFields());
+		putPaging(ret, paging, results.getTotalResultCount().getFirst(), storeWholeSearch(req, paging));
+		if (results.getQueryExecutionId() != null) {
+			ret.put(PARAM_PAGE_CURSOR, results.getQueryExecutionId());
+		}
+		if (paging.page() == FIRST_PAGE) {
+			ret.put(FACETS, facetsToJson(countFacets(results.getPage(), facetFields, indexFacets, searchQuery.queryBuilder().getFacets())));
+		}
+		return ret;
+	}
+
+	/**
+	 * Gives the identifier of the whole result list: the one of the previous page, or a new one whose search runs when
+	 * an action on all pages reads it.
+	 */
+	private String storeWholeSearch(WebScriptRequest req, SearchPaging paging) throws JSONException {
+		if ((paginatedSearchCache == null) || isKnownSearch(paging.queryExecutionId())) {
+			return paging.queryExecutionId();
+		}
+		SearchQuery wholeQuery = prepareSearch(req);
+		int maxResults = paging.maxResults() != null ? paging.maxResults() : RepoConsts.MAX_RESULTS_256;
+		return paginatedSearchCache.storeSearchQuery(
+				() -> advSearchService.queryAdvSearch(wholeQuery.datatype(), wholeQuery.queryBuilder(), wholeQuery.criteria(), maxResults));
+	}
+
+	private boolean isKnownSearch(String queryExecutionId) {
+		return (queryExecutionId != null) && !queryExecutionId.isEmpty() && paginatedSearchCache.containsSearch(queryExecutionId);
+	}
+
+	/**
+	 * Runs the search up to its maximum number of results, keeps the list in the paginated search cache and cuts the
+	 * page from it, as on Solr.
+	 *
+	 * @param req the search request
+	 * @param paging the paging parameters
+	 * @param facetFields the fields to count, on the first page
+	 * @return the response
+	 * @throws JSONException when the criteria cannot be read
+	 */
+	private JSONObject searchWithCache(WebScriptRequest req, SearchPaging paging, List<QName> facetFields) throws JSONException {
+		String queryExecutionId = paging.queryExecutionId();
+		List<NodeRef> results = null;
+		List<SearchFacetCounter.Facet> facets = null;
+		if (queryExecutionId != null && !queryExecutionId.isEmpty() && paginatedSearchCache != null) {
+			results = paginatedSearchCache.getSearchResults(queryExecutionId);
+		}
+		if (results == null) {
+			FacetedResults searched = search(req, paging.maxResults(), facetFields);
+			results = searched.nodes();
+			facets = searched.facets();
+			if (paginatedSearchCache != null) {
+				queryExecutionId = paginatedSearchCache.storeSearchResults(results);
+			}
+		}
+		if (facets == null) {
+			facets = countFacets(results, facetFields, Map.of(), Map.of());
+		}
+		int size = results.size();
+		List<NodeRef> pageNodes = size > 0 ? results.subList(Math.max((paging.page() - 1) * paging.pageSize(), 0), Math.min(paging.page() * paging.pageSize(), size))
+				: results;
+		JSONObject ret = processResults(pageNodes, paging.metadataFields());
+		putPaging(ret, paging, size, queryExecutionId);
+		if (paging.page() == FIRST_PAGE) {
+			ret.put(FACETS, facetsToJson(facets));
+		}
+		return ret;
+	}
+
+	private static void putPaging(JSONObject ret, SearchPaging paging, int fullListSize, String queryExecutionId) throws JSONException {
+		ret.put("page", paging.page());
+		ret.put("pageSize", paging.pageSize());
+		ret.put("fullListSize", fullListSize);
+		if (queryExecutionId != null) {
+			ret.put(PARAM_QUERY_EXECUTION_ID, queryExecutionId);
+		}
+	}
+
+	private IndexFacetResolver newFacetResolver() {
+		return new IndexFacetResolver(serviceRegistry.getDictionaryService(), serviceRegistry.getNamespaceService());
 	}
 
 	/**
@@ -244,7 +341,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		if (facetFields.isEmpty() || !BeCPGQueryBuilder.isIndexQuerySupported()) {
 			return indexFacets;
 		}
-		IndexFacetResolver resolver = new IndexFacetResolver(serviceRegistry.getDictionaryService(), serviceRegistry.getNamespaceService());
+		IndexFacetResolver resolver = newFacetResolver();
 		for (QName field : facetFields) {
 			Optional<IndexFacet> indexFacet = resolver.resolve(field, searchQuery.datatype(), MAX_FACET_VALUES);
 			indexFacet.ifPresent(facet -> {

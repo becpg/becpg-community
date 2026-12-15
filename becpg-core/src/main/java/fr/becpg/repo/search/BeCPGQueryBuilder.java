@@ -1739,9 +1739,13 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 			sp.setLimitBy(LimitBy.FINAL_SIZE);
 		}
 
+		boolean searchAfterPaging = indexSearchRequest.isSearchAfterPaging();
 		if (page > 0 && maxResults != RepoConsts.MAX_RESULTS_UNLIMITED) {
 			skipCount = (page - 1) * maxResults;
-			sp.setSkipCount(skipCount);
+			if (!searchAfterPaging) {
+				// A search_after page always starts at offset 0: an offset would also make the subsystem scroll
+				sp.setSkipCount(skipCount);
+			}
 			sp.setMaxPermissionChecks(page * RepoConsts.MAX_RESULTS_1000);
 		}
 
@@ -1758,10 +1762,14 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		try {
 			result = searchService.query(sp);
 			if (result != null) {
-				hasMore = result.hasMore();
 				totalFirst = (int) result.getNumberFound();
-
-				totalSecond = isExactCount(totalFirst, hasMore, skipCount, maxResults) ? totalFirst : null;
+				if (searchAfterPaging) {
+					hasMore = totalFirst > (skipCount + result.length());
+					totalSecond = totalFirst;
+				} else {
+					hasMore = result.hasMore();
+					totalSecond = isExactCount(totalFirst, hasMore, skipCount, maxResults) ? totalFirst : null;
+				}
 
 				if (AuthenticationUtil.isMtEnabled()) {
 					for (NodeRef node : result.getNodeRefs()) {

@@ -60,6 +60,7 @@ import fr.becpg.repo.entity.remote.RemoteRateLimiter;
 import fr.becpg.repo.entity.remote.extractor.RemoteFieldReadAccess;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.index.IndexPageRequest;
 import fr.becpg.repo.system.SystemConfigurationService;
 import net.sf.acegisecurity.AccessDeniedException;
 
@@ -106,6 +107,12 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	
 	/** Constant <code>PARAM_PAGE="page"</code> */
 	protected static final String PARAM_PAGE = "page";
+
+	/**
+	 * Cursor of the next page of an advanced search on the Elasticsearch subsystem, as returned in
+	 * {@code pagination.pageCursor}: the page it names is read with search_after.
+	 */
+	protected static final String PARAM_PAGE_CURSOR = "pageCursor";
 
 	/** Services **/
 
@@ -339,6 +346,11 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 			
 			Integer pageSize = maxResults;
 			boolean isMaxResultsQuery = RepoConsts.MAX_RESULTS_UNLIMITED.equals(maxResults);
+			if (BeCPGQueryBuilder.isIndexQuerySupported() && !isMaxResultsQuery) {
+				IndexPageRequest pageRequest = IndexPageRequest.of(page, pageSize != null ? pageSize : RepoConsts.MAX_RESULTS_256,
+						stringParam(req, jsonParams, PARAM_PAGE_CURSOR));
+				return queriedFieldsReadFilter(query, criteria).readable(advSearchService.queryAdvSearchPage(type, queryBuilder, criteria, pageRequest));
+			}
 			if (page == null || page <= 0 || isMaxResultsQuery) {
 				page = 1;
 			}
@@ -521,6 +533,22 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		}
 
 		return ret;
+	}
+
+	/**
+	 * Reads a text parameter from the URL, or from the JSON params when the URL does not carry it.
+	 *
+	 * @param req the request
+	 * @param jsonParams the JSON params, may be {@code null}
+	 * @param paramName the parameter name
+	 * @return the value, {@code null} when absent
+	 */
+	protected String stringParam(WebScriptRequest req, JSONObject jsonParams, String paramName) {
+		String paramString = req.getParameter(paramName);
+		if ((paramString == null) && (jsonParams != null) && jsonParams.has(paramName)) {
+			return jsonParams.optString(paramName);
+		}
+		return paramString;
 	}
 
 	/**

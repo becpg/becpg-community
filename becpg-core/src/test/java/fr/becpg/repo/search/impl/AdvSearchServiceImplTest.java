@@ -1,5 +1,7 @@
 package fr.becpg.repo.search.impl;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -10,9 +12,13 @@ import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+import org.alfresco.query.PagingResults;
+import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.NamespaceService;
+import org.alfresco.util.Pair;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Answers;
@@ -28,6 +34,9 @@ import fr.becpg.repo.search.AdvSearchPlugin;
 import fr.becpg.repo.search.AdvSearchQueryFilter;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.search.index.IndexClauses;
+import fr.becpg.repo.search.index.IndexPage;
+import fr.becpg.repo.search.index.IndexPageRequest;
+import fr.becpg.repo.search.index.SearchAfterCursor;
 
 /**
  * Unit tests of the batch loading guard and of the index compilation switch of {@link AdvSearchServiceImpl}.
@@ -39,6 +48,11 @@ public class AdvSearchServiceImplTest {
 	private static final String SUPPLIERS_KEY = "assoc_bcpg_suppliers_added";
 	private static final String SUPPLIER = "workspace://SpacesStore/s1";
 	private static final String BCPG_PREFIX = "bcpg";
+	private static final NodeRef NODE_A = new NodeRef("workspace://SpacesStore/a");
+	private static final NodeRef NODE_B = new NodeRef("workspace://SpacesStore/b");
+	private static final NodeRef NODE_C = new NodeRef("workspace://SpacesStore/c");
+	private static final String SORT_SCORE = "1.5";
+	private static final String SORT_DBID = "42";
 
 	@Mock
 	private BeCPGCacheService beCPGCacheService;
@@ -114,5 +128,33 @@ public class AdvSearchServiceImplTest {
 		advSearchService.queryAdvSearch(null, queryBuilder, new HashMap<>(), RepoConsts.MAX_RESULTS_1000);
 
 		verify(queryBuilder, never()).bulkFetchEnabled(false);
+	}
+
+	@Test
+	public void onElasticsearchTheFirstPageIsReadWithSearchAfterAndGivesTheCursorOfTheNext() {
+		when(searchIndexerSettings.isElasticsearchSubsystem()).thenReturn(true);
+		when(plugin.addIndexQuery(any(), anyMap(), any(), any())).thenReturn(true);
+		when(queryBuilder.pagingResults()).thenReturn(new IndexPage(List.of(NODE_A, NODE_B), true, new Pair<>(5, 5), null));
+		when(queryBuilder.getNextSearchAfter()).thenReturn(List.of(SORT_SCORE, SORT_DBID));
+
+		PagingResults<NodeRef> page = advSearchService.queryAdvSearchPage(null, queryBuilder, supplierCriteria(), IndexPageRequest.of(1, 2, null));
+
+		verify(queryBuilder).searchAfter(List.of());
+		assertEquals(new SearchAfterCursor(2, List.of(SORT_SCORE, SORT_DBID)), SearchAfterCursor.decode(page.getQueryExecutionId()).orElseThrow());
+		assertEquals(Integer.valueOf(5), page.getTotalResultCount().getSecond());
+	}
+
+	@Test
+	public void aSearchStillFilteredInJavaIsPagedOverTheFilteredList() {
+		when(searchIndexerSettings.isElasticsearchSubsystem()).thenReturn(true);
+		when(plugin.isSearchFiltered(anyMap())).thenReturn(true);
+		when(queryBuilder.list()).thenReturn(List.of(NODE_A, NODE_B, NODE_C));
+		when(plugin.filter(any(), any(), any(), any())).thenReturn(List.of(NODE_A, NODE_B, NODE_C));
+
+		PagingResults<NodeRef> page = advSearchService.queryAdvSearchPage(null, queryBuilder, supplierCriteria(), IndexPageRequest.of(2, 2, null));
+
+		assertEquals(List.of(NODE_C), page.getPage());
+		assertNull(page.getQueryExecutionId());
+		verify(queryBuilder, never()).searchAfter(any());
 	}
 }

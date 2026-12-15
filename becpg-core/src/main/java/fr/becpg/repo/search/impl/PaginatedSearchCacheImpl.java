@@ -3,6 +3,7 @@ package fr.becpg.repo.search.impl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map.Entry;
+import java.util.function.Supplier;
 
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -28,6 +29,8 @@ public class PaginatedSearchCacheImpl  implements PaginatedSearchCache {
 		
 		/** Constant <code>CACHE_KEY_MULTI_LEVEL="PaginatedSearchCache.class.getName()+.m"{trunked}</code> */
 		private static final String CACHE_KEY_MULTI_LEVEL = PaginatedSearchCache.class.getName()+".multiLevel";
+
+		private static final String CACHE_KEY_DEFERRED = PaginatedSearchCache.class.getName() + ".deferred";
 		
 	
 		@Autowired
@@ -63,6 +66,9 @@ public class PaginatedSearchCacheImpl  implements PaginatedSearchCache {
 						ret = extract(data);
 					}
 				}
+				if (ret == null) {
+					ret = runDeferredSearch(queryId);
+				}
 			}
 			
 			return ret;
@@ -97,6 +103,35 @@ public class PaginatedSearchCacheImpl  implements PaginatedSearchCache {
 		
 
 		/** {@inheritDoc} */
+		/**
+		 * Runs a search kept by {@link #storeSearchQuery(Supplier)} and keeps its result list under the same identifier.
+		 *
+		 * @param queryId the identifier
+		 * @return the result list, {@code null} when no search is kept under the identifier
+		 */
+		private List<NodeRef> runDeferredSearch(String queryId) {
+			Supplier<List<NodeRef>> search = beCPGCacheService.getFromCache(CACHE_KEY_DEFERRED, cacheKey(queryId));
+			if (search == null) {
+				return null;
+			}
+			List<NodeRef> results = search.get();
+			beCPGCacheService.storeInCache(CACHE_KEY, cacheKey(queryId), results);
+			return results;
+		}
+
+		@Override
+		public String storeSearchQuery(Supplier<List<NodeRef>> search) {
+			String queryExecutionId = GUID.generate();
+			beCPGCacheService.storeInCache(CACHE_KEY_DEFERRED, cacheKey(queryExecutionId), search);
+			return queryExecutionId;
+		}
+
+		@Override
+		public boolean containsSearch(String queryId) {
+			return (beCPGCacheService.getFromCache(CACHE_KEY, cacheKey(queryId)) != null)
+					|| (beCPGCacheService.getFromCache(CACHE_KEY_DEFERRED, cacheKey(queryId)) != null);
+		}
+
 		@Override
 		public MultiLevelListData getSearchMultiLevelResults(String queryId) {
 			if(queryId!=null){
