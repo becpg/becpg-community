@@ -482,16 +482,13 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		if ((path != null) && (!path.isBlank())) {
 			queryBuilder.inPath(path);
 		}
-		if (entityType != null) {
-			queryBuilder.ofType(entityType);
-		}
 		if ((query != null) && (!query.isBlank())) {
 			queryBuilder.andFTSQuery(query);
 		}
 		if (entityQuery != null && !entityQuery.isBlank()) {
 			JSONObject jsonEntity = new JSONObject(entityQuery);
 			Map<String, String> criteria = remoteEntityService.toSearchCriterion(jsonEntity);
-			QName type = BeCPGModel.TYPE_ENTITY_V2;
+			QName type = entityType != null ? entityType : BeCPGModel.TYPE_ENTITY_V2;
 			if (jsonEntity.has("type")) {
 				type = QName.createQName(jsonEntity.getString("type"), namespaceService);
 			}
@@ -554,7 +551,9 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 			if (page != null ) {
 				queryBuilder.page(page);
 			}
-			if ((query != null) && !query.toUpperCase().contains("TYPE")) {
+			if (entityType != null) {
+				queryBuilder.ofType(entityType);
+			} else if ((query != null) && !query.toUpperCase().contains("TYPE")) {
 				queryBuilder.ofType(BeCPGModel.TYPE_ENTITY_V2);
 			}
 			if (maxResults == null ) {
