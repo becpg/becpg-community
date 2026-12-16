@@ -1,4 +1,6 @@
 #!/bin/sh
+# Deprecated since 26.3.0: OpenSearch (becpg-search-indexer) is the default search engine. Solr is kept only for
+# the migration to OpenSearch and the zero-downtime reindex of the SaaS, and will be removed with it.
 # Applies the tracker timings given in the environment to the core templates and to the cores already
 # created, then starts Search Services. Only the integration test stack sets these variables: without
 # them the image keeps the timings of solrcore.properties.

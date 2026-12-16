@@ -1,5 +1,6 @@
 volumes:
   becpg_data_db:
+  opensearch_data:
   solr_data:
   becpg_data:
   becpg_share_data:
@@ -20,10 +21,12 @@ services:
         -Dcom.sun.management.jmxremote.local.only=false
         -Djava.rmi.server.hostname=127.0.0.1
         -Dtomcat.util.scan.StandardJarScanFilter.jarsToSkip=*
-      JAVA_TOOL_OPTIONS: "${keystore.settings}"
+      # The beCPG search indexer settings go here, not in CATALINA_OPTS, which docker-compose.override.yml replaces
+      JAVA_TOOL_OPTIONS: "${keystore.settings} -Dbecpg.search.indexer.url=http://becpg-search-indexer:8080 -Dbecpg.search.indexer.secret=${becpg.search.indexer.secret}"
     mem_limit: 6g
     depends_on:
      - becpg-db
+     - becpg-opensearch
     ports:
       - "${acs.port}:8080"
       - "${acs.debug.port}:8888"
@@ -68,7 +71,82 @@ services:
     volumes:
       - becpg_data_db:/var/lib/mysql
       
+  # Search (#35261): OpenSearch through the Alfresco Elasticsearch subsystem, fed by becpg-search-indexer, is the
+  # default since 26.3.0. Same services, index names and settings as the on-premise stack of the indexer
+  # (becpg-search-indexer/becpg/onprem), with a dev sized heap and the admin UI on port 8095.
+  becpg-opensearch:
+    image: opensearchproject/opensearch:${opensearch.version}
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
+      # The indexer update scripts embed the field names: every field set compiles a new script.
+      script.context.update.cache_max_size: "5000"
+      script.context.update.max_compilations_rate: "10000/1m"
+      OPENSEARCH_JAVA_OPTS: "-Xms2g -Xmx2g"
+    mem_limit: 3g
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  becpg-search-indexer:
+    image: ${docker.search.indexer.image}:${becpg.search.indexer.version}
+    # Also restarts while the repository schema does not exist yet (first start on an empty database).
+    restart: on-failure
+    depends_on:
+      becpg-opensearch:
+        condition: service_healthy
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx1g"
+      SPRING_DATASOURCE_URL: "jdbc:mysql://becpg-db:3306/db?useSSL=false&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_USERNAME: becpg
+      SPRING_DATASOURCE_PASSWORD: becpg
+      SPRING_ELASTICSEARCH_URIS: http://becpg-opensearch:9200
+      ELASTICSEARCH_INDEXNAME: becpg
+      ALFRESCO_REPOSITORY_URL: http://becpg:8080/alfresco
+      ALFRESCO_ACCEPTEDCONTENTMEDIATYPESCACHE_BASEURL: http://alfresco-transform-core-aio:8090/transform/config
+      ALFRESCO_CONTENT_TRANSFORM_SHAREDSECRET: changethatsecret
+      ALFRESCO_REINDEX_PREFIXESFILE: file:/opt/becpg/becpg-prefixes.json
+      ALFRESCO_REINDEX_CONTINUOUS_SEEDFROMEARLIEST: "true"
+      # Same cadence as the former Solr tracker of this stack (2 s), for the index waits of the integration tests
+      ALFRESCO_REINDEX_CONTINUOUS_POLLINGINTERVAL: "2s"
+      ALFRESCO_REINDEX_CONTINUOUS_OVERLAP: "30s"
+      BECPG_INDEXING_DEDUP_ENABLED: "true"
+      BECPG_INDEXING_DEDUP_MAXENTRIES: "200000"
+      BECPG_INDEXING_EXCLUDEDTYPESFILE: /opt/becpg/becpg-excluded-types.txt
+      BECPG_DATALIST_ENABLED: "true"
+      BECPG_DATALIST_FIELDSFILE: /opt/becpg/becpg-datalist-fields.txt
+      BECPG_CLOSURE_ENABLED: "true"
+      BECPG_ADMIN_AWAIT_MARGIN: "250ms"
+      # Bulks of whole-document scripted updates trip the OpenSearch circuit breaker (HTTP 429) above 200.
+      ALFRESCO_REINDEX_BATCHSIZE: "200"
+      ALFRESCO_REINDEX_PAGESIZE: "200"
+      ALFRESCO_CONTENT_TRANSFORM_WRITECONCURRENCY: "4"
+      BECPG_ADMIN_SECRET: ${becpg.search.indexer.secret}
+      BECPG_ADMIN_READ_USER: read
+      BECPG_ADMIN_READ_PASSWORD: read
+      BECPG_ADMIN_ADMIN_USER: admin
+      BECPG_ADMIN_ADMIN_PASSWORD: admin
+    mem_limit: 1536m
+    ports:
+      - "8095:8080"
+
+  # Solr: deprecated since 26.3.0, kept only for the migration to OpenSearch and the zero-downtime reindex of the
+  # SaaS. Started with the profile only: COMPOSE_PROFILES=solr ./run.sh start, plus index.subsystem.name=solr6 on the
+  # repository (see MIGRATION.md).
   solr:
+    profiles: ["solr"]
     image: ${docker.becpg.url}/becpg-solr:${docker.becpg.tag}
     environment:
       SOLR_ALFRESCO_HOST: becpg

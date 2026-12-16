@@ -47,6 +47,7 @@
         <property name="dictionaryService" ref="entityDictionaryService"/>
     </bean>
     
+     <!-- Solr only, deprecated since 26.3.0 (OpenSearch is the default, the indexer excludes its own types) -->
      <bean id="search.TypeIndexFilter" class="fr.becpg.repo.solr.BeCPGIndexFilter" parent="search.abstractIndexFilter">
         <property name="ignorePathsForSpecificTypes">
             <value>${search.solrTrackingSupport.ignorePathsForSpecificTypes}</value>

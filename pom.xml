@@ -173,6 +173,11 @@
 		<docker.becpg.url>becpg</docker.becpg.url>
 		<docker.becpg.ci.url>${docker.becpg.url}</docker.becpg.ci.url>
 		<docker.becpg.version>${becpg.version}</docker.becpg.version>
+		<!-- Search on OpenSearch, the default since 26.3.0 (#35261): image of the beCPG search indexer, pinned at release -->
+		<opensearch.version>2.19.1</opensearch.version>
+		<docker.search.indexer.image>europe-docker.pkg.dev/becpg-314807/becpg-docker/becpg-search-indexer</docker.search.indexer.image>
+		<becpg.search.indexer.version>latest</becpg.search.indexer.version>
+		<becpg.search.indexer.secret>changethatindexersecret</becpg.search.indexer.secret>
 		<maven.build.timestamp.format>yyyyMMdd-HHmm</maven.build.timestamp.format>
 		<maven.compiler.source>21</maven.compiler.source>
 		<maven.compiler.target>21</maven.compiler.target>
