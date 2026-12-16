@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.forum.CommentService;
@@ -13,6 +14,7 @@ import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.repo.security.permissions.AccessDeniedException;
 import org.alfresco.repo.transaction.RetryingTransactionHelper.RetryingTransactionCallback;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.security.AuthorityType;
 import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.cmr.site.SiteInfo;
 import org.alfresco.service.cmr.site.SiteService;
@@ -58,6 +60,7 @@ public class SupplierPortalIT extends PLMBaseTestCase {
 	private static final String TEST_RAW_MATERIAL_NAME = "Junit Supplier portal MP test";
 	private static final String TEST_INTERNAL_SUPPLIER_NAME = "Junit Supplier internal account test";
 	private static final String TEST_INTERNAL_USER_NAME = "supplierPortalInternalUser";
+	private static final String SUPPLIER_GROUP_PREFIX = "EXTERNAL_SUPPLIER_";
 	private static final String TEST_EXTERNAL_SUPPLIER_NAME = "Junit Supplier external account test";
 	private static final String TEST_EXTERNAL_SUPPLIER_EMAIL = "removed-supplier@becpg.fr";
 	private static final String TEST_COMMENT_SUPPLIER_NAME = "Junit Supplier comment test";
@@ -322,6 +325,7 @@ public class SupplierPortalIT extends PLMBaseTestCase {
 	private void verifyInitialSetup(NodeRef supplierNodeRef, NodeRef supplierRMNodeRef) {
 		inWriteTx(() -> {
 			verifyUserAuthorities();
+			verifySupplierGroupMembers(supplierNodeRef);
 			verifySupplierNodeRefs(supplierNodeRef, supplierRMNodeRef);
 			verifySiteInfo(supplierNodeRef);
 			return true;
@@ -331,6 +335,13 @@ public class SupplierPortalIT extends PLMBaseTestCase {
 	private void verifyUserAuthorities() {
 		assertTrue("User should have external user authority", authorityService.getAuthoritiesForUser(TEST_SUPPLIER_EMAIL)
 				.contains(PermissionService.GROUP_PREFIX + SystemGroup.ExternalUser.toString()));
+	}
+
+	private void verifySupplierGroupMembers(NodeRef supplierNodeRef) {
+		String supplierGroup = PermissionService.GROUP_PREFIX + SUPPLIER_GROUP_PREFIX + nodeService.getProperty(supplierNodeRef, BeCPGModel.PROP_CODE);
+		Set<String> members = authorityService.getContainedAuthorities(AuthorityType.USER, supplierGroup, true);
+		assertTrue("Supplier account should be in the supplier group", members.contains(TEST_SUPPLIER_EMAIL));
+		assertFalse("Administrator should not be in the supplier group", members.contains(AuthenticationUtil.getAdminUserName()));
 	}
 
 	private void verifySupplierNodeRefs(NodeRef supplierNodeRef, NodeRef supplierRMNodeRef) {
