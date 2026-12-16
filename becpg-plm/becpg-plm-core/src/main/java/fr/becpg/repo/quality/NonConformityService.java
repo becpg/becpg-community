@@ -38,14 +38,6 @@ public interface NonConformityService {
 	 */
 	NodeRef getStorageFolder(NodeRef productNodeRef);
 
-	/**
-	 * <p>classifyNC.</p>
-	 *
-	 * @param ncNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @param productNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 */
-	@Deprecated
-	void classifyNC(NodeRef ncNodeRef, NodeRef productNodeRef);
 
 	/**
 	 * <p>getAssociatedWorkflow.</p>

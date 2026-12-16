@@ -90,13 +90,6 @@
 		<property name="associationIndexerService" ref="associationIndexerService"/>
 	</bean>
 
-	<bean id="webscript.fr.becpg.admin.adminTenant.get" class="fr.becpg.repo.web.scripts.admin.AdminTenantWebScript" parent="webscript">
-		<property name="tenantService" ref="tenantService" />
-		<property name="tenantAdminService" ref="tenantAdminService" />
-		<property name="authenticationService" ref="authenticationService" />
-		<property name="authorityService" ref="authorityService" />
-	</bean>
-	
 	<bean id="webscript.fr.becpg.admin.purgeNodes.get" class="fr.becpg.repo.web.scripts.admin.PurgeNodesWebscript" parent="webscript">
 		<property name="nodeService" ref="nodeService" />
 		<property name="ruleService" ref="ruleService" />

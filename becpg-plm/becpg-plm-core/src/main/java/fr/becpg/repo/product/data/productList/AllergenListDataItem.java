@@ -684,32 +684,6 @@ public class AllergenListDataItem extends AbstractManualVariantListDataItem
 	/**
 	 * <p>Constructor for AllergenListDataItem.</p>
 	 *
-	 * @param nodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @param qtyPerc a {@link java.lang.Double} object.
-	 * @param voluntary a {@link java.lang.Boolean} object.
-	 * @param inVoluntary a {@link java.lang.Boolean} object.
-	 * @param voluntarySources a {@link java.util.List} object.
-	 * @param inVoluntarySources a {@link java.util.List} object.
-	 * @param allergen a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @param isManual a {@link java.lang.Boolean} object.
-	 */
-	@Deprecated
-	public AllergenListDataItem(NodeRef nodeRef, Double qtyPerc, Boolean voluntary, Boolean inVoluntary, List<NodeRef> voluntarySources,
-			List<NodeRef> inVoluntarySources, NodeRef allergen, Boolean isManual) {
-		super();
-		this.nodeRef = nodeRef;
-		this.qtyPerc = qtyPerc;
-		this.voluntary = voluntary;
-		this.inVoluntary = inVoluntary;
-		this.voluntarySources = voluntarySources;
-		this.inVoluntarySources = inVoluntarySources;
-		this.allergen = allergen;
-		this.isManual = isManual;
-	}
-
-	/**
-	 * <p>Constructor for AllergenListDataItem.</p>
-	 *
 	 * @param allergenListDataItem a {@link fr.becpg.repo.product.data.productList.AllergenListDataItem} object
 	 */
 	public AllergenListDataItem(AllergenListDataItem allergenListDataItem) {

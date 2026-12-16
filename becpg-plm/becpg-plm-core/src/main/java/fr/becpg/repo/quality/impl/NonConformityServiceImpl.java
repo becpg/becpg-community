@@ -101,14 +101,6 @@ public class NonConformityServiceImpl implements NonConformityService {
 
 	/** {@inheritDoc} */
 	@Override
-	public void classifyNC(NodeRef ncNodeRef, NodeRef productNodeRef) {
-		logger.debug("Classify NC");
-		NodeRef destFolderNodeRef = getStorageFolder(productNodeRef);
-		repoService.moveNode(ncNodeRef, destFolderNodeRef);
-	}
-
-	/** {@inheritDoc} */
-	@Override
 	public List<String> getAssociatedWorkflow(NodeRef ncNodeRef) {
 
 		List<String> ret = new ArrayList<>();

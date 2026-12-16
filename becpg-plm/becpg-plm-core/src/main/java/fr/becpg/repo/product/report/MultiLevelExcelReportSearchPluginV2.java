@@ -1055,7 +1055,7 @@ public class MultiLevelExcelReportSearchPluginV2 extends DynamicCharactExcelRepo
         return rownum;
     }
 
-    // Method from MultiLevelExcelReportSearchPlugin for other list types
+    // Kept from the former MultiLevelExcelReportSearchPlugin, removed in 26.3.0: lines of the other list types
     /**
      * <p>appendNextLevel.</p>
      *
