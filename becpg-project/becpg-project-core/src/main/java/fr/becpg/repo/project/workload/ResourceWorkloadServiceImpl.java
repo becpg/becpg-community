@@ -25,6 +25,7 @@ import org.springframework.util.StopWatch;
 
 import fr.becpg.model.ProjectModel;
 import fr.becpg.repo.entity.EntityListDAO;
+import fr.becpg.repo.project.TaskResourcesSearchField;
 import fr.becpg.repo.project.data.projectList.TaskState;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.security.SecurityService;
@@ -153,7 +154,7 @@ public class ResourceWorkloadServiceImpl implements ResourceWorkloadService {
 				.excludeProp(ProjectModel.PROP_TL_IS_MILESTONE, Boolean.TRUE.toString()).inIndex().bulkFetchEnabled(true)
 				.maxResults(maxTasks);
 		if (indexedResource != null) {
-			queryBuilder.andPropEquals(ProjectModel.PROP_TL_RESOURCES_ASSOC_INDEX, indexedResource.toString());
+			queryBuilder.andPropEquals(TaskResourcesSearchField.get(), indexedResource.toString());
 		}
 		if ((siteId != null) && !siteId.isBlank()) {
 			queryBuilder.inSite(siteId, null);
