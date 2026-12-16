@@ -74,12 +74,27 @@ public class CurrentTaskNameServiceImpl implements CurrentTaskNameService {
 				.excludeProp(ProjectModel.PROP_TL_IS_GROUP, Boolean.TRUE.toString()).inIndex().bulkFetchEnabled(true).maxResults(maxTasks);
 		if (mine) {
 			NodeRef currentUser = personService.getPerson(AuthenticationUtil.getFullyAuthenticatedUser());
-			queryBuilder.andPropEquals(ProjectModel.PROP_TL_RESOURCES_ASSOC_INDEX, currentUser.toString());
+			queryBuilder.andPropEquals(resourcesField(), currentUser.toString());
 		}
 		if ((siteId != null) && !siteId.isBlank()) {
 			queryBuilder.inSite(siteId, null);
 		}
 		return queryBuilder.list();
+	}
+
+	/**
+	 * Gives the field holding the resources of a task: the association itself on the OpenSearch index, which indexes it
+	 * directly, its mirror property on Solr, which does not index associations.
+	 *
+	 * @return the association or its mirror property
+	 */
+	static QName resourcesField() {
+		return BeCPGQueryBuilder.isIndexQuerySupported() ? ProjectModel.ASSOC_TL_RESOURCES : resourcesMirror();
+	}
+
+	@SuppressWarnings("removal")
+	private static QName resourcesMirror() {
+		return ProjectModel.PROP_TL_RESOURCES_ASSOC_INDEX;
 	}
 
 	private CurrentTask toCurrentTask(Map<QName, Serializable> properties) {
