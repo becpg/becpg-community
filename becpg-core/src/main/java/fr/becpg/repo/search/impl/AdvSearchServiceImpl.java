@@ -365,10 +365,13 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	}
 
 	/**
-	 * <p>replaceIndexedAssocs.</p>
+	 * Replaces an association criterion by a criterion on the property that mirrors it, when the model defines one.
 	 *
-	 * @param criteria a {@link java.util.Map} object
+	 * @param criteria the advanced search criteria, changed in place
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it. On OpenSearch the mirror property is still searched here, which gives the same
+	 *             nodes as the association field as long as the property is maintained.
 	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
 	private void replaceIndexedAssocs(Map<String, String> criteria) {
 		if (criteria != null) {
 			Map<String, String> toAdd = new HashMap<>();

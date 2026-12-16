@@ -30,10 +30,13 @@ import org.springframework.stereotype.Service;
 import fr.becpg.repo.entity.EntityDictionaryService;
 
 /**
- * <p>AssociationIndexerService class.</p>
+ * Rewrites the mirror property {@code <association>AssocIndex} of the nodes of a type from their association
+ * targets.
  *
  * @author matthieu
+ * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
  */
+@Deprecated(since = "26.3.0", forRemoval = true)
 @Service
 public class AssociationIndexerService {
 

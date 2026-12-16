@@ -674,6 +674,7 @@
 						<facetable>false</facetable>
 					</index>
 				</property>
+				<!-- Deprecated since 26.3.0: mirror of pjt:tlResources for Solr, useless on OpenSearch, removed with Solr -->
 				<property name="pjt:tlResourcesAssocIndex">
 					<type>d:noderef</type>
 					<multiple>true</multiple>

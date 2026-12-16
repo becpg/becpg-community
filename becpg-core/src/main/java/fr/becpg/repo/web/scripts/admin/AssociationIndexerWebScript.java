@@ -14,10 +14,12 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 import fr.becpg.repo.admin.AssociationIndexerService;
 
 /**
- * <p>AssociationIndexerWebScript class.</p>
+ * Admin webscript {@code /becpg/reindexAssoc} rewriting the mirror property of an association.
  *
  * @author matthieu
+ * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
  */
+@Deprecated(since = "26.3.0", forRemoval = true)
 public class AssociationIndexerWebScript extends AbstractWebScript {
 
 	private AssociationIndexerService associationIndexerService;

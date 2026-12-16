@@ -112,7 +112,12 @@ public interface ProjectModel {
 	QName ASSOC_TL_REFUSED_TASK_REF = QName.createQName(PROJECT_URI, "tlRefusedTaskRef");
 	/** Constant <code>ASSOC_TL_RESOURCES</code> */
 	QName ASSOC_TL_RESOURCES = QName.createQName(PROJECT_URI, "tlResources");
-	/** Constant <code>PROP_TL_RESOURCES_ASSOC_INDEX</code> */
+	/**
+	 * Mirror property of {@link #ASSOC_TL_RESOURCES} for the search index.
+	 *
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it. Search {@link #ASSOC_TL_RESOURCES} instead once Solr is gone.
+	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
 	QName PROP_TL_RESOURCES_ASSOC_INDEX = QName.createQName(PROJECT_URI, "tlResourcesAssocIndex");
 	/** Constant <code>ASSOC_TL_TASKLEGEND</code> */
 	QName ASSOC_TL_TASKLEGEND = QName.createQName(PROJECT_URI, "tlTaskLegend");

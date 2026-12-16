@@ -5,10 +5,12 @@ import org.alfresco.service.namespace.QName;
 import fr.becpg.repo.admin.AssociationIndexerService;
 
 /**
- * <p>TaskListResourcesAssocIndexPatch class.</p>
+ * Fills {@code pjt:tlResourcesAssocIndex}, the mirror property of the task resources.
  *
  * @author matthieu
+ * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
  */
+@Deprecated(since = "26.3.0", forRemoval = true)
 public class TaskListResourcesAssocIndexPatch extends AbstractBeCPGPatch {
 
 	/** Constant <code>PROJECT_URI="http://www.bcpg.fr/model/project/1.0"</code> */

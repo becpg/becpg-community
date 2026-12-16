@@ -17,7 +17,7 @@
 -->
 <webscript>
 	<shortname>Association indexer</shortname>
-	<description>Association indexer</description>	
+	<description>Association indexer: rewrites the AssocIndex mirror property of an association. Deprecated since 26.3.0, useless on OpenSearch, removed with Solr.</description>	
 	<url>/becpg/reindexAssoc</url>
 	<format default="json">argument</format>
 	<authentication>admin</authentication>
