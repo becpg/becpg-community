@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,6 +73,7 @@ import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.L2CacheSupport;
 import fr.becpg.repo.repository.RepositoryEntity;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.index.FacetBucket;
 import fr.becpg.repo.security.plugins.DefaultSecurityServicePlugin;
 import fr.becpg.repo.security.plugins.SecurityServicePlugin;
 import fr.becpg.repo.system.SystemConfigurationService;
@@ -88,6 +90,8 @@ public class ProjectServiceImpl extends DefaultSecurityServicePlugin implements 
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(ProjectServiceImpl.class);
+
+	private static final String LEGENDS_FACET = "legends";
 
 	@Autowired
 	private AlfrescoRepository<RepositoryEntity> alfrescoRepository;
@@ -771,18 +775,56 @@ public class ProjectServiceImpl extends DefaultSecurityServicePlugin implements 
 	/** {@inheritDoc} */
 	@Override
 	public Long getNbProjectsByLegend(NodeRef legendNodeRef, String siteId) {
-		BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().ofType(ProjectModel.TYPE_PROJECT)
-				.andPropEquals(ProjectModel.PROP_PROJECT_STATE, ProjectState.InProgress.toString());
+		BeCPGQueryBuilder queryBuilder = inProgressProjects(siteId);
 		if (legendNodeRef == null) {
 			queryBuilder.isNull(ProjectModel.PROP_PROJECT_LEGENDS);
 		} else {
 			queryBuilder.andPropEquals(ProjectModel.PROP_PROJECT_LEGENDS, legendNodeRef.toString());
 		}
+		// counted by the index: the database would read every matching project to check its permissions
+		return queryBuilder.indexedCount();
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public Map<NodeRef, Long> getNbProjectsByLegends(List<NodeRef> legends, String siteId) {
+		Map<NodeRef, Long> counts = new LinkedHashMap<>();
+		if (!BeCPGQueryBuilder.isIndexQuerySupported()) {
+			for (NodeRef legend : legends) {
+				counts.put(legend, getNbProjectsByLegend(legend, siteId));
+			}
+			return counts;
+		}
+		Map<String, Long> countsById = countLegendsByFacet(legends.size(), siteId);
+		for (NodeRef legend : legends) {
+			counts.put(legend, countsById.getOrDefault(legend.getId(), 0L));
+		}
+		return counts;
+	}
+
+	/**
+	 * Counts the in progress projects of every legend with one facet of the index, keyed by the legend node id (the
+	 * index keeps the node id of a d:noderef property).
+	 */
+	private Map<String, Long> countLegendsByFacet(int nbLegends, String siteId) {
+		BeCPGQueryBuilder queryBuilder = inProgressProjects(siteId).facet(LEGENDS_FACET, ProjectModel.PROP_PROJECT_LEGENDS, Math.max(nbLegends, 1))
+				.maxResults(1);
+		queryBuilder.list();
+		Map<String, Long> countsById = new HashMap<>();
+		for (FacetBucket bucket : queryBuilder.getFacets().getOrDefault(LEGENDS_FACET, List.of())) {
+			String value = bucket.value();
+			countsById.merge(value.substring(value.lastIndexOf('/') + 1), bucket.count(), Long::sum);
+		}
+		return countsById;
+	}
+
+	private static BeCPGQueryBuilder inProgressProjects(String siteId) {
+		BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().ofType(ProjectModel.TYPE_PROJECT)
+				.andPropEquals(ProjectModel.PROP_PROJECT_STATE, ProjectState.InProgress.toString());
 		if (siteId != null) {
 			queryBuilder.inSite(siteId, null);
 		}
-		// counted by the index: the database would read every matching project to check its permissions
-		return queryBuilder.indexedCount();
+		return queryBuilder;
 	}
 
 	/** {@inheritDoc} */
