@@ -434,6 +434,20 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	 * @param allowAdvancedSearch a {@link java.lang.Boolean} object
 	 */
 	protected PagingResults<NodeRef> findEntities(WebScriptRequest req, Integer maxResults, boolean allowAdvancedSearch) {
+		return findEntities(req, maxResults, allowAdvancedSearch, null);
+	}
+
+	/**
+	 * Finds entities, restricted to a type.
+	 *
+	 * @param req the request
+	 * @param maxResults the maximum number of results
+	 * @param allowAdvancedSearch whether a JSON body is read as advanced criteria
+	 * @param entityType the type of the entities, {@code null} for no restriction (an advanced body still names its own)
+	 * @return the entities found
+	 */
+	protected PagingResults<NodeRef> findEntities(WebScriptRequest req, Integer maxResults, boolean allowAdvancedSearch,
+			QName entityType) {
 
 		String path = decodeParam(req.getParameter(PARAM_PATH));
 		String query = decodeParam(req.getParameter(PARAM_QUERY));
@@ -467,6 +481,9 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		}
 		if ((path != null) && (!path.isBlank())) {
 			queryBuilder.inPath(path);
+		}
+		if (entityType != null) {
+			queryBuilder.ofType(entityType);
 		}
 		if ((query != null) && (!query.isBlank())) {
 			queryBuilder.andFTSQuery(query);

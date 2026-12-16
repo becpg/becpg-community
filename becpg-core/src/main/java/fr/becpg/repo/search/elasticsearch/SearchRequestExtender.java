@@ -20,10 +20,12 @@ package fr.becpg.repo.search.elasticsearch;
 import java.util.List;
 import java.util.Map;
 
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SortOptions;
 import org.opensearch.client.opensearch._types.SortOrder;
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
 import org.opensearch.client.opensearch._types.query_dsl.BoolQuery;
+import org.opensearch.client.opensearch._types.query_dsl.ChildScoreMode;
 import org.opensearch.client.opensearch._types.query_dsl.KnnQuery;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
 import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
@@ -53,6 +55,13 @@ import fr.becpg.repo.search.index.IndexContract;
  * </ul>
  */
 public final class SearchRequestExtender {
+
+    /** Aspect candidates read per entity asked: the nested k-NN is filtered by the secured query afterwards. */
+    static final int ASPECT_OVERSAMPLING = 5;
+
+    /** Most aspect candidates of a nested k-NN. */
+    static final int MAX_ASPECT_CANDIDATES = 1000;
+
 
     private SearchRequestExtender() {
     }
@@ -92,6 +101,9 @@ public final class SearchRequestExtender {
     }
 
     private static Query knnQuery(KnnClause knn, Query securedQuery) {
+        if (!knn.aspects().isEmpty()) {
+            return aspectKnnQuery(knn, securedQuery);
+        }
         Query filter = securedQuery;
         if (!knn.filters().isEmpty()) {
             BoolQuery.Builder bool = QueryBuilders.bool();
@@ -106,6 +118,26 @@ public final class SearchRequestExtender {
             knnQuery.filter(filter);
         }
         return knnQuery.build().toQuery();
+    }
+
+    /**
+     * k-NN on the vectors of some aspects ({@code emb_aspects}, nested): an entity scores its best aspect. OpenSearch 2.19
+     * cannot use the fields of the entity in the filter of a nested k-NN, so the secured query filters the entities once
+     * the nearest aspects are found, among {@link #ASPECT_OVERSAMPLING} times more candidates than asked.
+     */
+    private static Query aspectKnnQuery(KnnClause knn, Query securedQuery) {
+        Query aspectFilter = QueryBuilders.terms().field(IndexContract.EMBEDDING_ASPECT_NAME_FIELD)
+                .terms(values -> values.value(knn.aspects().stream().map(FieldValue::of).toList())).build().toQuery();
+        int candidates = Math.min(MAX_ASPECT_CANDIDATES, knn.k() * ASPECT_OVERSAMPLING);
+        Query nearest = new KnnQuery.Builder().field(knn.field()).vector(knn.vector()).k(candidates).filter(aspectFilter).build().toQuery();
+        Query nested = QueryBuilders.nested().path(IndexContract.EMBEDDING_ASPECTS_FIELD).scoreMode(ChildScoreMode.Max).query(nearest)
+                .build().toQuery();
+        BoolQuery.Builder bool = QueryBuilders.bool().must(nested);
+        if (securedQuery != null) {
+            bool.filter(securedQuery);
+        }
+        knn.filters().forEach(bool::filter);
+        return bool.build().toQuery();
     }
 
     private static void addAggregations(SearchRequest.Builder builder, Map<String, Aggregation> aggregations) {

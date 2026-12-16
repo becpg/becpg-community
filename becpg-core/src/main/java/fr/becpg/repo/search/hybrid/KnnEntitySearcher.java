@@ -20,6 +20,7 @@ package fr.becpg.repo.search.hybrid;
 import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.QName;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
@@ -42,9 +43,40 @@ public class KnnEntitySearcher {
      * @return the entities, nearest first
      */
     public List<NodeRef> findNearest(float[] vector, String path, int k) {
-        BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().excludeDefaults().ofType(BeCPGModel.TYPE_ENTITY_V2);
+        return findNearest(vector, path, null, k);
+    }
+
+    /**
+     * Finds the nearest entities of a type.
+     *
+     * @param vector the L2-normalised query vector
+     * @param path the path the entities must be in, empty for the whole repository
+     * @param type the entity type, {@code null} for every entity
+     * @param k the number of nearest neighbours
+     * @return the entities, nearest first
+     */
+    public List<NodeRef> findNearest(float[] vector, String path, QName type, int k) {
+        return findNearest(vector, path, type, List.of(), k);
+    }
+
+    /**
+     * Finds the entities of a type whose given embedding aspects are the nearest.
+     *
+     * @param vector the L2-normalised query vector
+     * @param path the path the entities must be in, empty for the whole repository
+     * @param type the entity type, {@code null} for every entity
+     * @param aspects the embedding aspects compared, empty for the whole entity
+     * @param k the number of nearest neighbours
+     * @return the entities, nearest first
+     */
+    public List<NodeRef> findNearest(float[] vector, String path, QName type, List<String> aspects, int k) {
+        BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().excludeDefaults()
+                .ofType(type == null ? BeCPGModel.TYPE_ENTITY_V2 : type);
         if (!path.isBlank()) {
             queryBuilder.inPath(path);
+        }
+        if (!aspects.isEmpty()) {
+            return queryBuilder.andKnnOnAspects(vector, k, aspects).maxResults(k).list();
         }
         return queryBuilder.andKnn(vector, k).maxResults(k).list();
     }

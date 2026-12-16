@@ -108,6 +108,19 @@ public class SearchRequestExtenderTest {
                 + "{\"term\":{\"becpg_wused_compo\":{\"value\":\"workspace://SpacesStore/a\"}}}]}}}}}", extended.query().toJsonString());
     }
 
+    @Test
+    public void anAspectKnnSearchComparesTheNestedAspectsThenFiltersTheEntitiesBySecuredQuery() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setKnnClause(new KnnClause(IndexContract.EMBEDDING_ASPECT_VECTOR_FIELD, new float[] { 0.5f, 0.25f }, 5,
+                List.of(), List.of("sensory")));
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertEquals("{\"bool\":{\"filter\":[{\"match_all\":{}}],\"must\":[{\"nested\":{\"path\":\"emb_aspects\",\"query\":"
+                + "{\"knn\":{\"emb_aspects.emb\":{\"vector\":[0.5,0.25],\"k\":25,\"filter\":{\"terms\":{\"emb_aspects.aspect\":"
+                + "[\"sensory\"]}}}}},\"score_mode\":\"max\"}}]}}", extended.query().toJsonString());
+    }
+
     private static SearchRequest request() {
         return SearchRequest.of(r -> r.index(INDEX).query(q -> q.matchAll(m -> m)).from(10).size(20));
     }

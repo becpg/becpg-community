@@ -918,6 +918,20 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	}
 
 	/**
+	 * Ranks the results by the similarity of some of their embedding aspects to a vector ({@code emb_aspects}, written by
+	 * the beCPG search indexer from the aspects of the AI channel): each entity scores its best aspect among them.
+	 *
+	 * @param vector the L2-normalised query vector
+	 * @param k the number of nearest neighbours
+	 * @param aspects the aspect names, empty for the whole entity
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnnOnAspects(float[] vector, int k, List<String> aspects) {
+		indexSearchRequest.setKnn(new IndexKnn(vector, k, List.of(), aspects));
+		return this;
+	}
+
+	/**
 	 * Asks for the most frequent values of a keyword field (association, closure, noderef property) among the results.
 	 * They are read with {@link #getFacets()} once the query has run.
 	 *

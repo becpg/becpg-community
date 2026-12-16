@@ -21,14 +21,18 @@ import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 
+import org.alfresco.service.namespace.QName;
+
 /**
  * A plain text AI search and its lexical result.
  *
  * @param text the search text
  * @param lexicalHits the entities found by the lexical search, best first
  * @param path the path the entities must be in, empty for the whole repository
+ * @param type the entity type the k-NN search is restricted to, {@code null} for every entity
+ * @param aspects the embedding aspects the k-NN search compares, empty for the whole entity
  */
-public record HybridSearchQuery(String text, List<NodeRef> lexicalHits, String path) {
+public record HybridSearchQuery(String text, List<NodeRef> lexicalHits, String path, QName type, List<String> aspects) {
 
     /**
      * Copies the hits and replaces a missing path by an empty one.
@@ -36,9 +40,35 @@ public record HybridSearchQuery(String text, List<NodeRef> lexicalHits, String p
      * @param text the search text
      * @param lexicalHits the entities found by the lexical search, best first
      * @param path the path the entities must be in, empty or {@code null} for the whole repository
+     * @param type the entity type, {@code null} for every entity
+     * @param aspects the embedding aspects, {@code null} or empty for the whole entity
      */
     public HybridSearchQuery {
         lexicalHits = List.copyOf(lexicalHits);
         path = (path == null) ? "" : path;
+        aspects = (aspects == null) ? List.of() : List.copyOf(aspects);
+    }
+
+    /**
+     * A search on the whole entity.
+     *
+     * @param text the search text
+     * @param lexicalHits the entities found by the lexical search, best first
+     * @param path the path the entities must be in
+     * @param type the entity type, {@code null} for every entity
+     */
+    public HybridSearchQuery(String text, List<NodeRef> lexicalHits, String path, QName type) {
+        this(text, lexicalHits, path, type, List.of());
+    }
+
+    /**
+     * A search on every entity type.
+     *
+     * @param text the search text
+     * @param lexicalHits the entities found by the lexical search, best first
+     * @param path the path the entities must be in, empty or {@code null} for the whole repository
+     */
+    public HybridSearchQuery(String text, List<NodeRef> lexicalHits, String path) {
+        this(text, lexicalHits, path, null, List.of());
     }
 }

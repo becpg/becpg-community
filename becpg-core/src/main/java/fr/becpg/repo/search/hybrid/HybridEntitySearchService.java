@@ -17,8 +17,11 @@
  ******************************************************************************/
 package fr.becpg.repo.search.hybrid;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.apache.commons.logging.Log;
@@ -83,8 +86,15 @@ public class HybridEntitySearchService {
      * @return {@code true} when the hybrid search applies
      */
     public boolean appliesTo(String text) {
-        return settings.enabled() && searchIndexerSettings.isElasticsearchSubsystem() && (text != null) && !text.isBlank()
-                && !text.contains(AFTS_FIELD_SEPARATOR) && !text.toUpperCase().contains(AFTS_TYPE);
+        return isAvailable() && (text != null) && !text.isBlank() && !text.contains(AFTS_FIELD_SEPARATOR)
+                && !text.toUpperCase().contains(AFTS_TYPE);
+    }
+
+    /**
+     * @return whether the k-NN search can run: the feature is on and the Elasticsearch subsystem is active
+     */
+    public boolean isAvailable() {
+        return settings.enabled() && searchIndexerSettings.isElasticsearchSubsystem();
     }
 
     /**
@@ -108,12 +118,30 @@ public class HybridEntitySearchService {
         if (vector.isEmpty()) {
             return query.lexicalHits();
         }
-        List<NodeRef> nearest = knnSearcher.findNearest(vector.get(), query.path(), settings.k());
+        List<NodeRef> nearest = knnSearcher.findNearest(vector.get(), query.path(), query.type(), query.aspects(), settings.k());
         List<NodeRef> fused = ReciprocalRankFusion.fuse(List.of(query.lexicalHits(), nearest), settings.rankConstant());
         if (logger.isDebugEnabled()) {
             logger.debug("Hybrid search: " + query.lexicalHits().size() + " lexical and " + nearest.size() + " k-NN hits fused into "
                     + fused.size());
         }
         return exactRanker.putExactMatchesFirst(query.text(), fused);
+    }
+
+    /**
+     * Ranks the entities of a plain text search by their distance to the text only: for a search by meaning, where the
+     * words of the text are not expected in the entities (another language, a description of an effect).
+     *
+     * @param query the search text, its path and type; its lexical hits are the answer when no query vector is available
+     * @return the exact identifier matches, then the nearest entities, then the other lexical hits; the lexical hits
+     *         without query vector
+     */
+    public List<NodeRef> rankByMeaning(HybridSearchQuery query) {
+        Optional<float[]> vector = embeddingClient.embedQuery(query.text());
+        if (vector.isEmpty()) {
+            return query.lexicalHits();
+        }
+        Set<NodeRef> ranked = new LinkedHashSet<>(knnSearcher.findNearest(vector.get(), query.path(), query.type(), query.aspects(), settings.k()));
+        ranked.addAll(query.lexicalHits());
+        return exactRanker.putExactMatchesFirst(query.text(), new ArrayList<>(ranked));
     }
 }
