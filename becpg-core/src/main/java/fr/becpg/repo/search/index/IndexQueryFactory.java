@@ -64,7 +64,9 @@ public final class IndexQueryFactory {
         case IndexCondition.Terms terms -> termsQuery(qualified(path, terms.field()), terms.values());
         case IndexCondition.Range range -> rangeQuery(qualified(path, range.field()), range);
         case IndexCondition.Nested nested -> nestedQuery(nested);
+        case IndexCondition.Missing missing -> missingQuery(qualified(path, missing.field()));
         case IndexCondition.AnyOf anyOf -> anyOfQuery(anyOf.conditions(), path);
+        case IndexCondition.AllOf allOf -> allOfQuery(allOf.conditions(), path);
         };
     }
 
@@ -89,6 +91,10 @@ public final class IndexQueryFactory {
             bool.should(toQuery(condition, path));
         }
         return bool.minimumShouldMatch(AT_LEAST_ONE).build().toQuery();
+    }
+
+    private static Query missingQuery(String field) {
+        return QueryBuilders.bool().mustNot(QueryBuilders.exists().field(field).build().toQuery()).build().toQuery();
     }
 
     private static Query nestedQuery(IndexCondition.Nested nested) {

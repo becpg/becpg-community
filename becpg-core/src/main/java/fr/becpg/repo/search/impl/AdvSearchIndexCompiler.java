@@ -24,7 +24,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.dictionary.AssociationDefinition;
@@ -163,10 +162,11 @@ public class AdvSearchIndexCompiler {
      *
      * @param filter the data list filter
      * @param criteria the advanced search criteria
-     * @param lineAttributeMapper maps a line property to the one actually searched
+     * @param emptyValueFallbacks for a line property, the property searched instead on the lines leaving it empty (the
+     *            formulated nutrient value of a line without an entered value)
      * @return the clauses, empty when no association of the filter has a value
      */
-    public IndexClauses compileDataListFilter(DataListSearchFilter filter, Map<String, String> criteria, UnaryOperator<QName> lineAttributeMapper) {
+    public IndexClauses compileDataListFilter(DataListSearchFilter filter, Map<String, String> criteria, Map<QName, QName> emptyValueFallbacks) {
         IndexClauses clauses = new IndexClauses();
         QName listType = listTypeOf(filter);
         if (listType == null) {
@@ -174,7 +174,7 @@ public class AdvSearchIndexCompiler {
             return clauses;
         }
         String path = IndexContract.nestedPath(listType);
-        List<IndexCondition> lineConditions = propertyConditions(filter, criteria, lineAttributeMapper);
+        List<IndexCondition> lineConditions = propertyConditions(filter, criteria, emptyValueFallbacks);
         addAssociationLineClauses(clauses, path, filter, criteria, lineConditions);
         return clauses;
     }
@@ -350,17 +350,30 @@ public class AdvSearchIndexCompiler {
         }
     }
 
-    private List<IndexCondition> propertyConditions(DataListSearchFilter filter, Map<String, String> criteria, UnaryOperator<QName> lineAttributeMapper) {
+    private List<IndexCondition> propertyConditions(DataListSearchFilter filter, Map<String, String> criteria, Map<QName, QName> emptyValueFallbacks) {
         List<IndexCondition> conditions = new ArrayList<>();
         for (DataListSearchFilterField propFilter : filter.getPropFilters()) {
             String value = fieldValue(propFilter, criteria);
-            QName attribute = lineAttributeMapper.apply(propFilter.getAttributeQname());
+            QName attribute = propFilter.getAttributeQname();
             if (!isBlank(value) && (entityDictionaryService.getProperty(attribute) != null)) {
                 boolean isRange = (propFilter.getHtmlId() != null) && propFilter.getHtmlId().contains(RANGE_MARKER);
-                conditions.add(propertyCondition(IndexContract.field(attribute, namespaceService), value, isRange));
+                conditions.add(lineValueCondition(attribute, emptyValueFallbacks.get(attribute), value, isRange));
             }
         }
         return conditions;
+    }
+
+    /**
+     * Matches the value of a line property or, on the lines leaving it empty, the value of its fallback property.
+     */
+    private IndexCondition lineValueCondition(QName attribute, QName fallback, String value, boolean isRange) {
+        String field = IndexContract.field(attribute, namespaceService);
+        IndexCondition condition = propertyCondition(field, value, isRange);
+        if ((fallback == null) || (entityDictionaryService.getProperty(fallback) == null)) {
+            return condition;
+        }
+        IndexCondition fallbackCondition = propertyCondition(IndexContract.field(fallback, namespaceService), value, isRange);
+        return IndexCondition.anyOf(List.of(condition, IndexCondition.allOf(List.of(IndexCondition.missing(field), fallbackCondition))));
     }
 
     private static IndexCondition propertyCondition(String field, String value, boolean isRange) {

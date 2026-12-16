@@ -21,12 +21,13 @@ import java.util.List;
 
 /**
  * A condition on the OpenSearch index that the AFTS language cannot express: a term set on an association or closure
- * field, a range, a nested data list line, or an alternative of such conditions.
+ * field, a range, a missing field, a nested data list line, or an alternative or a conjunction of such conditions.
  *
  * <p>Field names are the encoded index names of {@link IndexContract}. Inside a {@link Nested} condition they are
  * relative to the line: {@link IndexQueryFactory} prefixes them with the nested path.</p>
  */
-public sealed interface IndexCondition permits IndexCondition.Terms, IndexCondition.Range, IndexCondition.Nested, IndexCondition.AnyOf {
+public sealed interface IndexCondition permits IndexCondition.Terms, IndexCondition.Range, IndexCondition.Missing, IndexCondition.Nested, IndexCondition.AnyOf,
+        IndexCondition.AllOf {
 
     /**
      * The field holds at least one of the values.
@@ -63,6 +64,14 @@ public sealed interface IndexCondition permits IndexCondition.Terms, IndexCondit
      * @param path the nested path, for instance {@code dl_ingList}
      * @param conditions the conditions on the same line, with fields relative to the line
      */
+    /**
+     * A field without any value.
+     *
+     * @param field the field
+     */
+    record Missing(String field) implements IndexCondition {
+    }
+
     record Nested(String path, List<IndexCondition> conditions) implements IndexCondition {
 
         /**
@@ -100,6 +109,18 @@ public sealed interface IndexCondition permits IndexCondition.Terms, IndexCondit
      * @param values the accepted values
      * @return the condition
      */
+    /**
+     * Every condition at once.
+     *
+     * @param conditions the conditions
+     */
+    record AllOf(List<IndexCondition> conditions) implements IndexCondition {
+
+        public AllOf {
+            conditions = List.copyOf(conditions);
+        }
+    }
+
     static IndexCondition terms(String field, List<String> values) {
         return new Terms(field, values);
     }
@@ -135,5 +156,13 @@ public sealed interface IndexCondition permits IndexCondition.Terms, IndexCondit
      */
     static IndexCondition anyOf(List<IndexCondition> conditions) {
         return new AnyOf(conditions);
+    }
+
+    static IndexCondition missing(String field) {
+        return new Missing(field);
+    }
+
+    static IndexCondition allOf(List<IndexCondition> conditions) {
+        return new AllOf(conditions);
     }
 }

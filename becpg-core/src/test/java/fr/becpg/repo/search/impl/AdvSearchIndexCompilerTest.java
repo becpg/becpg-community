@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.dictionary.AssociationDefinition;
@@ -59,6 +58,7 @@ public class AdvSearchIndexCompilerTest {
     private static final QName ING_LIST_TYPE = QName.createQName(BeCPGModel.BECPG_URI, "ingList");
     private static final QName ING = QName.createQName(BeCPGModel.BECPG_URI, "ingListIng");
     private static final QName QTY = QName.createQName(BeCPGModel.BECPG_URI, "ingListQtyPerc");
+    private static final QName FORMULATED_QTY = QName.createQName(BeCPGModel.BECPG_URI, "ingListFormulatedQtyPerc");
 
     private final NamespaceService namespaceService = mock(NamespaceService.class);
     private final NodeService nodeService = mock(NodeService.class);
@@ -115,7 +115,7 @@ public class AdvSearchIndexCompilerTest {
     public void aDataListFilterIsOneNestedQueryOnTheSameLine() {
         Map<String, String> criteria = Map.of(ING_KEY, NODE_A, QTY_KEY, "10|50");
 
-        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(null), criteria, UnaryOperator.identity());
+        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(null), criteria, Map.of());
 
         assertEquals("{\"nested\":{\"path\":\"dl_ingList\",\"query\":{\"bool\":{\"filter\":["
                 + "{\"range\":{\"dl_ingList.bcpg%3AingListQtyPerc\":{\"gte\":\"10\",\"lte\":\"50\"}}},"
@@ -124,15 +124,31 @@ public class AdvSearchIndexCompilerTest {
     }
 
     @Test
+    public void aLineLeavingThePropertyEmptyIsSearchedOnItsFallback() {
+        when(entityDictionaryService.getProperty(FORMULATED_QTY)).thenReturn(mock(PropertyDefinition.class));
+        Map<String, String> criteria = Map.of(ING_KEY, NODE_A, QTY_KEY, "10|");
+
+        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(null), criteria, Map.of(QTY, FORMULATED_QTY));
+
+        assertEquals("{\"nested\":{\"path\":\"dl_ingList\",\"query\":{\"bool\":{\"filter\":["
+                + "{\"bool\":{\"minimum_should_match\":\"1\",\"should\":["
+                + "{\"range\":{\"dl_ingList.bcpg%3AingListQtyPerc\":{\"gte\":\"10\"}}},"
+                + "{\"bool\":{\"filter\":[{\"bool\":{\"must_not\":[{\"exists\":{\"field\":\"dl_ingList.bcpg%3AingListQtyPerc\"}}]}},"
+                + "{\"range\":{\"dl_ingList.bcpg%3AingListFormulatedQtyPerc\":{\"gte\":\"10\"}}}]}}]}},"
+                + "{\"term\":{\"dl_ingList.bcpg%3AingListIng\":{\"value\":\"workspace://SpacesStore/a\"}}}]}},\"score_mode\":\"none\"}}",
+                IndexQueryFactory.toQuery(clauses.getFilters().get(0)).toJsonString());
+    }
+
+    @Test
     public void anAndOperatorGivesOneNestedQueryPerValue() {
-        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(OPERATOR_AND), Map.of(ING_KEY, NODE_A + "," + NODE_B), UnaryOperator.identity());
+        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(OPERATOR_AND), Map.of(ING_KEY, NODE_A + "," + NODE_B), Map.of());
 
         assertEquals(List.of(nestedIng(NODE_A), nestedIng(NODE_B)), clauses.getFilters());
     }
 
     @Test
     public void aNotOperatorExcludesTheMatchingLines() {
-        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(OPERATOR_NOT), Map.of(ING_KEY, NODE_A), UnaryOperator.identity());
+        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(OPERATOR_NOT), Map.of(ING_KEY, NODE_A), Map.of());
 
         assertTrue(clauses.getFilters().isEmpty());
         assertEquals(List.of(nestedIng(NODE_A)), clauses.getExclusions());
@@ -140,7 +156,7 @@ public class AdvSearchIndexCompilerTest {
 
     @Test
     public void aPropertyAloneDoesNotFilter() {
-        assertTrue(compiler.compileDataListFilter(ingFilter(null), Map.of(QTY_KEY, "10|"), UnaryOperator.identity()).isEmpty());
+        assertTrue(compiler.compileDataListFilter(ingFilter(null), Map.of(QTY_KEY, "10|"), Map.of()).isEmpty());
     }
 
     @Test
@@ -153,7 +169,7 @@ public class AdvSearchIndexCompilerTest {
         DataListSearchFilter filter = ingFilter(null);
         filter.getAssocsFilters().get(0).setSourceTypeQname(null);
 
-        IndexClauses clauses = compiler.compileDataListFilter(filter, Map.of(ING_KEY, NODE_A), UnaryOperator.identity());
+        IndexClauses clauses = compiler.compileDataListFilter(filter, Map.of(ING_KEY, NODE_A), Map.of());
 
         assertEquals(List.of(nestedIng(NODE_A)), clauses.getFilters());
     }
