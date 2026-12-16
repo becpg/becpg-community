@@ -1,6 +1,8 @@
 package fr.becpg.repo.product.formulation.labeling;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +39,12 @@ public class LabelingFormulaContextTest {
     private static final String WITH_YIELD_ROW_FORMAT = "<td>{4,number,0.000%}</td>";
 
     private static final String DEFAULT_ROW_FORMAT = "<td>{1,number,0.#%}</td><td>{4,number,0.#%}</td>";
+
+    private static final String NO_QTY_ROW_FORMAT = "<td>{0}</td><td>{2}</td>";
+
+    private static final String QUOTED_BRACES_ROW_FORMAT = "<td>'{1}'</td><td>{4,number,0.#%}</td>";
+
+    private static final String UNTYPED_QTY_ROW_FORMAT = "<td>{0}</td><td>{1}</td><td>{14}</td>";
 
     private final NodeRef sesameNodeRef = new NodeRef(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE, GUID.generate());
 
@@ -111,6 +119,58 @@ public class LabelingFormulaContextTest {
     @Test
     public void quantityAfterYieldAloneIsFormattedAsTheQuantityAfterYield() {
         assertEquals("<td>33.333%</td>", formatRow(WITH_YIELD_ROW_FORMAT, 0.45234d, 0.3333333d, true));
+    }
+
+    @Test
+    public void rowShowingOnlyTheQuantityAfterYieldIsLeftOutWhenThatQuantityIsSkipped() {
+        assertFalse(LabelingFormulaContext.DisplayedQtyColumns.of(WITH_YIELD_ROW_FORMAT).isRowDisplayed(false, true));
+    }
+
+    @Test
+    public void rowShowingOnlyTheQuantityAfterYieldIsKeptWhenThatQuantityIsShown() {
+        assertTrue(LabelingFormulaContext.DisplayedQtyColumns.of(WITH_YIELD_ROW_FORMAT).isRowDisplayed(true, false));
+    }
+
+    @Test
+    public void rowShowingOnlyTheQuantityIsLeftOutWhenTheQuantityIsSkipped() {
+        assertFalse(LabelingFormulaContext.DisplayedQtyColumns.of(QTY_ROW_FORMAT).isRowDisplayed(true, false));
+    }
+
+    @Test
+    public void rowShowingBothQuantitiesIsKeptWhileOneIsShown() {
+        assertTrue(LabelingFormulaContext.DisplayedQtyColumns.of(DEFAULT_ROW_FORMAT).isRowDisplayed(false, true));
+    }
+
+    @Test
+    public void rowShowingBothQuantitiesIsLeftOutWhenBothAreSkipped() {
+        assertFalse(LabelingFormulaContext.DisplayedQtyColumns.of(DEFAULT_ROW_FORMAT).isRowDisplayed(true, true));
+    }
+
+    @Test
+    public void rowShowingNoQuantityIsKeptWhileOneQuantityIsNotSkipped() {
+        assertTrue(LabelingFormulaContext.DisplayedQtyColumns.of(NO_QTY_ROW_FORMAT).isRowDisplayed(true, false));
+    }
+
+    @Test
+    public void rowShowingNoQuantityIsLeftOutWhenBothAreSkipped() {
+        assertFalse(LabelingFormulaContext.DisplayedQtyColumns.of(NO_QTY_ROW_FORMAT).isRowDisplayed(true, true));
+    }
+
+    @Test
+    public void quotedBracesAreNotTakenForAQuantityColumn() {
+        assertEquals(new LabelingFormulaContext.DisplayedQtyColumns(false, true),
+                LabelingFormulaContext.DisplayedQtyColumns.of(QUOTED_BRACES_ROW_FORMAT));
+    }
+
+    @Test
+    public void untypedArgumentIsAQuantityColumnButNotAnotherIndexStartingWithTheSameDigit() {
+        assertEquals(new LabelingFormulaContext.DisplayedQtyColumns(true, false),
+                LabelingFormulaContext.DisplayedQtyColumns.of(UNTYPED_QTY_ROW_FORMAT));
+    }
+
+    @Test
+    public void missingRowFormatShowsNoQuantity() {
+        assertEquals(new LabelingFormulaContext.DisplayedQtyColumns(false, false), LabelingFormulaContext.DisplayedQtyColumns.of(null));
     }
 
     private String formatRow(String rowFormat, Double qtyPerc, Double qtyPercWithYield, boolean isForce100Perc) {
