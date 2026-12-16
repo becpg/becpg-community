@@ -178,6 +178,31 @@ public final class QueryConverter
         return boolQueryBuilder.build().toQuery().bool();
     }
 
+    /**
+     * beCPG: wraps a span first query as a span query through the builder, which opensearch-java 2 and 3 both offer
+     * (the {@code _toSpanQuery} shortcut of version 2 is named {@code toSpanQuery} in version 3).
+     *
+     * @param spanFirst
+     *            the span first query
+     * @return the span query
+     */
+    private static org.opensearch.client.opensearch._types.query_dsl.SpanQuery toSpanQuery(org.opensearch.client.opensearch._types.query_dsl.SpanFirstQuery spanFirst)
+    {
+        return org.opensearch.client.opensearch._types.query_dsl.SpanQuery.of(builder -> builder.spanFirst(spanFirst));
+    }
+
+    /**
+     * beCPG: wraps a span near query as a span query through the builder, which opensearch-java 2 and 3 both offer.
+     *
+     * @param spanNear
+     *            the span near query
+     * @return the span query
+     */
+    private static org.opensearch.client.opensearch._types.query_dsl.SpanQuery toSpanQuery(org.opensearch.client.opensearch._types.query_dsl.SpanNearQuery spanNear)
+    {
+        return org.opensearch.client.opensearch._types.query_dsl.SpanQuery.of(builder -> builder.spanNear(spanNear));
+    }
+
     public static org.opensearch.client.opensearch._types.query_dsl.Query fromLuceneSpanToElasticsearchSpan(SpanQuery luceneQuery)
     {
         if (luceneQuery instanceof SpanTermQuery spanTermLucene)
@@ -195,7 +220,7 @@ public final class QueryConverter
         }
         else if (luceneQuery instanceof SpanFirstQuery spanFirstLucene)
         {
-            org.opensearch.client.opensearch._types.query_dsl.SpanQuery matchElasticsearch = fromLuceneSpanToElasticsearchSpan(spanFirstLucene.getMatch()).spanFirst()._toSpanQuery();
+            org.opensearch.client.opensearch._types.query_dsl.SpanQuery matchElasticsearch = toSpanQuery(fromLuceneSpanToElasticsearchSpan(spanFirstLucene.getMatch()).spanFirst());
             return new org.opensearch.client.opensearch._types.query_dsl.SpanFirstQuery.Builder().end(spanFirstLucene.getEnd()).match(matchElasticsearch).build().toQuery();
 
         }
@@ -204,7 +229,7 @@ public final class QueryConverter
             List<org.opensearch.client.opensearch._types.query_dsl.SpanQuery> clausesElasticsearch = new ArrayList<>();
             for (SpanQuery clause : spanNearLucene.getClauses())
             {
-                clausesElasticsearch.add(fromLuceneSpanToElasticsearchSpan(clause).spanNear()._toSpanQuery());
+                clausesElasticsearch.add(toSpanQuery(fromLuceneSpanToElasticsearchSpan(clause).spanNear()));
             }
             org.opensearch.client.opensearch._types.query_dsl.SpanNearQuery.Builder spanNearElasticsearch = new org.opensearch.client.opensearch._types.query_dsl.SpanNearQuery.Builder().clauses(clausesElasticsearch.get(0)).slop(spanNearLucene.getSlop());
 

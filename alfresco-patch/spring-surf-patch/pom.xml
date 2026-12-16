@@ -57,13 +57,6 @@
 									<excludes>
 										<exclude>org/springframework/extensions/directives/OutputCSSContentModelElement**</exclude>
 										<exclude>org/springframework/extensions/webscripts/MessagesWebScript**</exclude>
-										<!-- ACS-12922 (Surf 10.5): authenticated XHR dependency endpoints, no inline content (#39246) -->
-										<exclude>org/springframework/extensions/surf/DependencyAggregator**</exclude>
-										<exclude>org/springframework/extensions/surf/webscripts/XhrDependencies**</exclude>
-										<exclude>org/springframework/extensions/surf/webscripts/XHRDojoDependencies**</exclude>
-										<exclude>org/springframework/extensions/surf/spring-surf-services-context.xml</exclude>
-										<exclude>webscripts/resources/xhr-dependencies.get.desc.xml</exclude>
-										<exclude>webscripts/dojo/dojo-xhr-dependencies.post.desc.xml</exclude>
 									</excludes>
 								</filter>
 								<filter>
