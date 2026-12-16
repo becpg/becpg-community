@@ -32,6 +32,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -63,7 +64,7 @@ public class EmbeddingAspectConfigService {
 	 * @param nodeService reads its configuration
 	 * @param channelId the AI channel id
 	 */
-	public EmbeddingAspectConfigService(PublicationChannelService publicationChannelService, NodeService nodeService,
+	public EmbeddingAspectConfigService(PublicationChannelService publicationChannelService, @Qualifier("nodeService") NodeService nodeService,
 			@Value("${becpg.search.embedding.channel-id:becpg-ai}") String channelId) {
 		this.publicationChannelService = publicationChannelService;
 		this.nodeService = nodeService;

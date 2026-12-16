@@ -39,6 +39,7 @@ import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.namespace.NamespaceException;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.extensions.surf.util.I18NUtil;
 import org.springframework.stereotype.Service;
 
@@ -76,7 +77,8 @@ public class EmbeddingTextService {
 	 * @param associationService reads the association targets
 	 * @param attributeExtractorService names the targets
 	 */
-	public EmbeddingTextService(NodeService nodeService, DictionaryService dictionaryService, NamespaceService namespaceService,
+	public EmbeddingTextService(@Qualifier("nodeService") NodeService nodeService, @Qualifier("dictionaryService") DictionaryService dictionaryService,
+			@Qualifier("namespaceService") NamespaceService namespaceService,
 			EntityListDAO entityListDAO, AssociationService associationService, AttributeExtractorService attributeExtractorService) {
 		this.nodeService = nodeService;
 		this.dictionaryService = dictionaryService;
