@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.alfresco.service.cmr.dictionary.AssociationDefinition;
 import org.alfresco.service.cmr.dictionary.ClassDefinition;
@@ -61,6 +62,9 @@ public class EmbeddingTextService {
 	private static final String VALUE_SEPARATOR = ", ";
 	private static final String ROW_SEPARATOR = "; ";
 	private static final String LINE_SEPARATOR = "\n";
+	private static final String ANY_VALUE = "*";
+	private static final Pattern HTML_TAG = Pattern.compile("<[^>]*>");
+	private static final Pattern BLANKS = Pattern.compile("\\s+");
 
 	private final NodeService nodeService;
 	private final DictionaryService dictionaryService;
@@ -207,13 +211,20 @@ public class EmbeddingTextService {
 
 	private boolean kept(NodeRef item, EmbeddingAspect.ListSource source) {
 		for (Map.Entry<String, String> condition : source.when().entrySet()) {
-			QName property = qname(condition.getKey());
-			Serializable value = property == null ? null : nodeService.getProperty(item, property);
-			if (value == null || !condition.getValue().equalsIgnoreCase(value.toString())) {
+			if (!meets(item, condition.getKey(), condition.getValue())) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	private boolean meets(NodeRef item, String field, String expected) {
+		if (ANY_VALUE.equals(expected)) {
+			return !values(item, field).isEmpty();
+		}
+		QName property = qname(field);
+		Serializable value = property == null ? null : nodeService.getProperty(item, property);
+		return value != null && expected.equalsIgnoreCase(value.toString());
 	}
 
 	/**
@@ -262,9 +273,9 @@ public class EmbeddingTextService {
 				addIfPresent(values, attributeExtractorService.extractPropName(target));
 			}
 		} else if (value instanceof MLText text) {
-			addIfPresent(values, text.getClosestValue(I18NUtil.getContentLocale()));
+			addIfPresent(values, plainText(text.getClosestValue(I18NUtil.getContentLocale())));
 		} else if (value instanceof String text) {
-			addIfPresent(values, text);
+			addIfPresent(values, plainText(text));
 		}
 		return values;
 	}
@@ -299,6 +310,16 @@ public class EmbeddingTextService {
 
 	private static double number(Serializable value) {
 		return value instanceof Number number ? number.doubleValue() : 0d;
+	}
+
+	/**
+	 * Removes the markup of a rich text value (legal names hold HTML): the model reads words, not tags.
+	 *
+	 * @param text a text value, may be null
+	 * @return the text without tags and with single spaces, null when the value is null
+	 */
+	static String plainText(String text) {
+		return text == null ? null : BLANKS.matcher(HTML_TAG.matcher(text).replaceAll(" ")).replaceAll(" ").strip();
 	}
 
 	private static void addIfPresent(List<String> values, String value) {
