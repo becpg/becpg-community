@@ -215,15 +215,13 @@ install() {
     $MVN_EXEC  clean install $EXTRA_ENV -DskipTests=true
     COMPOSE_FILE="./distribution/target/docker-compose-build.yml"
     
-    # becpg-solr is deprecated since 26.3.0, still built for the migration to OpenSearch
-    docker compose -f $COMPOSE_FILE build becpg-db becpg-solr becpg-mail becpg-ids becpg-http
+    docker compose -f $COMPOSE_FILE build becpg-db becpg-mail becpg-ids becpg-http
     cd ..
    else
     $MVN_EXEC  clean install $EXTRA_ENV -DskipTests=true
     COMPOSE_FILE="./becpg-integration-runner/target/docker-compose-build.yml"
     
-    # becpg-solr is deprecated since 26.3.0, still built for the migration to OpenSearch
-    docker compose -f $COMPOSE_FILE build becpg-db becpg-solr
+    docker compose -f $COMPOSE_FILE build becpg-db
   fi
   
 }
@@ -258,25 +256,10 @@ test() {
     $MVN_EXEC verify -B -ntp $EXTRA_ENV
 }
 
+# Full rewrite of the OpenSearch index by the one-shot reindexByIds job of the indexer
 reindex() {
-    case ",${COMPOSE_PROFILES:-}," in
-      *,solr,*) reindex_solr ;;
-      *) reindex_opensearch ;;
-    esac
-}
-
-# Full rewrite of the OpenSearch index by the one-shot reindexByIds job of the indexer (default engine since 26.3.0)
-reindex_opensearch() {
     docker compose -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml run --rm --no-deps \
         -e ALFRESCO_REINDEX_JOBNAME=reindexByIds becpg-search-indexer
-}
-
-# Solr is deprecated since 26.3.0, kept for the migration only: COMPOSE_PROFILES=solr ./run.sh reindex
-reindex_solr() {
-    docker compose -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml stop solr
-    docker compose  -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml rm -v solr
-    docker volume rm ${BECPG_VERSION_PROFILE}_solr_data
-    docker compose -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml up -d solr
 }
 
 upload_test() {

@@ -31,10 +31,4 @@ services:
     image: ${docker.becpg.url}/becpg-db:${docker.becpg.tag}
     build:
       dockerfile: ./Dockerfile
-      context: ${project.basedir}/target/becpg-db  
-      
-  becpg-solr:
-    image: ${docker.becpg.url}/becpg-solr:${docker.becpg.tag}
-    build:
-      dockerfile: ./Dockerfile
-      context: ${project.basedir}/target/becpg-solr              
+      context: ${project.basedir}/target/becpg-db
