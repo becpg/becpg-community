@@ -32,7 +32,7 @@ import org.opensearch.client.opensearch._types.query_dsl.Query;
  * @param k the number of nearest neighbours
  * @param filters additional conditions every candidate matches
  */
-public record KnnClause(String field, float[] vector, int k, List<Query> filters) {
+public record KnnClause(String field, float[] vector, int k, List<Query> filters, List<String> aspects) {
 
     /**
      * Copies the filters so that the clause cannot change once built.
@@ -44,5 +44,18 @@ public record KnnClause(String field, float[] vector, int k, List<Query> filters
      */
     public KnnClause {
         filters = List.copyOf(filters);
+        aspects = List.copyOf(aspects);
+    }
+
+    /**
+     * A k-NN clause on one vector field of the entity.
+     *
+     * @param field the vector field
+     * @param vector the query vector
+     * @param k the number of nearest neighbours
+     * @param filters additional filters
+     */
+    public KnnClause(String field, float[] vector, int k, List<Query> filters) {
+        this(field, vector, k, filters, List.of());
     }
 }

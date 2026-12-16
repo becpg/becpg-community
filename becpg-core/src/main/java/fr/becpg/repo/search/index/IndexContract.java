@@ -55,6 +55,15 @@ public final class IndexContract {
     /** k-NN vector of an entity, written by the indexer when the entity vectors are enabled. */
     public static final String EMBEDDING_FIELD = "emb";
 
+    /** Nested field holding one vector per aspect of the entity, written by the beCPG search indexer. */
+    public static final String EMBEDDING_ASPECTS_FIELD = "emb_aspects";
+
+    /** Aspect name, in {@link #EMBEDDING_ASPECTS_FIELD}. */
+    public static final String EMBEDDING_ASPECT_NAME_FIELD = EMBEDDING_ASPECTS_FIELD + ".aspect";
+
+    /** Aspect vector, in {@link #EMBEDDING_ASPECTS_FIELD}. */
+    public static final String EMBEDDING_ASPECT_VECTOR_FIELD = EMBEDDING_ASPECTS_FIELD + ".emb";
+
     /** Suffix of the keyword field (or alias) the Alfresco mapping gives a facetable or untokenised property. */
     public static final String UNTOKENIZED_SUFFIX = "_untokenized";
 

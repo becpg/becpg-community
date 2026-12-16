@@ -65,7 +65,8 @@ import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
  * is ranked by {@link HybridEntitySearchService}: lexical and k-NN rankings fused, exact identifier matches first.
  * {@code mode=lexical} keeps the lexical ranking, {@code mode=semantic} ranks by the k-NN distance only (a search by
  * meaning), {@code mode=auto} (default) and {@code mode=hybrid} fuse both. {@code type=<prefix:name>} restricts the
- * entities, on both rankings, so that a typed search stays plain text. The answer tells the {@code mode} that ran.
+ * entities, on both rankings, so that a typed search stays plain text. {@code aspects=sensory,composition} compares only
+ * those embedding aspects of the entities (the aspects of the AI channel). The answer tells the {@code mode} that ran.
  *
  * @author matthieu
  */
@@ -79,6 +80,8 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 	private static final String METHOD_GET = "GET";
 
 	private static final String PARAM_MODE = "mode";
+
+	private static final String PARAM_ASPECTS = "aspects";
 
 	private HybridEntitySearchService hybridEntitySearchService;
 
@@ -165,6 +168,14 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 		}
 	}
 
+	private static List<String> parseAspects(WebScriptRequest req) {
+		String aspects = req.getParameter(PARAM_ASPECTS);
+		if ((aspects == null) || aspects.isBlank()) {
+			return List.of();
+		}
+		return java.util.Arrays.stream(aspects.split(",")).map(String::strip).filter(aspect -> !aspect.isEmpty()).toList();
+	}
+
 	private QName parseType(WebScriptRequest req) {
 		String type = req.getParameter(PARAM_TYPE);
 		if ((type == null) || type.isBlank()) {
@@ -180,7 +191,7 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 	private PagingResults<NodeRef> findRanked(WebScriptRequest req, String query, QName type, int maxResults, SearchMode mode) {
 		PagingResults<NodeRef> lexical = findEntities(req, hybridEntitySearchService.lexicalDepth(maxResults), true, type);
 		String path = decodeParam(req.getParameter(PARAM_PATH));
-		HybridSearchQuery hybridQuery = new HybridSearchQuery(query, lexical.getPage(), path, type);
+		HybridSearchQuery hybridQuery = new HybridSearchQuery(query, lexical.getPage(), path, type, parseAspects(req));
 		List<NodeRef> ranked = mode == SearchMode.SEMANTIC ? hybridEntitySearchService.rankByMeaning(hybridQuery)
 				: hybridEntitySearchService.rank(hybridQuery);
 		return firstPage(ranked, maxResults);

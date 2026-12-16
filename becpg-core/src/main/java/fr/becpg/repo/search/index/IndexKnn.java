@@ -26,7 +26,7 @@ import java.util.List;
  * @param k the number of nearest neighbours
  * @param filters additional conditions every candidate matches
  */
-public record IndexKnn(float[] vector, int k, List<IndexCondition> filters) {
+public record IndexKnn(float[] vector, int k, List<IndexCondition> filters, List<String> aspects) {
 
     /**
      * Copies the filters so that the condition cannot change once built.
@@ -34,8 +34,21 @@ public record IndexKnn(float[] vector, int k, List<IndexCondition> filters) {
      * @param vector the L2-normalised query vector
      * @param k the number of nearest neighbours
      * @param filters additional conditions every candidate matches
+     * @param aspects the embedding aspects compared ({@code emb_aspects}), empty for the whole entity ({@code emb})
      */
     public IndexKnn {
         filters = List.copyOf(filters);
+        aspects = List.copyOf(aspects);
+    }
+
+    /**
+     * A k-NN condition on the whole entity.
+     *
+     * @param vector the L2-normalised query vector
+     * @param k the number of nearest neighbours
+     * @param filters additional conditions every candidate matches
+     */
+    public IndexKnn(float[] vector, int k, List<IndexCondition> filters) {
+        this(vector, k, filters, List.of());
     }
 }

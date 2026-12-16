@@ -70,13 +70,13 @@ public class HybridEntitySearchServiceTest {
         List<NodeRef> ranked = service(true, ELASTICSEARCH).rank(new HybridSearchQuery("pizza", List.of(LEXICAL), null));
 
         assertEquals(List.of(LEXICAL), ranked);
-        verify(knnSearcher, never()).findNearest(any(), anyString(), any(), anyInt());
+        verify(knnSearcher, never()).findNearest(any(), anyString(), any(), any(), anyInt());
     }
 
     @Test
     public void fusesTheLexicalAndNearestRankingsThenPutsExactMatchesFirst() {
         when(embeddingClient.embedQuery("pizza")).thenReturn(Optional.of(VECTOR));
-        when(knnSearcher.findNearest(VECTOR, "", null, 50)).thenReturn(List.of(NEAREST, BOTH));
+        when(knnSearcher.findNearest(VECTOR, "", null, List.of(), 50)).thenReturn(List.of(NEAREST, BOTH));
         when(exactRanker.putExactMatchesFirst("pizza", List.of(BOTH, LEXICAL, NEAREST))).thenReturn(List.of(NEAREST, BOTH, LEXICAL));
 
         List<NodeRef> ranked = service(true, ELASTICSEARCH).rank(new HybridSearchQuery("pizza", List.of(LEXICAL, BOTH), null));
@@ -94,11 +94,11 @@ public class HybridEntitySearchServiceTest {
     public void ranksByMeaningTheNearestEntitiesOfTheTypeThenTheOtherLexicalHits() {
         QName rawMaterial = QName.createQName("http://www.bcpg.fr/model/becpg/1.0", "rawMaterial");
         when(embeddingClient.embedQuery("creamier")).thenReturn(Optional.of(VECTOR));
-        when(knnSearcher.findNearest(VECTOR, "", rawMaterial, 50)).thenReturn(List.of(NEAREST, BOTH));
+        when(knnSearcher.findNearest(VECTOR, "", rawMaterial, List.of("sensory"), 50)).thenReturn(List.of(NEAREST, BOTH));
         when(exactRanker.putExactMatchesFirst("creamier", List.of(NEAREST, BOTH, LEXICAL))).thenReturn(List.of(NEAREST, BOTH, LEXICAL));
 
         List<NodeRef> ranked = service(true, ELASTICSEARCH).rankByMeaning(new HybridSearchQuery("creamier", List.of(LEXICAL, BOTH), null,
-                rawMaterial));
+                rawMaterial, List.of("sensory")));
 
         assertEquals(List.of(NEAREST, BOTH, LEXICAL), ranked);
     }

@@ -118,7 +118,7 @@ public class HybridEntitySearchService {
         if (vector.isEmpty()) {
             return query.lexicalHits();
         }
-        List<NodeRef> nearest = knnSearcher.findNearest(vector.get(), query.path(), query.type(), settings.k());
+        List<NodeRef> nearest = knnSearcher.findNearest(vector.get(), query.path(), query.type(), query.aspects(), settings.k());
         List<NodeRef> fused = ReciprocalRankFusion.fuse(List.of(query.lexicalHits(), nearest), settings.rankConstant());
         if (logger.isDebugEnabled()) {
             logger.debug("Hybrid search: " + query.lexicalHits().size() + " lexical and " + nearest.size() + " k-NN hits fused into "
@@ -140,7 +140,7 @@ public class HybridEntitySearchService {
         if (vector.isEmpty()) {
             return query.lexicalHits();
         }
-        Set<NodeRef> ranked = new LinkedHashSet<>(knnSearcher.findNearest(vector.get(), query.path(), query.type(), settings.k()));
+        Set<NodeRef> ranked = new LinkedHashSet<>(knnSearcher.findNearest(vector.get(), query.path(), query.type(), query.aspects(), settings.k()));
         ranked.addAll(query.lexicalHits());
         return exactRanker.putExactMatchesFirst(query.text(), new ArrayList<>(ranked));
     }
