@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE beans PUBLIC "-//SPRING//DTD BEAN//EN" "http://www.springframework.org/dtd/spring-beans.dtd">
+<!-- beCPG: loaded with identity-service-authentication-context.xml, which declares the remoteUserMapper bean -->
+<beans>
+   <bean id="becpg.remoteUserMapper.remoteUserHeader" class="org.springframework.beans.factory.config.MethodInvokingFactoryBean">
+      <property name="targetObject" ref="remoteUserMapper" />
+      <property name="targetMethod" value="setRemoteUserHeaderEnabled" />
+      <property name="arguments">
+         <list>
+            <value>${identity-service.authentication.remote-user-header.enabled}</value>
+         </list>
+      </property>
+   </bean>
+</beans>
