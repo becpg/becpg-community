@@ -4665,22 +4665,6 @@ public abstract class AbstractNodeDAOImpl implements NodeDAO, BatchingDAO
             return false;
         }
 
-        // beCPG: remove the existing primary parent assocs to avoid duplicate primary paths (#32648). They are read
-        // and deleted in the database: the cached versions throw for an orphan node and bind this repair again
-        List<Long> existingPrimaryAssocIds = new ArrayList<>(1);
-        for (ChildAssocEntity existingPrimaryAssoc : selectPrimaryParentAssocs(childNodeId))
-        {
-            existingPrimaryAssocIds.add(existingPrimaryAssoc.getId());
-        }
-        if (!existingPrimaryAssocIds.isEmpty())
-        {
-            deleteChildAssocs(existingPrimaryAssocIds);
-            if (logger.isDebugEnabled())
-            {
-                logger.debug("Removed existing primary parent assocs " + existingPrimaryAssocIds + " for orphan node " + lostNodePair);
-            }
-        }
-
         Long newParentNodeId = getOrCreateLostAndFoundContainer(lostNodeRef.getStoreRef()).getId();
 
         String assocName = lostName + "-" + System.currentTimeMillis();

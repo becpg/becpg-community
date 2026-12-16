@@ -56,7 +56,6 @@
 									<excludes>
 										<exclude>org/springframework/extensions/webscripts/AbstractWebScript**</exclude>
 										<exclude>org/springframework/extensions/webscripts/AbstractMessageHelper**</exclude>
-										<exclude>org/springframework/extensions/webscripts/servlet/mvc/WebScriptView**</exclude>
 									</excludes>
 								</filter>
 								<filter>

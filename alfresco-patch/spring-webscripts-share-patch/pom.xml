@@ -55,7 +55,6 @@
 									<artifact>org.alfresco.surf:spring-webscripts</artifact>
 									<excludes>
 										<exclude>org/springframework/extensions/webscripts/AbstractMessageHelper**</exclude>
-										<exclude>org/springframework/extensions/webscripts/servlet/mvc/WebScriptView**</exclude>
 										<exclude>org/springframework/extensions/webscripts/servlet/mvc/EndPointProxyController**</exclude>
 									</excludes>
 								</filter>
