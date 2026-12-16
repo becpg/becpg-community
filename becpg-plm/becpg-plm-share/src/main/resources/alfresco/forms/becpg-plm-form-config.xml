@@ -9714,6 +9714,8 @@
                     <show id="bcpg:ingListIng" />
                     <show id="bcpg:ingListVolumeQtyPerc" />
                     <show id="bcpg:ingListQtyPerc" />
+                    <show id="bcpg:ingListQtyMini" />
+                    <show id="bcpg:ingListQtyMaxi" />
                     <show id="bcpg:ingListQtyPercWithYield" />
                     <show id="bcpg:ingListQtyPercWithSecondaryYield" />
                     <show id="bcpg:ingListQtyPerc1" />
@@ -9740,6 +9742,16 @@
                     <show id="bcpg:glopValue" />
                 </field-visibility>
                 <appearance>
+                    <field id="bcpg:ingListQtyMini">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:ingListQtyMaxi">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
                     <field id="bcpg:entityDataListState" label="hidden" />
                     <field id="bcpg:variantIds" label="hidden" />
                     <field id="bcpg:ingListIng" help="{&quot;width&quot;:200}" />
@@ -9852,6 +9864,8 @@
                     <show id="bcpg:depthLevel" />
                     <show id="bcpg:ingListIng" />
                     <show id="bcpg:ingListQtyPerc" />
+                    <show id="bcpg:ingListQtyMini" />
+                    <show id="bcpg:ingListQtyMaxi" />
                     <show id="bcpg:ingListQtyPerc1" />
                     <show id="bcpg:ingListQtyPerc2" />
                     <show id="bcpg:ingListQtyPerc3" />
@@ -9876,6 +9890,16 @@
                     <show id="bcpg:targetReconstitutionRef" />
                 </field-visibility>
                 <appearance>
+                    <field id="bcpg:ingListQtyMini">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:ingListQtyMaxi">
+                        <control>
+                            <control-param name="hiddenByDefault">true</control-param>
+                        </control>
+                    </field>
                     <field id="bcpg:entityDataListState" label="hidden" />
                     <field id="bcpg:variantIds" label="hidden" />
                     <field id="bcpg:depthLevel" label="hidden" />

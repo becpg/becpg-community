@@ -136,7 +136,8 @@ public class FormCheckInWebScript extends DeclarativeWebScript {
 		}
 
 		Map<String, Object> model = new HashMap<>();
-		model.put(MODEL_KEY_NAME_NODEREF, newEntityNodeRef);
+		// A merge into the entity itself returns no new node: answer with the entity that was checked in
+		model.put(MODEL_KEY_NAME_NODEREF, newEntityNodeRef != null ? newEntityNodeRef : nodeRef);
 		return model;
 
 	}

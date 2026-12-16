@@ -25,6 +25,9 @@ var PREFS_SCOPE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 var datagridPrefsRoot = DATAGRID_PREFS;
 
+/** Control parameter of a form field offered in the column chooser but unticked by default. */
+var HIDDEN_BY_DEFAULT_PARAM = "hiddenByDefault";
+
 /**
  * Scopes the column preferences, ignoring any scope that is not a plain preference segment.
  */
@@ -578,7 +581,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 								if(existInPref(preferences)){
 									columns[j].checked = isChecked(preferences);
 								} else {
-									if(isDefault(fieldId, defaultColumns) || formConfig.isFieldForced(fieldId)) {
+									if((isDefault(fieldId, defaultColumns) || formConfig.isFieldForced(fieldId)) && !isHiddenByDefault(formConfig.fields[fieldId])) {
 										columns[j].checked = true;
 									} else {
 										columns[j].checked = false;
@@ -587,7 +590,7 @@ function getColumns(itemType, list, formIdArgs, mode, prefixedSiteId, prefixedEn
 								}
 								
 							} else {
-								if (mode != "bulk-edit"  && existInPref(preferences) && !isChecked(preferences)) {
+								if (mode != "bulk-edit" && !isShown(preferences, formConfig.fields[fieldId])) {
 									columns[j].label = "datasource";
 								}
 							}
@@ -613,6 +616,82 @@ function isChecked(preferences) {
 	}
 
 	return false;
+}
+
+/**
+ * Whether the form offers the field in the column chooser but unticked, until the user ticks it:
+ * <control><control-param name="hiddenByDefault">true</control-param></control> (#38056).
+ *
+ * @method isHiddenByDefault
+ * @param field a form configuration field, or null
+ * @return boolean
+ */
+function isHiddenByDefault(field) {
+	var control = readControl(field);
+	return control != null && control.params[HIDDEN_BY_DEFAULT_PARAM] === "true";
+}
+
+/**
+ * Whether a column is shown in the grid: the user's choice when there is one, otherwise the
+ * default of the form.
+ *
+ * @method isShown
+ * @param preferences the column preference of the user, or undefined
+ * @param field a form configuration field, or null
+ * @return boolean
+ */
+function isShown(preferences, field) {
+	if (existInPref(preferences)) {
+		return isChecked(preferences);
+	}
+	return !isHiddenByDefault(field);
+}
+
+/**
+ * The control a form field declares: its template and its control-param values (ported from #35846).
+ *
+ * @method readControl
+ * @param field a form configuration field, or null
+ * @return Object {template, params} or null when the field declares nothing
+ */
+function readControl(field) {
+	var control = field != null ? field.control : null;
+	if (control == null) {
+		return null;
+	}
+
+	var params = {}, hasParam = false;
+	// `getParams()` answers a ControlParam[], each carrying its own name and
+	// value - not a Map, and not something for..in can walk under Rhino.
+	var declared = control.params;
+	if (declared != null) {
+		for (var k = 0; k < declared.length; k++) {
+			var param = declared[k];
+			if (param != null && param.name != null) {
+				params["" + param.name] = trimValue(param.value);
+				hasParam = true;
+			}
+		}
+	}
+
+	var template = control.template != null ? "" + control.template : null;
+	if (template == null && !hasParam) {
+		return null;
+	}
+
+	return { template: template, params: params };
+}
+
+/**
+ * A control-param value written on its own line in the XML carries the
+ * indentation with it.
+ *
+ * @method trimValue
+ * @param value
+ * @return String
+ */
+function trimValue(value) {
+	return value != null ? ("" + value).replace(/^\s+|\s+$/g, "") : "";
 }
 
 function existInPref(preferences) {
