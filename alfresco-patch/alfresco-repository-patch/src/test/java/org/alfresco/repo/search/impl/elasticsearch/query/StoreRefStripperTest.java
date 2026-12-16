@@ -51,6 +51,17 @@ public class StoreRefStripperTest {
     }
 
     @Test
+    public void aNodeRefPropertyWithoutPropertyPrefixIsSearchedByItsNodeId() {
+        assertEquals(NODE_ID, stripper.stripIfNeeded(HIERARCHY.toString(), NODE_REF));
+    }
+
+    @Test
+    public void anEscapedNodeRefIsSearchedByItsNodeId() {
+        String escaped = "workspace\\:\\/\\/SpacesStore\\/63db21dd\\-1023\\-4281\\-9b21\\-dd1023928144";
+        assertEquals(NODE_ID, stripper.stripIfNeeded(HIERARCHY.toString(), escaped));
+    }
+
+    @Test
     public void anAssociationKeepsItsFullNodeRef() {
         assertEquals(NODE_REF, stripper.stripIfNeeded("@" + CLIENTS, NODE_REF));
     }

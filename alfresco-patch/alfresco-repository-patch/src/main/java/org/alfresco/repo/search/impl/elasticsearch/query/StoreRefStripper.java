@@ -40,10 +40,14 @@ public class StoreRefStripper
 {
     private static final Pattern STOREREF_REGEX_PATTERN = Pattern.compile("([^\"]*:\\/\\/[^\"]*)");
 
+    private static final Pattern QUERY_ESCAPE = Pattern.compile("\\\\(.)");
+
     /** beCPG: ElasticsearchConstants.CM_CATEGORIES, whose artifact this patch module does not depend on. */
     private static final String CM_CATEGORIES = "cm:categories";
 
-    private static final String PROPERTY_FIELD_PREFIX = "@{";
+    private static final String PROPERTY_FIELD_PREFIX = "@";
+
+    private static final String NAMESPACE_START = "{";
 
     private final AlfrescoFunctionEvaluationContext functionContext;
 
@@ -74,16 +78,18 @@ public class StoreRefStripper
 
     /**
      * beCPG: the indexer stores a d:noderef property as the bare node id, like cm:categories, while a query gives the
-     * full node reference (an advanced search on a product hierarchy found nothing). A peer association, which the
+     * full node reference (an advanced search on a product hierarchy found nothing). The field comes as
+     * {@code @{uri}name} or, from a {@code {uri}name:(value)} clause, as {@code {uri}name}. A peer association, which the
      * beCPG dictionary wrapper also presents as a d:noderef property, is stored with its full node reference.
      */
     boolean isNodeRefProperty(String fieldName)
     {
-        if (!fieldName.startsWith(PROPERTY_FIELD_PREFIX))
+        String qualifiedName = fieldName.startsWith(PROPERTY_FIELD_PREFIX) ? fieldName.substring(PROPERTY_FIELD_PREFIX.length()) : fieldName;
+        if (!qualifiedName.startsWith(NAMESPACE_START))
         {
             return false;
         }
-        QName qName = QName.createQName(fieldName.substring(1));
+        QName qName = QName.createQName(qualifiedName);
         PropertyDefinition property = dictionaryService.getProperty(qName);
         return property != null && DataTypeDefinition.NODE_REF.equals(property.getDataType().getName())
                 && dictionaryService.getAssociation(qName) == null;
@@ -95,8 +101,9 @@ public class StoreRefStripper
         {
             return phrase;
         }
+        // beCPG: an unquoted value keeps the query parser escaping (workspace\:\/\/SpacesStore\/...)
         Matcher matcher = STOREREF_REGEX_PATTERN
-                .matcher(phrase);
+                .matcher(QUERY_ESCAPE.matcher(phrase).replaceAll("$1"));
         if (matcher.find())
         {
             NodeRef nodeRef = new NodeRef(matcher.group(1));
