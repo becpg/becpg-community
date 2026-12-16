@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.alfresco.query.PagingResults;
+import org.alfresco.service.cmr.dictionary.DataTypeDefinition;
+import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
@@ -56,6 +58,11 @@ public class AdvSearchServiceImplTest {
 	private static final NodeRef NODE_C = new NodeRef("workspace://SpacesStore/c");
 	private static final String SORT_SCORE = "1.5";
 	private static final String SORT_DBID = "42";
+	private static final String PJT_PREFIX = "pjt";
+	private static final String PJT_URI = "http://www.bcpg.fr/model/project/1.0";
+	private static final QName PROJECT_LEGENDS = QName.createQName(PJT_URI, "projectLegends");
+	private static final QName PROJECT_STATE = QName.createQName(PJT_URI, "projectState");
+	private static final String LEGEND = "workspace://SpacesStore/271eb3f5-d31a-4814-bf43-0bf484687bea";
 
 	@Mock
 	private BeCPGCacheService beCPGCacheService;
@@ -91,6 +98,36 @@ public class AdvSearchServiceImplTest {
 		when(advSearchIndexCompiler.compileDataListItems(anyMap())).thenReturn(new IndexClauses());
 		when(namespaceService.getNamespaceURI(BCPG_PREFIX)).thenReturn(BeCPGModel.BECPG_URI);
 		when(plugin.buildQueryFilter(any(), any(), any())).thenReturn(AdvSearchQueryFilter.empty());
+		when(namespaceService.getNamespaceURI(PJT_PREFIX)).thenReturn(PJT_URI);
+	}
+
+	@Test
+	public void aNodeRefOfANodeRefPropertyIsSearchedAsAnExactValue() {
+		PropertyDefinition legends = property(DataTypeDefinition.NODE_REF);
+		when(entityDictionaryService.getProperty(PROJECT_LEGENDS)).thenReturn(legends);
+
+		advSearchService.queryAdvSearch(null, queryBuilder, new HashMap<>(Map.of("prop_pjt_projectLegends", LEGEND)), RepoConsts.MAX_RESULTS_256);
+
+		verify(queryBuilder).andPropEquals(PROJECT_LEGENDS, LEGEND);
+		verify(queryBuilder, never()).andPropQuery(any(), any());
+	}
+
+	@Test
+	public void aTextValueIsStillSearchedAsAContainsClause() {
+		PropertyDefinition state = property(DataTypeDefinition.TEXT);
+		when(entityDictionaryService.getProperty(PROJECT_STATE)).thenReturn(state);
+
+		advSearchService.queryAdvSearch(null, queryBuilder, new HashMap<>(Map.of("prop_pjt_projectState", "InProgress")), RepoConsts.MAX_RESULTS_256);
+
+		verify(queryBuilder).andPropQuery(PROJECT_STATE, "InProgress");
+	}
+
+	private static PropertyDefinition property(QName dataTypeName) {
+		DataTypeDefinition dataType = mock(DataTypeDefinition.class);
+		when(dataType.getName()).thenReturn(dataTypeName);
+		PropertyDefinition property = mock(PropertyDefinition.class);
+		when(property.getDataType()).thenReturn(dataType);
+		return property;
 	}
 
 	@Test

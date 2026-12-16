@@ -35,6 +35,8 @@ import org.alfresco.repo.model.Repository;
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.repository.ContentReader;
 import org.alfresco.service.cmr.repository.ContentService;
+import org.alfresco.service.cmr.dictionary.DataTypeDefinition;
+import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.StoreRef;
 import org.alfresco.service.cmr.repository.NodeService;
@@ -608,6 +610,8 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 								if(propValue.startsWith("=")) {
 									queryBuilder.andPropEquals(QName.createQName(propName, namespaceService), propValue.replaceFirst("=",""));
+								} else if (isNodeRefCriterion(QName.createQName(propName, namespaceService), propValue)) {
+									queryBuilder.andPropEquals(QName.createQName(propName, namespaceService), propValue);
 								} else {
 									queryBuilder.andPropQuery(QName.createQName(propName, namespaceService), cleanValue(propValue));
 								}
@@ -851,6 +855,22 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	 */
 	private boolean isListProperty(Map<String, String> criteriaMap, String prop) {
 		return (prop.indexOf("isListProperty") != -1) || criteriaMap.containsKey(prop + "_isListProperty");
+	}
+
+	/**
+	 * Tells whether a criterion gives a node reference for a d:noderef property, such as the legends of a project. It
+	 * is searched as an exact quoted value: the escaped contains clause found nothing on the database query engine.
+	 *
+	 * @param propQName the property of the criterion
+	 * @param propValue the value of the criterion
+	 * @return true for a node reference on a d:noderef property
+	 */
+	private boolean isNodeRefCriterion(QName propQName, String propValue) {
+		if (!NodeRef.isNodeRef(propValue)) {
+			return false;
+		}
+		PropertyDefinition property = entityDictionaryService.getProperty(propQName);
+		return (property != null) && DataTypeDefinition.NODE_REF.equals(property.getDataType().getName());
 	}
 
 	/**
