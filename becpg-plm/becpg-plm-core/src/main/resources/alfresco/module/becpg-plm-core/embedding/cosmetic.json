@@ -10,7 +10,7 @@
         { "list": "bcpg:compoList", "fields": ["bcpg:compoListProduct"], "sort": "-bcpg:compoListQtySubFormula", "max": 20 } ] },
     { "name": "sensory", "types": ["bcpg:product"],
       "lists": [
-        { "list": "bcpg:organoList", "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"] },
+        { "list": "bcpg:organoList", "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"], "when": { "bcpg:organoListValue": "*" } },
         { "list": "bcpg:physicoChemList", "fields": ["bcpg:pclPhysicoChem", "bcpg:pclTextCriteria"] } ] },
     { "name": "claims", "types": ["bcpg:product"],
       "lists": [ { "list": "bcpg:labelClaimList", "fields": ["bcpg:lclLabelClaim"], "when": { "bcpg:lclClaimValue": "true" } } ] }

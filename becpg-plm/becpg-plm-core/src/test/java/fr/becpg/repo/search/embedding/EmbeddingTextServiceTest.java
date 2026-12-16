@@ -67,6 +67,35 @@ public class EmbeddingTextServiceTest {
 
 	@Test
 	public void writesTheEntityFieldsAndTheRowsOfTheListsOfEachApplicableAspect() {
+		givenAnEntityWithTwoSensoryRows("ivoire");
+
+		Map<NodeRef, List<EmbeddingTextService.AspectText>> texts = build("""
+				{"pack": "none", "aspects": [
+				  {"name": "identity", "fields": ["cm:name", "bcpg:unknownField"]},
+				  {"name": "sensory", "types": ["bcpg:product"], "lists": [{"list": "bcpg:organoList", "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"]}]},
+				  {"name": "packaging", "types": ["bcpg:packagingMaterial"], "fields": ["cm:name"]}]}""");
+
+		assertEquals(List.of(new EmbeddingTextService.AspectText("identity", "Name: Crème dessert vanille"),
+				new EmbeddingTextService.AspectText("sensory", "Sensory: Texture, onctueuse; Colour, ivoire")), texts.get(ENTITY));
+	}
+
+	@Test
+	public void keepsOnlyTheRowsWithAValueWhenTheConditionIsAnyValue() {
+		givenAnEntityWithTwoSensoryRows(null);
+
+		Map<NodeRef, List<EmbeddingTextService.AspectText>> texts = build("""
+				{"pack": "none", "aspects": [{"name": "sensory", "lists": [{"list": "bcpg:organoList",
+				  "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"], "when": {"bcpg:organoListValue": "*"}}]}]}""");
+
+		assertEquals(List.of(new EmbeddingTextService.AspectText("sensory", "Sensory: Texture, onctueuse")), texts.get(ENTITY));
+	}
+
+	@Test
+	public void removesTheMarkupOfRichTextValues() {
+		assertEquals("Farine de blé T55 (gluten)", EmbeddingTextService.plainText("<p>Farine de blé T55 <b>(gluten)</b></p>"));
+	}
+
+	private void givenAnEntityWithTwoSensoryRows(String secondValue) {
 		when(namespaceService.getNamespaceURI("bcpg")).thenReturn(BCPG);
 		when(namespaceService.getNamespaceURI("cm")).thenReturn("http://www.alfresco.org/model/content/1.0");
 		PropertyDefinition name = property("Name");
@@ -92,19 +121,13 @@ public class EmbeddingTextServiceTest {
 		when(attributeExtractorService.extractPropName(TEXTURE)).thenReturn("Texture");
 		when(attributeExtractorService.extractPropName(COLOUR)).thenReturn("Colour");
 		when(nodeService.getProperty(ROW1, VALUE)).thenReturn("onctueuse");
-		when(nodeService.getProperty(ROW2, VALUE)).thenReturn("ivoire");
-		EmbeddingAspectConfig config = EmbeddingAspectConfig.of(new JSONObject("""
-				{"pack": "none", "aspects": [
-				  {"name": "identity", "fields": ["cm:name", "bcpg:unknownField"]},
-				  {"name": "sensory", "types": ["bcpg:product"], "lists": [{"list": "bcpg:organoList", "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"]}]},
-				  {"name": "packaging", "types": ["bcpg:packagingMaterial"], "fields": ["cm:name"]}]}"""),
-				EmbeddingAspectConfigService::readPack, Locale.FRENCH);
+		when(nodeService.getProperty(ROW2, VALUE)).thenReturn(secondValue);
+	}
 
-		Map<NodeRef, List<EmbeddingTextService.AspectText>> texts = new EmbeddingTextService(nodeService, dictionaryService, namespaceService,
-				entityListDAO, associationService, attributeExtractorService).build(List.of(ENTITY), config);
-
-		assertEquals(List.of(new EmbeddingTextService.AspectText("identity", "Name: Crème dessert vanille"),
-				new EmbeddingTextService.AspectText("sensory", "Sensory: Texture, onctueuse; Colour, ivoire")), texts.get(ENTITY));
+	private Map<NodeRef, List<EmbeddingTextService.AspectText>> build(String configJson) {
+		EmbeddingAspectConfig config = EmbeddingAspectConfig.of(new JSONObject(configJson), EmbeddingAspectConfigService::readPack, Locale.FRENCH);
+		return new EmbeddingTextService(nodeService, dictionaryService, namespaceService, entityListDAO, associationService,
+				attributeExtractorService).build(List.of(ENTITY), config);
 	}
 
 	private PropertyDefinition property(String title) {

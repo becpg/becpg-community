@@ -31,7 +31,7 @@ import org.json.JSONObject;
  * <p>JSON: {@code {"name", "types": [...], "fields": [...], "lists": [{"list", "fields": [...], "sort", "when": {...},
  * "max"}]}}. A field is a property or an association, or {@code assoc|property} for a property of the association target
  * (the function of an ingredient: {@code bcpg:ingListIng|bcpg:ingTypeV2}). {@code sort} names a numeric column, largest
- * first ({@code -} prefix optional). {@code when} keeps the rows whose columns have the given values.</p>
+ * first ({@code -} prefix optional). {@code when} keeps the rows whose columns have the given values, {@code "*"} standing for any non-empty value.</p>
  *
  * @param name the aspect name, as searched ({@code mode=semantic&aspects=...})
  * @param types the entity types, with their subtypes
