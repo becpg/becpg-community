@@ -17,9 +17,9 @@
 -->
 <webscript>
 	<shortname>AI Search</shortname>
-	<description>Compact AI-oriented entity search (full-text via query parameter). Optional fields= projects extra plain properties per hit.</description>
+	<description>Compact AI-oriented entity search (full-text via query parameter). Optional fields= projects extra plain properties per hit, type= restricts the entity type, mode= (auto, lexical, hybrid, semantic) chooses the ranking when the hybrid search is enabled.</description>
 	<url>/becpg/remote/ai/search?query={query}</url>
-	<url>/becpg/remote/ai/search?query={query}&amp;fields={fields?}</url>
+	<url>/becpg/remote/ai/search?query={query}&amp;fields={fields?}&amp;type={type?}&amp;mode={mode?}</url>
 	<format default="json">argument</format>
 	<authentication>user</authentication>
 	<transaction allow="readonly">required</transaction>

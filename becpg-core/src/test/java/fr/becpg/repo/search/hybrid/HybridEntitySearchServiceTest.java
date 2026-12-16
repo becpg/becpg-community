@@ -19,6 +19,7 @@ package fr.becpg.repo.search.hybrid;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.namespace.QName;
 import org.junit.Test;
 
 import fr.becpg.repo.search.impl.SearchIndexerSettings;
@@ -68,13 +70,13 @@ public class HybridEntitySearchServiceTest {
         List<NodeRef> ranked = service(true, ELASTICSEARCH).rank(new HybridSearchQuery("pizza", List.of(LEXICAL), null));
 
         assertEquals(List.of(LEXICAL), ranked);
-        verify(knnSearcher, never()).findNearest(any(), anyString(), anyInt());
+        verify(knnSearcher, never()).findNearest(any(), anyString(), any(), anyInt());
     }
 
     @Test
     public void fusesTheLexicalAndNearestRankingsThenPutsExactMatchesFirst() {
         when(embeddingClient.embedQuery("pizza")).thenReturn(Optional.of(VECTOR));
-        when(knnSearcher.findNearest(VECTOR, "", 50)).thenReturn(List.of(NEAREST, BOTH));
+        when(knnSearcher.findNearest(VECTOR, "", null, 50)).thenReturn(List.of(NEAREST, BOTH));
         when(exactRanker.putExactMatchesFirst("pizza", List.of(BOTH, LEXICAL, NEAREST))).thenReturn(List.of(NEAREST, BOTH, LEXICAL));
 
         List<NodeRef> ranked = service(true, ELASTICSEARCH).rank(new HybridSearchQuery("pizza", List.of(LEXICAL, BOTH), null));
@@ -86,6 +88,33 @@ public class HybridEntitySearchServiceTest {
     public void theLexicalRankingIsReadAtLeastAsDeepAsTheNearestNeighbours() {
         assertEquals(50, service(true, ELASTICSEARCH).lexicalDepth(10));
         assertEquals(100, service(true, ELASTICSEARCH).lexicalDepth(100));
+    }
+
+    @Test
+    public void ranksByMeaningTheNearestEntitiesOfTheTypeThenTheOtherLexicalHits() {
+        QName rawMaterial = QName.createQName("http://www.bcpg.fr/model/becpg/1.0", "rawMaterial");
+        when(embeddingClient.embedQuery("creamier")).thenReturn(Optional.of(VECTOR));
+        when(knnSearcher.findNearest(VECTOR, "", rawMaterial, 50)).thenReturn(List.of(NEAREST, BOTH));
+        when(exactRanker.putExactMatchesFirst("creamier", List.of(NEAREST, BOTH, LEXICAL))).thenReturn(List.of(NEAREST, BOTH, LEXICAL));
+
+        List<NodeRef> ranked = service(true, ELASTICSEARCH).rankByMeaning(new HybridSearchQuery("creamier", List.of(LEXICAL, BOTH), null,
+                rawMaterial));
+
+        assertEquals(List.of(NEAREST, BOTH, LEXICAL), ranked);
+    }
+
+    @Test
+    public void ranksByMeaningAsTheLexicalSearchWithoutQueryVector() {
+        when(embeddingClient.embedQuery("creamier")).thenReturn(Optional.empty());
+
+        assertEquals(List.of(LEXICAL), service(true, ELASTICSEARCH).rankByMeaning(new HybridSearchQuery("creamier", List.of(LEXICAL), null)));
+    }
+
+    @Test
+    public void parsesTheSearchModes() {
+        assertEquals(SearchMode.AUTO, SearchMode.parse(null));
+        assertEquals(SearchMode.SEMANTIC, SearchMode.parse(" Semantic "));
+        assertThrows(IllegalArgumentException.class, () -> SearchMode.parse("vector"));
     }
 
     private HybridEntitySearchService service(boolean enabled, String subsystem) {
