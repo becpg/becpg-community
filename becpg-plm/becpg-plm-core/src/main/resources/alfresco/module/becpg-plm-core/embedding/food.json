@@ -1,0 +1,18 @@
+{
+  "description": "Default aspects of a food instance: what an entity is, what it is made of, how it looks and tastes, what it claims. Numbers (costs, nutrients, LCA) are not vectorised: they are searched as data list filters.",
+  "aspects": [
+    { "name": "identity", "types": ["bcpg:product", "bcpg:supplier", "bcpg:client"],
+      "fields": ["cm:name", "cm:title", "bcpg:legalName", "bcpg:pluralLegalName", "cm:description", "bcpg:productComments",
+                 "bcpg:productHierarchy1", "bcpg:productHierarchy2", "bcpg:suppliers", "bcpg:clients", "bcpg:plants"] },
+    { "name": "composition", "types": ["bcpg:product"],
+      "lists": [
+        { "list": "bcpg:ingList", "fields": ["bcpg:ingListIng", "bcpg:ingListIng|bcpg:ingTypeV2", "bcpg:ingListGeoOrigin"], "sort": "-bcpg:ingListQtyPerc", "max": 20 },
+        { "list": "bcpg:compoList", "fields": ["bcpg:compoListProduct"], "sort": "-bcpg:compoListQtySubFormula", "max": 20 } ] },
+    { "name": "sensory", "types": ["bcpg:product"],
+      "lists": [ { "list": "bcpg:organoList", "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"] } ] },
+    { "name": "claims", "types": ["bcpg:product"],
+      "lists": [
+        { "list": "bcpg:labelClaimList", "fields": ["bcpg:lclLabelClaim"], "when": { "bcpg:lclClaimValue": "true" } },
+        { "list": "bcpg:allergenList", "fields": ["bcpg:allergenListAllergen"], "when": { "bcpg:allergenListVoluntary": "true" } } ] }
+  ]
+}

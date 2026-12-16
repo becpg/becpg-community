@@ -1,0 +1,18 @@
+{
+  "description": "Default aspects of a cosmetic instance: identity, INCI composition with the functions of the ingredients, sensory profile (texture, colour, odour), claims.",
+  "aspects": [
+    { "name": "identity", "types": ["bcpg:product", "bcpg:supplier", "bcpg:client"],
+      "fields": ["cm:name", "cm:title", "bcpg:legalName", "cm:description", "bcpg:productComments", "bcpg:productHierarchy1",
+                 "bcpg:productHierarchy2", "bcpg:suppliers"] },
+    { "name": "composition", "types": ["bcpg:product"],
+      "lists": [
+        { "list": "bcpg:ingList", "fields": ["bcpg:ingListIng", "bcpg:ingListIng|bcpg:ingTypeV2", "bcpg:ingListIng|cm:description"], "sort": "-bcpg:ingListQtyPerc", "max": 25 },
+        { "list": "bcpg:compoList", "fields": ["bcpg:compoListProduct"], "sort": "-bcpg:compoListQtySubFormula", "max": 20 } ] },
+    { "name": "sensory", "types": ["bcpg:product"],
+      "lists": [
+        { "list": "bcpg:organoList", "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"] },
+        { "list": "bcpg:physicoChemList", "fields": ["bcpg:pclPhysicoChem", "bcpg:pclTextCriteria"] } ] },
+    { "name": "claims", "types": ["bcpg:product"],
+      "lists": [ { "list": "bcpg:labelClaimList", "fields": ["bcpg:lclLabelClaim"], "when": { "bcpg:lclClaimValue": "true" } } ] }
+  ]
+}
