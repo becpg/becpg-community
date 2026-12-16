@@ -31,6 +31,9 @@
 	/** Aspect of the entities the "Compare..." action of the selection menu compares */
 	var PRODUCT_ASPECT = "bcpg:productAspect";
 
+	/** Content types list of the "Create..." menu, scrolled on its own under the "from template" entries */
+	var CONTENT_TYPES_SELECTOR = ".bd > ul.first-of-type";
+
 	// Define constructor...
 	beCPG.custom.DocListToolbar = function CustomDocListToolbar_constructor(htmlId) {
 		beCPG.custom.DocListToolbar.superclass.constructor.call(this, htmlId);
@@ -66,6 +69,7 @@
 									// library not disappearing when clicking
 									// outside the menu
 									createContentMenu.cfg.config.clicktohide.value = true;
+									this.fitContentTypesBeforeConstraint(createContentMenu);
 									// Create content actions
 									if (this.options.createContentActions.length !== 0) {
 										var menuItems = [], menuItem, content, url, config, html, li, folderMenuItem, folderMenuItemIndex;
@@ -313,6 +317,47 @@
 							// Preferences service
 							this.services.preferences = new Alfresco.service.Preferences();
 
+						},
+
+						/**
+						 * Sizes the content types of the "Create..." menu before YUI checks that the menu fits in the
+						 * viewport. When it does not fit, YUI clips the menu and scrolls it on hover only, with neither
+						 * scrollbar nor mouse wheel, so the content types get the native scrollbar instead.
+						 *
+						 * @param menu the "Create..." menu
+						 */
+						fitContentTypesBeforeConstraint : function CustomDLTB_fitContentTypesBeforeConstraint(menu) {
+							var getConstrainedY = menu.getConstrainedY, toolbar = this;
+							menu.getConstrainedY = function CustomDLTB_getConstrainedY(y) {
+								toolbar.fitContentTypesToViewport(this);
+								return getConstrainedY.call(this, y);
+							};
+						},
+
+						/**
+						 * Limits the content types list to the space left under the button once the other entries
+						 * are counted. Below the menu minimum scroll height the stylesheet limit applies.
+						 *
+						 * @param menu the "Create..." menu
+						 */
+						fitContentTypesToViewport : function CustomDLTB_fitContentTypesToViewport(menu) {
+							var context = menu.cfg.getProperty("context"), contentTypes = YAHOO.util.Selector.query(CONTENT_TYPES_SELECTOR, menu.element, true);
+							if (!context || !contentTypes) {
+								return;
+							}
+							contentTypes.style.maxHeight = "";
+							var button = Dom.get(context[0]), buttonBottom = Dom.getY(button) - Dom.getDocumentScrollTop() + button.offsetHeight,
+									spaceBelow = Dom.getViewportHeight() - buttonBottom - YAHOO.widget.Overlay.VIEWPORT_OFFSET,
+									maxHeight = spaceBelow - (menu.element.offsetHeight - contentTypes.offsetHeight);
+							if (maxHeight < menu.cfg.getProperty("minscrollheight")) {
+								return;
+							}
+							contentTypes.style.maxHeight = maxHeight + "px";
+							// max-height leaves out the list padding and borders: take off what still overflows
+							var overflow = menu.element.offsetHeight - spaceBelow;
+							if (overflow > 0) {
+								contentTypes.style.maxHeight = (maxHeight - overflow) + "px";
+							}
 						},
 
 						/**
