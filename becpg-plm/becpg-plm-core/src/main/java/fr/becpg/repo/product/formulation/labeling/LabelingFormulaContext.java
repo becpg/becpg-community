@@ -117,6 +117,11 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	public static final Pattern ALLERGEN_DETECTION_PATTERN = Pattern.compile(
 			"(<\\s*up[^>]*>.*?<\\s*/\\s*up>|<\\s*b[^>]*>.*?<\\s*/\\s*b>|<\\s*u[^>]*>.*?<\\s*/\\s*u>|<\\s*i[^>]*>.*?<\\s*/\\s*i>|[A-Z]{4,}|\\p{Lu}{4,})");
 
+	/** Argument index of the quantity in a labeling table row format: {@code {1}} */
+	private static final int QTY_ARGUMENT_INDEX = 1;
+	/** Argument index of the quantity after yield in a labeling table row format: {@code {4}} */
+	private static final int QTY_WITH_YIELD_ARGUMENT_INDEX = 4;
+
 	/** Constant <code>UNSUPPORTED_ING_TYPE="Unsupported ing type. Name: %s"</code> */
 	private static final String UNSUPPORTED_ING_TYPE = "Unsupported ing type. Name: %s";
 	/** Constant <code>REMOVING_NULL_QTY="Removing ing with qty of 0: %s"</code> */
@@ -2950,62 +2955,98 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			return null;
 		}
 
-		List<DecimalFormat> decimalFormats = new ArrayList<>();
-
-		for (Format format : new MessageFormat(column.rowFormat(), getContentLocale()).getFormats()) {
-			if (format instanceof DecimalFormat decimalFormat) {
-				decimalFormats.add(decimalFormat);
-			}
-		}
-
-		if (decimalFormats.isEmpty()) {
-			return null;
-		}
-
-		return decimalFormats.get(column.withYield() && (decimalFormats.size() > 1) ? 1 : 0);
+		return getColumnDecimalFormat(new MessageFormat(column.rowFormat(), getContentLocale()),
+				column.withYield() ? QTY_WITH_YIELD_ARGUMENT_INDEX : QTY_ARGUMENT_INDEX);
 	}
 
 	/**
-	 * <p>Getter for the field <code>htmlTableRowFormat</code>.</p>
+	 * <p>The decimal format of one argument of a row format, found by its argument index and not by its rank in the
+	 * pattern: a row format may show the quantity after yield {@code {4}} without the quantity {@code {1}}.</p>
 	 *
-	 * @param rowFormat a {@link java.lang.String} object
-	 * @param component a {@link fr.becpg.repo.product.data.ing.LabelingComponent} object
-	 * @param qtyPerc a {@link java.lang.Double} object
-	 * @param qtyPercWithYield a {@link java.lang.Double} object
-	 * @param isForce100Perc a boolean
-	 * @return a {@link java.text.MessageFormat} object
+	 * @param messageFormat the row format
+	 * @param argumentIndex {@link #QTY_ARGUMENT_INDEX} or {@link #QTY_WITH_YIELD_ARGUMENT_INDEX}
+	 * @return the decimal format of the argument, shared with the message format, or null when the argument is not
+	 *         formatted as a number
 	 */
-	private MessageFormat getHtmlTableRowFormat(String rowFormat, LabelingComponent component, Double qtyPerc, Double qtyPercWithYield,
+	private static DecimalFormat getColumnDecimalFormat(MessageFormat messageFormat, int argumentIndex) {
+		Format[] formatsByArgument = messageFormat.getFormatsByArgumentIndex();
+		if ((argumentIndex < formatsByArgument.length) && (formatsByArgument[argumentIndex] instanceof DecimalFormat decimalFormat)) {
+			return decimalFormat;
+		}
+		return null;
+	}
+
+	/**
+	 * <p>The row format of a labeling table, with the precision of its quantity columns set for this row.</p>
+	 *
+	 * @param rowFormat the row format, {@code {1}} being the quantity and {@code {4}} the quantity after yield
+	 * @param component the component of the row
+	 * @param qtyPerc the quantity of the row
+	 * @param qtyPercWithYield the quantity after yield of the row
+	 * @param isForce100Perc true for the row that takes the rounding gap of a table forced to 100 %
+	 * @return the row format to apply to the row
+	 */
+	MessageFormat getHtmlTableRowFormat(String rowFormat, LabelingComponent component, Double qtyPerc, Double qtyPercWithYield,
 			boolean isForce100Perc) {
 
 		MessageFormat messageFormat = new MessageFormat(rowFormat, getContentLocale());
 
-		if (messageFormat.getFormats() != null) {
-			boolean isFirst = true;
-			for (Format format : messageFormat.getFormats()) {
-				if (format instanceof DecimalFormat decimalFormat) {
-					Double qty = qtyPerc;
-					if (!isFirst) {
-						qty = qtyPercWithYield;
-					}
-
-					QtyFormater qtyFormater = getQtyFormater(component, qty, false);
-
-					if ((qtyFormater != null) && !(isFirst && isForce100Perc)) {
-						((DecimalFormat) format).applyPattern(qtyFormater.getDecimalFormat().toPattern());
-						applyAutomaticPrecicion(decimalFormat, qtyPerc, qtyFormater.getRoundingMode(), false);
-					} else if ((isFirst && isForce100Perc)) {
-						applyAutomaticPrecicion(decimalFormat, qtyPrecisionThreshold, defaultRoundingMode, true);
-					} else {
-						applyAutomaticPrecicion(decimalFormat, qty, defaultRoundingMode, false);
-					}
-
-					isFirst = false;
-				}
+		DecimalFormat qtyFormat = getColumnDecimalFormat(messageFormat, QTY_ARGUMENT_INDEX);
+		if (qtyFormat != null) {
+			if (isForce100Perc) {
+				applyRoundingGapPrecision(qtyFormat, qtyPerc);
+			} else {
+				applyColumnPrecision(qtyFormat, component, qtyPerc);
 			}
 		}
 
+		DecimalFormat withYieldFormat = getColumnDecimalFormat(messageFormat, QTY_WITH_YIELD_ARGUMENT_INDEX);
+		if (withYieldFormat != null) {
+			applyColumnPrecision(withYieldFormat, component, qtyPercWithYield);
+		}
+
 		return messageFormat;
+	}
+
+	/**
+	 * <p>Sets the precision of a quantity column from the formatter of the component, or from the quantity itself.</p>
+	 *
+	 * @param decimalFormat the format of the column
+	 * @param component the component of the row
+	 * @param qty the quantity displayed in the column
+	 */
+	private void applyColumnPrecision(DecimalFormat decimalFormat, LabelingComponent component, Double qty) {
+		QtyFormater qtyFormater = getQtyFormater(component, qty, false);
+
+		if (qtyFormater != null) {
+			decimalFormat.applyPattern(qtyFormater.getDecimalFormat().toPattern());
+			applyAutomaticPrecicion(decimalFormat, qty, qtyFormater.getRoundingMode(), false);
+		} else {
+			applyAutomaticPrecicion(decimalFormat, qty, defaultRoundingMode, false);
+		}
+	}
+
+	/**
+	 * <p>Sets the precision of the row that takes the rounding gap of a table forced to 100 %.</p>
+	 *
+	 * The row keeps the decimals of the row format, and shows more only when the gap holds more, as when it comes
+	 * from a small row displayed with an automatic precision: the rows then still add up to the total. The binary
+	 * noise of the sum is dropped at {@code maxPrecision} decimals.
+	 *
+	 * @param decimalFormat the format of the quantity column
+	 * @param qty the quantity of the row, including the rounding gap
+	 */
+	private void applyRoundingGapPrecision(DecimalFormat decimalFormat, Double qty) {
+		decimalFormat.setRoundingMode(RoundingMode.HALF_UP);
+		decimalFormat.setMinimumIntegerDigits(1);
+		if (qty == null) {
+			return;
+		}
+
+		int multiplierDigits = (int) Math.round(Math.log10(decimalFormat.getMultiplier()));
+		int qtyDecimals = BigDecimal.valueOf(qty).setScale(maxPrecision + multiplierDigits, RoundingMode.HALF_UP).stripTrailingZeros().scale()
+				- multiplierDigits;
+		decimalFormat.setMaximumFractionDigits(Math.max(decimalFormat.getMaximumFractionDigits(), Math.min(qtyDecimals, maxPrecision)));
 	}
 
 	/**
