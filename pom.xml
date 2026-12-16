@@ -191,7 +191,7 @@
 		<sonar.language>java</sonar.language>
 		<becpg.artworks.version>25.3.0.17</becpg.artworks.version>
 		<becpg.i18n.version>1.0.180</becpg.i18n.version>
-		<becpg.supporttools.version>25.2.0.8-beCPG</becpg.supporttools.version>
+		<becpg.supporttools.version>26.3.0.1-beCPG</becpg.supporttools.version>
 		
 	</properties>
 	<dependencyManagement>
