@@ -36,8 +36,9 @@ import org.opensearch.client.opensearch._types.query_dsl.Query;
  * @param filters additional conditions every candidate matches
  * @param aspects the embedding aspects compared, empty for the whole entity
  * @param seedId the id of the entity whose stored vector is the query vector, {@code null} when the vector is given
+ * @param minSimilarity the cosine similarity below which a neighbour is dropped, 0 to keep the k nearest
  */
-public record KnnClause(String field, float[] vector, int k, List<Query> filters, List<String> aspects, String seedId) {
+public record KnnClause(String field, float[] vector, int k, List<Query> filters, List<String> aspects, String seedId, float minSimilarity) {
 
     /**
      * Copies the filters so that the clause cannot change once built.
@@ -48,6 +49,7 @@ public record KnnClause(String field, float[] vector, int k, List<Query> filters
      * @param filters additional conditions every candidate matches
      * @param aspects the embedding aspects compared
      * @param seedId the seed entity id, {@code null} when the vector is given
+     * @param minSimilarity the cosine similarity below which a neighbour is dropped
      */
     public KnnClause {
         filters = List.copyOf(filters);
@@ -63,7 +65,7 @@ public record KnnClause(String field, float[] vector, int k, List<Query> filters
      * @param filters additional filters
      */
     public KnnClause(String field, float[] vector, int k, List<Query> filters) {
-        this(field, vector, k, filters, List.of(), null);
+        this(field, vector, k, filters, List.of(), null, 0f);
     }
 
     /**
@@ -76,7 +78,7 @@ public record KnnClause(String field, float[] vector, int k, List<Query> filters
      * @param aspects the embedding aspects compared, empty for the whole entity
      */
     public KnnClause(String field, float[] vector, int k, List<Query> filters, List<String> aspects) {
-        this(field, vector, k, filters, aspects, null);
+        this(field, vector, k, filters, aspects, null, 0f);
     }
 
     /**
@@ -91,6 +93,6 @@ public record KnnClause(String field, float[] vector, int k, List<Query> filters
      * @return the same clause with that vector
      */
     public KnnClause withVector(float[] seedVector) {
-        return new KnnClause(field, seedVector, k, filters, aspects, seedId);
+        return new KnnClause(field, seedVector, k, filters, aspects, seedId, minSimilarity);
     }
 }

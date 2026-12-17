@@ -107,6 +107,18 @@ public class IndexSearchRequestTest {
     }
 
     @Test
+    public void theMinimumSimilarityOfTheKnnConditionReachesTheKnnClause() {
+        IndexSearchRequest request = new IndexSearchRequest();
+        request.setKnn(new IndexKnn(new float[] { 1f }, 7, List.of()));
+        request.setKnnMinSimilarity(0.6f);
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+
+        request.applyTo(searchParameters);
+
+        assertEquals(0.6f, searchParameters.getKnnClause().orElseThrow().minSimilarity(), 1e-6f);
+    }
+
+    @Test
     public void aLineFacetCountsTheEntitiesOfTheNestedLines() {
         IndexFacet facet = new IndexFacet("ing", "bcpg%3AingListIng", "dl_ingList", 5);
 

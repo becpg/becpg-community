@@ -948,6 +948,18 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	}
 
 	/**
+	 * Drops the nearest neighbours of the k-NN ranking given before whose cosine similarity is below a threshold: with a
+	 * vague text, the k nearest entities are otherwise returned however far they are.
+	 *
+	 * @param similarity the threshold, 0 to keep the k nearest
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder knnMinSimilarity(float similarity) {
+		indexSearchRequest.setKnnMinSimilarity(similarity);
+		return this;
+	}
+
+	/**
 	 * Asks for the most frequent values of a keyword field (association, closure, noderef property) among the results.
 	 * They are read with {@link #getFacets()} once the query has run.
 	 *

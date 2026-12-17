@@ -18,6 +18,7 @@
 package fr.becpg.repo.search.embedding;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -88,6 +89,26 @@ public class EmbeddingTextServiceTest {
 				  "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"], "when": {"bcpg:organoListValue": "*"}}]}]}""");
 
 		assertEquals(List.of(new EmbeddingTextService.AspectText("sensory", "Sensory: Texture, onctueuse")), texts.get(ENTITY));
+	}
+
+	@Test
+	public void givesNoTextToAnEntityThatHoldsNothingButItsName() {
+		givenAnEntityWithTwoSensoryRows("ivoire");
+
+		Map<NodeRef, List<EmbeddingTextService.AspectText>> texts = build("""
+				{"pack": "none", "aspects": [{"name": "identity", "fields": ["cm:name"]}]}""");
+
+		assertTrue(texts.isEmpty());
+	}
+
+	@Test
+	public void vectorisesANameOnlyEntityWhenNoFactIsRequired() {
+		givenAnEntityWithTwoSensoryRows("ivoire");
+
+		Map<NodeRef, List<EmbeddingTextService.AspectText>> texts = build("""
+				{"pack": "none", "minFacts": 0, "aspects": [{"name": "identity", "fields": ["cm:name"]}]}""");
+
+		assertEquals(List.of(new EmbeddingTextService.AspectText("identity", "Name: Crème dessert vanille")), texts.get(ENTITY));
 	}
 
 	@Test

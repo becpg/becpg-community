@@ -40,6 +40,8 @@ import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.namespace.NamespaceException;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.extensions.surf.util.I18NUtil;
 import org.springframework.stereotype.Service;
@@ -56,6 +58,8 @@ import fr.becpg.repo.helper.AttributeExtractorService;
  */
 @Service("embeddingTextService")
 public class EmbeddingTextService {
+
+	private static final Log logger = LogFactory.getLog(EmbeddingTextService.class);
 
 	private static final String HOP = "|";
 	private static final String LABEL_SEPARATOR = ": ";
@@ -129,23 +133,33 @@ public class EmbeddingTextService {
 	private List<AspectText> buildEntity(NodeRef entity, EmbeddingAspectConfig config) {
 		QName type = nodeService.getType(entity);
 		List<AspectText> texts = new ArrayList<>();
+		int facts = 0;
 		for (EmbeddingAspect aspect : config.aspects()) {
 			if (!appliesTo(aspect, type)) {
 				continue;
 			}
 			Set<String> variants = new LinkedHashSet<>();
+			int aspectFacts = 0;
 			for (Locale locale : config.locales()) {
 				I18NUtil.setLocale(locale);
 				I18NUtil.setContentLocale(locale);
-				String text = aspectText(entity, aspect);
-				if (!text.isBlank()) {
-					variants.add(text);
+				AspectContent content = aspectContent(entity, aspect, config.nameFields());
+				if (!content.text().isBlank()) {
+					variants.add(content.text());
 				}
+				aspectFacts = Math.max(aspectFacts, content.facts());
 			}
+			facts += aspectFacts;
 			String text = String.join(LINE_SEPARATOR, variants);
 			if (!text.isBlank()) {
 				texts.add(new AspectText(aspect.name(), text.length() > config.maxTextLength() ? text.substring(0, config.maxTextLength()) : text));
 			}
+		}
+		if (facts < config.minFacts()) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("No embedding text for " + entity + ": " + facts + " facts besides its name, " + config.minFacts() + " needed");
+			}
+			return List.of();
 		}
 		return texts;
 	}
@@ -163,29 +177,39 @@ public class EmbeddingTextService {
 		return false;
 	}
 
-	private String aspectText(NodeRef entity, EmbeddingAspect aspect) {
+	/**
+	 * The text of an aspect in the current locale, and its number of facts: the values of its fields that do not only
+	 * name the entity, and the rows of its lists.
+	 */
+	private record AspectContent(String text, int facts) {
+	}
+
+	private AspectContent aspectContent(NodeRef entity, EmbeddingAspect aspect, List<String> nameFields) {
 		List<String> lines = new ArrayList<>();
+		int facts = 0;
 		for (String field : aspect.fields()) {
 			List<String> values = values(entity, field);
 			if (!values.isEmpty()) {
 				lines.add(title(field) + LABEL_SEPARATOR + String.join(VALUE_SEPARATOR, values));
+				facts += nameFields.contains(field) ? 0 : values.size();
 			}
 		}
 		for (EmbeddingAspect.ListSource list : aspect.lists()) {
-			String rows = rows(entity, list);
+			List<String> rows = rows(entity, list);
 			if (!rows.isEmpty()) {
-				lines.add(title(list.list()) + LABEL_SEPARATOR + rows);
+				lines.add(title(list.list()) + LABEL_SEPARATOR + String.join(ROW_SEPARATOR, rows));
+				facts += rows.size();
 			}
 		}
-		return String.join(LINE_SEPARATOR, lines);
+		return new AspectContent(String.join(LINE_SEPARATOR, lines), facts);
 	}
 
-	private String rows(NodeRef entity, EmbeddingAspect.ListSource source) {
+	private List<String> rows(NodeRef entity, EmbeddingAspect.ListSource source) {
 		QName listType = qname(source.list());
 		NodeRef container = listType == null ? null : entityListDAO.getListContainer(entity);
 		NodeRef list = container == null ? null : entityListDAO.getList(container, listType);
 		if (list == null) {
-			return "";
+			return List.of();
 		}
 		List<NodeRef> items = new ArrayList<>(entityListDAO.getListItems(list, listType));
 		items.removeIf(item -> !kept(item, source));
@@ -206,7 +230,7 @@ public class EmbeddingTextService {
 				rows.add(String.join(VALUE_SEPARATOR, cells));
 			}
 		}
-		return String.join(ROW_SEPARATOR, rows);
+		return rows;
 	}
 
 	private boolean kept(NodeRef item, EmbeddingAspect.ListSource source) {

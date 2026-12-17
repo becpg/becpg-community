@@ -37,7 +37,8 @@ import org.json.JSONObject;
  * {@code embedding} object of the configuration of the {@code becpg-ai} publication channel:
  *
  * <pre>
- * "embedding": { "pack": "cosmetic", "locales": ["fr", "en"], "maxTextLength": 2000,
+ * "embedding": { "pack": "cosmetic", "locales": ["fr", "en"], "maxTextLength": 2000, "minFacts": 1,
+ *                "nameFields": ["cm:name", "cm:title"],
  *                "aspects": [ { "name": "sensory", "types": ["bcpg:finishedProduct"],
  *                               "lists": [ { "list": "bcpg:organoList", "fields": ["bcpg:organoListOrgano", "bcpg:organoListValue"] } ] } ],
  *                "disabledAspects": ["claims"] }
@@ -47,8 +48,12 @@ import org.json.JSONObject;
  * @param maxTextLength the maximum number of characters of an aspect text
  * @param aspects the aspects, in order
  * @param version a fingerprint of the configuration, pack included
+ * @param minFacts the minimum number of values, besides the name fields, an entity needs to be vectorised: a sheet that
+ *            holds little more than its name gets a generic vector, close to any query, that floods the k-NN rankings
+ * @param nameFields the fields that only name the entity, not counted as facts
  */
-public record EmbeddingAspectConfig(List<Locale> locales, int maxTextLength, List<EmbeddingAspect> aspects, String version) {
+public record EmbeddingAspectConfig(List<Locale> locales, int maxTextLength, List<EmbeddingAspect> aspects, String version, int minFacts,
+		List<String> nameFields) {
 
 	/** Pack used when the channel names none. */
 	public static final String DEFAULT_PACK = "food";
@@ -57,6 +62,10 @@ public record EmbeddingAspectConfig(List<Locale> locales, int maxTextLength, Lis
 	public static final String NO_PACK = "none";
 
 	private static final int DEFAULT_MAX_TEXT_LENGTH = 2000;
+
+	private static final int DEFAULT_MIN_FACTS = 1;
+
+	private static final List<String> DEFAULT_NAME_FIELDS = List.of("cm:name", "cm:title");
 
 	/**
 	 * @param embedding the {@code embedding} object of the channel configuration, {@code null} for the defaults
@@ -96,7 +105,19 @@ public record EmbeddingAspectConfig(List<Locale> locales, int maxTextLength, Lis
 			locales.add(defaultLocale);
 		}
 		return new EmbeddingAspectConfig(List.copyOf(locales), json.optInt("maxTextLength", DEFAULT_MAX_TEXT_LENGTH),
-				List.copyOf(aspects.values()), sha256(fingerprint.toString()));
+				List.copyOf(aspects.values()), sha256(fingerprint.toString()), json.optInt("minFacts", DEFAULT_MIN_FACTS), nameFields(json));
+	}
+
+	private static List<String> nameFields(JSONObject json) {
+		JSONArray array = json.optJSONArray("nameFields");
+		if (array == null) {
+			return DEFAULT_NAME_FIELDS;
+		}
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < array.length(); i++) {
+			names.add(array.getString(i));
+		}
+		return List.copyOf(names);
 	}
 
 	private static void addAll(Map<String, EmbeddingAspect> aspects, JSONArray array) {

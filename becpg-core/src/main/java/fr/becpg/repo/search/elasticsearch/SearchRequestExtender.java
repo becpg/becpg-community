@@ -80,6 +80,7 @@ public final class SearchRequestExtender {
         SearchRequest.Builder builder = request.toBuilder();
         Query securedQuery = extendedQuery(request.query(), searchParameters);
         builder.query(searchParameters.getKnnClause().map(knn -> knnQuery(knn, securedQuery)).orElse(securedQuery));
+        searchParameters.getKnnClause().filter(knn -> knn.minSimilarity() > 0f).ifPresent(knn -> builder.minScore(minScoreOf(knn)));
         addAggregations(builder, searchParameters.getAggregations());
         if (searchParameters.isSearchAfterPaging()) {
             addSearchAfter(builder, request, searchParameters.getSearchAfter());
@@ -98,6 +99,14 @@ public final class SearchRequestExtender {
         searchParameters.getFilterClauses().forEach(bool::filter);
         searchParameters.getMustNotClauses().forEach(bool::mustNot);
         return bool.build().toQuery();
+    }
+
+    /**
+     * The score of a k-NN hit on the inner product space of the vector fields is {@code 1 + similarity} for a positive
+     * similarity (OpenSearch k-NN scoring), so a similarity threshold is a {@code min_score} one above.
+     */
+    static double minScoreOf(KnnClause knn) {
+        return 1d + knn.minSimilarity();
     }
 
     private static Query knnQuery(KnnClause knn, Query securedQuery) {

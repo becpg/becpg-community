@@ -64,6 +64,22 @@ public class EmbeddingAspectConfigTest {
 	}
 
 	@Test
+	public void needsOneFactBesidesTheNameAndTitleByDefault() {
+		EmbeddingAspectConfig config = config(null);
+
+		assertEquals(1, config.minFacts());
+		assertEquals(List.of("cm:name", "cm:title"), config.nameFields());
+	}
+
+	@Test
+	public void readsTheMinimumFactsAndTheNameFieldsOfTheChannel() {
+		EmbeddingAspectConfig config = config("{\"minFacts\": 0, \"nameFields\": [\"cm:name\", \"bcpg:legalName\"]}");
+
+		assertEquals(0, config.minFacts());
+		assertEquals(List.of("cm:name", "bcpg:legalName"), config.nameFields());
+	}
+
+	@Test
 	public void startsFromNoAspectWithoutPack() {
 		assertTrue(config("{\"pack\": \"none\"}").aspects().isEmpty());
 	}
