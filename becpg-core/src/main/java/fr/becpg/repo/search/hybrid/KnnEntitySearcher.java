@@ -70,14 +70,33 @@ public class KnnEntitySearcher {
      * @return the entities, nearest first
      */
     public List<NodeRef> findNearest(float[] vector, String path, QName type, List<String> aspects, int k) {
+        BeCPGQueryBuilder queryBuilder = entityQuery(path, type);
+        if (!aspects.isEmpty()) {
+            return queryBuilder.andKnnOnAspects(vector, k, aspects).maxResults(k).list();
+        }
+        return queryBuilder.andKnn(vector, k).maxResults(k).list();
+    }
+
+    /**
+     * Finds the entities of a type nearest to an entity, by the vectors the indexer stored for it (its whole text, or its
+     * best aspect among the given ones). The seed entity is among them; none are found when it has no stored vector.
+     *
+     * @param seed the entity the results must resemble
+     * @param type the entity type, {@code null} for every entity
+     * @param aspects the embedding aspects compared, empty for the whole entity
+     * @param k the number of nearest neighbours
+     * @return the entities, nearest first
+     */
+    public List<NodeRef> findNearestTo(NodeRef seed, QName type, List<String> aspects, int k) {
+        return entityQuery("", type).andKnnLike(seed, k, aspects).maxResults(k).list();
+    }
+
+    private static BeCPGQueryBuilder entityQuery(String path, QName type) {
         BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().excludeDefaults()
                 .ofType(type == null ? BeCPGModel.TYPE_ENTITY_V2 : type);
         if (!path.isBlank()) {
             queryBuilder.inPath(path);
         }
-        if (!aspects.isEmpty()) {
-            return queryBuilder.andKnnOnAspects(vector, k, aspects).maxResults(k).list();
-        }
-        return queryBuilder.andKnn(vector, k).maxResults(k).list();
+        return queryBuilder;
     }
 }
