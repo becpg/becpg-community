@@ -59,7 +59,7 @@ function main()
       model.commentCount = (count != undefined ? count : null);
       model.hasScore = documentDetails.item.node.aspects.indexOf("bcpg:entityScoreAspect") > 0;
       model.isAIEnable =   (!documentDetails.item.node.isLocked && documentDetails.item.node.permissions.user["Write"] && user.capabilities["isAIUser"] !=null && user.capabilities["isAIUser"] == true) || false;
-      
+      model.isAILocked = (!documentDetails.item.node.isLocked && documentDetails.item.node.permissions.user["Write"] && user.capabilities["isAIVisible"] == true && !(user.capabilities["isAIUser"] == true)) || false;
 
       
       

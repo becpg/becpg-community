@@ -528,3 +528,33 @@ body.suggestion-panel-docked #watson-container,
 body.suggestion-panel-docked #watson-chatbot-container {
 	right: calc(var(--suggestion-panel-width, 0px) + 25px);
 }
+
+/* A user who cannot use AI: greyed launcher, and a chat that only states why */
+#watson-container.ai-locked #watson-chatbot-chat-activate-bar {
+	-webkit-filter: grayscale(1);
+	filter: grayscale(1)
+}
+
+.watson-locked {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	justify-content: space-between;
+	padding: 24px
+}
+
+.watson-locked p {
+	color: #555;
+	font-size: 14px;
+	line-height: 1.5
+}
+
+.watson-locked textarea {
+	background: #f2f2f2;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	cursor: not-allowed;
+	resize: none;
+	width: 100%
+}

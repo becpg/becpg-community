@@ -1,9 +1,13 @@
 {
 	"LicenseName":"beCPG Sample LICENSE",
+	"LicenseVersion":2,
 	"LicenseWriteNamed":1,
 	"LicenseReadNamed":1,
 	"LicenseWriteConcurrent":1,
 	"LicenseReadConcurrent":10,
 	"LicenseSupplierConcurrent":10,
-	"LicenseKey": "YmVDUEcgU2FtcGxlIExJQ0VOU0UxMTEwMTEw"
+	"LicenseOlapNamed":0,
+	"LicenseAiNamed":0,
+	"LicenseRegulatoryNamed":0,
+	"LicenseKey": "YmVDUEcgU2FtcGxlIExJQ0VOU0UxMTEwMTEwfDB8MHww"
 }

@@ -287,9 +287,14 @@ a.no-license-user {
 }
 
 .becpg-admin-console .licence-count {
-	flex: 0 0 56px;
+	flex: 0 0 90px;
 	font-weight: bold;
 	text-align: right;
+}
+
+.becpg-admin-console .licence-disabled .licence-label,
+.becpg-admin-console .licence-disabled .licence-count {
+	color: #8a9494;
 }
 
 .becpg-admin-console .licence-exceeded .licence-bar > span {

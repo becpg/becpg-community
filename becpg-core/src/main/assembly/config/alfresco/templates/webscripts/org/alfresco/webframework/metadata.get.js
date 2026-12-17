@@ -57,13 +57,13 @@ else if (args["user"] != null)
        if(groupName == "GROUP_SystemMgr"){
     	   model.capabilities["isbeCPGSystemManager"] = true;
        }
-       if(groupName == "GROUP_OlapUser"){
+       if(groupName == "GROUP_OlapUser" && bcpg.isModuleOpenTo("OlapUser", userId)){
     	   isOlapUser = true;
        }
-       if(groupName == "GROUP_AiUser"){
+       if(groupName == "GROUP_AiUser" && bcpg.isAiEnabled() && bcpg.isModuleOpenTo("AiUser", userId)){
     	  model.capabilities["isAIUser"] = true;
        }
-       if(groupName == "GROUP_RegulatoryUser"){
+       if(groupName == "GROUP_RegulatoryUser" && bcpg.isModuleOpenTo("RegulatoryUser", userId)){
     	  model.capabilities["isRegulatoryUser"] = true;
     	  isRegulatoryUser = true;
        }
@@ -116,6 +116,16 @@ else if (args["user"] != null)
 	model.capabilities["isMemberOfLicenseGroup"] = !bcpg.isShowUnauthorizedWarning() || bcpg.isSpecialLicenceUser() || isMemberOfAllowedGroup;
 	model.capabilities["floatingLicensesExceeded"] = bcpg.isShowUnauthorizedWarning() && !bcpg.isSpecialLicenceUser() && !bcpg.isConcurrentUserAllowed();
 	model.capabilities["isSsoEnabled"] = bcpg.isSsoEnabled();
+	model.capabilities["isAIVisible"] = bcpg.isAiEnabled() && !model.capabilities["isbeCPGExternalUser"];
+
+	if(isAdmin && bcpg.isShowLicenceWarning()){
+		var moduleGroups = ["OlapUser", "AiUser", "RegulatoryUser"];
+		for (var j = 0; j < moduleGroups.length; j++) {
+			if(bcpg.isModuleQuotaExceeded(moduleGroups[j])){
+				model.capabilities["moduleQuotaExceeded_" + moduleGroups[j]] = true;
+			}
+		}
+	}
 	
 	
   model.immutableProperties = people.getImmutableProperties(userId);

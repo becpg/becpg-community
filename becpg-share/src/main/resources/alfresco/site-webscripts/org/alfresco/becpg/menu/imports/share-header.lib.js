@@ -223,6 +223,16 @@ function floatingLicensesExceeded(user){
 	return user.capabilities["floatingLicensesExceeded"];
 }
 
+function getModulesOverQuota(user){
+	var prefix = "moduleQuotaExceeded_", modules = [];
+	for(var i in user.capabilities){
+		if(i.indexOf(prefix) == 0){
+			modules.push(i.substring(prefix.length));
+		}
+	}
+	return modules;
+}
+
 
 
 

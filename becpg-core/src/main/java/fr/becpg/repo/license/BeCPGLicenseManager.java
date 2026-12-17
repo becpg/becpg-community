@@ -40,8 +40,7 @@ import fr.becpg.repo.helper.RepoService;
 @DependsOn
 public class BeCPGLicenseManager {
 
-	/** Constant <code>INVALID_LICENSE_FILE="Invalid license file"</code> */
-	private static final String INVALID_LICENSE_FILE = "Invalid license file";
+	private static final String LICENSE_CACHE_KEY = "license";
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(BeCPGLicenseManager.class);
@@ -91,53 +90,9 @@ public class BeCPGLicenseManager {
 	 * @return a {@link fr.becpg.repo.license.BeCPGLicense} object
 	 */
 	private BeCPGLicense getLicense() {
-		return beCPGCacheService.getFromCache(BeCPGLicenseManager.class.getName(), "license", () -> {
-			BeCPGLicense ret = new BeCPGLicense();
-
-			JSONObject licenseObj = getLicenseFile();
-			if (licenseObj != null) {
-				boolean valid = false;
-				if (licenseObj.has("LicenseKey")) {
-					try {
-						String licenseKey = licenseObj.getString("LicenseKey");
-
-						ret.licenseName = licenseObj.has("LicenseName") ? licenseObj.getString("LicenseName") : ret.licenseName;
-						ret.allowedNamedRead = licenseObj.has(SystemGroup.LicenseReadNamed.toString())
-								? licenseObj.getLong(SystemGroup.LicenseReadNamed.toString())
-								: -1L;
-						ret.allowedNamedWrite = licenseObj.has(SystemGroup.LicenseWriteNamed.toString())
-								? licenseObj.getLong(SystemGroup.LicenseWriteNamed.toString())
-								: -1L;
-						ret.allowedConcurrentRead = licenseObj.has(SystemGroup.LicenseReadConcurrent.toString())
-								? licenseObj.getLong(SystemGroup.LicenseReadConcurrent.toString())
-								: -1L;
-						ret.allowedConcurrentWrite = licenseObj.has(SystemGroup.LicenseWriteConcurrent.toString())
-								? licenseObj.getLong(SystemGroup.LicenseWriteConcurrent.toString())
-								: -1L;
-						ret.allowedConcurrentSupplier = licenseObj.has(SystemGroup.LicenseSupplierConcurrent.toString())
-								? licenseObj.getLong(SystemGroup.LicenseSupplierConcurrent.toString())
-								: -1L;
-
-						valid = isValid(licenseKey, ret);
-
-					} catch (JSONException e) {
-						logger.error(e);
-					}
-
-				}
-
-				if (!valid) {
-					ret.licenseName = INVALID_LICENSE_FILE;
-					ret.allowedNamedRead = 0;
-					ret.allowedNamedWrite = 0;
-					ret.allowedConcurrentRead = 0;
-					ret.allowedConcurrentWrite = 0;
-					ret.allowedConcurrentSupplier = 0;
-				}
-			}
-
-			return ret;
-
+		return beCPGCacheService.getFromCache(BeCPGLicenseManager.class.getName(), LICENSE_CACHE_KEY, () -> {
+			JSONObject licenseFile = getLicenseFile();
+			return licenseFile != null ? BeCPGLicenseParser.parse(licenseFile) : new BeCPGLicense();
 		});
 	}
 
@@ -187,23 +142,75 @@ public class BeCPGLicenseManager {
 	}
 	
 	/**
-	 * <p>isLicenseValid.</p>
+	 * Tells whether the instance runs under a valid license: a license file is installed, its key matches its
+	 * content and the named licenses are not exceeded.
 	 *
-	 * @return a boolean
+	 * @return false when no license file is installed, when it is invalid or when a named license is exceeded
 	 */
 	public boolean isLicenseValid() {
-		return getLicense() != null && !INVALID_LICENSE_FILE.equals(getLicenseName()) && !namedLicenseExceeded();
+		BeCPGLicense license = getLicense();
+		return license.installed && !BeCPGLicenseParser.INVALID_LICENSE_FILE.equals(license.licenseName) && !namedLicenseExceeded();
 	}
 
+	private boolean namedLicenseExceeded() {
+		return isQuotaExceeded(SystemGroup.LicenseReadNamed, getLicense().allowedNamedRead)
+				|| isQuotaExceeded(SystemGroup.LicenseWriteNamed, getLicense().allowedNamedWrite);
+	}
+
+	private boolean isQuotaExceeded(SystemGroup group, long quota) {
+		return (quota >= 0) && (countLicensedMembers(group) > quota);
+	}
 
 	/**
-	 * <p>namedLicenseExceeded.</p>
+	 * Returns the number of named users a module is licensed for.
 	 *
-	 * @return a boolean
+	 * @param moduleGroup the group of the module: {@link SystemGroup#OlapUser}, {@link SystemGroup#AiUser} or
+	 *        {@link SystemGroup#RegulatoryUser}
+	 * @return the quota of the module, 0 when the module is disabled, negative when it is unlimited
 	 */
-	private boolean namedLicenseExceeded() {
-		return (countLicensedMembers(SystemGroup.LicenseReadNamed) > getLicense().allowedNamedRead)
-				|| (countLicensedMembers(SystemGroup.LicenseWriteNamed) > getLicense().allowedNamedWrite);
+	public long getAllowedModuleNamed(SystemGroup moduleGroup) {
+		return switch (moduleGroup) {
+		case OlapUser -> getLicense().allowedOlapNamed;
+		case AiUser -> getLicense().allowedAiNamed;
+		case RegulatoryUser -> getLicense().allowedRegulatoryNamed;
+		default -> throw new IllegalArgumentException("Not a module group: " + moduleGroup);
+		};
+	}
+
+	/**
+	 * Tells whether the license enables a module. An instance whose license checks are switched off
+	 * ({@code beCPG.licence.showWarning=false}) opens every module, as it opens the write license.
+	 *
+	 * @param moduleGroup the group of the module
+	 * @return true when the quota of the module is positive or unlimited, or when the license checks are off
+	 */
+	public boolean isModuleLicensed(SystemGroup moduleGroup) {
+		return !showLicenseWarning || (getAllowedModuleNamed(moduleGroup) != 0);
+	}
+
+	/**
+	 * Tells whether a member of the group of a module may use that module. The license decides, except for the
+	 * special license users (administrators, beCPG support accounts): they consume no license, so no quota closes
+	 * a module to them.
+	 *
+	 * @param moduleGroup the group of the module
+	 * @param userName the member of the group
+	 * @return true when the module is licensed or the user is a special license user
+	 */
+	public boolean isModuleOpenTo(SystemGroup moduleGroup, String userName) {
+		return isSpecialLicenseUser(userName) || isModuleLicensed(moduleGroup);
+	}
+
+	/**
+	 * Tells whether the group of a module holds more members than the license allows. Exceeding the quota blocks
+	 * nobody: it is reported to the administrators.
+	 *
+	 * @param moduleGroup the group of the module
+	 * @return true when the module has a positive quota and more members, special license users excluded
+	 */
+	public boolean isModuleQuotaExceeded(SystemGroup moduleGroup) {
+		long quota = getAllowedModuleNamed(moduleGroup);
+		return (quota > 0) && isQuotaExceeded(moduleGroup, quota);
 	}
 
 	/**
@@ -240,17 +247,7 @@ public class BeCPGLicenseManager {
 	 * @return a boolean.
 	 */
 	public static boolean isValid(String licenseKey, BeCPGLicense license) {
-
-		String computedKey = computeLicenseKey(license);
-
-		boolean ret = licenseKey.trim().equalsIgnoreCase(computedKey.trim());
-
-		if (!ret) {
-			logger.error("License key do not match: " + licenseKey + "/" + computedKey);
-			logger.warn("For: " + license.toString());
-		}
-
-		return ret;
+		return BeCPGLicenseParser.isValidKey(licenseKey, license);
 	}
 
 	/**
@@ -260,11 +257,7 @@ public class BeCPGLicenseManager {
 	 * @return a {@link java.lang.String} object.
 	 */
 	public static String computeLicenseKey(BeCPGLicense license) {
-
-		String key = license.licenseName + license.allowedNamedRead + license.allowedNamedWrite + license.allowedConcurrentRead
-				+ license.allowedConcurrentWrite + license.allowedConcurrentSupplier;
-
-		return java.util.Base64.getEncoder().encodeToString(key.getBytes());
+		return BeCPGLicenseParser.computeLicenseKey(license);
 	}
 
 	/**

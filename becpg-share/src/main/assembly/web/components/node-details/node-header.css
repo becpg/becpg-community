@@ -167,3 +167,9 @@
     width: 100%;
 }
  
+
+/* AI action of a user who cannot use AI */
+.node-header .item-social a.ai-suggestion-action.ai-locked {
+	cursor: not-allowed;
+	opacity: 0.45;
+}

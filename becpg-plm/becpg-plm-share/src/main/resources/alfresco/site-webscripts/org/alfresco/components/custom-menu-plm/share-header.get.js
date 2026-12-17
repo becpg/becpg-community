@@ -90,7 +90,7 @@ if(isExternalUser(user)){
        if(warningBar){
 	         warningBar.name = "becpg/header/WarningBar";
 		
-			 var label = null;
+			 var label = null, modulesOverQuota = getModulesOverQuota(user);
 	
 			if (!isLicenseValid(user)) {
 				label = "NoLicenseWarning";
@@ -103,7 +103,8 @@ if(isExternalUser(user)){
 			}
 			
 	         warningBar.config = {
-				label : label
+				label : label,
+				modulesOverQuota : modulesOverQuota
 		     };
        }
       
