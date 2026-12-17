@@ -68,6 +68,7 @@ import fr.becpg.repo.search.index.IndexRangeFacet;
 import fr.becpg.repo.search.index.IndexPageRequest;
 import fr.becpg.repo.search.hybrid.HybridEntitySearchService;
 import fr.becpg.repo.search.hybrid.SearchMode;
+import fr.becpg.repo.web.scripts.search.DisjunctiveFacetCounter.CountedFacet;
 import fr.becpg.repo.web.scripts.search.SearchResultRanker.RankingQuery;
 import fr.becpg.repo.web.scripts.WebscriptHelper;
 
@@ -119,6 +120,13 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	private static final String FACET_VALUE = "value";
 
 	private static final String FACET_COUNT = "count";
+
+	private static final String FACET_SELECTED = "selected";
+
+	private static final String FACET_MULTIPLE = "multiple";
+
+	/** A facet counted over the search without its picked values only needs the buckets of the index. */
+	private static final int FACET_COUNT_RESULTS = 1;
 
 	/** The ranking asked by the user: lexical (default), hybrid or semantic. */
 	static final String PARAM_MODE = "mode";
@@ -298,7 +306,9 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			ret.put(PARAM_PAGE_CURSOR, results.getQueryExecutionId());
 		}
 		if (paging.page() == FIRST_PAGE) {
-			ret.put(FACETS, facetsToJson(countFacets(results.getPage(), facetFields, indexFacets, searchQuery.queryBuilder().getFacets())));
+			IndexCounts indexCounts = new IndexCounts(indexFacets, searchQuery.queryBuilder().getFacets());
+			FacetScope scope = new FacetScope(req, maxResultsOf(paging.maxResults()));
+			ret.put(FACETS, facetsToJson(countFacets(scope, results.getPage(), facetFields, indexCounts)));
 		}
 		SearchWarningJson.putWarnings(ret, searchQuery.queryBuilder().getWarnings());
 		return ret;
@@ -336,7 +346,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			throws JSONException {
 		String queryExecutionId = paging.queryExecutionId();
 		List<NodeRef> results = null;
-		List<SearchFacetCounter.Facet> facets = null;
+		List<CountedFacet> facets = null;
 		List<SearchWarning> warnings = List.of();
 		if (queryExecutionId != null && !queryExecutionId.isEmpty() && paginatedSearchCache != null) {
 			results = paginatedSearchCache.getSearchResults(queryExecutionId);
@@ -351,7 +361,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			}
 		}
 		if (facets == null) {
-			facets = countFacets(results, facetFields, Map.of(), Map.of());
+			facets = countFacets(new FacetScope(req, maxResultsOf(paging.maxResults())), results, facetFields, IndexCounts.NONE);
 		}
 		int size = results.size();
 		List<NodeRef> pageNodes = size > 0 ? results.subList(Math.max((paging.page() - 1) * paging.pageSize(), 0), Math.min(paging.page() * paging.pageSize(), size))
@@ -402,7 +412,36 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	 * @param facets the facets, empty when none was requested
 	 * @param warnings the warnings of the search, empty when the results are complete
 	 */
-	private record FacetedResults(List<NodeRef> nodes, List<SearchFacetCounter.Facet> facets, List<SearchWarning> warnings) {
+	private record FacetedResults(List<NodeRef> nodes, List<CountedFacet> facets, List<SearchWarning> warnings) {
+	}
+
+	/**
+	 * The search whose facets are counted, to run it again without the values picked in a facet.
+	 *
+	 * @param req the search request
+	 * @param maxResults the most results counted when the facets are counted over the result list
+	 */
+	private record FacetScope(WebScriptRequest req, int maxResults) {
+	}
+
+	/**
+	 * What the index counted along with the results.
+	 *
+	 * @param indexFacets the name of the facet asked to the index, by field
+	 * @param buckets the values counted by the index, by facet name
+	 */
+	private record IndexCounts(Map<QName, String> indexFacets, Map<String, List<FacetBucket>> buckets) {
+
+		private static final IndexCounts NONE = new IndexCounts(Map.of(), Map.of());
+
+		private Optional<List<FacetBucket>> bucketsOf(QName field) {
+			String indexFacet = indexFacets.get(field);
+			return Optional.ofNullable(indexFacet != null ? buckets.get(indexFacet) : null);
+		}
+	}
+
+	private static int maxResultsOf(Integer maxResults) {
+		return maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256;
 	}
 
 	/**
@@ -420,15 +459,16 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			throws JSONException {
 		SearchQuery searchQuery = prepareSearch(req);
 		Map<QName, String> indexFacets = requestIndexFacets(searchQuery, facetFields);
+		FacetScope scope = new FacetScope(req, maxResultsOf(maxResults));
 		AdvSearchResults results = advSearchService.queryAdvSearchResults(searchQuery.datatype(), searchQuery.queryBuilder(), searchQuery.criteria(),
-				maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
+				scope.maxResults());
 		if (mode != SearchMode.LEXICAL) {
 			RankingQuery rankingQuery = new RankingQuery(mode, req.getParameter(PARAM_TERM), searchQuery.datatype());
 			List<NodeRef> ranked = resultRanker.rank(rankingQuery, results.nodes(), nearest -> keepMatchingCriteria(req, nearest));
-			return new FacetedResults(ranked, countFacets(ranked, facetFields, Map.of(), Map.of()), searchQuery.queryBuilder().getWarnings());
+			return new FacetedResults(ranked, countFacets(scope, ranked, facetFields, IndexCounts.NONE), searchQuery.queryBuilder().getWarnings());
 		}
-		Map<String, List<FacetBucket>> buckets = results.filteredAfterQuery() ? Map.of() : searchQuery.queryBuilder().getFacets();
-		return new FacetedResults(results.nodes(), countFacets(results.nodes(), facetFields, indexFacets, buckets), searchQuery.queryBuilder().getWarnings());
+		IndexCounts indexCounts = results.filteredAfterQuery() ? IndexCounts.NONE : new IndexCounts(indexFacets, searchQuery.queryBuilder().getFacets());
+		return new FacetedResults(results.nodes(), countFacets(scope, results.nodes(), facetFields, indexCounts), searchQuery.queryBuilder().getWarnings());
 	}
 
 	/**
@@ -489,27 +529,64 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 	/**
 	 * Gives the facets of the requested fields, from the index buckets when it counted them, over the whole result
-	 * list otherwise.
+	 * list otherwise. A facet with picked values is counted over the search without them, so that its other values
+	 * stay listed (see {@link DisjunctiveFacetCounter}).
 	 *
+	 * @param scope the search, to run again without the values picked in a facet
 	 * @param results the nodes found
 	 * @param facetFields the requested facets
-	 * @param indexFacets the name of the facet asked to the index, by field
-	 * @param buckets the values counted by the index, by facet name
+	 * @param indexCounts the values the index counted with the results
 	 * @return the facets having at least one value, in the requested order
 	 */
-	private List<SearchFacetCounter.Facet> countFacets(List<NodeRef> results, List<SearchFacetRequest> facetFields, Map<QName, String> indexFacets,
-			Map<String, List<FacetBucket>> buckets) {
-		SearchFacetCounter counter = newFacetCounter();
-		List<SearchFacetCounter.Facet> facets = new ArrayList<>(facetFields.size());
-		for (SearchFacetRequest facetField : facetFields) {
-			String indexFacet = indexFacets.get(facetField.field());
-			if ((indexFacet != null) && buckets.containsKey(indexFacet)) {
-				counter.toFacet(facetField, buckets.get(indexFacet)).ifPresent(facets::add);
-			} else {
-				counter.count(results, facetField).ifPresent(facets::add);
-			}
+	private List<CountedFacet> countFacets(FacetScope scope, List<NodeRef> results, List<SearchFacetRequest> facetFields, IndexCounts indexCounts) {
+		if (facetFields.isEmpty()) {
+			return List.of();
 		}
-		return facets;
+		SearchFacetCounter counter = newFacetCounter();
+		DisjunctiveFacetCounter disjunctiveCounter = new DisjunctiveFacetCounter(prepareSearch(scope.req()).criteria(),
+				serviceRegistry.getNamespaceService(), facetField -> countOverResults(counter, results, facetField, indexCounts),
+				(criteria, facetField) -> countOverSearch(scope, criteria, facetField, counter));
+		return disjunctiveCounter.count(facetFields);
+	}
+
+	private static Optional<SearchFacetCounter.Facet> countOverResults(SearchFacetCounter counter, List<NodeRef> results, SearchFacetRequest facetField,
+			IndexCounts indexCounts) {
+		Optional<List<FacetBucket>> buckets = indexCounts.bucketsOf(facetField.field());
+		return buckets.isPresent() ? counter.toFacet(facetField, buckets.get()) : counter.count(results, facetField);
+	}
+
+	/**
+	 * Counts a facet over the search run with other criteria: from the buckets of the index when it counts the facet,
+	 * over the result list otherwise or when a plugin filtered the results afterwards.
+	 */
+	private Optional<SearchFacetCounter.Facet> countOverSearch(FacetScope scope, Map<String, String> criteria, SearchFacetRequest facetField,
+			SearchFacetCounter counter) {
+		Optional<List<FacetBucket>> buckets = countOnIndex(scope, criteria, facetField);
+		if (buckets.isPresent()) {
+			return counter.toFacet(facetField, buckets.get());
+		}
+		SearchQuery searchQuery = prepareSearch(scope.req());
+		return counter.count(advSearchService.queryAdvSearch(searchQuery.datatype(), searchQuery.queryBuilder(), criteria, scope.maxResults()),
+				facetField);
+	}
+
+	/**
+	 * Asks the index for the values of a facet over the search run with other criteria, reading a single result.
+	 *
+	 * @return the buckets, empty when the index does not count the facet or a plugin filtered the results afterwards
+	 */
+	private Optional<List<FacetBucket>> countOnIndex(FacetScope scope, Map<String, String> criteria, SearchFacetRequest facetField) {
+		SearchQuery searchQuery = prepareSearch(scope.req());
+		IndexCounts indexCounts = new IndexCounts(requestIndexFacets(searchQuery, List.of(facetField)), Map.of());
+		if (indexCounts.indexFacets().isEmpty()) {
+			return Optional.empty();
+		}
+		AdvSearchResults results = advSearchService.queryAdvSearchResults(searchQuery.datatype(), searchQuery.queryBuilder(), criteria,
+				FACET_COUNT_RESULTS);
+		if (results.filteredAfterQuery()) {
+			return Optional.empty();
+		}
+		return new IndexCounts(indexCounts.indexFacets(), searchQuery.queryBuilder().getFacets()).bucketsOf(facetField.field());
 	}
 
 	private SearchFacetCounter newFacetCounter() {
@@ -617,11 +694,12 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	 * Writes the facets: field, title, the message key of a title for the search page to translate, the criterion a
 	 * picked value becomes when it is not the default one of the field, and the values.
 	 */
-	private JSONArray facetsToJson(List<SearchFacetCounter.Facet> facets) throws JSONException {
+	private JSONArray facetsToJson(List<CountedFacet> countedFacets) throws JSONException {
 		NamespaceService namespaceService = serviceRegistry.getNamespaceService();
 		FacetTitleResolver titleResolver = new FacetTitleResolver(key -> Optional.ofNullable(I18NUtil.getMessage(key)), this::getFieldTitle);
 		JSONArray json = new JSONArray();
-		for (SearchFacetCounter.Facet facet : facets) {
+		for (CountedFacet countedFacet : countedFacets) {
+			SearchFacetCounter.Facet facet = countedFacet.facet();
 			FacetTitleResolver.FacetTitle title = titleResolver.titleOf(facet.request());
 			JSONObject jsonFacet = new JSONObject();
 			jsonFacet.put(FACET_FIELD, facet.field().toPrefixString(namespaceService));
@@ -633,19 +711,21 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			if (criterion.isPresent()) {
 				jsonFacet.put(FACET_CRITERION, criterion.get());
 			}
-			jsonFacet.put(FACET_VALUES, facetValuesToJson(facet.values()));
+			jsonFacet.put(FACET_MULTIPLE, !facet.request().kind().isRange());
+			jsonFacet.put(FACET_VALUES, facetValuesToJson(facet.values(), countedFacet.selection()));
 			json.put(jsonFacet);
 		}
 		return json;
 	}
 
-	private static JSONArray facetValuesToJson(List<SearchFacetCounter.FacetValue> facetValues) throws JSONException {
+	private static JSONArray facetValuesToJson(List<SearchFacetCounter.FacetValue> facetValues, FacetSelection selection) throws JSONException {
 		JSONArray values = new JSONArray();
 		for (SearchFacetCounter.FacetValue value : facetValues) {
 			JSONObject jsonValue = new JSONObject();
 			jsonValue.put(FACET_VALUE, value.value());
 			jsonValue.put(FACET_LABEL, value.label());
 			jsonValue.put(FACET_COUNT, value.count());
+			jsonValue.put(FACET_SELECTED, selection.isSelected(value.value()));
 			values.put(jsonValue);
 		}
 		return values;

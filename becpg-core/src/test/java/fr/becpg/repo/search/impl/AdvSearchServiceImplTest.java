@@ -41,6 +41,7 @@ import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.search.AdvSearchPlugin;
 import fr.becpg.repo.search.AdvSearchQueryFilter;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.CriterionValues;
 import fr.becpg.repo.search.index.IndexClauses;
 import fr.becpg.repo.search.index.IndexPage;
 import fr.becpg.repo.search.index.IndexPageRequest;
@@ -138,6 +139,63 @@ public class AdvSearchServiceImplTest {
 
 		verify(queryBuilder).andFTSQuery(contains(DELETED_HIERARCHY.toString()));
 		verify(nodeService, never()).getProperty(DELETED_HIERARCHY, BeCPGModel.PROP_DEPTH_LEVEL);
+	}
+
+	@Test
+	public void severalValuesOfOneTextPropertyAreSearchedWithOr() {
+		PropertyDefinition state = property(DataTypeDefinition.TEXT);
+		when(entityDictionaryService.getProperty(PROJECT_STATE)).thenReturn(state);
+
+		advSearchService.queryAdvSearch(null, queryBuilder,
+				new HashMap<>(Map.of("prop_pjt_projectState", CriterionValues.join(List.of("InProgress", "Planned")))), RepoConsts.MAX_RESULTS_256);
+
+		verify(queryBuilder).andFTSQuery("(" + PROJECT_STATE + ":(InProgress)) OR (" + PROJECT_STATE + ":(Planned))");
+		verify(queryBuilder, never()).andPropQuery(any(), any());
+	}
+
+	@Test
+	public void aTextValueHoldingACommaIsOneOfTheValues() {
+		PropertyDefinition state = property(DataTypeDefinition.TEXT);
+		when(entityDictionaryService.getProperty(PROJECT_STATE)).thenReturn(state);
+
+		String query = advSearchService.anyPropertyValueQuery(PROJECT_STATE, CriterionValues.join(List.of("=Valid, draft", "=Archived")));
+
+		assertEquals("(=" + PROJECT_STATE + ":\"Valid, draft\") OR (=" + PROJECT_STATE + ":\"Archived\")", query);
+	}
+
+	@Test
+	public void severalNodeRefsOfANodeRefPropertyAreSearchedAsExactValues() {
+		PropertyDefinition legends = property(DataTypeDefinition.NODE_REF);
+		when(entityDictionaryService.getProperty(PROJECT_LEGENDS)).thenReturn(legends);
+
+		String query = advSearchService.anyPropertyValueQuery(PROJECT_LEGENDS, CriterionValues.join(List.of(LEGEND, NODE_A.toString())));
+
+		assertEquals("(=" + PROJECT_LEGENDS + ":\"" + LEGEND + "\") OR (=" + PROJECT_LEGENDS + ":\"" + NODE_A + "\")", query);
+	}
+
+	@Test
+	public void severalHierarchiesAreSearchedWithOr() {
+		advSearchService.queryAdvSearch(null, queryBuilder,
+				new HashMap<>(Map.of("prop_bcpg_productHierarchy2", CriterionValues.join(List.of(DELETED_HIERARCHY.toString(), NODE_A.toString())))),
+				RepoConsts.MAX_RESULTS_256);
+
+		verify(queryBuilder).andFTSQuery("(@bcpg:productHierarchy2:\"" + DELETED_HIERARCHY + "\") OR (@bcpg:productHierarchy2:\"" + NODE_A + "\")");
+	}
+
+	@Test
+	public void severalNodeRefsOfAnAddedCriterionAreSearchedWithOr() {
+		advSearchService.queryAdvSearch(null, queryBuilder,
+				new HashMap<>(Map.of("prop_bcpg_suppliers_added", CriterionValues.join(List.of(SUPPLIER, NODE_A.toString())))), RepoConsts.MAX_RESULTS_256);
+
+		verify(queryBuilder).andFTSQuery("@bcpg:suppliers:\"" + SUPPLIER + "\" OR @bcpg:suppliers:\"" + NODE_A + "\"");
+	}
+
+	@Test
+	public void severalMimetypesAreSearchedWithOr() {
+		advSearchService.queryAdvSearch(null, queryBuilder,
+				new HashMap<>(Map.of("prop_mimetype", CriterionValues.join(List.of("application/pdf", "image/png")))), RepoConsts.MAX_RESULTS_256);
+
+		verify(queryBuilder).andFTSQuery("(cm:content.mimetype:\"application/pdf\") OR (cm:content.mimetype:\"image/png\")");
 	}
 
 	private static PropertyDefinition property(QName dataTypeName) {

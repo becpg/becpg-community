@@ -60,6 +60,7 @@ import fr.becpg.repo.search.AdvSearchQueryFilter;
 import fr.becpg.repo.search.AdvSearchResults;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.CriterionValues;
 import fr.becpg.repo.search.index.IndexPage;
 import fr.becpg.repo.search.index.IndexPageRequest;
 
@@ -81,6 +82,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 	private static final String SUFFIX_OR_ADDED = "_or_added";
 	private static final String PREFIX_ASSOC = "assoc_";
+	private static final String EQUALS_PREFIX = "=";
 
 	private static final int ISO_DATE_LENGTH = 10;
 
@@ -510,44 +512,15 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 								}
 
 							} else if (propName.contains("Hierarchy")) {
-								String hierarchyQuery = getHierarchyQuery(propName, propValue);
-
-								if ((hierarchyQuery != null) && !hierarchyQuery.isEmpty()) {
-									List<String> hierarchyNodes = new ArrayList<>();
-									String[] results = hierarchyQuery.split(",");
-									for (String result : results) {
-										result = result.replace("\"", "");
-										hierarchyNodes.add(result);
-									}
-
-									String hierarchyPropName = propName;
-									if (!hierarchyNodes.isEmpty()) {
-										Integer depthLevel = getHierarchyLevel(new NodeRef(hierarchyNodes.get(0)));
-										if ((depthLevel != null) && !hierarchyPropName.contains(depthLevel.toString())) {
-											hierarchyPropName = hierarchyPropName.replaceAll("\\d", depthLevel.toString());
-										}
-										if (entityDictionaryService.getProperty(QName.createQName(hierarchyPropName, namespaceService)) == null) {
-											hierarchyPropName = propName;
-										}
-
-									}
-
-									String hierarchyNodesString = hierarchyNodes.toString().replace(", ", "\" OR @" + hierarchyPropName + ":\"")
-											.replaceAll(Pattern.quote("["), "\"").replaceAll(Pattern.quote("]"), "\"");
-									StringBuilder hierarchiesQuery = new StringBuilder();
-									hierarchiesQuery.append("@");
-									hierarchiesQuery.append(hierarchyPropName);
-									hierarchiesQuery.append(":");
-									hierarchiesQuery.append(hierarchyNodesString);
-
-									queryBuilder.andFTSQuery(hierarchiesQuery.toString());
-
+								String hierarchiesQuery = anyOf(hierarchyQueries(propName, propValue));
+								if (!hierarchiesQuery.isEmpty()) {
+									queryBuilder.andFTSQuery(hierarchiesQuery);
 								}
 
 							} else if (propName.endsWith(":added")) {
 
 								List<String> nodes = new ArrayList<>();
-								String[] results = propValue.split(",");
+								String[] results = CriterionValues.toCommaSeparated(propValue).split(",");
 								for (String result : results) {
 									result = result.replace("\"", "");
 									nodes.add(result);
@@ -577,7 +550,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 									queryBuilder.andBetween(QName.createQName(propName, namespaceService), "0", propValue);
 								}
 							} else if (propName.indexOf("cm:taggable") != -1) {
-								queryBuilder.andFTSQuery(processDefaultTagProperty(propValue.split(",")));
+								queryBuilder.andFTSQuery(processDefaultTagProperty(CriterionValues.toCommaSeparated(propValue).split(",")));
 							} else if (isCategoryProperty(criteriaMap, key)) {
 								// If there's no suffix it means this property holds the value for categories
 								if ((propName.indexOf("usesubcats") == -1) && (propName.indexOf("isCategory") == -1)) {
@@ -588,7 +561,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 									// Build list of category terms to search for
 									String catQuery = "";
-									String[] cats = propValue.split(",");
+									String[] cats = CriterionValues.toCommaSeparated(propValue).split(",");
 									if (propName.indexOf("cm:categories") != -1) {
 										catQuery = processDefaultCategoryProperty(cats, useSubCats);
 									}
@@ -599,6 +572,8 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 									}
 								}
+							} else if (CriterionValues.isMultiple(propValue)) {
+								queryBuilder.andFTSQuery(anyPropertyValueQuery(QName.createQName(propName, namespaceService), propValue));
 							} else if (!propValue.startsWith("=") && (isMultiValueProperty(propValue, modePropValue) || isListProperty(criteriaMap, key))) {
 								if (propName.indexOf("isListProperty") == -1) {
 									queryBuilder.andFTSQuery(processMultiValue(propName, propValue, modePropValue, false));
@@ -621,7 +596,9 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 							}
 						} else {
 
-							if (isMultiValueProperty(propValue, modePropValue)) {
+							if (CriterionValues.isMultiple(propValue)) {
+								queryBuilder.andFTSQuery(processMultiValue(propName, CriterionValues.toCommaSeparated(propValue), null, true));
+							} else if (isMultiValueProperty(propValue, modePropValue)) {
 								queryBuilder.andFTSQuery(processMultiValue(propName, propValue, modePropValue, true));
 							} else {
 								// pseudo cm:content property - e.g.
@@ -727,6 +704,92 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 			buf.append(c);
 		}
 		return buf.toString();
+	}
+
+	/**
+	 * Gives the query of each value of a hierarchy criterion: the nodes of a hierarchy given by its node reference or
+	 * its name, on the hierarchy property of the depth level of the first node found.
+	 *
+	 * @param propName the hierarchy property
+	 * @param propValue the criterion value, holding one or several hierarchies
+	 * @return the query of each value matching a hierarchy
+	 */
+	private List<String> hierarchyQueries(String propName, String propValue) {
+		List<String> queries = new ArrayList<>();
+		for (String hierarchy : CriterionValues.split(propValue)) {
+			String hierarchyQuery = getHierarchyQuery(propName, hierarchy);
+			if ((hierarchyQuery != null) && !hierarchyQuery.isEmpty()) {
+				queries.add(hierarchyNodesQuery(propName, hierarchyQuery));
+			}
+		}
+		return queries;
+	}
+
+	private String hierarchyNodesQuery(String propName, String hierarchyQuery) {
+		List<String> hierarchyNodes = new ArrayList<>();
+		for (String result : hierarchyQuery.split(",")) {
+			hierarchyNodes.add(result.replace("\"", ""));
+		}
+		String hierarchyPropName = hierarchyPropertyName(propName, hierarchyNodes.get(0));
+		String hierarchyNodesString = hierarchyNodes.toString().replace(", ", "\" OR @" + hierarchyPropName + ":\"")
+				.replaceAll(Pattern.quote("["), "\"").replaceAll(Pattern.quote("]"), "\"");
+		return "@" + hierarchyPropName + ":" + hierarchyNodesString;
+	}
+
+	private String hierarchyPropertyName(String propName, String firstNode) {
+		String hierarchyPropName = propName;
+		Integer depthLevel = getHierarchyLevel(new NodeRef(firstNode));
+		if ((depthLevel != null) && !hierarchyPropName.contains(depthLevel.toString())) {
+			hierarchyPropName = hierarchyPropName.replaceAll("\\d", depthLevel.toString());
+		}
+		if (entityDictionaryService.getProperty(QName.createQName(hierarchyPropName, namespaceService)) == null) {
+			hierarchyPropName = propName;
+		}
+		return hierarchyPropName;
+	}
+
+	/**
+	 * Builds the query matching any of the values of a property criterion, each value being matched as a single value
+	 * criterion is: exactly when it starts with {@code =} or is a node reference of a d:noderef property, as a contained
+	 * value otherwise.
+	 *
+	 * @param propQName the property
+	 * @param propValue the criterion value, holding several values
+	 * @return the FTS query
+	 */
+	String anyPropertyValueQuery(QName propQName, String propValue) {
+		List<String> valueQueries = new ArrayList<>();
+		for (String value : CriterionValues.split(propValue)) {
+			valueQueries.add(propertyValueQuery(propQName, value));
+		}
+		return anyOf(valueQueries);
+	}
+
+	private String propertyValueQuery(QName propQName, String value) {
+		if (value.startsWith(EQUALS_PREFIX)) {
+			return exactValueQuery(propQName, value.substring(EQUALS_PREFIX.length()));
+		}
+		if (isNodeRefCriterion(propQName, value)) {
+			return exactValueQuery(propQName, value);
+		}
+		return propQName + ":(" + cleanValue(value) + ")";
+	}
+
+	private static String exactValueQuery(QName propQName, String value) {
+		return EQUALS_PREFIX + propQName + ":\"" + value.replace("\"", "\\\"") + "\"";
+	}
+
+	/**
+	 * Joins queries with OR, each in its own group.
+	 *
+	 * @param queries the queries
+	 * @return the query matching any of them, empty when there is none
+	 */
+	static String anyOf(List<String> queries) {
+		if (queries.isEmpty()) {
+			return "";
+		}
+		return "(" + String.join(") OR (", queries) + ")";
 	}
 
 	/**

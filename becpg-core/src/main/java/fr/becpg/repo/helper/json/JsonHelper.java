@@ -2,18 +2,23 @@ package fr.becpg.repo.helper.json;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.util.ISO8601DateFormat;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import fr.becpg.repo.search.CriterionValues;
 
 /**
  * <p>JsonHelper class.</p>
@@ -36,11 +41,13 @@ public final class JsonHelper {
     public static final ObjectMapper MAPPER = new ObjectMapper();
 	
 	/**
-	 * <p>extractCriteria.</p>
+	 * Reads the advanced search criteria of a JSON object. A criterion given as an array of values, such as several
+	 * values picked in one facet, has its values joined by {@link CriterionValues#SEPARATOR}; an empty array gives no
+	 * criterion.
 	 *
-	 * @param jsonObject a {@link org.json.JSONObject} object.
-	 * @return a {@link java.util.Map} object.
-	 * @throws org.json.JSONException if any.
+	 * @param jsonObject the criteria, by name
+	 * @return the criteria values, by name
+	 * @throws org.json.JSONException when a criterion is neither a value nor an array of values
 	 */
 	public static Map<String, String> extractCriteria(JSONObject jsonObject) throws JSONException {
 
@@ -51,12 +58,24 @@ public final class JsonHelper {
 		while (iterator.hasNext()) {
 
 			String key = iterator.next();
-			String value = jsonObject.getString(key);
-			criteriaMap.put(key, value);
+			JSONArray values = jsonObject.optJSONArray(key);
+			if (values == null) {
+				criteriaMap.put(key, jsonObject.getString(key));
+			} else if (!values.isEmpty()) {
+				criteriaMap.put(key, CriterionValues.join(toStrings(values)));
+			}
 		}
 
 		return criteriaMap;
 
+	}
+
+	private static List<String> toStrings(JSONArray values) {
+		List<String> strings = new ArrayList<>(values.length());
+		for (int i = 0; i < values.length(); i++) {
+			strings.add(values.optString(i));
+		}
+		return strings;
 	}
 	
 	/**
