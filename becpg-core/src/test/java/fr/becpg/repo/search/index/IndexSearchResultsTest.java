@@ -9,6 +9,7 @@ import java.util.Map;
 import org.junit.Test;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch._types.aggregations.LongTermsBucket;
+import org.opensearch.client.opensearch._types.aggregations.RangeBucket;
 import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 
 /**
@@ -66,5 +67,25 @@ public class IndexSearchResultsTest {
         results.accept(Map.of(FACET, Aggregate.of(a -> a.lterms(t -> t.buckets(bk -> bk.array(List.of(bucket))).sumOtherDocCount(0L)))), List.of());
 
         assertEquals(List.of(new FacetBucket("true", 3L)), results.getFacets().get(FACET));
+    }
+
+    @Test
+    public void rangeBucketsAreReadUnderTheKeyOfTheirRange() {
+        IndexSearchResults results = new IndexSearchResults();
+        RangeBucket bucket = RangeBucket.of(b -> b.key("0|10240").docCount(4L));
+
+        results.accept(Map.of(FACET, Aggregate.of(a -> a.range(r -> r.buckets(bk -> bk.array(List.of(bucket)))))), List.of());
+
+        assertEquals(List.of(new FacetBucket("0|10240", 4L)), results.getFacets().get(FACET));
+    }
+
+    @Test
+    public void dateRangeBucketsAreReadUnderTheKeyOfTheirRange() {
+        IndexSearchResults results = new IndexSearchResults();
+        RangeBucket bucket = RangeBucket.of(b -> b.key("NOW|").docCount(2L));
+
+        results.accept(Map.of(FACET, Aggregate.of(a -> a.dateRange(r -> r.buckets(bk -> bk.array(List.of(bucket)))))), List.of());
+
+        assertEquals(List.of(new FacetBucket("NOW|", 2L)), results.getFacets().get(FACET));
     }
 }

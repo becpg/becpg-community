@@ -21,6 +21,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
+import org.opensearch.client.opensearch._types.aggregations.AggregationRange;
+import org.opensearch.client.opensearch._types.aggregations.DateRangeExpression;
+import org.opensearch.client.opensearch._types.aggregations.FieldDateMath;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
@@ -39,7 +42,7 @@ public class IndexSearchRequest {
 
     private final List<IndexCondition> exclusions = new ArrayList<>();
 
-    private final List<IndexFacet> facets = new ArrayList<>();
+    private final List<IndexAggregation> facets = new ArrayList<>();
 
     private List<String> searchAfter = List.of();
 
@@ -66,11 +69,11 @@ public class IndexSearchRequest {
     }
 
     /**
-     * Asks for a facet on a keyword field.
+     * Asks for a facet: the values of a keyword field or the ranges of a date or number field.
      *
      * @param facet the facet
      */
-    public void addFacet(IndexFacet facet) {
+    public void addFacet(IndexAggregation facet) {
         facets.add(facet);
     }
 
@@ -140,8 +143,8 @@ public class IndexSearchRequest {
         for (IndexCondition exclusion : exclusions) {
             searchParameters.addMustNotClause(IndexQueryFactory.toQuery(exclusion));
         }
-        for (IndexFacet facet : facets) {
-            searchParameters.addAggregation(facet.name(), facetAggregation(facet));
+        for (IndexAggregation facet : facets) {
+            searchParameters.addAggregation(facet.name(), aggregationOf(facet));
         }
         if (searchAfterPaging) {
             searchParameters.setSearchAfter(searchAfter);
@@ -158,6 +161,63 @@ public class IndexSearchRequest {
         }
         return new KnnClause(knn.aspects().isEmpty() ? IndexContract.EMBEDDING_FIELD : IndexContract.EMBEDDING_ASPECT_VECTOR_FIELD,
                 knn.vector(), knn.k(), knnFilters, knn.aspects());
+    }
+
+    /**
+     * Builds the aggregation of a facet.
+     *
+     * @param facet the facet
+     * @return the aggregation
+     */
+    static Aggregation aggregationOf(IndexAggregation facet) {
+        return switch (facet) {
+        case IndexFacet termsFacet -> facetAggregation(termsFacet);
+        case IndexRangeFacet rangeFacet -> rangeAggregation(rangeFacet);
+        };
+    }
+
+    /**
+     * Builds the aggregation of a range facet: a date_range aggregation whose bounds are epoch milliseconds on a date
+     * field, a range aggregation on a number field. Each bucket carries the key of its range.
+     *
+     * @param facet the range facet
+     * @return the aggregation
+     */
+    static Aggregation rangeAggregation(IndexRangeFacet facet) {
+        if (facet.dates()) {
+            List<DateRangeExpression> ranges = new ArrayList<>(facet.ranges().size());
+            for (IndexRangeFacet.Range range : facet.ranges()) {
+                ranges.add(dateRangeOf(range));
+            }
+            return Aggregation.of(a -> a.dateRange(d -> d.field(facet.field()).ranges(ranges)));
+        }
+        List<AggregationRange> ranges = new ArrayList<>(facet.ranges().size());
+        for (IndexRangeFacet.Range range : facet.ranges()) {
+            ranges.add(numberRangeOf(range));
+        }
+        return Aggregation.of(a -> a.range(r -> r.field(facet.field()).ranges(ranges)));
+    }
+
+    private static DateRangeExpression dateRangeOf(IndexRangeFacet.Range range) {
+        DateRangeExpression.Builder builder = new DateRangeExpression.Builder().key(range.key());
+        if (range.hasFrom()) {
+            builder.from(FieldDateMath.of(m -> m.value((double) range.from())));
+        }
+        if (range.hasTo()) {
+            builder.to(FieldDateMath.of(m -> m.value((double) range.to())));
+        }
+        return builder.build();
+    }
+
+    private static AggregationRange numberRangeOf(IndexRangeFacet.Range range) {
+        AggregationRange.Builder builder = new AggregationRange.Builder().key(range.key());
+        if (range.hasFrom()) {
+            builder.from(String.valueOf(range.from()));
+        }
+        if (range.hasTo()) {
+            builder.to(String.valueOf(range.to()));
+        }
+        return builder.build();
     }
 
     /**

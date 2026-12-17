@@ -78,6 +78,7 @@ import fr.becpg.repo.helper.SiteHelper;
 import fr.becpg.repo.search.impl.AbstractBeCPGQueryBuilder;
 import fr.becpg.repo.search.impl.SearchIndexerSettings;
 import fr.becpg.repo.search.index.FacetBucket;
+import fr.becpg.repo.search.index.IndexAggregation;
 import fr.becpg.repo.search.index.IndexClosure;
 import fr.becpg.repo.search.index.IndexCondition;
 import fr.becpg.repo.search.index.IndexContract;
@@ -946,14 +947,15 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	}
 
 	/**
-	 * Asks for the most frequent values of a field among the results, counted by the index in the same request; see
-	 * {@code IndexFacetResolver} to get the keyword field of a property or an association.
+	 * Asks for the most frequent values of a field, or for the number of results in fixed ranges of a date or number
+	 * field, counted by the index in the same request; see {@code IndexFacetResolver} to get the index field of a
+	 * property or an association.
 	 * They are read with {@link #getFacets()} once the query has run.
 	 *
 	 * @param facet the facet, on a top level field or on a data list line field
 	 * @return this builder
 	 */
-	public BeCPGQueryBuilder facet(IndexFacet facet) {
+	public BeCPGQueryBuilder facet(IndexAggregation facet) {
 		indexSearchRequest.addFacet(facet);
 		return this;
 	}

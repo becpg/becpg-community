@@ -110,6 +110,34 @@ public class IndexSearchRequestTest {
                 toJson(IndexSearchRequest.facetAggregation(facet)));
     }
 
+    @Test
+    public void aDateRangeFacetIsADateRangeAggregationOnEpochMilliseconds() {
+        IndexRangeFacet facet = new IndexRangeFacet("created", "cm%3Acreated", true,
+                List.of(new IndexRangeFacet.Range("NOW|", 1000L, IndexRangeFacet.OPEN_TO), new IndexRangeFacet.Range("|NOW", IndexRangeFacet.OPEN_FROM, 1000L)));
+
+        assertEquals("{\"aggregations\":{\"facet\":{\"date_range\":{\"field\":\"cm%3Acreated\",\"ranges\":[{\"from\":1000.0,\"key\":\"NOW|\"},"
+                + "{\"key\":\"|NOW\",\"to\":1000.0}]}}}}", toJson(IndexSearchRequest.aggregationOf(facet)));
+    }
+
+    @Test
+    public void aSizeRangeFacetIsARangeAggregation() {
+        IndexRangeFacet facet = new IndexRangeFacet("size", "cm%3Acontent%2Esize", false, List.of(new IndexRangeFacet.Range("0|10240", 0L, 10240L)));
+
+        assertEquals("{\"aggregations\":{\"facet\":{\"range\":{\"field\":\"cm%3Acontent%2Esize\",\"ranges\":[{\"from\":\"0\",\"key\":\"0|10240\","
+                + "\"to\":\"10240\"}]}}}}", toJson(IndexSearchRequest.aggregationOf(facet)));
+    }
+
+    @Test
+    public void aRangeFacetIsSentUnderItsName() {
+        IndexSearchRequest request = new IndexSearchRequest();
+        request.addFacet(new IndexRangeFacet("size", "cm%3Acontent%2Esize", false, List.of(new IndexRangeFacet.Range("0|10240", 0L, 10240L))));
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+
+        request.applyTo(searchParameters);
+
+        assertTrue(searchParameters.getAggregations().get("size").isRange());
+    }
+
     /**
      * Serialises an aggregation as the request body carries it, under the name {@code facet}.
      */

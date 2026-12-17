@@ -75,6 +75,13 @@ public class SearchWebScriptTest {
 	}
 
 	@Test
+	public void testSearchManagerFacetsOfTheFirstPageReadEveryResult() {
+		when(request.getParameter(SearchWebScript.PARAM_SEARCH_MANAGER_FACETS)).thenReturn("true");
+
+		assertTrue(webScript.readsEveryResult(request));
+	}
+
+	@Test
 	public void testFollowingPagesReadOnlyThePage() {
 		when(request.getParameter(SearchWebScript.PARAM_FACET_FIELDS)).thenReturn(FACET_FIELDS);
 		when(request.getParameter(AbstractSearchWebScript.PARAM_PAGE)).thenReturn(SECOND_PAGE);

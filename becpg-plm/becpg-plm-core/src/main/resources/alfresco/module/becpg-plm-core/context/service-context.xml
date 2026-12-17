@@ -179,6 +179,7 @@
 		<property name="serviceRegistry" ref="ServiceRegistry" />
 		<property name="attributeExtractorService" ref="attributeExtractorService" />
 		<property name="paginatedSearchCache" ref="paginatedSearchCache" />
+		<property name="solrFacetService" ref="solrFacetService" />
 	</bean>
   
 	<!-- Migration -->

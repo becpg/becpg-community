@@ -17,6 +17,7 @@
  ******************************************************************************/
 package fr.becpg.repo.search.index;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -31,6 +32,7 @@ import org.alfresco.service.namespace.NamespacePrefixResolver;
 import org.alfresco.service.namespace.QName;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.repo.search.ContentAttributeField;
 
 /**
  * Finds the keyword field of the index on which the facet of a property or of an association is counted, following the
@@ -43,16 +45,22 @@ import fr.becpg.model.BeCPGModel;
  * <li>a peer association is its encoded field, a keyword of full node references;</li>
  * <li>a non text property (node reference, category, number, boolean) is its {@code _untokenized} alias;</li>
  * <li>a text property has an {@code _untokenized} keyword only when it is not tokenised, tokenised both ways or
- * facetable.</li>
+ * facetable;</li>
+ * <li>the mimetype of a content ({@code cm:content.mimetype}) is a keyword of its own.</li>
  * </ul>
  *
- * <p>Any other field (multilingual or tokenised text, dates, child associations, unknown names) has no keyword to count
- * on: the caller keeps counting it over the results.</p>
+ * <p>The ranges of a top level date property and of the size of a content ({@code cm:content.size}) are counted on the
+ * field itself ({@link #resolveRange(QName, QName, List)}).</p>
+ *
+ * <p>Any other field (multilingual or tokenised text, dates of data list lines, child associations, unknown names) has
+ * no index field to count on: the caller keeps counting it over the results.</p>
  */
 public class IndexFacetResolver {
 
     private static final Set<QName> KEYWORD_DATA_TYPES = Set.of(DataTypeDefinition.NODE_REF, DataTypeDefinition.CATEGORY, DataTypeDefinition.INT,
             DataTypeDefinition.LONG, DataTypeDefinition.FLOAT, DataTypeDefinition.DOUBLE, DataTypeDefinition.BOOLEAN);
+
+    private static final Set<QName> DATE_DATA_TYPES = Set.of(DataTypeDefinition.DATE, DataTypeDefinition.DATETIME);
 
     private static final Set<QName> LINE_TEXT_DATA_TYPES = Set.of(DataTypeDefinition.TEXT, DataTypeDefinition.MLTEXT);
 
@@ -81,6 +89,12 @@ public class IndexFacetResolver {
      */
     public Optional<IndexFacet> resolve(QName field, QName searchedType, int size) {
         String name = field.toPrefixString(namespaceResolver);
+        Optional<ContentAttributeField> contentField = contentFieldOf(field);
+        if (contentField.isPresent()) {
+            return contentField.get().attribute() == ContentAttributeField.Attribute.MIMETYPE
+                    ? Optional.of(new IndexFacet(name, IndexContract.untokenizedField(field, namespaceResolver), size))
+                    : Optional.empty();
+        }
         AssociationDefinition association = dictionaryService.getAssociation(field);
         if (association != null) {
             return association.isChild() ? Optional.empty() : Optional.of(facetOn(name, field, association.getSourceClass(), searchedType, size));
@@ -93,6 +107,43 @@ public class IndexFacetResolver {
             return hasLineKeyword(property) ? Optional.of(lineFacet(name, field, property.getContainerClass(), size)) : Optional.empty();
         }
         return hasKeyword(property) ? Optional.of(new IndexFacet(name, IndexContract.untokenizedField(field, namespaceResolver), size)) : Optional.empty();
+    }
+
+    /**
+     * Gives the range facet of a field, named after its prefixed QName: a top level date property or the size of a
+     * content.
+     *
+     * @param field the date property or the content size field
+     * @param searchedType the type searched, {@code null} for any type
+     * @param ranges the ranges to count, epoch milliseconds for a date
+     * @return the range facet, empty when the index cannot count the field in ranges
+     */
+    public Optional<IndexRangeFacet> resolveRange(QName field, QName searchedType, List<IndexRangeFacet.Range> ranges) {
+        String name = field.toPrefixString(namespaceResolver);
+        String indexField = IndexContract.field(field, namespaceResolver);
+        Optional<ContentAttributeField> contentField = contentFieldOf(field);
+        if (contentField.isPresent()) {
+            return contentField.get().attribute() == ContentAttributeField.Attribute.SIZE
+                    ? Optional.of(new IndexRangeFacet(name, indexField, false, ranges))
+                    : Optional.empty();
+        }
+        PropertyDefinition property = dictionaryService.getProperty(field);
+        if ((property == null) || !DATE_DATA_TYPES.contains(property.getDataType().getName()) || isLineOf(property.getContainerClass(), searchedType)) {
+            return Optional.empty();
+        }
+        return Optional.of(new IndexRangeFacet(name, indexField, true, ranges));
+    }
+
+    /**
+     * Gives the content field a name designates, when its property is a d:content one.
+     */
+    private Optional<ContentAttributeField> contentFieldOf(QName field) {
+        return ContentAttributeField.of(field).filter(contentField -> isContentProperty(contentField.contentProperty()));
+    }
+
+    private boolean isContentProperty(QName property) {
+        PropertyDefinition definition = dictionaryService.getProperty(property);
+        return (definition != null) && DataTypeDefinition.CONTENT.equals(definition.getDataType().getName());
     }
 
     private IndexFacet facetOn(String name, QName field, ClassDefinition owner, QName searchedType, int size) {

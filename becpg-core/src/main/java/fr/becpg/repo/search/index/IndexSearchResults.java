@@ -28,6 +28,7 @@ import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch._types.aggregations.DoubleTermsBucket;
 import org.opensearch.client.opensearch._types.aggregations.LongTermsBucket;
 import org.opensearch.client.opensearch._types.aggregations.MultiBucketBase;
+import org.opensearch.client.opensearch._types.aggregations.RangeBucket;
 import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 
 import fr.becpg.repo.search.BeCPGSearchResponseSink;
@@ -82,6 +83,12 @@ public class IndexSearchResults implements BeCPGSearchResponseSink {
      * @return the buckets, empty when the aggregation is not a facet
      */
     static Optional<List<FacetBucket>> readFacetBuckets(Aggregate aggregate) {
+        if (aggregate.isRange()) {
+            return Optional.of(readRangeBuckets(aggregate.range().buckets().array()));
+        }
+        if (aggregate.isDateRange()) {
+            return Optional.of(readRangeBuckets(aggregate.dateRange().buckets().array()));
+        }
         if (aggregate.isNested()) {
             Aggregate values = aggregate.nested().aggregations().get(IndexContract.FACET_VALUES_AGGREGATION);
             return values != null ? readTermsBuckets(values, true) : Optional.empty();
@@ -107,6 +114,17 @@ public class IndexSearchResults implements BeCPGSearchResponseSink {
             return Optional.empty();
         }
         return Optional.of(buckets);
+    }
+
+    /**
+     * Reads the buckets of a range aggregation, each under the key of its range.
+     */
+    private static List<FacetBucket> readRangeBuckets(List<RangeBucket> rangeBuckets) {
+        List<FacetBucket> buckets = new ArrayList<>(rangeBuckets.size());
+        for (RangeBucket bucket : rangeBuckets) {
+            buckets.add(new FacetBucket(bucket.key(), bucket.docCount()));
+        }
+        return buckets;
     }
 
     private static String keyOf(String keyAsString, String key) {

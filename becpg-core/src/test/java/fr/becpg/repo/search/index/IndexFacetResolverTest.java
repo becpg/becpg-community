@@ -36,6 +36,12 @@ public class IndexFacetResolverTest {
     private static final QName ING = QName.createQName(BCPG, "ingListIng");
     private static final QName QTY = QName.createQName(BCPG, "ingListQtyPerc");
     private static final int SIZE = 15;
+    private static final String CM = "http://www.alfresco.org/model/content/1.0";
+    private static final QName CONTENT = QName.createQName(CM, "content");
+    private static final QName CREATED = QName.createQName(CM, "created");
+    private static final QName MIMETYPE = QName.createQName(CM, "content.mimetype");
+    private static final QName CONTENT_SIZE = QName.createQName(CM, "content.size");
+    private static final List<IndexRangeFacet.Range> RANGES = List.of(new IndexRangeFacet.Range("NOW|", 0L, IndexRangeFacet.OPEN_TO));
 
     private final DictionaryService dictionaryService = mock(DictionaryService.class);
 
@@ -46,6 +52,7 @@ public class IndexFacetResolverTest {
     @Before
     public void setUp() {
         when(namespaceService.getPrefixes(BCPG)).thenReturn(List.of(BeCPGModel.BECPG_PREFIX));
+        when(namespaceService.getPrefixes(CM)).thenReturn(List.of("cm"));
         when(dictionaryService.isSubClass(ING_LIST, BeCPGModel.TYPE_ENTITYLIST_ITEM)).thenReturn(true);
     }
 
@@ -101,6 +108,52 @@ public class IndexFacetResolverTest {
         property(QTY, PRODUCT, DataTypeDefinition.DATE, IndexTokenisationMode.TRUE, Facetable.UNSET);
 
         assertTrue(resolver.resolve(QTY, PRODUCT, SIZE).isEmpty());
+    }
+
+    @Test
+    public void theMimetypeOfAContentIsCountedOnItsKeyword() {
+        property(CONTENT, PRODUCT, DataTypeDefinition.CONTENT, IndexTokenisationMode.TRUE, Facetable.UNSET);
+
+        IndexFacet facet = resolver.resolve(MIMETYPE, null, SIZE).orElseThrow();
+
+        assertEquals("cm%3Acontent%2Emimetype_untokenized", facet.field());
+        assertEquals("cm:content.mimetype", facet.name());
+    }
+
+    @Test
+    public void theSizeOfAContentHasNoValueFacetButARangeFacet() {
+        property(CONTENT, PRODUCT, DataTypeDefinition.CONTENT, IndexTokenisationMode.TRUE, Facetable.UNSET);
+
+        assertTrue(resolver.resolve(CONTENT_SIZE, null, SIZE).isEmpty());
+        IndexRangeFacet facet = resolver.resolveRange(CONTENT_SIZE, null, RANGES).orElseThrow();
+        assertEquals("cm%3Acontent%2Esize", facet.field());
+        assertFalse(facet.dates());
+    }
+
+    @Test
+    public void aTopLevelDateIsCountedInDateRangesOnItsField() {
+        property(CREATED, PRODUCT, DataTypeDefinition.DATETIME, IndexTokenisationMode.TRUE, Facetable.UNSET);
+
+        IndexRangeFacet facet = resolver.resolveRange(CREATED, PRODUCT, RANGES).orElseThrow();
+
+        assertEquals("cm%3Acreated", facet.field());
+        assertEquals("cm:created", facet.name());
+        assertTrue(facet.dates());
+        assertEquals(RANGES, facet.ranges());
+    }
+
+    @Test
+    public void aDateOfADataListLineHasNoRangeFacet() {
+        property(QTY, ING_LIST, DataTypeDefinition.DATE, IndexTokenisationMode.TRUE, Facetable.UNSET);
+
+        assertTrue(resolver.resolveRange(QTY, PRODUCT, RANGES).isEmpty());
+    }
+
+    @Test
+    public void aTextHasNoRangeFacet() {
+        property(STATE, PRODUCT, DataTypeDefinition.TEXT, IndexTokenisationMode.FALSE, Facetable.UNSET);
+
+        assertTrue(resolver.resolveRange(STATE, PRODUCT, RANGES).isEmpty());
     }
 
     private void property(QName name, QName container, QName dataType, IndexTokenisationMode tokenisation, Facetable facetable) {

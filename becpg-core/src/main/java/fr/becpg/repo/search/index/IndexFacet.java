@@ -28,7 +28,7 @@ package fr.becpg.repo.search.index;
  * @param path the nested path of the data list, {@code null} for a top level field
  * @param size the maximum number of buckets
  */
-public record IndexFacet(String name, String field, String path, int size) {
+public record IndexFacet(String name, String field, String path, int size) implements IndexAggregation {
 
     /**
      * Creates a facet on a top level field.
