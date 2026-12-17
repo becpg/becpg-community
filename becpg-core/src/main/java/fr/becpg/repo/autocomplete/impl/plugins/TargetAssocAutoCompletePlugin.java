@@ -61,6 +61,7 @@ import fr.becpg.repo.helper.AttributeExtractorService;
 import fr.becpg.repo.helper.BeCPGQueryHelper;
 import fr.becpg.repo.helper.impl.EntitySourceAssoc;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.FreeTextQueryBuilder;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -348,19 +349,73 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 
 		List<NodeRef> suggestions;
 		if (isAllQuery(query)) {
-			suggestions = filter(queryBuilder, path, arrClassNames, pageSize, props);
+			suggestions = suggestAll(queryBuilder, type, path, arrClassNames, pageSize, props);
 		} else {
-			StringBuilder ftsQuery = new StringBuilder();
-			if (query.length() > 2) {
-				ftsQuery.append("(" + prepareQuery(query.trim()) + ") OR ");
+			String suggestionQuery = FreeTextQueryBuilder.suggestionQuery(query, codeFields(template));
+			if (suggestionQuery.isEmpty()) {
+				suggestions = List.of();
+			} else {
+				queryBuilder.andFTSQuery(suggestionQuery);
+				suggestions = suggestByRelevance(queryBuilder, query, type, path, arrClassNames, pageSize, props);
 			}
-			ftsQuery.append("(" + query + ")");
-			queryBuilder.andFTSQuery(ftsQuery.toString());
-			suggestions = suggestByRelevance(queryBuilder, query, type, path, arrClassNames, pageSize, props);
 		}
 
 		return new AutoCompletePage(suggestions, pageNum, pageSize, getTargetAssocValueExtractor(), extras != null ? extras.get(PROP_CHARAC_NAME_FORMAT) : null);
 
+	}
+
+	/**
+	 * Lists every suggestion, sorted on its label without case nor accents: the search engine sorts on the label as
+	 * stored, which puts "abricot" after "Zeste". People keep the order of the search engine, sorted on their last
+	 * name.
+	 *
+	 * @param queryBuilder the suggestion query
+	 * @param type the type of the suggested items
+	 * @param path the path filter
+	 * @param arrClassNames the class filter
+	 * @param pageSize the page size
+	 * @param props the autocomplete parameters
+	 * @return the suggestions sorted on their label
+	 */
+	private List<NodeRef> suggestAll(BeCPGQueryBuilder queryBuilder, QName type, String path, String[] arrClassNames, Integer pageSize,
+			Map<String, Serializable> props) {
+		List<QName> labelProperties = resolveLabelProperties(type);
+		if (labelProperties.isEmpty() || isFilteredByAssoc(props)) {
+			return filter(queryBuilder, path, arrClassNames, pageSize, props);
+		}
+		queryBuilder.bulkFetchEnabled(true);
+		return BeCPGQueryHelper.sortByFoldedLabel(filter(queryBuilder, path, arrClassNames, pageSize, props),
+				nodeRef -> readLabel(nodeRef, labelProperties));
+	}
+
+	/**
+	 * Lists the fields of a search template the index keeps as typed, such as the ERP code: the typed text is also
+	 * searched on them as a whole code, whatever its case and its leading zeros.
+	 *
+	 * @param searchTemplate the search template
+	 * @return the prefixed names of the untokenised fields of the template
+	 */
+	protected List<String> codeFields(String searchTemplate) {
+		List<String> codeFields = new ArrayList<>();
+		for (String field : FreeTextQueryBuilder.templateFields(searchTemplate)) {
+			if (isUntokenised(field)) {
+				codeFields.add(field);
+			}
+		}
+		return codeFields;
+	}
+
+	private boolean isUntokenised(String field) {
+		if (!field.contains(":")) {
+			return false;
+		}
+		try {
+			PropertyDefinition propertyDef = dictionaryService.getProperty(QName.createQName(field, namespaceService));
+			return (propertyDef != null) && IndexTokenisationMode.FALSE.equals(propertyDef.getIndexTokenisationMode());
+		} catch (NamespaceException e) {
+			logger.debug("Unknown field in search template: " + field);
+			return false;
+		}
 	}
 
 	/**
@@ -446,7 +501,7 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	 * @param labelProperties the properties holding the label, read in this order until one is set
 	 * @return the label, empty when the node has none
 	 */
-	private String readLabel(NodeRef nodeRef, List<QName> labelProperties) {
+	protected String readLabel(NodeRef nodeRef, List<QName> labelProperties) {
 		for (QName labelProperty : labelProperties) {
 			Serializable label = nodeService.getProperty(nodeRef, labelProperty);
 			if (label instanceof String text) {

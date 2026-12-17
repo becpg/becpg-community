@@ -20,9 +20,11 @@ package fr.becpg.repo.autocomplete;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
@@ -36,7 +38,9 @@ import fr.becpg.model.PLMModel;
 import fr.becpg.model.SystemState;
 import fr.becpg.repo.autocomplete.impl.plugins.TargetAssocAutoCompletePlugin;
 import fr.becpg.repo.entity.EntityListDAO;
+import fr.becpg.repo.helper.BeCPGQueryHelper;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.FreeTextQueryBuilder;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -84,6 +88,17 @@ public class ProductAutoCompletePlugin extends TargetAssocAutoCompletePlugin {
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(ProductAutoCompletePlugin.class);
+
+	/** States of the suggested products, best first. */
+	private static final List<String> SUGGESTED_STATES = List.of(SystemState.Valid.toString(), SystemState.ToValidate.toString(),
+			SystemState.Simulation.toString());
+
+	/** Keeps the suggested states, the valid products scoring higher in the search engine. */
+	private static final String SUGGESTED_STATES_QUERY = "@" + PLMModel.PROP_PRODUCT_STATE + ":" + SystemState.Valid + "^4 OR @"
+			+ PLMModel.PROP_PRODUCT_STATE + ":" + SystemState.ToValidate + "^2 OR @" + PLMModel.PROP_PRODUCT_STATE + ":" + SystemState.Simulation;
+
+	/** A product is suggested with its name. */
+	private static final List<QName> NAME_LABEL = List.of(ContentModel.PROP_NAME);
 
 	@Autowired
 	private SystemConfigurationService systemConfigurationService;
@@ -222,38 +237,56 @@ public class ProductAutoCompletePlugin extends TargetAssocAutoCompletePlugin {
 			}
 		}
 
+		String searchTemplate = productSearchTemplate();
 		BeCPGQueryBuilder queryBuilder = BeCPGQueryBuilder.createQuery().ofType(PLMModel.TYPE_PRODUCT).excludeDefaults()
 				.excludeArchivedEntities()
-				.inSearchTemplate(productSearchTemplate()).locale(I18NUtil.getContentLocale()).andOperator().ftsLanguage();
+				.inSearchTemplate(searchTemplate).locale(I18NUtil.getContentLocale()).andOperator().ftsLanguage().bulkFetchEnabled(true);
+		queryBuilder.andFTSQuery(SUGGESTED_STATES_QUERY);
 
-		StringBuilder ftsQuery = new StringBuilder();
-
-		if (!isAllQuery(query)) {
-			if (query.length() > 2) {
-				ftsQuery.append("(" + prepareQuery(query.trim()) + ") OR ");
-			}
-			ftsQuery.append("(" + query + ")");
-
-			ftsQuery.append(")^10 AND +(");
+		if (isAllQuery(query)) {
+			List<NodeRef> products = BeCPGQueryHelper.sortByFoldedLabel(filter(queryBuilder, null, arrClassNames, pageSize, props), this::readName);
+			return new AutoCompletePage(products, pageNum, pageSize, targetAssocValueExtractor);
 		}
 
-		ftsQuery.append("@");
-		ftsQuery.append(PLMModel.PROP_PRODUCT_STATE.toString());
-		ftsQuery.append(":");
-		ftsQuery.append(SystemState.Valid.toString());
-		ftsQuery.append("^4 or @");
-		ftsQuery.append(PLMModel.PROP_PRODUCT_STATE.toString());
-		ftsQuery.append(":");
-		ftsQuery.append(SystemState.ToValidate.toString());
-		ftsQuery.append("^2 or @");
-		ftsQuery.append(PLMModel.PROP_PRODUCT_STATE.toString());
-		ftsQuery.append(":");
-		ftsQuery.append(SystemState.Simulation.toString());
+		String suggestionQuery = FreeTextQueryBuilder.suggestionQuery(query, codeFields(searchTemplate));
+		if (suggestionQuery.isEmpty()) {
+			return new AutoCompletePage(List.of(), pageNum, pageSize, targetAssocValueExtractor);
+		}
+		queryBuilder.andFTSQuery(suggestionQuery);
+		List<NodeRef> products = BeCPGQueryHelper.sortByRelevance(query, filter(queryBuilder, null, arrClassNames, pageSize, props), this::readName,
+				Comparator.comparingInt(this::stateRank));
+		return new AutoCompletePage(products, pageNum, pageSize, targetAssocValueExtractor);
+	}
 
-		queryBuilder.andFTSQuery(ftsQuery.toString());
+	/**
+	 * Reads the name a product is suggested with.
+	 *
+	 * @param productNodeRef the product
+	 * @return its name
+	 */
+	private String readName(NodeRef productNodeRef) {
+		return readLabel(productNodeRef, NAME_LABEL);
+	}
 
+	/**
+	 * Ranks a product on its state, so that among equally relevant products the valid ones come first.
+	 *
+	 * @param productNodeRef the product
+	 * @return the rank of its state, lower is better
+	 */
+	int stateRank(NodeRef productNodeRef) {
+		return rankOfState((String) nodeService.getProperty(productNodeRef, PLMModel.PROP_PRODUCT_STATE));
+	}
 
-		return new AutoCompletePage(filter(queryBuilder, null, arrClassNames, pageSize, props), pageNum, pageSize, targetAssocValueExtractor);
+	/**
+	 * Ranks a product state: valid, then to validate, then simulation, then any other state.
+	 *
+	 * @param state the product state, possibly null
+	 * @return the rank of the state, lower is better
+	 */
+	static int rankOfState(String state) {
+		int rank = state == null ? -1 : SUGGESTED_STATES.indexOf(state);
+		return rank < 0 ? SUGGESTED_STATES.size() : rank;
 	}
 
 
