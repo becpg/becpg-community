@@ -609,17 +609,26 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 	/**
 	 * Lists the facets of the search: those of the beCPG search configuration for the searched type, sent as
-	 * facetFields, then the Search Manager filters when asked.
+	 * facetFields, then the Search Manager filters when asked, those typed for the searched type first.
 	 *
 	 * @param req the search request
 	 * @return the facets, in display order
+	 * @throws JSONException when the query parameter is not a JSON object
 	 */
-	private List<SearchFacetRequest> facetRequests(WebScriptRequest req) {
+	private List<SearchFacetRequest> facetRequests(WebScriptRequest req) throws JSONException {
 		List<QName> typeFields = parseFacetFields(req.getParameter(PARAM_FACET_FIELDS));
-		List<SolrFacetProperties> configuredFacets = isSearchManagerFacetsRequested(req)
-				? SearchFacetRequestFactory.inScope(readSearchManagerFacets(), req.getParameter(PARAM_SITE))
-				: List.of();
+		List<SolrFacetProperties> configuredFacets = isSearchManagerFacetsRequested(req) ? searchManagerFacetsOf(req) : List.of();
 		return newFacetRequestFactory().create(typeFields, configuredFacets);
+	}
+
+	/**
+	 * Keeps the Search Manager filters serving the searched site and type.
+	 */
+	private List<SolrFacetProperties> searchManagerFacetsOf(WebScriptRequest req) throws JSONException {
+		List<SolrFacetProperties> siteFacets = SearchFacetRequestFactory.inScope(readSearchManagerFacets(), req.getParameter(PARAM_SITE));
+		DictionaryService dictionaryService = serviceRegistry.getDictionaryService();
+		FacetTypeScope typeScope = new FacetTypeScope(serviceRegistry.getNamespaceService(), dictionaryService::isSubClass);
+		return typeScope.select(siteFacets, searchedType(req));
 	}
 
 	private List<SolrFacetProperties> readSearchManagerFacets() {

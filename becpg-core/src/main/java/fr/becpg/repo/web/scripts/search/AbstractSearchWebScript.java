@@ -48,6 +48,8 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 	/** Constant <code>PARAM_QUERY="query"</code> */
 	protected static final String PARAM_QUERY = "query";
 
+	private static final String QUERY_DATATYPE = "datatype";
+
 	/** Constant <code>PARAM_SORT="sort"</code> */
 	protected static final String PARAM_SORT = "sort";
 
@@ -163,6 +165,25 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 	}
 
 	/**
+	 * Reads the type searched by a request, from the datatype of its query parameter.
+	 *
+	 * @param req the search request
+	 * @return the searched type, {@code null} for a search across types
+	 * @throws JSONException when the query parameter is not a JSON object
+	 */
+	protected QName searchedType(WebScriptRequest req) throws JSONException {
+		String query = req.getParameter(PARAM_QUERY);
+		return (query != null) && !query.isEmpty() ? datatypeOf(new JSONObject(query)) : null;
+	}
+
+	private QName datatypeOf(JSONObject query) throws JSONException {
+		if (query.has(QUERY_DATATYPE) && !query.getString(QUERY_DATATYPE).isEmpty()) {
+			return QName.createQName(query.getString(QUERY_DATATYPE), namespaceService);
+		}
+		return null;
+	}
+
+	/**
 	 * Builds the query of a search request: terms, tag, site, path, data list filter and sort.
 	 *
 	 * @param req the search request
@@ -206,9 +227,7 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 
 			JSONObject jsonObject = new JSONObject(query);
 			criteriaMap = JsonHelper.extractCriteria(jsonObject);
-			if (jsonObject.has("datatype") && !jsonObject.getString("datatype").isEmpty()) {
-				datatype = QName.createQName(jsonObject.getString("datatype"), namespaceService);
-			}
+			datatype = datatypeOf(jsonObject);
 
 		}
 
