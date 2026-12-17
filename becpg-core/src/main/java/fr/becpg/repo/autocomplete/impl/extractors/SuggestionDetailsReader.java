@@ -41,6 +41,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.config.format.PropertyFormats;
+import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.helper.AttributeExtractorService;
 import fr.becpg.repo.security.SecurityService;
@@ -65,6 +66,8 @@ public class SuggestionDetailsReader {
 	public static final String STATE_KEY = "state";
 	/** Metadata key of the state label, in the language of the user. */
 	public static final String STATE_LABEL_KEY = "stateLabel";
+	/** State of a deleted suggestion, also the end of its CSS class {@code ac-state-Deleted}. */
+	static final String DELETED_STATE = "Deleted";
 
 	/** Key prefix of the fields of the line of details of a type. */
 	static final String DETAILS_CONF_PREFIX = "beCPG.autocomplete.details.";
@@ -105,16 +108,31 @@ public class SuggestionDetailsReader {
 	 */
 	public void addDetails(NodeRef nodeRef, QName type, Map<String, String> metadatas) {
 		SuggestionLayout layout = layoutOf(type);
-		if (layout.isEmpty()) {
-			return;
+		if (!layout.isEmpty()) {
+			ReadableFields readableFields = new ReadableFields(nodeRef, type, securityService.getFieldsWithRules(nodeRef, type));
+			Map<QName, Serializable> properties = nodeService.getProperties(nodeRef);
+			String details = readDetails(layout, readableFields, properties);
+			if (!details.isEmpty()) {
+				metadatas.put(DETAILS_KEY, details);
+			}
+			addState(layout, readableFields, properties, metadatas);
 		}
-		ReadableFields readableFields = new ReadableFields(nodeRef, type, securityService.getFieldsWithRules(nodeRef, type));
-		Map<QName, Serializable> properties = nodeService.getProperties(nodeRef);
-		String details = readDetails(layout, readableFields, properties);
-		if (!details.isEmpty()) {
-			metadatas.put(DETAILS_KEY, details);
+		markDeleted(nodeRef, metadatas);
+	}
+
+	/**
+	 * Shows a deleted suggestion as such, in place of its state: the search offers deleted characteristics so that
+	 * the entities still using them can be found.
+	 *
+	 * @param nodeRef the suggested node
+	 * @param metadatas the metadata of the suggestion, completed in place
+	 */
+	private void markDeleted(NodeRef nodeRef, Map<String, String> metadatas) {
+		if (Boolean.TRUE.equals(nodeService.getProperty(nodeRef, BeCPGModel.PROP_IS_DELETED))) {
+			PropertyDefinition definition = dictionaryService.getProperty(BeCPGModel.PROP_IS_DELETED);
+			metadatas.put(STATE_KEY, DELETED_STATE);
+			metadatas.put(STATE_LABEL_KEY, definition != null ? definition.getTitle(dictionaryService) : DELETED_STATE);
 		}
-		addState(layout, readableFields, properties, metadatas);
 	}
 
 	private SuggestionLayout layoutOf(QName type) {

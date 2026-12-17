@@ -62,6 +62,36 @@ public class TargetAssocAutoCompletePluginIT extends AbstractAutoCompletePluginT
 		}, false, true);
 	}
 
+	/**
+	 * A search still offers a deleted supplier, to find the entities using it, but after the active one and shown as
+	 * deleted.
+	 */
+	@Test
+	public void testDeletedSupplierSuggestedAfterTheActiveOne() {
+		final String supplierName = "Supplier-" + UUID.randomUUID().toString();
+		final NodeRef deletedSupplierNodeRef = createSupplier(supplierName + " ancien");
+		final NodeRef activeSupplierNodeRef = createSupplier(supplierName + " actuel");
+		transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			nodeService.setProperty(deletedSupplierNodeRef, BeCPGModel.PROP_IS_DELETED, true);
+			return null;
+		}, false, true);
+
+		waitForSolr();
+
+		transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
+			Map<String, Serializable> props = new HashMap<>();
+			props.put(AutoCompleteService.PROP_INCLUDE_DELETED, true);
+			String[] arrClassNames = { "bcpg:supplier" };
+			List<AutoCompleteEntry> suggestions = targetAssocAutoCompletePlugin
+					.suggestTargetAssoc(null, PLMModel.TYPE_SUPPLIER, supplierName, 0, 10, arrClassNames, props).getResults();
+
+			assertEquals("2 suggestions", 2, suggestions.size());
+			assertEquals("active supplier first", activeSupplierNodeRef.toString(), suggestions.get(0).getValue());
+			assertEquals("deleted supplier shown as such", "Deleted", suggestions.get(1).getMetadatas().get("state"));
+			return null;
+		}, false, true);
+	}
+
 	private NodeRef createSupplier(String supplierName) {
 		return transactionService.getRetryingTransactionHelper().doInTransaction(() -> {
 			authenticationComponent.setSystemUserAsCurrentUser();

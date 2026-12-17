@@ -193,6 +193,14 @@ public class TargetAssocAutoCompletePluginTest {
 		assertTrue(plugin.getByAssoc(CONTACT_ASSOC, new HashMap<>()).isEmpty());
 	}
 
+	@Test
+	public void testDeletedSuggestionsComeAfterTheActiveOnes() {
+		when(nodeService.getProperty(TAP_WATER, BeCPGModel.PROP_IS_DELETED)).thenReturn(true);
+		when(nodeService.getProperty(WATER, BeCPGModel.PROP_IS_DELETED)).thenReturn(false);
+
+		assertEquals(List.of(WATER, READABLE_CONTACT, TAP_WATER), plugin.activeFirst(List.of(TAP_WATER, WATER, READABLE_CONTACT)));
+	}
+
 	private Map<String, Serializable> propsWithParent() {
 		Map<String, Serializable> props = new HashMap<>();
 		props.put(AutoCompleteService.PROP_NODEREF, ENTITY.toString());

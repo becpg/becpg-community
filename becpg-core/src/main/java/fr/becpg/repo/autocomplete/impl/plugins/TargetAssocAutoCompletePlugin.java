@@ -381,8 +381,8 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 			return filter(queryBuilder, path, arrClassNames, pageSize, props);
 		}
 		queryBuilder.bulkFetchEnabled(true);
-		return BeCPGQueryHelper.sortByFoldedLabel(filter(queryBuilder, path, arrClassNames, pageSize, props),
-				nodeRef -> readLabel(nodeRef, labelProperties));
+		return activeFirst(BeCPGQueryHelper.sortByFoldedLabel(filter(queryBuilder, path, arrClassNames, pageSize, props),
+				nodeRef -> readLabel(nodeRef, labelProperties)));
 	}
 
 	/**
@@ -469,7 +469,28 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	 * @return the suggestions sorted by relevance
 	 */
 	List<NodeRef> sortByRelevance(String query, List<QName> labelProperties, List<NodeRef> suggestions) {
-		return BeCPGQueryHelper.sortByRelevance(query, suggestions, nodeRef -> readLabel(nodeRef, labelProperties));
+		return activeFirst(BeCPGQueryHelper.sortByRelevance(query, suggestions, nodeRef -> readLabel(nodeRef, labelProperties)));
+	}
+
+	/**
+	 * Moves the deleted suggestions after the active ones, keeping the order within each group: a search still offers
+	 * a deleted characteristic, to find the entities using it, but never ahead of the one in use.
+	 *
+	 * @param suggestions the ranked suggestions
+	 * @return the active suggestions, then the deleted ones
+	 */
+	List<NodeRef> activeFirst(List<NodeRef> suggestions) {
+		List<NodeRef> active = new ArrayList<>(suggestions.size());
+		List<NodeRef> deleted = new ArrayList<>();
+		for (NodeRef nodeRef : suggestions) {
+			if (Boolean.TRUE.equals(nodeService.getProperty(nodeRef, BeCPGModel.PROP_IS_DELETED))) {
+				deleted.add(nodeRef);
+			} else {
+				active.add(nodeRef);
+			}
+		}
+		active.addAll(deleted);
+		return active;
 	}
 
 	/**
