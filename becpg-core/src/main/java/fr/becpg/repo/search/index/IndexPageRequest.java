@@ -22,6 +22,7 @@ import java.util.Optional;
 
 import org.alfresco.query.PagingResults;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.opensearch.client.opensearch._types.FieldValue;
 
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 
@@ -80,7 +81,7 @@ public record IndexPageRequest(int page, int pageSize, Optional<SearchAfterCurso
      * @param nextSearchAfter the sort values of the last hit of the page
      * @return the page, whose query execution id is the cursor of the next page when there is one
      */
-    public IndexPage toPage(PagingResults<NodeRef> results, List<String> nextSearchAfter) {
+    public IndexPage toPage(PagingResults<NodeRef> results, List<FieldValue> nextSearchAfter) {
         String nextCursor = null;
         if (searchAfterPaging && results.hasMoreItems() && !nextSearchAfter.isEmpty()) {
             nextCursor = new SearchAfterCursor(page + 1, nextSearchAfter).encode();

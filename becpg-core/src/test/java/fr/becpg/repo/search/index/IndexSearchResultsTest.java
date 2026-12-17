@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch._types.aggregations.LongTermsBucket;
 import org.opensearch.client.opensearch._types.aggregations.RangeBucket;
@@ -19,7 +20,7 @@ public class IndexSearchResultsTest {
 
     private static final String FACET = "suppliers";
     private static final String SUPPLIER = "workspace://SpacesStore/s1";
-    private static final String SORT_VALUE = "42";
+    private static final FieldValue SORT_VALUE = FieldValue.of(42L);
 
     @Test
     public void stringTermsBucketsBecomeFacetBuckets() {

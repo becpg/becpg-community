@@ -10,6 +10,7 @@ import java.util.List;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.util.Pair;
 import org.junit.Test;
+import org.opensearch.client.opensearch._types.FieldValue;
 
 /**
  * Unit tests of the choice between search_after and offset paging.
@@ -17,7 +18,7 @@ import org.junit.Test;
 public class IndexPageRequestTest {
 
     private static final int PAGE_SIZE = 25;
-    private static final List<String> SORT_VALUES = List.of("42");
+    private static final List<FieldValue> SORT_VALUES = List.of(FieldValue.of(42L));
     private static final NodeRef NODE = new NodeRef("workspace://SpacesStore/a");
 
     @Test
@@ -35,7 +36,7 @@ public class IndexPageRequestTest {
         IndexPageRequest request = IndexPageRequest.of(2, PAGE_SIZE, token);
 
         assertTrue(request.searchAfterPaging());
-        assertEquals(SORT_VALUES, request.cursor().orElseThrow().sortValues());
+        assertEquals(42L, request.cursor().orElseThrow().sortValues().get(0).longValue());
     }
 
     @Test
@@ -58,7 +59,7 @@ public class IndexPageRequestTest {
     public void aPageWithMoreResultsGivesTheCursorOfTheNext() {
         IndexPage page = IndexPageRequest.of(1, PAGE_SIZE, null).toPage(new IndexPage(List.of(NODE), true, new Pair<>(30, 30), null), SORT_VALUES);
 
-        assertEquals(new SearchAfterCursor(2, SORT_VALUES), SearchAfterCursor.decode(page.getQueryExecutionId()).orElseThrow());
+        assertEquals(new SearchAfterCursor(2, SORT_VALUES).encode(), SearchAfterCursor.decode(page.getQueryExecutionId()).orElseThrow().encode());
     }
 
     @Test

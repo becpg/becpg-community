@@ -10,6 +10,7 @@ import org.alfresco.repo.search.impl.elasticsearch.query.SearchRequestWrapper;
 import org.alfresco.service.cmr.search.SearchParameters;
 import org.alfresco.util.Pair;
 import org.junit.Test;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch.core.SearchRequest;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
@@ -32,11 +33,11 @@ public class BeCPGSearchRequestBuilderServiceTest {
     @Test
     public void extrasKeepTheBucketTranslators() {
         BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
-        searchParameters.setSearchAfter(List.of("1"));
+        searchParameters.setSearchAfter(List.of(FieldValue.of(1L)));
 
         SearchRequestWrapper extended = BeCPGSearchRequestBuilderService.extended(wrapper(), searchParameters);
 
-        assertEquals(List.of("1"), extended.searchRequest().searchAfter());
+        assertEquals(1L, extended.searchRequest().searchAfterVals().get(0).longValue());
         assertEquals(BUCKETS, extended.bucketsTranslator());
         assertEquals(COMPLEMENTARY_BUCKETS, extended.complementaryBucketsTranslator());
     }

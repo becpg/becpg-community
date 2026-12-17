@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.alfresco.service.cmr.search.SearchParameters;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
 
@@ -46,7 +47,7 @@ public class BeCPGSearchParameters extends SearchParameters {
 
     private final Map<String, Aggregation> aggregations = new LinkedHashMap<>();
 
-    private List<String> searchAfter = List.of();
+    private List<FieldValue> searchAfter = List.of();
 
     private boolean searchAfterPaging;
 
@@ -114,7 +115,7 @@ public class BeCPGSearchParameters extends SearchParameters {
      *
      * @return the values, empty for the first page
      */
-    public List<String> getSearchAfter() {
+    public List<FieldValue> getSearchAfter() {
         return searchAfter;
     }
 
@@ -124,7 +125,7 @@ public class BeCPGSearchParameters extends SearchParameters {
      *
      * @param searchAfter the sort values of the last hit of the previous page, empty for the first page
      */
-    public void setSearchAfter(List<String> searchAfter) {
+    public void setSearchAfter(List<FieldValue> searchAfter) {
         this.searchAfter = List.copyOf(searchAfter);
         this.searchAfterPaging = true;
     }

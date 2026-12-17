@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch.core.SearchResponse;
 import org.opensearch.client.opensearch.core.search.Hit;
@@ -64,8 +65,8 @@ public final class SearchResponseDispatcher {
         return ret;
     }
 
-    private static List<String> lastSortValues(SearchResponse<Object> searchResponse) {
+    private static List<FieldValue> lastSortValues(SearchResponse<Object> searchResponse) {
         List<Hit<Object>> hits = searchResponse.hits().hits();
-        return hits.isEmpty() ? List.of() : hits.get(hits.size() - 1).sort();
+        return hits.isEmpty() ? List.of() : hits.get(hits.size() - 1).sortVals();
     }
 }

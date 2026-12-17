@@ -20,6 +20,7 @@ package fr.becpg.repo.search.index;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
 import org.opensearch.client.opensearch._types.aggregations.AggregationRange;
 import org.opensearch.client.opensearch._types.aggregations.DateRangeExpression;
@@ -44,7 +45,7 @@ public class IndexSearchRequest {
 
     private final List<IndexAggregation> facets = new ArrayList<>();
 
-    private List<String> searchAfter = List.of();
+    private List<FieldValue> searchAfter = List.of();
 
     private boolean searchAfterPaging;
 
@@ -83,7 +84,7 @@ public class IndexSearchRequest {
      *
      * @param sortValues the sort values of the last hit of the previous page, empty for the first page
      */
-    public void setSearchAfter(List<String> sortValues) {
+    public void setSearchAfter(List<FieldValue> sortValues) {
         this.searchAfter = List.copyOf(sortValues);
         this.searchAfterPaging = true;
     }

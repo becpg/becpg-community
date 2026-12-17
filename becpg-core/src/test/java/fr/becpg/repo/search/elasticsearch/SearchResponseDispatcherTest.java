@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch.core.SearchResponse;
 import org.opensearch.client.opensearch.core.search.Hit;
@@ -23,7 +24,7 @@ public class SearchResponseDispatcherTest {
 
     private static final String FACET = "suppliers";
     private static final String ALFRESCO_FACET = "@cm:creator";
-    private static final String SORT_VALUE = "42";
+    private static final FieldValue SORT_VALUE = FieldValue.of(1797328831134L);
 
     @Test
     public void onlyThePrefixedAggregationsAreKeptWithoutTheirPrefix() {
@@ -36,15 +37,15 @@ public class SearchResponseDispatcherTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    public void theSinkReceivesTheSortValuesOfTheLastHit() {
+    public void theSinkReceivesTheTypedSortValuesOfTheLastHit() {
         SearchResponse<Object> response = mock(SearchResponse.class);
         HitsMetadata<Object> hits = mock(HitsMetadata.class);
         Hit<Object> lastHit = mock(Hit.class);
         when(response.aggregations()).thenReturn(Map.of());
         when(response.hits()).thenReturn(hits);
         when(hits.hits()).thenReturn(List.of(mock(Hit.class), lastHit));
-        when(lastHit.sort()).thenReturn(List.of(SORT_VALUE));
-        List<String> received = new ArrayList<>();
+        when(lastHit.sortVals()).thenReturn(List.of(SORT_VALUE));
+        List<FieldValue> received = new ArrayList<>();
         BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
         searchParameters.setResponseSink((aggregations, lastSortValues) -> received.addAll(lastSortValues));
 

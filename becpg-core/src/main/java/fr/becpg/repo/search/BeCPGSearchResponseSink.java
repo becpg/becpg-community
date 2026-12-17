@@ -20,6 +20,7 @@ package fr.becpg.repo.search;
 import java.util.List;
 import java.util.Map;
 
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 
 /**
@@ -39,5 +40,5 @@ public interface BeCPGSearchResponseSink {
      * @param aggregations the beCPG aggregations, by name without their prefix
      * @param lastSortValues the sort values of the last hit, empty when there is no hit
      */
-    void accept(Map<String, Aggregate> aggregations, List<String> lastSortValues);
+    void accept(Map<String, Aggregate> aggregations, List<FieldValue> lastSortValues);
 }

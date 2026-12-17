@@ -64,6 +64,7 @@ import org.alfresco.util.Pair;
 import org.alfresco.util.registry.NamedObjectRegistry;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -967,7 +968,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	 * @param sortValues the sort values of the last hit of the previous page, empty for the first page
 	 * @return this builder
 	 */
-	public BeCPGQueryBuilder searchAfter(List<String> sortValues) {
+	public BeCPGQueryBuilder searchAfter(List<FieldValue> sortValues) {
 		indexSearchRequest.setSearchAfter(sortValues);
 		return this;
 	}
@@ -1006,7 +1007,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	 *
 	 * @return the sort values of the last hit, empty when there is no further page
 	 */
-	public List<String> getNextSearchAfter() {
+	public List<FieldValue> getNextSearchAfter() {
 		return indexSearchResults.getNextSearchAfter();
 	}
 

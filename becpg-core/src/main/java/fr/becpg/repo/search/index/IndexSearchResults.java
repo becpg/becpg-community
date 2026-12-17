@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch._types.aggregations.DoubleTermsBucket;
 import org.opensearch.client.opensearch._types.aggregations.LongTermsBucket;
@@ -45,11 +46,11 @@ public class IndexSearchResults implements BeCPGSearchResponseSink {
 
     private Map<String, List<FacetBucket>> facets = Map.of();
 
-    private List<String> nextSearchAfter = List.of();
+    private List<FieldValue> nextSearchAfter = List.of();
 
     /** {@inheritDoc} */
     @Override
-    public void accept(Map<String, Aggregate> aggregations, List<String> lastSortValues) {
+    public void accept(Map<String, Aggregate> aggregations, List<FieldValue> lastSortValues) {
         Map<String, List<FacetBucket>> buckets = new LinkedHashMap<>();
         for (Map.Entry<String, Aggregate> aggregation : aggregations.entrySet()) {
             readFacetBuckets(aggregation.getValue()).ifPresent(facetBuckets -> buckets.put(aggregation.getKey(), facetBuckets));
@@ -72,7 +73,7 @@ public class IndexSearchResults implements BeCPGSearchResponseSink {
      *
      * @return the values, empty when the last response had no hit
      */
-    public List<String> getNextSearchAfter() {
+    public List<FieldValue> getNextSearchAfter() {
         return nextSearchAfter;
     }
 

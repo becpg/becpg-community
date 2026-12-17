@@ -32,6 +32,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
+import org.opensearch.client.opensearch._types.FieldValue;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.RepoConsts;
@@ -58,8 +59,8 @@ public class AdvSearchServiceImplTest {
 	private static final NodeRef NODE_A = new NodeRef("workspace://SpacesStore/a");
 	private static final NodeRef NODE_B = new NodeRef("workspace://SpacesStore/b");
 	private static final NodeRef NODE_C = new NodeRef("workspace://SpacesStore/c");
-	private static final String SORT_SCORE = "1.5";
-	private static final String SORT_DBID = "42";
+	private static final FieldValue SORT_SCORE = FieldValue.of(1.5d);
+	private static final FieldValue SORT_DBID = FieldValue.of(42L);
 	private static final String PJT_PREFIX = "pjt";
 	private static final String PJT_URI = "http://www.bcpg.fr/model/project/1.0";
 	private static final QName PROJECT_LEGENDS = QName.createQName(PJT_URI, "projectLegends");
@@ -212,7 +213,8 @@ public class AdvSearchServiceImplTest {
 		PagingResults<NodeRef> page = advSearchService.queryAdvSearchPage(null, queryBuilder, supplierCriteria(), IndexPageRequest.of(1, 2, null));
 
 		verify(queryBuilder).searchAfter(List.of());
-		assertEquals(new SearchAfterCursor(2, List.of(SORT_SCORE, SORT_DBID)), SearchAfterCursor.decode(page.getQueryExecutionId()).orElseThrow());
+		assertEquals(new SearchAfterCursor(2, List.of(SORT_SCORE, SORT_DBID)).encode(),
+				SearchAfterCursor.decode(page.getQueryExecutionId()).orElseThrow().encode());
 		assertEquals(Integer.valueOf(5), page.getTotalResultCount().getSecond());
 	}
 

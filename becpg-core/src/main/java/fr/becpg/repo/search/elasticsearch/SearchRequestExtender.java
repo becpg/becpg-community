@@ -146,11 +146,11 @@ public final class SearchRequestExtender {
         }
     }
 
-    private static void addSearchAfter(SearchRequest.Builder builder, SearchRequest request, List<String> searchAfter) {
+    private static void addSearchAfter(SearchRequest.Builder builder, SearchRequest request, List<FieldValue> searchAfter) {
         builder.from(0);
         builder.trackTotalHits(TrackHits.of(t -> t.enabled(true)));
         if (!searchAfter.isEmpty()) {
-            builder.searchAfter(searchAfter);
+            builder.searchAfterVals(searchAfter);
         }
         if (request.sort().isEmpty()) {
             builder.sort(SortOptions.of(s -> s.score(score -> score.order(SortOrder.Desc))));

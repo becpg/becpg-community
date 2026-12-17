@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.List;
 
 import org.junit.Test;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SortOrder;
 import org.opensearch.client.opensearch._types.aggregations.Aggregation;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
@@ -27,7 +28,8 @@ public class SearchRequestExtenderTest {
     private static final String INDEX = "alfresco";
     private static final String NODE_A = "workspace://SpacesStore/a";
     private static final String FACET = "suppliers";
-    private static final String SORT_VALUE = "42";
+    private static final FieldValue SORT_VALUE = FieldValue.of(42L);
+    private static final long MODIFIED_MILLIS = 1797328831134L;
 
     @Test
     public void aRequestWithoutExtraIsLeftUnchanged() {
@@ -68,7 +70,7 @@ public class SearchRequestExtenderTest {
         SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
 
         assertEquals(Integer.valueOf(0), extended.from());
-        assertEquals(List.of(SORT_VALUE), extended.searchAfter());
+        assertEquals(List.of(SORT_VALUE), extended.searchAfterVals());
         assertTrue(extended.sort().get(0).isScore());
         assertEquals(IndexContract.NODE_DBID_FIELD, extended.sort().get(1).field().field());
     }
@@ -80,9 +82,19 @@ public class SearchRequestExtenderTest {
 
         SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
 
-        assertEquals("{\"from\":0,\"query\":{\"match_all\":{}},\"search_after\":[\"42\"],\"size\":20,"
+        assertEquals("{\"from\":0,\"query\":{\"match_all\":{}},\"search_after\":[42],\"size\":20,"
                 + "\"sort\":[{\"_score\":{\"order\":\"desc\"}},{\"sys%3Anode%2Ddbid\":{\"order\":\"asc\"}}],\"track_total_hits\":true}",
                 extended.toJsonString());
+    }
+
+    @Test
+    public void aDateSortValueIsSentBackAsANumber() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setSearchAfter(List.of(FieldValue.of(MODIFIED_MILLIS), SORT_VALUE));
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertTrue(extended.toJsonString().contains("\"search_after\":[" + MODIFIED_MILLIS + ",42]"));
     }
 
     @Test
@@ -94,7 +106,7 @@ public class SearchRequestExtenderTest {
         SearchRequest extended = SearchRequestExtender.extend(sorted, searchParameters);
 
         assertEquals(1, extended.sort().size());
-        assertTrue(extended.searchAfter().isEmpty());
+        assertTrue(extended.searchAfterVals().isEmpty());
     }
 
     @Test
