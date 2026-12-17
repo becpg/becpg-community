@@ -161,7 +161,7 @@ public class IndexSearchRequest {
             knnFilters.add(IndexQueryFactory.toQuery(condition));
         }
         return new KnnClause(knn.aspects().isEmpty() ? IndexContract.EMBEDDING_FIELD : IndexContract.EMBEDDING_ASPECT_VECTOR_FIELD,
-                knn.vector(), knn.k(), knnFilters, knn.aspects());
+                knn.vector(), knn.k(), knnFilters, knn.aspects(), knn.seedId());
     }
 
     /**

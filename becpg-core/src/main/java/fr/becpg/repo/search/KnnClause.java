@@ -27,12 +27,17 @@ import org.opensearch.client.opensearch._types.query_dsl.Query;
  * <p>The query the subsystem builds (AFTS query, permissions, alive and tenant filters) and the given filters become the
  * {@code filter} of the {@code knn} query, so the candidates are filtered inside the graph search rather than after it.</p>
  *
+ * <p>A seeded clause has no vector yet: the subsystem reads the vector the indexer stored for the seed entity before
+ * running the search ({@code BeCPGStandardSearchStrategy}).</p>
+ *
  * @param field the vector field
- * @param vector the L2-normalised query vector
+ * @param vector the L2-normalised query vector, empty for a seeded clause until the seed vector is read
  * @param k the number of nearest neighbours
  * @param filters additional conditions every candidate matches
+ * @param aspects the embedding aspects compared, empty for the whole entity
+ * @param seedId the id of the entity whose stored vector is the query vector, {@code null} when the vector is given
  */
-public record KnnClause(String field, float[] vector, int k, List<Query> filters, List<String> aspects) {
+public record KnnClause(String field, float[] vector, int k, List<Query> filters, List<String> aspects, String seedId) {
 
     /**
      * Copies the filters so that the clause cannot change once built.
@@ -41,6 +46,8 @@ public record KnnClause(String field, float[] vector, int k, List<Query> filters
      * @param vector the L2-normalised query vector
      * @param k the number of nearest neighbours
      * @param filters additional conditions every candidate matches
+     * @param aspects the embedding aspects compared
+     * @param seedId the seed entity id, {@code null} when the vector is given
      */
     public KnnClause {
         filters = List.copyOf(filters);
@@ -56,6 +63,34 @@ public record KnnClause(String field, float[] vector, int k, List<Query> filters
      * @param filters additional filters
      */
     public KnnClause(String field, float[] vector, int k, List<Query> filters) {
-        this(field, vector, k, filters, List.of());
+        this(field, vector, k, filters, List.of(), null);
+    }
+
+    /**
+     * A k-NN clause on some embedding aspects, with a given vector.
+     *
+     * @param field the vector field
+     * @param vector the query vector
+     * @param k the number of nearest neighbours
+     * @param filters additional filters
+     * @param aspects the embedding aspects compared, empty for the whole entity
+     */
+    public KnnClause(String field, float[] vector, int k, List<Query> filters, List<String> aspects) {
+        this(field, vector, k, filters, aspects, null);
+    }
+
+    /**
+     * @return whether the query vector is the stored vector of a seed entity, still to be read
+     */
+    public boolean isSeeded() {
+        return seedId != null;
+    }
+
+    /**
+     * @param seedVector the vector read for the seed entity
+     * @return the same clause with that vector
+     */
+    public KnnClause withVector(float[] seedVector) {
+        return new KnnClause(field, seedVector, k, filters, aspects, seedId);
     }
 }

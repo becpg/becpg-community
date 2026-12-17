@@ -94,6 +94,19 @@ public class IndexSearchRequestTest {
     }
 
     @Test
+    public void aSeededKnnConditionKeepsItsSeedForTheSubsystem() {
+        IndexSearchRequest request = new IndexSearchRequest();
+        request.setKnn(IndexKnn.like("seed-id", 5, List.of("composition")));
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+
+        request.applyTo(searchParameters);
+
+        assertTrue(searchParameters.getKnnClause().orElseThrow().isSeeded());
+        assertEquals("seed-id", searchParameters.getKnnClause().orElseThrow().seedId());
+        assertEquals(IndexContract.EMBEDDING_ASPECT_VECTOR_FIELD, searchParameters.getKnnClause().orElseThrow().field());
+    }
+
+    @Test
     public void aLineFacetCountsTheEntitiesOfTheNestedLines() {
         IndexFacet facet = new IndexFacet("ing", "bcpg%3AingListIng", "dl_ingList", 5);
 

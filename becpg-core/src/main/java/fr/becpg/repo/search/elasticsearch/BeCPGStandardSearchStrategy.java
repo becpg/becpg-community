@@ -18,6 +18,7 @@
 package fr.becpg.repo.search.elasticsearch;
 
 import java.io.IOException;
+import java.util.Optional;
 
 import org.alfresco.repo.search.impl.elasticsearch.client.ElasticsearchHttpClientFactory;
 import org.alfresco.repo.search.impl.elasticsearch.query.SearchRequestBuilderService;
@@ -29,9 +30,11 @@ import org.alfresco.service.cmr.search.SearchParameters;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
+import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
 import org.opensearch.client.opensearch.core.SearchResponse;
 
 import fr.becpg.repo.search.BeCPGSearchParameters;
+import fr.becpg.repo.search.KnnClause;
 
 /**
  * Standard (from/size) search strategy of the Elasticsearch subsystem that also hands the beCPG aggregations and the
@@ -82,6 +85,10 @@ public class BeCPGStandardSearchStrategy extends StandardSearchStrategy {
     private ResultSet executeWithExtras(BeCPGSearchParameters searchParameters, Query queryWithPermissions) throws IOException {
         int limit = searchParameters.getLimit() < 0 ? maxResultWindow : searchParameters.getLimit();
         String indexName = requestBuilderService.getElasticIndex(searchParameters.getStores());
+        Optional<KnnClause> knn = searchParameters.getKnnClause();
+        if (knn.isPresent() && knn.get().isSeeded()) {
+            resolveSeedVector(searchParameters, knn.get(), indexName);
+        }
         SearchRequestWrapper wrapper = requestBuilderService.buildSearchRequest(searchParameters, queryWithPermissions, searchParameters.getSkipCount(),
                 limit, indexName);
         if (logger.isDebugEnabled()) {
@@ -91,5 +98,22 @@ public class BeCPGStandardSearchStrategy extends StandardSearchStrategy {
         validateResponse(searchResponse);
         SearchResponseDispatcher.dispatch(searchParameters, searchResponse);
         return resultSetBuilder.build(searchParameters, searchResponse, wrapper.bucketsTranslator(), wrapper.complementaryBucketsTranslator());
+    }
+
+    /**
+     * Gives a seeded k-NN search the vector stored for its seed entity; without one, the search finds nothing rather than
+     * ranking on an empty vector.
+     */
+    private void resolveSeedVector(BeCPGSearchParameters searchParameters, KnnClause knn, String indexName) throws IOException {
+        Optional<float[]> vector = SeedVectorReader.read(httpClientFactory.getElasticsearchClient(), indexName, knn.seedId(), knn.aspects());
+        if (vector.isPresent()) {
+            searchParameters.setKnnClause(knn.withVector(vector.get()));
+            return;
+        }
+        if (logger.isDebugEnabled()) {
+            logger.debug("No stored vector for the seed entity " + knn.seedId() + ", aspects " + knn.aspects());
+        }
+        searchParameters.setKnnClause(null);
+        searchParameters.addFilterClause(QueryBuilders.matchNone().build().toQuery());
     }
 }

@@ -934,6 +934,20 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	}
 
 	/**
+	 * Ranks the results by their similarity to an entity, by the vectors the beCPG search indexer stored for it: its
+	 * whole text, or its best aspect among the given ones. The seed entity itself is among the nearest.
+	 *
+	 * @param seed the entity the results must resemble
+	 * @param k the number of nearest neighbours
+	 * @param aspects the embedding aspects compared, empty for the whole entity
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnnLike(NodeRef seed, int k, List<String> aspects) {
+		indexSearchRequest.setKnn(IndexKnn.like(seed.getId(), k, aspects));
+		return this;
+	}
+
+	/**
 	 * Asks for the most frequent values of a keyword field (association, closure, noderef property) among the results.
 	 * They are read with {@link #getFacets()} once the query has run.
 	 *

@@ -18,7 +18,6 @@
 package fr.becpg.repo.web.scripts.remote.ai;
 
 import java.io.IOException;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -55,7 +54,7 @@ import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
  * and predictable we read the node's property map <b>once</b> ({@link org.alfresco.service.cmr.repository.NodeService#getProperties})
  * and return the requested <b>plain property values as-is</b>: we deliberately do <b>not</b> resolve
  * associations, characteristic names or datalists here (that is the expensive part of full serialization).
- * The number of projected fields is capped ({@link #MAX_PROJECTION_FIELDS}) and results are bounded by
+ * The number of projected fields is capped ({@link AiRequestParameters#MAX_PROJECTION_FIELDS}) and results are bounded by
  * {@code maxResults}. For richer (assoc-resolved) data the caller fetches the single entity on demand.
  * <p>
  * The code and the projected fields follow the field security rules of the user, like the remote export:
@@ -73,9 +72,6 @@ import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
 public class AiSearchWebScript extends AbstractEntityWebScript {
 
 	private static final int DEFAULT_MAX_RESULTS = 25;
-
-	/** Hard cap on the number of projected fields, to keep the per-hit cost bounded. */
-	private static final int MAX_PROJECTION_FIELDS = 20;
 
 	private static final String METHOD_GET = "GET";
 
@@ -169,23 +165,11 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 	}
 
 	private static List<String> parseAspects(WebScriptRequest req) {
-		String aspects = req.getParameter(PARAM_ASPECTS);
-		if ((aspects == null) || aspects.isBlank()) {
-			return List.of();
-		}
-		return java.util.Arrays.stream(aspects.split(",")).map(String::strip).filter(aspect -> !aspect.isEmpty()).toList();
+		return AiRequestParameters.aspects(req.getParameter(PARAM_ASPECTS));
 	}
 
 	private QName parseType(WebScriptRequest req) {
-		String type = req.getParameter(PARAM_TYPE);
-		if ((type == null) || type.isBlank()) {
-			return null;
-		}
-		try {
-			return QName.createQName(type.strip(), namespaceService);
-		} catch (RuntimeException e) {
-			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Unknown type " + type);
-		}
+		return AiRequestParameters.type(req.getParameter(PARAM_TYPE), namespaceService).orElse(null);
 	}
 
 	private PagingResults<NodeRef> findRanked(WebScriptRequest req, String query, QName type, int maxResults, SearchMode mode) {
@@ -222,30 +206,8 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 		};
 	}
 
-	/**
-	 * Parses a comma-separated {@code fields} parameter into a bounded set of property QNames. Unknown
-	 * prefixes / malformed tokens are skipped (best-effort), and the set is capped to keep the cost bounded.
-	 */
 	private Set<QName> parseFields(String fieldsParam) {
-		Set<QName> fields = new LinkedHashSet<>();
-		if ((fieldsParam == null) || fieldsParam.isBlank()) {
-			return fields;
-		}
-		for (String token : fieldsParam.split(",")) {
-			String trimmed = token.trim();
-			if (trimmed.isEmpty()) {
-				continue;
-			}
-			try {
-				fields.add(QName.createQName(trimmed, namespaceService));
-			} catch (Exception e) {
-				// ignore unknown prefix / malformed field, keep the search resilient
-			}
-			if (fields.size() >= MAX_PROJECTION_FIELDS) {
-				break;
-			}
-		}
-		return fields;
+		return AiRequestParameters.fields(fieldsParam, namespaceService);
 	}
 
 }

@@ -367,6 +367,10 @@
 		<property name="hybridEntitySearchService" ref="hybridEntitySearchService" />
 	</bean>
 
+	<bean id="webscript.fr.becpg.remote.ai.similar.get" class="fr.becpg.repo.web.scripts.remote.ai.AiSimilarWebScript" parent="abstractEntityWebScript">
+		<property name="similarEntitySearchService" ref="similarEntitySearchService" />
+	</bean>
+
 	<bean id="webscript.fr.becpg.remote.activities.get" class="fr.becpg.repo.web.scripts.remote.GetActivitiesWebScript"  parent="abstractEntityWebScript" >
 		<property name="activityService" ref="activityService" />
 		<property name="siteService" ref="SiteService" />
