@@ -43,6 +43,8 @@ public class BeCPGQueryHelperTest {
 	private static final String WATER = "Eau";
 	private static final String TAP_WATER = "Eau du r\u00e9seau";
 	private static final String FILTERED_WATER = "eau filtr\u00e9e";
+	private static final String RAIN_WATER = "Eau de pluie";
+	private static final String MINERAL_WATER = "Eau min\u00e9rale";
 	private static final String WATER_CHESTNUT = "Ch\u00e2taigne d'eau";
 	private static final String EGG_AND_WATER = "\u0152uf + eau";
 	private static final String CAKE = "G\u00e2teau";
@@ -236,9 +238,15 @@ public class BeCPGQueryHelperTest {
 	}
 
 	@Test
-	public void sameRankKeepsTheSearchEngineOrder() {
-		assertEquals(List.of(TAP_WATER, FILTERED_WATER), sortByRelevance("eau", List.of(TAP_WATER, FILTERED_WATER)));
+	public void sameRankPutsTheShorterLabelFirst() {
+		assertEquals(List.of(FILTERED_WATER, TAP_WATER), sortByRelevance("eau", List.of(TAP_WATER, FILTERED_WATER)));
 		assertEquals(List.of(FILTERED_WATER, TAP_WATER), sortByRelevance("eau", List.of(FILTERED_WATER, TAP_WATER)));
+	}
+
+	@Test
+	public void sameRankAndLengthKeepsTheSearchEngineOrder() {
+		assertEquals(List.of(RAIN_WATER, MINERAL_WATER), sortByRelevance("eau", List.of(RAIN_WATER, MINERAL_WATER)));
+		assertEquals(List.of(MINERAL_WATER, RAIN_WATER), sortByRelevance("eau", List.of(MINERAL_WATER, RAIN_WATER)));
 	}
 
 	@Test

@@ -81,7 +81,7 @@ public class BeCPGQueryHelper {
 	 * @param item the suggestion
 	 * @param rank its relevance rank
 	 */
-	private record RankedItem<T>(T item, int rank) {
+	private record RankedItem<T>(T item, int rank, int labelLength) {
 	}
 	
 	/**
@@ -365,7 +365,7 @@ public class BeCPGQueryHelper {
 	 * @param query the text typed by the user
 	 * @param items the suggestions, in the order of the search engine; left untouched
 	 * @param labelOf reads the label of a suggestion, may return null
-	 * @param tieBreaker orders the suggestions of the same rank, such as their lifecycle state
+	 * @param tieBreaker orders the suggestions of the same rank, such as their lifecycle state, before the label length
 	 * @return the sorted suggestions, or <code>items</code> when there is nothing to sort
 	 */
 	public static <T> List<T> sortByRelevance(String query, List<T> items, Function<T, String> labelOf, Comparator<T> tieBreaker) {
@@ -376,9 +376,12 @@ public class BeCPGQueryHelper {
 
 		List<RankedItem<T>> rankedItems = new ArrayList<>(items.size());
 		for (T item : items) {
-			rankedItems.add(new RankedItem<>(item, rankLabel(queryWords, labelOf.apply(item))));
+			String label = labelOf.apply(item);
+			rankedItems.add(new RankedItem<>(item, rankLabel(queryWords, label), label == null ? Integer.MAX_VALUE : label.length()));
 		}
-		rankedItems.sort(Comparator.<RankedItem<T>>comparingInt(RankedItem::rank).thenComparing(RankedItem::item, tieBreaker));
+		// Within a rank, the shorter label is the closer one: "Farine de blé" before "Farine de blé malté"
+		rankedItems.sort(Comparator.<RankedItem<T>>comparingInt(RankedItem::rank).thenComparing(RankedItem::item, tieBreaker)
+				.thenComparingInt(RankedItem::labelLength));
 		return itemsOf(rankedItems);
 	}
 
