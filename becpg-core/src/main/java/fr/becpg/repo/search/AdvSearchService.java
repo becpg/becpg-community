@@ -55,6 +55,15 @@ public interface AdvSearchService {
 	 */
 	BeCPGQueryBuilder createSearchQuery(QName datatype, String term, String tag, boolean isRepo, String siteId, String containerId);
 
+	/**
+	 * Ranks the results of a query by relevance on the index: the configured clauses
+	 * (<code>beCPG.search.relevanceBoosts</code>) raise the score of the nodes they match, such as the valid products
+	 * or the finished products, without filtering any node out.
+	 *
+	 * @param queryBuilder the query, completed in place
+	 */
+	void addRelevanceBoosts(BeCPGQueryBuilder queryBuilder);
+
 
 	/**
 	 * <p>queryAdvSearch.</p>

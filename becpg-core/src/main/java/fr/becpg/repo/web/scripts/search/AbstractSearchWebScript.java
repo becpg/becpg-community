@@ -276,9 +276,23 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 		}
 
 		queryBuilder.andOperator().addSort(sortMap).bulkFetchEnabled(readsEveryResult(req));
+		if (sortMap.isEmpty() && (term != null) && !term.isBlank() && ranksByRelevanceOnIndex(req)) {
+			advSearchService.addRelevanceBoosts(queryBuilder);
+		}
 
 		return new SearchQuery(datatype, queryBuilder, criteriaMap);
 
+	}
+
+	/**
+	 * Tells whether a search sorted by relevance is ranked on the index, the valid entities and the finished products
+	 * first. A search ranked otherwise, such as by meaning, keeps the plain relevance of its text.
+	 *
+	 * @param req the search request
+	 * @return true when the relevance boosts apply
+	 */
+	protected boolean ranksByRelevanceOnIndex(WebScriptRequest req) {
+		return false;
 	}
 
 	/**

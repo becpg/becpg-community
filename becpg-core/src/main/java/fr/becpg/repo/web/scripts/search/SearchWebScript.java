@@ -497,6 +497,16 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The lexical ranking is boosted on the index; the hybrid and meaning rankings keep their own order.</p>
+	 */
+	@Override
+	protected boolean ranksByRelevanceOnIndex(WebScriptRequest req) {
+		return resultRanker.effectiveMode(parseMode(req), req.getParameter(PARAM_TERM)) == SearchMode.LEXICAL;
+	}
+
 	private static SearchMode parseMode(WebScriptRequest req) {
 		try {
 			return SearchMode.parse(req.getParameter(PARAM_MODE));

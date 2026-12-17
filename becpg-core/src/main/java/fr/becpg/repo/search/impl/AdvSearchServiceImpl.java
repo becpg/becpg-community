@@ -62,9 +62,11 @@ import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.search.CriterionValues;
 import fr.becpg.repo.search.FreeTextQueryBuilder;
+import fr.becpg.repo.search.RelevanceBoostQueryBuilder;
 import fr.becpg.repo.search.SearchTemplateResolver;
 import fr.becpg.repo.search.index.IndexPage;
 import fr.becpg.repo.search.index.IndexPageRequest;
+import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
  * This class do a search on the repository (association, properties and
@@ -83,6 +85,8 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	private static final int MAX_QUERY_FILTER_IDS = 1000;
 
 	private static final String SUFFIX_OR_ADDED = "_or_added";
+	/** Key of the clauses ranking the results of the search page by relevance. */
+	private static final String RELEVANCE_BOOSTS_KEY = "beCPG.search.relevanceBoosts";
 	private static final String PREFIX_ASSOC = "assoc_";
 	private static final String EQUALS_PREFIX = "=";
 
@@ -120,6 +124,9 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 	@Autowired
 	private SearchTemplateResolver searchTemplateResolver;
+
+	@Autowired
+	private SystemConfigurationService systemConfigurationService;
 
 	/**
 	 * Constant
@@ -447,6 +454,15 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 		String searchTemplate = searchTemplateResolver.searchPageTemplate(datatype);
 		queryBuilder.inSearchTemplate(searchTemplate);
 		queryBuilder.andFTSQuery(FreeTextQueryBuilder.searchTermQuery(term, searchTemplateResolver.codeFields(searchTemplate)));
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void addRelevanceBoosts(BeCPGQueryBuilder queryBuilder) {
+		String boostQuery = RelevanceBoostQueryBuilder.boostQuery(systemConfigurationService.listValue(RELEVANCE_BOOSTS_KEY));
+		if (!boostQuery.isEmpty()) {
+			queryBuilder.andFTSQuery(boostQuery);
+		}
 	}
 
 	// Advanced search form data search.
