@@ -185,8 +185,7 @@
                               <li><a rel="" href="#" data-selection="true"><span class="onActionAssignWorkflow">${msg("menu.selected-items.assign-process")}</span></a></li>
                               <li><a rel="content" href="#" data-selection="true"><span class="onActionQuickShare">${msg("menu.selected-items.quick-share")}</span></a></li>
                               <li><a rel="content" href="#" data-selection="true"><span class="onActionAddToBasket">${msg("menu.selected-items.basket")}</span></a></li>
-                              <li><a rel="" href="#" data-selection="true"><span class="onActionCompareEntities">${msg("menu.selected-items.compare")}</span></a></li>
-                              <li><a rel="delete" href="#" data-selection="true"><span class="onActionDeleteMultiple">${msg("menu.selected-items.delete")}</span></a></li>
+                              <li><a rel="" href="#" data-selection="true"><span class="onActionCompareEntities">${msg("menu.actions.compare")}</span></a></li>
                            </ul>
                            <ul>
                               <#if showWused>
@@ -202,6 +201,10 @@
                                     </div>
                                  </div>
                               </li>
+                           </ul>
+                           <#-- Deleting comes last, set apart and in red, as in the Actions menu of an entity -->
+                           <ul>
+                              <li class="document-delete"><a rel="delete" href="#" data-selection="true"><span class="onActionDeleteMultiple">${msg("menu.selected-items.delete")}</span></a></li>
                            </ul>
                         </div>
                      </div>
