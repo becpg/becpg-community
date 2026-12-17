@@ -664,12 +664,16 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	}
 
 	/**
-	 * Gives a facet value as the user reads it: the name of a node, the display name of a mimetype, the label of a list
-	 * of values, the value itself otherwise.
+	 * Gives a facet value as the user reads it: the name of a node, the name of a person for a user name, the display
+	 * name of a mimetype, the label of a list of values, the value itself otherwise.
 	 */
 	private String getFacetValueLabel(QName field, Serializable value) {
 		if (value instanceof NodeRef nodeRef) {
 			return serviceRegistry.getNodeService().exists(nodeRef) ? attributeExtractorService.extractPropName(nodeRef) : null;
+		}
+		Optional<String> personName = new PersonFacetLabels(attributeExtractorService::getPersonDisplayName).labelOf(field, value);
+		if (personName.isPresent()) {
+			return personName.get();
 		}
 		if (isMimetypeField(field)) {
 			return serviceRegistry.getMimetypeService().getDisplaysByMimetype().get(value.toString());
