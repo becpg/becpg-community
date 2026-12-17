@@ -222,7 +222,7 @@
                </div>
                <div class="yui-ge">
                   <div class="yui-u first align-center">
-                     <div id="${el}-search-info" class="search-info" role="status" aria-live="polite">${msg("search.info.searching")}</div>
+                     <div id="${el}-search-info" class="search-info" role="status" aria-live="polite">&nbsp;</div>
                   </div>
                </div>
             </div>
@@ -253,8 +253,9 @@
             <button type="button" id="${el}-facets-toggle" class="search-facets-toggle hidden" aria-expanded="false" aria-controls="${el}-facets">${msg("label.filters")}</button>
             <div id="${el}-facets" class="search-facets hidden" aria-label="${msg("label.filters")?html}" role="region"></div>
             <div class="search-main">
-               <div id="${el}-loading" class="search-loading hidden" aria-hidden="true">
-                  <div class="search-skeleton-row"></div><div class="search-skeleton-row"></div><div class="search-skeleton-row"></div>
+               <div id="${el}-loading" class="search-loading hidden" role="status" aria-live="polite">
+                  <p id="${el}-loading-label" class="search-loading-label"></p>
+                  <div aria-hidden="true"><div class="search-skeleton-row"></div><div class="search-skeleton-row"></div><div class="search-skeleton-row"></div></div>
                </div>
                <div id="${el}-empty" class="search-empty hidden"></div>
                <div id="${el}-results" class="results"></div>

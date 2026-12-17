@@ -51,7 +51,7 @@
 	 * the criteria form, the export templates and the where-used action depend on them
 	 */
 	var MODE_ARGUMENT = "m", LEXICAL_MODE = "lexical", DATATYPE_KEY = "datatype", CRITERIA_CHANGED_EVENT = "searchCriteriaChanged",
-			SEARCH_TEXT_SUFFIX = "-search-text", LOADING_SUFFIX = "-loading", INFO_SUFFIX = "-search-info", SCOPE_LINK_SUFFIXES = [ "-all-sites-link",
+			SEARCH_TEXT_SUFFIX = "-search-text", LOADING_SUFFIX = "-loading", LOADING_LABEL_SUFFIX = "-loading-label", INFO_SUFFIX = "-search-info", STALE_CLASS = "is-stale", SCOPE_LINK_SUFFIXES = [ "-all-sites-link",
 					"-repo-link", "-site-link" ];
 
 	/**
@@ -561,7 +561,9 @@
 							Dom.addClass(this.id + BOTTOM_BAR_SUFFIX, HIDDEN_CLASS);
 							this.hideStateCard();
 							this.setNotices([]);
-							Dom.get(this.id + INFO_SUFFIX).innerHTML = $html(text);
+							// The loading message shows where the results come, the count line only greys out until the new count
+							Dom.get(this.id + LOADING_LABEL_SUFFIX).innerHTML = $html(text);
+							Dom.addClass(this.id + INFO_SUFFIX, STALE_CLASS);
 							Dom.removeClass(this.id + LOADING_SUFFIX, HIDDEN_CLASS);
 							Dom.get(this.id + RESULTS_SUFFIX).setAttribute("aria-busy", "true");
 						},
@@ -571,6 +573,7 @@
 						 */
 						hideSearchLoading : function Search_hideSearchLoading() {
 							Dom.addClass(this.id + LOADING_SUFFIX, HIDDEN_CLASS);
+							Dom.removeClass(this.id + INFO_SUFFIX, STALE_CLASS);
 							Dom.get(this.id + RESULTS_SUFFIX).setAttribute("aria-busy", "false");
 						},
 

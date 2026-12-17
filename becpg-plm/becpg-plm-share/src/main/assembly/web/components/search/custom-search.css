@@ -1660,3 +1660,114 @@ body.yui-skin-ember-light .search input[type="checkbox"]:focus-visible {
 body.yui-skin-ember-light .search .search-chip :focus-visible {
 	outline-offset: -2px;
 }
+
+/* --- Result toolbar: one row of equal actions, 8px apart, each with its icon (#35261) ------------ */
+/* The actions take the width the views and the sort leave, instead of the fixed 75% of the YUI grid */
+.search > .search-bar.yui-ge {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	column-gap: 16px;
+}
+
+.search > .search-bar.yui-ge > .yui-u.first {
+	flex: 1 1 0;
+	min-width: 0;
+	width: auto;
+	float: none;
+}
+
+.search > .search-bar.yui-ge > .yui-u.align-right {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 8px;
+	width: auto;
+	min-height: 32px;
+	float: none;
+}
+
+.search > .search-bar.yui-ge > .yui-u.align-right > * {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+.search > .search-bar.yui-ge > .search-applied {
+	flex: 1 0 100%;
+}
+
+.search > .search-bar > .yui-u.first {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+/* The results count takes its own line under the actions */
+.search > .search-bar > .yui-u.first > .yui-ge {
+	flex: 1 0 100%;
+}
+
+.search > .search-bar > .yui-u.first > .yui-button,
+.search > .search-bar > .yui-u.first > div > .yui-button {
+	margin: 0;
+}
+
+.search > .search-bar > .yui-u.first .yui-button button {
+	height: 32px;
+	line-height: 30px;
+}
+
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.item-select > .yui-button,
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.selected-items > .yui-button,
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button {
+	padding-left: 22px;
+	background-repeat: no-repeat;
+	background-position: 12px center;
+}
+
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.item-select > .yui-button {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+}
+
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.selected-items > .yui-button {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 17 2 2 4-4'/%3E%3Cpath d='m3 7 2 2 4-4'/%3E%3Cpath d='M13 6h8'/%3E%3Cpath d='M13 12h8'/%3E%3Cpath d='M13 18h8'/%3E%3C/svg%3E");
+}
+
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button[id$="-export-menubutton"] {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M12 15V3'/%3E%3C/svg%3E");
+}
+
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.similar-button {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3Cpath d='M5 15a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3C/svg%3E");
+}
+
+/* A disabled action greys its icon like its label */
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.selected-items > .yui-button.yui-button-disabled {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a9a9c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 17 2 2 4-4'/%3E%3Cpath d='m3 7 2 2 4-4'/%3E%3Cpath d='M13 6h8'/%3E%3Cpath d='M13 12h8'/%3E%3Cpath d='M13 18h8'/%3E%3C/svg%3E");
+}
+
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.similar-button.yui-button-disabled {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a9a9c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3Cpath d='M5 15a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3C/svg%3E");
+}
+
+/* The where-used icon sat 4px high: center it like the others */
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.wused-button,
+body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.bulk-edit-button {
+	background-position: 12px center;
+}
+
+/* --- Loading: the message sits with the placeholder rows, the count line only greys out ----------- */
+.search .search-loading-label {
+	margin: 0 0 8px;
+	font-weight: 600;
+}
+
+.yui-skin-ember-light .search .search-loading-label {
+	color: var(--bc-teal);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-info.is-stale {
+	color: var(--bc-ink-soft);
+}
