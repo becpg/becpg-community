@@ -950,14 +950,30 @@
 						},
 
 						_renderFacet : function Search__renderFacet(facet, criteria) {
-							var html = '<div class="search-facet"><div class="search-facet-title">' + $html(facet.label) + '</div><ul>';
+							var html = '<div class="search-facet"><div class="search-facet-title">' + $html(this._getFacetTitle(facet)) + '</div><ul>',
+									criterion = facet.criterion || "";
 							for (var i = 0; i < facet.values.length; i++) {
-								var value = facet.values[i], key = this._getFacetCriterionKey(facet.field, value.value);
+								var value = facet.values[i], key = this._getFacetCriterionKey(facet.field, value.value, criterion);
 								html += '<li><a href="#" class="' + FACET_LINK_CLASS + (criteria[key] === value.value ? " " + FACET_SELECTED_CLASS : "")
-										+ '" data-field="' + $html(facet.field) + '" data-value="' + $html(value.value) + '"><span class="search-facet-label">'
-										+ $html(value.label) + '</span><span class="search-facet-count">' + value.count + '</span></a></li>';
+										+ '" data-field="' + $html(facet.field) + '" data-criterion="' + $html(criterion) + '" data-value="'
+										+ $html(value.value) + '"><span class="search-facet-label">' + $html(value.label)
+										+ '</span><span class="search-facet-count">' + value.count + '</span></a></li>';
 							}
 							return html + '</ul></div>';
+						},
+
+						/**
+						 * The title of a facet: a Search Manager message key the repository does not know is
+						 * looked up in the Share messages, the title sent by the repository being the fallback.
+						 */
+						_getFacetTitle : function Search__getFacetTitle(facet) {
+							if (facet.labelKey) {
+								var title = this.msg(facet.labelKey);
+								if (title !== facet.labelKey) {
+									return title;
+								}
+							}
+							return facet.label;
 						},
 
 						/**
@@ -976,7 +992,7 @@
 							}
 							Event.preventDefault(e);
 							var criteria = this._getSearchCriteria(), value = link.getAttribute("data-value"),
-									key = this._getFacetCriterionKey(link.getAttribute("data-field"), value);
+									key = this._getFacetCriterionKey(link.getAttribute("data-field"), value, link.getAttribute("data-criterion"));
 							if (criteria[key] === value) {
 								delete criteria[key];
 							} else {
@@ -999,10 +1015,14 @@
 						},
 
 						/**
-						 * The criterion a facet value becomes: a node of a hierarchy is matched by the
-						 * hierarchy criterion, any other node by the "added" criterion of its property.
+						 * The criterion a facet value becomes: the one the repository names (date or size range,
+						 * mimetype), else a node of a hierarchy is matched by the hierarchy criterion, any other
+						 * node by the "added" criterion of its property.
 						 */
-						_getFacetCriterionKey : function Search__getFacetCriterionKey(field, value) {
+						_getFacetCriterionKey : function Search__getFacetCriterionKey(field, value, criterion) {
+							if (criterion) {
+								return criterion;
+							}
 							var key = PROPERTY_CRITERION_PREFIX + field.replace(":", "_");
 							if (NODEREF_PATTERN.test(value) && field.indexOf(HIERARCHY_FIELD) < 0) {
 								key += NODEREF_CRITERION_SUFFIX;
@@ -1557,10 +1577,14 @@
 							if (this.pageCursor) {
 								params += "&pageCursor=" + encodeURIComponent(this.pageCursor);
 							}
-							// The facets count the whole result list: the first page is enough to get them
+							// The facets count the whole result list: the first page is enough to get them. The
+							// filters of the Alfresco Search Manager follow those configured for the searched type
 							var facetFields = this._getFacetFields();
-							if (this.currentPage === 1 && facetFields) {
-								params += "&facetFields=" + encodeURIComponent(facetFields);
+							if (this.currentPage === 1) {
+								params += "&searchManagerFacets=true";
+								if (facetFields) {
+									params += "&facetFields=" + encodeURIComponent(facetFields);
+								}
 							}
 
 							return params;
