@@ -1,6 +1,7 @@
 package fr.becpg.repo.helper;
 
 import java.text.Normalizer;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -61,11 +62,18 @@ public class BeCPGQueryHelper {
 	/** Quotes around a typed query and its closing wildcard, which are search syntax, not part of the searched label. */
 	private static final Pattern SURROUNDING_QUERY_SYNTAX = Pattern.compile("^[\"' ]+|[*\"' ]+$");
 
-	/** Relevance ranks of a suggestion label, best first. */
+	/** Relevance ranks of a suggestion label, best first: the label is the query. */
 	private static final int RANK_EXACT = 0;
-	private static final int RANK_PREFIX = 1;
-	private static final int RANK_WORD_PREFIX = 2;
-	private static final int RANK_OTHER = 3;
+	/** The label starts with the query words. */
+	private static final int RANK_FIRST_WORDS_EQUAL = 1;
+	/** The query words follow each other further in the label. */
+	private static final int RANK_WORDS_EQUAL = 2;
+	/** The label starts with the query words, the last one being incomplete. */
+	private static final int RANK_FIRST_WORDS_PREFIX = 3;
+	/** The query words start words of the label. */
+	private static final int RANK_WORDS_PREFIX = 4;
+	/** The label matches the query on another field, such as a code. */
+	private static final int RANK_OTHER = 5;
 
 	/**
 	 * A suggestion with its relevance rank, computed once before sorting.
@@ -332,9 +340,12 @@ public class BeCPGQueryHelper {
 	}
 
 	/**
-	 * Sorts suggestions by relevance to the typed query: the label equal to the query first, then the labels starting
-	 * with it, then the labels having a word starting with it, then the others. Case, accents and ligatures are
-	 * ignored. The sort is stable, so suggestions of the same rank keep the order of the search engine.
+	 * Sorts suggestions by relevance to the typed query, best first: the label equal to the query, then the labels
+	 * starting with the query words, then the labels holding them further, then the labels starting with the query
+	 * words the last one being incomplete, then the labels having words started by the query words, then the others.
+	 * Words are cut on blanks and punctuation, and compared without case, accents, ligatures nor plural ending, so
+	 * that "sels" is the label "Sel". The sort is stable, so suggestions of the same rank keep the order of the search
+	 * engine.
 	 *
 	 * @param <T> the suggestion type
 	 * @param query the text typed by the user
@@ -343,18 +354,60 @@ public class BeCPGQueryHelper {
 	 * @return the sorted suggestions, or <code>items</code> when there is nothing to sort
 	 */
 	public static <T> List<T> sortByRelevance(String query, List<T> items, Function<T, String> labelOf) {
-		String foldedQuery = foldQuery(query);
-		if (foldedQuery.isEmpty() || (items.size() < 2)) {
+		return sortByRelevance(query, items, labelOf, (first, second) -> 0);
+	}
+
+	/**
+	 * Sorts suggestions by relevance to the typed query, as {@link #sortByRelevance(String, List, Function)} does,
+	 * suggestions of the same rank being ordered by a second key, then by the order of the search engine.
+	 *
+	 * @param <T> the suggestion type
+	 * @param query the text typed by the user
+	 * @param items the suggestions, in the order of the search engine; left untouched
+	 * @param labelOf reads the label of a suggestion, may return null
+	 * @param tieBreaker orders the suggestions of the same rank, such as their lifecycle state
+	 * @return the sorted suggestions, or <code>items</code> when there is nothing to sort
+	 */
+	public static <T> List<T> sortByRelevance(String query, List<T> items, Function<T, String> labelOf, Comparator<T> tieBreaker) {
+		List<SearchWord> queryWords = extractSearchWords(foldQuery(query));
+		if (queryWords.isEmpty() || (items.size() < 2)) {
 			return items;
 		}
 
 		List<RankedItem<T>> rankedItems = new ArrayList<>(items.size());
 		for (T item : items) {
-			rankedItems.add(new RankedItem<>(item, rankLabel(foldedQuery, labelOf.apply(item))));
+			rankedItems.add(new RankedItem<>(item, rankLabel(queryWords, labelOf.apply(item))));
 		}
-		rankedItems.sort(Comparator.comparingInt(RankedItem::rank));
+		rankedItems.sort(Comparator.<RankedItem<T>>comparingInt(RankedItem::rank).thenComparing(RankedItem::item, tieBreaker));
+		return itemsOf(rankedItems);
+	}
+
+	/**
+	 * Sorts suggestions on their label, without case, accents nor ligatures, the suggestions without a label last.
+	 * The sort is stable.
+	 *
+	 * @param <T> the suggestion type
+	 * @param items the suggestions; left untouched
+	 * @param labelOf reads the label of a suggestion, may return null
+	 * @return the sorted suggestions
+	 */
+	public static <T> List<T> sortByFoldedLabel(List<T> items, Function<T, String> labelOf) {
+		List<Map.Entry<T, String>> labelledItems = new ArrayList<>(items.size());
+		for (T item : items) {
+			String label = labelOf.apply(item);
+			labelledItems.add(new AbstractMap.SimpleImmutableEntry<>(item, label == null ? null : foldText(label.trim())));
+		}
+		labelledItems.sort(Map.Entry.comparingByValue(Comparator.nullsLast(Comparator.naturalOrder())));
 
 		List<T> sortedItems = new ArrayList<>(items.size());
+		for (Map.Entry<T, String> labelledItem : labelledItems) {
+			sortedItems.add(labelledItem.getKey());
+		}
+		return sortedItems;
+	}
+
+	private static <T> List<T> itemsOf(List<RankedItem<T>> rankedItems) {
+		List<T> sortedItems = new ArrayList<>(rankedItems.size());
 		for (RankedItem<T> rankedItem : rankedItems) {
 			sortedItems.add(rankedItem.item());
 		}
@@ -375,43 +428,92 @@ public class BeCPGQueryHelper {
 	}
 
 	/**
-	 * Ranks a label against a folded query.
+	 * Ranks a label against the query words.
 	 *
-	 * @param foldedQuery the folded query, not empty
+	 * @param queryWords the words of the query, not empty
 	 * @param label the label, may be null
 	 * @return the relevance rank, lower is better
 	 */
-	private static int rankLabel(String foldedQuery, String label) {
+	static int rankLabel(List<SearchWord> queryWords, String label) {
 		if (label == null) {
 			return RANK_OTHER;
 		}
-		String foldedLabel = foldText(label.trim());
-		if (foldedLabel.equals(foldedQuery)) {
-			return RANK_EXACT;
+		List<SearchWord> labelWords = extractSearchWords(label);
+		if (isRunAt(queryWords, labelWords, 0, false)) {
+			return labelWords.size() == queryWords.size() ? RANK_EXACT : RANK_FIRST_WORDS_EQUAL;
 		}
-		if (foldedLabel.startsWith(foldedQuery)) {
-			return RANK_PREFIX;
+		if (hasRunAfterFirstWord(queryWords, labelWords, false)) {
+			return RANK_WORDS_EQUAL;
 		}
-		return hasWordStartingWith(foldedLabel, foldedQuery) ? RANK_WORD_PREFIX : RANK_OTHER;
+		if (isRunAt(queryWords, labelWords, 0, true)) {
+			return RANK_FIRST_WORDS_PREFIX;
+		}
+		if (hasRunAfterFirstWord(queryWords, labelWords, true) || startsDistinctWords(queryWords, labelWords)) {
+			return RANK_WORDS_PREFIX;
+		}
+		return RANK_OTHER;
 	}
 
 	/**
-	 * Tells whether the query starts a word of the label other than the first one, a word starting after any
-	 * character that is neither a letter nor a digit.
+	 * Ranks a label against a typed query, as the relevance sort does.
 	 *
-	 * @param foldedLabel the folded label
-	 * @param foldedQuery the folded query
-	 * @return true when a word of the label starts with the query
+	 * @param query the typed query
+	 * @param label the label, may be null
+	 * @return the relevance rank, lower is better; the worst rank when the query has no word
 	 */
-	private static boolean hasWordStartingWith(String foldedLabel, String foldedQuery) {
-		int index = foldedLabel.indexOf(foldedQuery, 1);
-		while (index > 0) {
-			if (!Character.isLetterOrDigit(foldedLabel.charAt(index - 1))) {
+	static int rankLabel(String query, String label) {
+		List<SearchWord> queryWords = extractSearchWords(foldQuery(query));
+		return queryWords.isEmpty() ? RANK_OTHER : rankLabel(queryWords, label);
+	}
+
+	/**
+	 * Tells whether the query words follow each other in the label from a given word, each being the same word, or
+	 * the last one starting its label word when it may be incomplete.
+	 *
+	 * @param queryWords the query words
+	 * @param labelWords the label words
+	 * @param start the index of the first label word
+	 * @param lastMayBeIncomplete whether the last query word may only start its label word
+	 * @return true when the query words are found there
+	 */
+	private static boolean isRunAt(List<SearchWord> queryWords, List<SearchWord> labelWords, int start, boolean lastMayBeIncomplete) {
+		if ((start + queryWords.size()) > labelWords.size()) {
+			return false;
+		}
+		int lastIndex = queryWords.size() - 1;
+		for (int index = 0; index <= lastIndex; index++) {
+			SearchWord labelWord = labelWords.get(start + index);
+			SearchWord queryWord = queryWords.get(index);
+			boolean matches = (lastMayBeIncomplete && (index == lastIndex)) ? labelWord.isStartedBy(queryWord) : labelWord.isSameWordAs(queryWord);
+			if (!matches) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean hasRunAfterFirstWord(List<SearchWord> queryWords, List<SearchWord> labelWords, boolean lastMayBeIncomplete) {
+		for (int start = 1; start < labelWords.size(); start++) {
+			if (isRunAt(queryWords, labelWords, start, lastMayBeIncomplete)) {
 				return true;
 			}
-			index = foldedLabel.indexOf(foldedQuery, index + 1);
 		}
 		return false;
+	}
+
+	/**
+	 * Tells whether every query word starts its own label word, in any order.
+	 *
+	 * @param queryWords the query words
+	 * @param labelWords the label words
+	 * @return true when every query word found a label word
+	 */
+	private static boolean startsDistinctWords(List<SearchWord> queryWords, List<SearchWord> labelWords) {
+		List<List<SearchWord>> expressions = new ArrayList<>(queryWords.size());
+		for (SearchWord queryWord : queryWords) {
+			expressions.add(List.of(queryWord));
+		}
+		return startsDistinctExpressions(expressions, labelWords);
 	}
 
 	/**
