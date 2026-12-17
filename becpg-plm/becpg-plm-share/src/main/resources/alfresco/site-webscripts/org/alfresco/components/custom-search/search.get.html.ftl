@@ -99,7 +99,8 @@
             </div>
             <button type="button" id="${el}-mode" class="search-semantic-toggle hidden" aria-pressed="false" title="${msg('search.mode.hybrid.tooltip')?html}" aria-describedby="${el}-mode-hint"><span class="search-semantic-icon" aria-hidden="true"></span>${msg('search.mode.semantic')}</button>
             <span id="${el}-mode-hint" class="visually-hidden">${msg('search.mode.hybrid.tooltip')?html}</span>
-            <button type="button" id="${el}-facets-toggle" class="search-facets-toggle" aria-expanded="true" aria-controls="${el}-facets"><span class="search-facets-toggle-icon" aria-hidden="true"></span><span id="${el}-facets-toggle-label">${msg("label.filters")}</span></button>
+            <#-- Filters opens the advanced criteria of the searched type -->
+            <button type="button" id="${el}-adv-search-button" class="search-criteria-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="${el}-adv-search-panel"><span class="search-facets-toggle-icon" aria-hidden="true"></span><span class="search-criteria-label">${msg("search.form.filter")}</span></button>
             <div class="search-submit">
                <span id="${el}-search-button-1" class="yui-button yui-push-button search-icon">
                   <span class="first-child">
@@ -126,7 +127,7 @@
             <p class="search-help-more search-help-meaning hidden">${msg("help.meaning")}</p>
          </div>
 
-         <#-- The advanced criteria panel, opened from the filters column or from a chip -->
+         <#-- The advanced criteria panel, opened from the Filters button of the search row or from a chip -->
          <div id="${el}-adv-search-panel" style="visibility:hidden; position:absolute" class="yuimenu" role="dialog" aria-label="${msg("search.form.filter")?html}">
             <div class="bd">
                <p id="${el}-forms-hint" class="adv-search-hint hidden">${msg("search.form.choose-type")}</p>
@@ -149,18 +150,20 @@
          <div class="search-body">
             <aside id="${el}-facets" class="search-facets" aria-labelledby="${el}-facets-title">
                <div class="search-facets-header">
-                  <h2 id="${el}-facets-title" class="search-facets-heading">${msg("label.filters")}</h2>
+                  <#-- The title folds the column; folded, it stays as a narrow rail to unfold it -->
+                  <h2 id="${el}-facets-title" class="search-facets-heading"><button type="button" id="${el}-facets-toggle" class="search-facets-fold" aria-expanded="true" aria-controls="${el}-facets-body"><span class="search-facets-fold-icon" aria-hidden="true"></span><span id="${el}-facets-toggle-label">${msg("label.filters")}</span></button></h2>
                   <button type="button" id="${el}-facets-reset" class="search-facets-reset hidden" aria-label="${msg("button.facets.reset")?html}">${msg("button.reset-criteria")}</button>
                   <#if canConfigureFacets>
                   <a class="search-facets-config" href="${url.context}/page/dp/ws/faceted-search-config" target="_blank" rel="noopener" title="${msg("label.configure-facets")?html}"><span class="visually-hidden">${msg("label.configure-facets")}</span></a>
                   </#if>
                </div>
-               <button type="button" id="${el}-adv-search-button" class="search-criteria-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="${el}-adv-search-panel"><span class="search-criteria-icon" aria-hidden="true"></span><span class="search-criteria-label">${msg("search.form.filter")}</span></button>
+               <div id="${el}-facets-body" class="search-facets-body">
                <div class="search-facets-filter">
                   <input type="search" id="${el}-facets-filter" class="search-facets-filter-input" placeholder="${msg("label.facets.filter")?html}" aria-label="${msg("label.facets.filter")?html}" autocomplete="off" />
                </div>
                <p id="${el}-facets-empty" class="search-facets-empty hidden" role="status"></p>
                <div id="${el}-facets-list" class="search-facets-list"></div>
+               </div>
             </aside>
             <div class="search-main">
                <#-- Results card: the actions and the display of the results, the applied filters, the notices, then the results -->

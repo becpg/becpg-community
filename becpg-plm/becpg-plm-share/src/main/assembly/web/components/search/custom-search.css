@@ -466,8 +466,64 @@ body.yui-skin-ember-light .search .search-body > .search-main {
 	overflow-y: auto;
 }
 
+/* A folded column keeps a narrow rail with its title, which unfolds it */
 .search .search-facets.is-closed {
+	flex: 0 0 auto;
+	max-height: none;
+	padding: 8px 4px;
+}
+
+.search .search-facets.is-closed :is(.search-facets-body, .search-facets-reset, .search-facets-config) {
 	display: none;
+}
+
+.search .search-facets.is-closed .search-facets-header {
+	margin-bottom: 0;
+}
+
+.search .search-facets.is-closed .search-facets-fold {
+	flex-direction: column;
+	padding: 6px 4px;
+	writing-mode: vertical-rl;
+}
+
+.search .search-facets-fold {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 4px 2px 0;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+/* The chevron points down when the column is open, to the right when it is folded */
+.search .search-facets-fold-icon {
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	transition: transform 0.15s ease-out;
+}
+
+.search .search-facets.is-closed .search-facets-fold-icon {
+	transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.search .search-facets-fold-icon {
+		transition: none;
+	}
+}
+
+.yui-skin-ember-light .search .search-facets-fold:hover {
+	background: var(--bc-hover);
 }
 
 .search .search-facets-header {
@@ -505,11 +561,6 @@ body.yui-skin-ember-light .search .search-body > .search-main {
 	width: 24px;
 	height: 24px;
 	border-radius: 5px;
-}
-
-.search .search-facets .search-criteria-button {
-	width: 100%;
-	margin-bottom: 8px;
 }
 
 .search .search-criteria-label {
@@ -1223,7 +1274,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
    which open inside it */
 .search .yuimenu[id$="-adv-search-panel"] .bd {
 	box-sizing: border-box;
-	width: min(820px, calc(100vw - 48px));
+	width: min(960px, calc(100vw - 48px));
 	padding: 0 16px 12px;
 }
 
@@ -1295,6 +1346,60 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 	display: none;
 }
 
+/* Many groups of criteria: the tabs become a vertical list beside the visible group */
+.search .adv-search-tabbed-body {
+	display: grid;
+	grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+	column-gap: 20px;
+	align-items: start;
+}
+
+.search .adv-search-tabbed-body > * {
+	grid-column: 2;
+}
+
+.search .adv-search-tabbed-body > ul.adv-search-tabs {
+	grid-column: 1;
+	grid-row: 1 / span 99;
+	flex-direction: column;
+	flex-wrap: nowrap;
+	gap: 2px;
+	margin: 0;
+	padding: 12px 12px 12px 0;
+	border-right: 1px solid currentColor;
+	border-bottom: 0;
+}
+
+.search .adv-search-tabbed-body > ul.adv-search-tabs li {
+	justify-content: space-between;
+	padding: 7px 10px;
+	border-bottom: 0;
+	border-radius: 5px;
+	white-space: normal;
+}
+
+.search .adv-search-tabbed-body > ul.adv-search-tabs li.selected {
+	font-weight: 600;
+}
+
+.search .adv-search-tabbed-body > .set {
+	padding-top: 12px;
+}
+
+@media (max-width: 700px) {
+	.search .adv-search-tabbed-body {
+		display: block;
+	}
+
+	.search .adv-search-tabbed-body > ul.adv-search-tabs {
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding: 8px 0 0;
+		border-right: 0;
+		border-bottom: 1px solid currentColor;
+	}
+}
+
 .search .adv-search-tabbed .set-bordered-panel-heading,
 .search .adv-search-tabbed .set-panel-heading {
 	display: none;
@@ -1325,6 +1430,12 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 		position: static;
 		flex-basis: auto;
 		max-height: none;
+	}
+
+	/* Above the results, a folded column stays a plain horizontal title */
+	.search .search-facets.is-closed .search-facets-fold {
+		flex-direction: row;
+		writing-mode: horizontal-tb;
 	}
 
 	.search .results .search-row-head div.nutriscore {
@@ -1417,10 +1528,6 @@ html body.yui-skin-ember-light .search .search-bar .yui-button button {
 /* the theme pushes every button 6px from its neighbour: the row's 8px gap is the only spacing */
 html body.yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button, .search-help-button) {
 	margin: 0;
-}
-
-html body.yui-skin-ember-light .search .search-facets .search-criteria-button {
-	margin-bottom: 8px;
 }
 
 .yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button):hover {
@@ -1942,6 +2049,7 @@ html body.yui-skin-ember-light .search .search-main .results.search-sheet-view t
 	border-bottom-color: var(--bc-mint);
 	color: var(--bc-teal);
 }
+
 
 .yui-skin-ember-light .search .adv-search-tab-count {
 	background: var(--bc-mint-count);

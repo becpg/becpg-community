@@ -46,6 +46,13 @@
 	var KEY = YAHOO.util.KeyListener.KEY, TAB_COUNT_CLASS = "adv-search-tab-count", TAB_LABEL_CLASS = "adv-search-tab-label";
 
 	/**
+	 * Floating lists of the fields (autocomplete, calendar, menus) live outside the panel; a click in them is
+	 * not a click outside. The body of a tabbed form lays its tabs out as a vertical list.
+	 */
+	var FLOATING_PICKER_CLASSES = [ "yui-ac-container", "yui-calcontainer", "yui-ac" ], TABBED_BODY_CLASS = "adv-search-tabbed-body",
+			TAB_TITLE_PREFIX = /^crit\u00e8res\s+(sur\s+(les|le|la|l')\s*|de\s+|d')/i;
+
+	/**
 	 * Events of the search page: its criteria changed in place, or a chip asks for its criterion
 	 */
 	var CRITERIA_CHANGED_EVENT = "searchCriteriaChanged", EDIT_CRITERION_EVENT = "editSearchCriterion", DATATYPE_KEY = "datatype",
@@ -153,7 +160,9 @@
 				// It is a menu of its own, opened from the filters column or from a chip
 				this.widgets.formPanel = new YAHOO.widget.Menu(this.id + "-adv-search-panel", {
 					zindex : FORM_PANEL_ZINDEX,
-					clicktohide : true,
+					// the panel closes itself on a click really outside it: the YUI rule closed it when a field of
+					// a tab opened its own floating list, or when a click re-rendered the clicked element
+					clicktohide : false,
 					constraintoviewport : true
 				});
 				this.widgets.formPanel.render();
@@ -310,6 +319,25 @@
 				this.formPanelWasOpen = this._isFormPanelOpen();
 			}, this, true);
 			Event.on(button, "click", this.onFormPanelButtonClick, this, true);
+			Event.on(document, "mousedown", function(e) {
+				if (this._isFormPanelOpen() && this._isOutsideFormPanel(Event.getTarget(e), panel, button)) {
+					this.widgets.formPanel.hide();
+				}
+			}, this, true);
+		},
+
+		/**
+		 * A click is outside the panel unless it lands in the panel, on its button, in a floating list or
+		 * calendar a field opened, or on an element no longer in the page (re-rendered by the click).
+		 */
+		_isOutsideFormPanel : function ADVSearch__isOutsideFormPanel(target, panel, button) {
+			if (!target || !document.documentElement.contains(target)) {
+				return false;
+			}
+			return !Dom.getAncestorBy(target, function(el) {
+				return el === panel || el === button || Dom.hasClass(el, FLOATING_PICKER_CLASSES[0]) || Dom.hasClass(el, FLOATING_PICKER_CLASSES[1])
+						|| Dom.hasClass(el, FLOATING_PICKER_CLASSES[2]);
+			}) && target !== panel && target !== button;
 		},
 
 		/**
@@ -546,6 +574,8 @@
 			for (var i = 0; i < sets.length; i++) {
 				tabs.appendChild(this._createSetTab(formEl, sets[i], i));
 			}
+			tabs.setAttribute("aria-orientation", "vertical");
+			Dom.addClass(sets[0].parentNode, TABBED_BODY_CLASS);
 			sets[0].parentNode.insertBefore(tabs, sets[0]);
 			Event.on(tabs, "click", function(e) {
 				var tab = Dom.getAncestorByTagName(Event.getTarget(e), "li") || Event.getTarget(e);
@@ -570,7 +600,9 @@
 			set.setAttribute("role", "tabpanel");
 			set.setAttribute("aria-labelledby", tab.id);
 			label.className = TAB_LABEL_CLASS;
-			label.appendChild(document.createTextNode(title ? title.textContent.replace(/\s+/g, " ").trim() : String(index + 1)));
+			var fullTitle = title ? title.textContent.replace(/\s+/g, " ").trim() : String(index + 1);
+			label.appendChild(document.createTextNode(this._shortTabTitle(fullTitle)));
+			tab.setAttribute("title", fullTitle);
 			count.className = TAB_COUNT_CLASS + " " + HIDDEN_CLASS;
 			tab.appendChild(label);
 			tab.appendChild(count);
@@ -578,14 +610,25 @@
 		},
 
 		/**
-		 * Left and right move to the previous and next tab, Home and End to the first and last.
+		 * "Critères sur les ingrédients" reads "Ingrédients" in the list of tabs, the full title staying as
+		 * its tooltip.
+		 */
+		_shortTabTitle : function ADVSearch__shortTabTitle(title) {
+			var shortTitle = title.replace(TAB_TITLE_PREFIX, "");
+			return shortTitle.length > 0 ? shortTitle.charAt(0).toUpperCase() + shortTitle.substring(1) : title;
+		},
+
+		/**
+		 * Up/left and down/right move to the previous and next tab, Home and End to the first and last.
 		 */
 		_onTabKeyDown : function ADVSearch__onTabKeyDown(e, tabs, sets) {
 			var current = Array.prototype.indexOf.call(tabs.children, Event.getTarget(e)), last = sets.length - 1, next = null;
 			switch (e.keyCode) {
+			case KEY.UP:
 			case KEY.LEFT:
 				next = current <= 0 ? last : current - 1;
 				break;
+			case KEY.DOWN:
 			case KEY.RIGHT:
 				next = current >= last ? 0 : current + 1;
 				break;

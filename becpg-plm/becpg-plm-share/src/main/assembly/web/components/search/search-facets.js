@@ -82,6 +82,7 @@
 		setFacetsOpen : function SearchFacets_setFacetsOpen(isOpen, isStored) {
 			this._toggleClass(this.id + FACETS_SUFFIX, CLOSED_CLASS, !isOpen);
 			Dom.get(this.id + FACETS_TOGGLE_SUFFIX).setAttribute(EXPANDED_ATTRIBUTE, String(isOpen));
+			this.updateFacetsToggle();
 			if (isStored) {
 				this._storeFacetsOpen(isOpen);
 			}
@@ -378,7 +379,7 @@
 		},
 
 		/**
-		 * The "Filters" button of the search row opens or closes the column.
+		 * The "Filters" title of the column folds or unfolds it.
 		 *
 		 * @method onFacetsToggleClick
 		 */
@@ -388,14 +389,14 @@
 		},
 
 		/**
-		 * The "Filters" button counts the criteria of the search.
+		 * The folded column title counts the picked filters, so that a folded column does not hide them.
 		 *
 		 * @method updateFacetsToggle
 		 */
 		updateFacetsToggle : function SearchFacets_updateFacetsToggle() {
 			var label = Dom.get(this.id + FACETS_TOGGLE_LABEL_SUFFIX), count = this.getFilterCount();
 			if (label) {
-				label.textContent = count > 0 ? this.msg("label.filters.count", count) : this.msg("label.filters");
+				label.textContent = count > 0 && !this.isFacetsOpen() ? this.msg("label.filters.count", count) : this.msg("label.filters");
 			}
 		},
 
