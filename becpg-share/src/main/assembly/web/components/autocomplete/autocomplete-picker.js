@@ -68,6 +68,173 @@
     }
 
     /**
+     * Shortest text that triggers a search while typing: the toggle still lists every choice
+     */
+    var MIN_QUERY_LENGTH = 2;
+
+    /**
+     * Delay in seconds between the last key and the search
+     */
+    var QUERY_DELAY = 0.25;
+
+    /**
+     * Number of answers the data source keeps, so that going back to a text already typed costs no request
+     */
+    var MAX_CACHE_ENTRIES = 50;
+
+    /**
+     * Query listing every choice
+     */
+    var ALL_QUERY = "*";
+
+    /**
+     * Class of the row telling that nothing matches the typed text
+     */
+    var EMPTY_ROW_CLASS = "ac-empty";
+
+    /**
+     * Class of the list item holding that row, which cannot be picked
+     */
+    var EMPTY_ITEM_CLASS = "ac-empty-item";
+
+    /**
+     * Metadata keys of a suggestion: its second line, its state and the label of that state
+     */
+    var DETAILS_KEY = "details", STATE_KEY = "state", STATE_LABEL_KEY = "stateLabel";
+
+    /**
+     * A letter or a digit, once lower-cased and stripped of its accents: the other characters separate words
+     */
+    var WORD_CHARACTER = /[0-9a-z\u00df-\u024f\u0370-\u03ff\u0400-\u04ff\u3040-\u30ff\u4e00-\u9fff]/;
+
+    /**
+     * Combining accents left by the decomposition of an accented letter
+     */
+    var COMBINING_MARKS = /[\u0300-\u036f]/g;
+
+    /**
+     * Lower-cases a character and strips its accent, the way the search compares texts.
+     *
+     * @param character {string} one character
+     * @return {string} the folded character, possibly longer (ligatures)
+     */
+    function AutoCompletePicker_foldCharacter(character) {
+        var folded = character.normalize ? character.normalize("NFD").replace(COMBINING_MARKS, "") : character;
+        return folded.replace("\u0153", "oe").replace("\u0152", "OE").replace("\u00e6", "ae").replace("\u00c6", "AE").toLowerCase();
+    }
+
+    /**
+     * Splits a typed text into its folded words.
+     *
+     * @param query {string} the typed text
+     * @return {Array} the folded words, empty for the query listing every choice
+     */
+    function AutoCompletePicker_queryWords(query) {
+        var words = [], word = "", text = query === ALL_QUERY ? "" : (query || "");
+        for (var i = 0; i <= text.length; i++) {
+            var folded = i < text.length ? AutoCompletePicker_foldCharacter(text.charAt(i)) : " ";
+            if (WORD_CHARACTER.test(folded.charAt(0))) {
+                word += folded;
+            } else if (word.length > 0) {
+                words.push(word);
+                word = "";
+            }
+        }
+        return words;
+    }
+
+    /**
+     * Marks the characters of a name that start one of its words with a typed word.
+     *
+     * @param name {string} the name
+     * @param words {Array} the folded typed words
+     * @return {Array} one boolean per character of the name
+     */
+    function AutoCompletePicker_matchedCharacters(name, words) {
+        var folded = "", origins = [], marked = [];
+        for (var i = 0; i < name.length; i++) {
+            var foldedCharacter = AutoCompletePicker_foldCharacter(name.charAt(i));
+            for (var j = 0; j < foldedCharacter.length; j++) {
+                folded += foldedCharacter.charAt(j);
+                origins.push(i);
+            }
+            marked.push(false);
+        }
+        for (var w = 0; w < words.length; w++) {
+            var start = folded.indexOf(words[w]);
+            while (start >= 0) {
+                if (start === 0 || !WORD_CHARACTER.test(folded.charAt(start - 1))) {
+                    for (var k = start; k < start + words[w].length; k++) {
+                        marked[origins[k]] = true;
+                    }
+                }
+                start = folded.indexOf(words[w], start + 1);
+            }
+        }
+        return marked;
+    }
+
+    /**
+     * Escapes a name and highlights the starts of its words that the typed words match, whatever their case and
+     * accents.
+     *
+     * @param name {string} the name, possibly null
+     * @param query {string} the typed text
+     * @return {string} the escaped name with its matches in mark elements
+     */
+    function AutoCompletePicker_highlight(name, query) {
+        var text = name === null || name === undefined ? "" : String(name),
+            marked = AutoCompletePicker_matchedCharacters(text, AutoCompletePicker_queryWords(query)),
+            html = "", open = false;
+        for (var i = 0; i < text.length; i++) {
+            if (marked[i] !== open) {
+                html += marked[i] ? "<mark>" : "</mark>";
+                open = marked[i];
+            }
+            html += AutoCompletePicker_escape(text.charAt(i));
+        }
+        return open ? html + "</mark>" : html;
+    }
+
+    /**
+     * Reads a metadata of a suggestion.
+     *
+     * @param metadatas {Array} the metadata of the suggestion, as key and value
+     * @param key {string} the metadata key
+     * @return {string} its value, or null
+     */
+    function AutoCompletePicker_metadata(metadatas, key) {
+        if (metadatas) {
+            for (var i = 0; i < metadatas.length; i++) {
+                if (metadatas[i] && metadatas[i].key === key) {
+                    return metadatas[i].value;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Writes the second line of a suggestion: its state as a chip and the details telling it from its homonyms.
+     *
+     * @param metadatas {Array} the metadata of the suggestion
+     * @return {string} the HTML of the line, empty when the suggestion has no detail
+     */
+    function AutoCompletePicker_detailsLine(metadatas) {
+        var details = AutoCompletePicker_metadata(metadatas, DETAILS_KEY),
+            state = AutoCompletePicker_metadata(metadatas, STATE_KEY),
+            stateLabel = AutoCompletePicker_metadata(metadatas, STATE_LABEL_KEY), html = "";
+        if (state) {
+            html += "<span class='ac-state ac-state-" + AutoCompletePicker_escape(state.replace(/[^A-Za-z0-9_-]/g, "")) + "'>"
+                + AutoCompletePicker_escape(stateLabel || state) + "</span>";
+        }
+        if (details) {
+            html += "<span class='ac-details'>" + AutoCompletePicker_escape(details) + "</span>";
+        }
+        return html.length > 0 ? "<span class='ac-choice-meta'>" + html + "</span>" : "";
+    }
+
+    /**
      * Keeps a color only when it is a plain CSS color.
      *
      * @param color {string} the color of a suggestion, possibly null
@@ -242,6 +409,9 @@
 
                         // Set the responseType
                         oDS.responseType = YAHOO.util.XHRDataSource.TYPE_JSON;
+                        oDS.maxCacheEntries = MAX_CACHE_ENTRIES;
+                        // A slow answer to an older text must not replace the choices of the text typed since
+                        oDS.connXhrMode = "cancelStaleRequests";
 
                         // Define the schema of the JSON results
                         oDS.responseSchema =
@@ -257,7 +427,8 @@
                         };
                         // Instantiate the AutoComplete
                         me.widgets.oAC = new YAHOO.widget.AutoComplete(me.fieldHtmlId, me.fieldHtmlId + "-container", oDS);
-                        me.widgets.oAC.queryDelay = .5;
+                        me.widgets.oAC.queryDelay = QUERY_DELAY;
+                        me.widgets.oAC.minQueryLength = MIN_QUERY_LENGTH;
                         me.widgets.oAC.page = 1;
                         me.widgets.oAC.maxResultsDisplayed = 15;
                         me.widgets.oAC.forceSelection = false;
@@ -352,7 +523,7 @@
 
                         };
 
-                        me.widgets.oAC.setHeader("<div class='ac-header' ><span>" + me.msg("autocomplete.header.msg") + "</span></div>");
+                        me._setHeaderText(me.msg("autocomplete.header.msg"));
 
                         if (me.options.showToolTip) {
                             previewTooltip = new YAHOO.widget.Tooltip("previewTooltip",
@@ -425,8 +596,14 @@
                                 showColorSpan = "<span class='show-color' style='background:" + AutoCompletePicker_safeColor(getColor(oResultData[3])) + "'>&nbsp;</span>";
                             }
 
+                            if (oResultData[2] === EMPTY_ROW_CLASS) {
+                                return "<span class='" + EMPTY_ROW_CLASS + "'>" + AutoCompletePicker_escape(oResultData[1]) + "</span>";
+                            }
+
                             return showColorSpan + "<span id='ac-choice-" + me.fieldHtmlId + "-" + AutoCompletePicker_escape(oResultData[0]) + "' class='"
-                                + AutoCompletePicker_escape(oResultData[2]) + "'>" + "<span class='ctn-fav'></span> " + AutoCompletePicker_escape(oResultData[1]) + "</span>";
+                                + AutoCompletePicker_escape(oResultData[2]) + "'>" + "<span class='ac-choice-label'><span class='ctn-fav'></span> "
+                                + AutoCompletePicker_highlight(oResultData[1], decodeURIComponent(sQuery || "")) + "</span>"
+                                + AutoCompletePicker_detailsLine(oResultData[3]) + "</span>";
                         };
 
                         // Toggle button
@@ -448,7 +625,7 @@
                                 me.widgets.oAC.getInputEl().focus();
                                 initialValue = me.widgets.oAC.getInputEl().value;
                                 setTimeout(function() { // For IE
-                                    me.widgets.oAC.sendQuery("*");
+                                    me._sendAllQuery();
                                 }, 0);
                             }
                             me.widgets.oAC.page = 1;
@@ -459,6 +636,7 @@
                         });
 
                         me._showLoadingWhileQuerying(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
+                        me._showEmptyResult(me.widgets.oAC);
                         me._keepChoicesInView(me.widgets.oAC);
                         me._floatChoicesOverDialog(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
 
@@ -473,6 +651,7 @@
                         });
 
                         me.widgets.oAC.doBeforeLoadData = function(sQuery, oResponse, oPayload) {
+                            me._addEmptyRow(sQuery, oResponse);
                             if (me.options.showPage) {
                                 me.widgets.oAC.fullListSize = oResponse.meta.fullListSize;
                                 me.widgets.oAC.pageSize = oResponse.meta.pageSize;
@@ -507,7 +686,7 @@
                                     setTimeout(function() { // For IE
                                         var input = me.widgets.oAC.getInputEl().value;
                                         if (input == initialValue) {
-                                            me.widgets.oAC.sendQuery("*");
+                                            me._sendAllQuery();
                                         }
                                         else {
                                             me.widgets.oAC.sendQuery(input);
@@ -937,14 +1116,97 @@
                  * @private
                  */
                 _showLoadingWhileQuerying: function AutoCompletePicker__showLoadingWhileQuerying(autoComplete, fieldBody) {
-                    var stopLoading = function() {
+                    var me = this, stopLoading = function() {
                         Dom.removeClass(fieldBody, LOADING_CLASS);
+                        me._setHeaderText(me.msg("autocomplete.header.msg"));
                     };
                     autoComplete.dataRequestEvent.subscribe(function() {
                         Dom.addClass(fieldBody, LOADING_CLASS);
+                        me._setHeaderText(me.msg("autocomplete.loading.msg"));
                     });
                     autoComplete.dataReturnEvent.subscribe(stopLoading);
                     autoComplete.dataErrorEvent.subscribe(stopLoading);
+                },
+
+                /**
+                 * Writes the header of the choices, read aloud by screen readers when it changes.
+                 *
+                 * @method _setHeaderText
+                 * @param text {string} the header text
+                 * @private
+                 */
+                _setHeaderText: function AutoCompletePicker__setHeaderText(text) {
+                    this.widgets.oAC.setHeader("<div class='ac-header' aria-live='polite'><span>" + AutoCompletePicker_escape(text) + "</span></div>");
+                },
+
+                /**
+                 * Lists every choice, which the toggle and the pager of that list ask for whatever the shortest
+                 * text searched while typing.
+                 *
+                 * @method _sendAllQuery
+                 * @private
+                 */
+                _sendAllQuery: function AutoCompletePicker__sendAllQuery() {
+                    var autoComplete = this.widgets.oAC, minQueryLength = autoComplete.minQueryLength;
+                    autoComplete.minQueryLength = 0;
+                    try {
+                        autoComplete.sendQuery(ALL_QUERY);
+                    } finally {
+                        autoComplete.minQueryLength = minQueryLength;
+                    }
+                },
+
+                /**
+                 * Replaces an empty answer to a typed text by a row telling that nothing matches it, so that the
+                 * list does not silently stay closed.
+                 *
+                 * @method _addEmptyRow
+                 * @param query {string} the query, URI encoded
+                 * @param response {object} the answer of the data source
+                 * @private
+                 */
+                _addEmptyRow: function AutoCompletePicker__addEmptyRow(query, response) {
+                    var typed = decodeURIComponent(query || "");
+                    if (response.error || (response.results && response.results.length > 0) || typed === ALL_QUERY) {
+                        return;
+                    }
+                    response.results = [{
+                        value: "",
+                        name: this.msg("autocomplete.empty.msg", typed),
+                        cssClass: EMPTY_ROW_CLASS,
+                        metadatas: []
+                    }];
+                    response.meta = response.meta || {};
+                    response.meta.fullListSize = 0;
+                },
+
+                /**
+                 * The row telling that nothing matches cannot be picked: its list item is marked, and selecting it,
+                 * with the mouse or the keyboard, does nothing.
+                 *
+                 * @method _showEmptyResult
+                 * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
+                 * @private
+                 */
+                _showEmptyResult: function AutoCompletePicker__showEmptyResult(autoComplete) {
+                    var selectItem = autoComplete._selectItem, isEmptyItem = function(listItem) {
+                        return listItem && listItem._oResultData && listItem._oResultData[2] === EMPTY_ROW_CLASS;
+                    };
+                    autoComplete._selectItem = function(listItem) {
+                        if (!isEmptyItem(listItem)) {
+                            selectItem.call(this, listItem);
+                        }
+                    };
+                    autoComplete.containerPopulateEvent.subscribe(function() {
+                        var listItems = autoComplete._elList.childNodes;
+                        for (var i = 0; i < listItems.length; i++) {
+                            if (isEmptyItem(listItems[i]) && listItems[i].style.display !== "none") {
+                                Dom.addClass(listItems[i], EMPTY_ITEM_CLASS);
+                            } else {
+                                Dom.removeClass(listItems[i], EMPTY_ITEM_CLASS);
+                            }
+                        }
+                    });
                 },
 
                 /**

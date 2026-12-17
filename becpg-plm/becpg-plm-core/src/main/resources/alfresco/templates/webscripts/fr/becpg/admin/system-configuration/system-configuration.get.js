@@ -70,6 +70,9 @@ function main() {
         "beCPG.defaultSearchTemplate",
         "beCPG.product.searchTemplate",
         "beCPG.autocomplete.searchTemplate.bcpg_geoOrigin",
+        "beCPG.autocomplete.details.bcpg_product",
+        "beCPG.autocomplete.state.bcpg_product",
+        "beCPG.autocomplete.details.bcpg_ing",
         "beCPG.report.includeReportInSearch"
     ].forEach(function(p) {
         addAttribute(p, "search");

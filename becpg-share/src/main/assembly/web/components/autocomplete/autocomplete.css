@@ -199,3 +199,40 @@ stickers
     text-decoration: none;
 }
 
+
+/**
+ choices: the name with the typed words marked, then a muted line telling homonyms apart
+**/
+.yui-ac .yui-ac-content li .ac-choice-label,
+.yui-ac .yui-ac-content li .ac-choice-meta {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.yui-ac .ac-choice-label mark {
+	background: transparent;
+	color: inherit;
+	font-weight: bold;
+}
+
+.yui-ac .yui-ac-content li .ac-choice-meta {
+	margin-top: 1px;
+	color: #6b7b7d;
+	font-size: 0.85em;
+}
+
+.yui-ac .yui-ac-content li .ac-choice-meta span {
+	display: inline;
+}
+
+.yui-ac .ac-state {
+	margin-right: 6px;
+	padding: 0 6px;
+	border-radius: 8px;
+	background-color: #eeeeee;
+}
+
+.yui-ac .yui-ac-content li.ac-empty-item {
+	cursor: default;
+	font-style: italic;
+}
