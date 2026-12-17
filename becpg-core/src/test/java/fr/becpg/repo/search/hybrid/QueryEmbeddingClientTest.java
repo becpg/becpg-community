@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.json.JSONObject;
 import org.junit.Test;
 
 import fr.becpg.repo.authentication.BeCPGTicketService;
@@ -42,7 +43,9 @@ public class QueryEmbeddingClientTest {
                 .flatMap(QueryEmbeddingClient::normalize).orElseThrow();
 
         assertArrayEquals(new float[] { 0.6f, 0.8f }, vector, PRECISION);
-        assertEquals("{\"texts\":[\"pizza\"]}", QueryEmbeddingClient.requestBody("pizza"));
+        JSONObject body = new JSONObject(QueryEmbeddingClient.requestBody("pizza"));
+        assertEquals("pizza", body.getJSONArray("texts").getString(0));
+        assertEquals("query", body.getString("kind"));
     }
 
     @Test

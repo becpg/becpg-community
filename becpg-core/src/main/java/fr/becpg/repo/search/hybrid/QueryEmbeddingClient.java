@@ -53,6 +53,9 @@ public class QueryEmbeddingClient {
     private static final String EMBED_PATH = "/internal/ai/embed";
     private static final String TICKET_HEADER = "BECPG_TICKET";
     private static final String TEXTS = "texts";
+    private static final String KIND = "kind";
+    /** Tells the embedding service the text is a search, which models trained for retrieval embed apart from documents. */
+    private static final String QUERY_KIND = "query";
     private static final String VECTORS = "vectors";
     private static final String TRAILING_SLASHES = "/+$";
 
@@ -96,10 +99,10 @@ public class QueryEmbeddingClient {
      * Builds the request body.
      *
      * @param text the search text
-     * @return {@code {"texts": [text]}}
+     * @return {@code {"texts": [text], "kind": "query"}}
      */
     static String requestBody(String text) {
-        return new JSONObject().put(TEXTS, new JSONArray(List.of(text))).toString();
+        return new JSONObject().put(TEXTS, new JSONArray(List.of(text))).put(KIND, QUERY_KIND).toString();
     }
 
     /**
