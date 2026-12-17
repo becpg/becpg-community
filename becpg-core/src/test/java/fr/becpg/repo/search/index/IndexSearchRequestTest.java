@@ -128,7 +128,7 @@ public class IndexSearchRequestTest {
         IndexRangeFacet facet = new IndexRangeFacet("created", "cm%3Acreated", true,
                 List.of(new IndexRangeFacet.Range("NOW|", 1000L, IndexRangeFacet.OPEN_TO), new IndexRangeFacet.Range("|NOW", IndexRangeFacet.OPEN_FROM, 1000L)));
 
-        assertEquals("{\"aggregations\":{\"facet\":{\"date_range\":{\"field\":\"cm%3Acreated\",\"ranges\":[{\"from\":1000.0,\"key\":\"NOW|\"},"
+        assertEquals("{\"aggregations\":{\"facet\":{\"date_range\":{\"field\":\"cm%3Acreated\",\"format\":\"epoch_millis\",\"ranges\":[{\"from\":1000.0,\"key\":\"NOW|\"},"
                 + "{\"key\":\"|NOW\",\"to\":1000.0}]}}}}", toJson(IndexSearchRequest.aggregationOf(facet)));
     }
 

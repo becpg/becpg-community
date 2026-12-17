@@ -39,6 +39,8 @@ import fr.becpg.repo.search.KnnClause;
  */
 public class IndexSearchRequest {
 
+    private static final String EPOCH_MILLIS = "epoch_millis";
+
     private final List<IndexCondition> filters = new ArrayList<>();
 
     private final List<IndexCondition> exclusions = new ArrayList<>();
@@ -190,7 +192,8 @@ public class IndexSearchRequest {
             for (IndexRangeFacet.Range range : facet.ranges()) {
                 ranges.add(dateRangeOf(range));
             }
-            return Aggregation.of(a -> a.dateRange(d -> d.field(facet.field()).ranges(ranges)));
+            // The date fields of the index only read ISO dates unless the bounds declare their format
+            return Aggregation.of(a -> a.dateRange(d -> d.field(facet.field()).format(EPOCH_MILLIS).ranges(ranges)));
         }
         List<AggregationRange> ranges = new ArrayList<>(facet.ranges().size());
         for (IndexRangeFacet.Range range : facet.ranges()) {
