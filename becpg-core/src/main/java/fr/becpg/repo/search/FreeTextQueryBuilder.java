@@ -24,6 +24,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import fr.becpg.repo.helper.BeCPGQueryHelper;
+
 /**
  * Turns a text typed by a user into an Alfresco full-text query, so that the text is searched and never read as query
  * syntax.
@@ -52,6 +54,12 @@ public final class FreeTextQueryBuilder {
 
 	/** The fields of a search template, such as <code>%(cm:name bcpg:erpCode)</code>. */
 	private static final Pattern TEMPLATE_SYNTAX = Pattern.compile("^%\\(|\\)$");
+
+	/** Characters of the full-text syntax, or a leading inclusion or exclusion sign. */
+	private static final Pattern FULL_TEXT_SYNTAX = Pattern.compile("[:\"()\\[\\]{}*?~^=|]|(^|\\s)[+\\-!]");
+
+	/** Operators a user writes in capitals to combine words on the search page. */
+	private static final Set<String> UPPER_CASE_OPERATORS = Set.of("AND", "OR", "NOT");
 
 	/** Words the full-text grammar reads as operators, whatever their case. */
 	private static final Set<String> OPERATOR_WORDS = Set.of("and", "or", "not", "to");
@@ -120,6 +128,46 @@ public final class FreeTextQueryBuilder {
 			}
 		}
 		return String.join(OR, fieldQueries);
+	}
+
+	/**
+	 * Builds the query of the text of the search page: the text as the user wrote it, possibly with the full-text
+	 * syntax, and, when it is a plain single word, the same text searched as a code. A text the full-text grammar
+	 * cannot read is searched word by word.
+	 *
+	 * @param term the text of the search page
+	 * @param codeFields the prefixed names of the keyword fields searched as codes, possibly empty
+	 * @return the full-text query
+	 */
+	public static String searchTermQuery(String term, List<String> codeFields) {
+		String textQuery = BeCPGQueryHelper.isValidFTSQuery(term) ? term : wordsQuery(term);
+		String codeQuery = isPlainText(term) ? codeQuery(term, codeFields) : "";
+		if (codeQuery.isEmpty()) {
+			return textQuery.isEmpty() ? term : textQuery;
+		}
+		if (textQuery.isEmpty()) {
+			return codeQuery;
+		}
+		return group(textQuery) + OR + group(codeQuery);
+	}
+
+	/**
+	 * Tells whether a text holds no full-text syntax: no field, quote, group, wildcard, fuzziness, boost, range,
+	 * operator word or prefix.
+	 *
+	 * @param term the text
+	 * @return true when the text is plain text
+	 */
+	static boolean isPlainText(String term) {
+		if ((term == null) || FULL_TEXT_SYNTAX.matcher(term).find()) {
+			return false;
+		}
+		for (String word : BLANKS.split(term.trim())) {
+			if (UPPER_CASE_OPERATORS.contains(word)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

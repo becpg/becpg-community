@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.MLText;
@@ -33,7 +34,7 @@ import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.autocomplete.AutoCompleteService;
 import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.helper.AssociationService;
-import fr.becpg.repo.system.SystemConfigurationService;
+import fr.becpg.repo.search.SearchTemplateResolver;
 
 /**
  * Unit tests of the search template a target type gets from the system configuration, of the relevance order of
@@ -42,8 +43,6 @@ import fr.becpg.repo.system.SystemConfigurationService;
 public class TargetAssocAutoCompletePluginTest {
 
 	private static final QName GEO_ORIGIN_TYPE = QName.createQName(BeCPGModel.BECPG_URI, "geoOrigin");
-
-	private static final String GEO_ORIGIN_CONF_KEY = "beCPG.autocomplete.searchTemplate.bcpg_geoOrigin";
 
 	private static final String GEO_ORIGIN_TEMPLATE = "%(bcpg:charactName bcpg:geoOriginISOCode)";
 
@@ -59,7 +58,7 @@ public class TargetAssocAutoCompletePluginTest {
 	private static final NodeRef WATER = new NodeRef("workspace://SpacesStore/water");
 
 	@Mock
-	private SystemConfigurationService systemConfigurationService;
+	private SearchTemplateResolver searchTemplateResolver;
 
 	@Mock
 	private NodeService nodeService;
@@ -105,19 +104,14 @@ public class TargetAssocAutoCompletePluginTest {
 
 	@Test
 	public void testConfiguredTemplateReplacesDefault() {
-		when(systemConfigurationService.confValue(GEO_ORIGIN_CONF_KEY)).thenReturn(GEO_ORIGIN_TEMPLATE);
+		when(searchTemplateResolver.templateOf(GEO_ORIGIN_TYPE)).thenReturn(Optional.of(GEO_ORIGIN_TEMPLATE));
 
 		assertEquals(GEO_ORIGIN_TEMPLATE, plugin.resolveTypeSearchTemplate(GEO_ORIGIN_TYPE, DEFAULT_TEMPLATE));
 	}
 
 	@Test
 	public void testDefaultTemplateKeptWithoutConfiguration() {
-		assertEquals(DEFAULT_TEMPLATE, plugin.resolveTypeSearchTemplate(GEO_ORIGIN_TYPE, DEFAULT_TEMPLATE));
-	}
-
-	@Test
-	public void testDefaultTemplateKeptWhenConfigurationIsBlank() {
-		when(systemConfigurationService.confValue(GEO_ORIGIN_CONF_KEY)).thenReturn("  ");
+		when(searchTemplateResolver.templateOf(GEO_ORIGIN_TYPE)).thenReturn(Optional.empty());
 
 		assertEquals(DEFAULT_TEMPLATE, plugin.resolveTypeSearchTemplate(GEO_ORIGIN_TYPE, DEFAULT_TEMPLATE));
 	}

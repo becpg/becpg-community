@@ -89,6 +89,9 @@ public class ProductAutoCompletePlugin extends TargetAssocAutoCompletePlugin {
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(ProductAutoCompletePlugin.class);
 
+	/** Key of the product search template before 26.3, read when an instance still sets it. */
+	private static final String LEGACY_PRODUCT_SEARCH_TEMPLATE_KEY = "beCPG.product.searchTemplate";
+
 	/** States of the suggested products, best first. */
 	private static final List<String> SUGGESTED_STATES = List.of(SystemState.Valid.toString(), SystemState.ToValidate.toString(),
 			SystemState.Simulation.toString());
@@ -104,12 +107,17 @@ public class ProductAutoCompletePlugin extends TargetAssocAutoCompletePlugin {
 	private SystemConfigurationService systemConfigurationService;
 	
 	/**
-	 * <p>productSearchTemplate.</p>
+	 * Gives the fields a product is searched on: the former <code>beCPG.product.searchTemplate</code> when an
+	 * instance still sets it, the template of <code>bcpg:product</code> otherwise.
 	 *
-	 * @return a {@link java.lang.String} object
+	 * @return the search template
 	 */
 	private String productSearchTemplate() {
-		return systemConfigurationService.confValue("beCPG.product.searchTemplate");
+		String legacyTemplate = systemConfigurationService.confValue(LEGACY_PRODUCT_SEARCH_TEMPLATE_KEY);
+		if ((legacyTemplate != null) && !legacyTemplate.isBlank()) {
+			return legacyTemplate;
+		}
+		return resolveTypeSearchTemplate(PLMModel.TYPE_PRODUCT, DEFAULT_SEARCH_TEMPLATE);
 	}
 
 	@Autowired

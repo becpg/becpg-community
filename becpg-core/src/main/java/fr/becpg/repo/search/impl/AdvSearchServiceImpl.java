@@ -61,6 +61,8 @@ import fr.becpg.repo.search.AdvSearchResults;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.search.CriterionValues;
+import fr.becpg.repo.search.FreeTextQueryBuilder;
+import fr.becpg.repo.search.SearchTemplateResolver;
 import fr.becpg.repo.search.index.IndexPage;
 import fr.becpg.repo.search.index.IndexPageRequest;
 
@@ -115,6 +117,9 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 	@Autowired
 	private AdvSearchIndexCompiler advSearchIndexCompiler;
+
+	@Autowired
+	private SearchTemplateResolver searchTemplateResolver;
 
 	/**
 	 * Constant
@@ -406,7 +411,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 		BeCPGQueryBuilder beCPGQueryBuilder = BeCPGQueryBuilder.createQuery();
 		// Simple keyword search and tag specific search
 		if ((term != null) && !term.isEmpty()) {
-			beCPGQueryBuilder.andFTSQuery(cleanFTSQuery(term));
+			addTermQuery(beCPGQueryBuilder, datatype, cleanFTSQuery(term));
 		} else if ((tag != null) && !tag.isEmpty()) {
 			beCPGQueryBuilder.andFTSQuery("TAG:\"" + tag + "\"");
 		}
@@ -428,6 +433,20 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 		beCPGQueryBuilder.excludeSearch();
 
 		return beCPGQueryBuilder;
+	}
+
+	/**
+	 * Searches the text on the fields of the default search template and of the searched type, and, when it is a plain
+	 * code, on the code fields whatever its case and its leading zeros.
+	 *
+	 * @param queryBuilder the query, completed in place
+	 * @param datatype the searched type, null for every type
+	 * @param term the search text
+	 */
+	private void addTermQuery(BeCPGQueryBuilder queryBuilder, QName datatype, String term) {
+		String searchTemplate = searchTemplateResolver.searchPageTemplate(datatype);
+		queryBuilder.inSearchTemplate(searchTemplate);
+		queryBuilder.andFTSQuery(FreeTextQueryBuilder.searchTermQuery(term, searchTemplateResolver.codeFields(searchTemplate)));
 	}
 
 	// Advanced search form data search.

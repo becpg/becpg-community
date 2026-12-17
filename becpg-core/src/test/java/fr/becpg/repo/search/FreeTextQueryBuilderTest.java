@@ -1,6 +1,7 @@
 package fr.becpg.repo.search;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -90,5 +91,28 @@ public class FreeTextQueryBuilderTest {
 		assertEquals(List.of("cm:name", "bcpg:erpCode", "bcpg:code"), fields);
 		assertEquals("%(cm:name bcpg:erpCode bcpg:code)", FreeTextQueryBuilder.toTemplate(fields));
 		assertEquals(List.of(), FreeTextQueryBuilder.templateFields(null));
+	}
+
+	@Test
+	public void searchTextKeepsItsSyntaxAndAddsCodesWhenPlain() {
+		assertEquals("(PF12) OR (@bcpg\\:erpCode:PF12* OR @bcpg\\:erpCode:pf12*)", FreeTextQueryBuilder.searchTermQuery("PF12", ERP_CODE));
+		assertEquals("cm:name:sel*", FreeTextQueryBuilder.searchTermQuery("cm:name:sel*", ERP_CODE));
+		assertEquals("sel fin", FreeTextQueryBuilder.searchTermQuery("sel fin", ERP_CODE));
+		assertEquals("sel", FreeTextQueryBuilder.searchTermQuery("sel", List.of()));
+	}
+
+	@Test
+	public void unreadableSearchTextIsSearchedWordByWord() {
+		assertEquals("(farine* OR farine) AND (sucre* OR sucre)", FreeTextQueryBuilder.searchTermQuery("farine (sucre", List.of()));
+	}
+
+	@Test
+	public void plainTextHasNoFullTextSyntax() {
+		assertTrue(FreeTextQueryBuilder.isPlainText(".831"));
+		assertTrue(FreeTextQueryBuilder.isPlainText("sel fin"));
+		assertFalse(FreeTextQueryBuilder.isPlainText("TYPE:\"bcpg:product\""));
+		assertFalse(FreeTextQueryBuilder.isPlainText("sel OR poivre"));
+		assertFalse(FreeTextQueryBuilder.isPlainText("sel -fin"));
+		assertFalse(FreeTextQueryBuilder.isPlainText("sel*"));
 	}
 }
