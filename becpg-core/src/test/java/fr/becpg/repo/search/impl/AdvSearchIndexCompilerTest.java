@@ -43,6 +43,7 @@ public class AdvSearchIndexCompilerTest {
     private static final String NODE_B = "workspace://SpacesStore/b";
     private static final String PERSON = "workspace://SpacesStore/person";
     private static final String GROUP = "workspace://SpacesStore/group";
+    private static final String LINKED = "workspace://SpacesStore/linked";
     private static final String SUPPLIERS_KEY = "assoc_bcpg_suppliers_added";
     private static final String CLIENTS_KEY = "assoc_bcpg_clients_or_added";
     private static final String PLANTS_KEY = "assoc_bcpg_plants_or_added";
@@ -63,7 +64,8 @@ public class AdvSearchIndexCompilerTest {
     private final NamespaceService namespaceService = mock(NamespaceService.class);
     private final NodeService nodeService = mock(NodeService.class);
     private final EntityDictionaryService entityDictionaryService = mock(EntityDictionaryService.class);
-    private final AdvSearchIndexCompiler compiler = new AdvSearchIndexCompiler(namespaceService, nodeService, mock(AssociationService.class),
+    private final AssociationService associationService = mock(AssociationService.class);
+    private final AdvSearchIndexCompiler compiler = new AdvSearchIndexCompiler(namespaceService, nodeService, associationService,
             entityDictionaryService);
 
     @Before
@@ -152,6 +154,33 @@ public class AdvSearchIndexCompilerTest {
 
         assertTrue(clauses.getFilters().isEmpty());
         assertEquals(List.of(nestedIng(NODE_A)), clauses.getExclusions());
+    }
+
+    @Test
+    public void anOrValueAlsoStandsForTheNodesLinkedToItForTheSearch() {
+        linkForSearch(LINKED, NODE_A);
+
+        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(null), Map.of(ING_KEY, NODE_A), Map.of());
+
+        assertTrue(IndexQueryFactory.toQuery(clauses.getFilters().get(0)).toJsonString().contains(LINKED));
+    }
+
+    @Test
+    public void aNotValueAlsoExcludesTheNodesLinkedToItForTheSearch() {
+        linkForSearch(LINKED, NODE_A);
+
+        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(OPERATOR_NOT), Map.of(ING_KEY, NODE_A), Map.of());
+
+        assertTrue(IndexQueryFactory.toQuery(clauses.getExclusions().get(0)).toJsonString().contains(LINKED));
+    }
+
+    @Test
+    public void anAndValueStandsForItselfOnly() {
+        linkForSearch(LINKED, NODE_A);
+
+        IndexClauses clauses = compiler.compileDataListFilter(ingFilter(OPERATOR_AND), Map.of(ING_KEY, NODE_A), Map.of());
+
+        assertEquals(List.of(nestedIng(NODE_A)), clauses.getFilters());
     }
 
     @Test
@@ -270,6 +299,11 @@ public class AdvSearchIndexCompilerTest {
         IndexCondition condition = compiler.compileAssociationTargets(null, suppliers, List.of());
 
         assertEquals("{\"terms\":{\"bcpg%3Asuppliers\":[]}}", IndexQueryFactory.toQuery(condition).toJsonString());
+    }
+
+    private void linkForSearch(String source, String target) {
+        when(associationService.getSourcesAssocs(new NodeRef(target), BeCPGModel.ASSOC_LINKED_SEARCH_ASSOCIATION))
+                .thenReturn(List.of(new NodeRef(source)));
     }
 
     private void sourceOf(QName association, QName sourceType) {
