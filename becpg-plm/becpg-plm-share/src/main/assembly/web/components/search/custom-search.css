@@ -291,10 +291,12 @@ div.selected-items, div.item-select {
 /* --- Applied filters: one chip per criterion, under the results line ------------------------------ */
 .search .search-applied {
 	display: flex;
+	clear: both;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px 12px;
-	margin: 0 16px 8px;
+	margin: 0;
+	padding: 10px 0 2px;
 }
 
 .search .search-applied.hidden {
@@ -364,7 +366,7 @@ div.selected-items, div.item-select {
 }
 
 .search .search-notices {
-	margin: 0 16px 8px;
+	margin: 8px 18px 0;
 }
 
 .search .search-notices:empty {
@@ -379,10 +381,21 @@ div.selected-items, div.item-select {
 }
 
 /* --- Facets on the left of the results, the results taking the rest of the width ----------------- */
+/* One page gutter, the toolbar's (18px): the notices, the facets, the results and the empty state line up on it */
 .search .search-body {
 	display: flex;
 	align-items: flex-start;
 	gap: 16px;
+	padding: 0 18px;
+}
+
+body.yui-skin-ember-light .search .search-body > .search-facets,
+.search .search-body > .search-facets {
+	margin-left: 0;
+}
+
+body.yui-skin-ember-light .search .search-main {
+	margin-right: 0;
 }
 
 .search .search-main {
@@ -1098,7 +1111,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 		align-items: center;
 		gap: 6px;
 		min-height: 32px;
-		margin: 0 16px;
+		margin: 0;
 		padding: 4px 14px;
 		border: 1px solid currentColor;
 		border-radius: 5px;
@@ -1113,7 +1126,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 		display: none;
 		flex-basis: auto;
 		max-height: none;
-		margin: 0 16px;
+		margin: 0;
 	}
 
 	.search .search-facets.is-open:not(.hidden) {
@@ -1121,7 +1134,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 	}
 
 	.search .search-main {
-		margin: 0 16px;
+		margin: 0;
 	}
 
 	.search > .search-bar.yui-ge > .yui-u {

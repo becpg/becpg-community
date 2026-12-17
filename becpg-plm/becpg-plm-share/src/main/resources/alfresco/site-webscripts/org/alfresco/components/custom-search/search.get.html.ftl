@@ -243,9 +243,10 @@
                   </#list>
                </select>
             </div>
+            <#-- The criteria of the search belong with its result count, in the same card -->
+            <section id="${el}-applied" class="search-applied hidden" aria-label="${msg("label.applied-filters")?html}"></section>
          </div>
 
-         <section id="${el}-applied" class="search-applied hidden" aria-label="${msg("label.applied-filters")?html}"></section>
          <div id="${el}-notices" class="search-notices" role="status" aria-live="polite"></div>
 
          <div class="search-body">
