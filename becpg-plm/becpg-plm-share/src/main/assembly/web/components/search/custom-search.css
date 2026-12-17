@@ -1391,7 +1391,9 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 		display: block;
 	}
 
+	/* above the criteria, a sticky transparent list would cover the fields once the panel scrolls */
 	.search .adv-search-tabbed-body > ul.adv-search-tabs {
+		position: static;
 		flex-direction: row;
 		flex-wrap: wrap;
 		padding: 8px 0 0;
