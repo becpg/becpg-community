@@ -3,8 +3,9 @@
  *
  * Each facet is a collapsible group listing its first values, the others behind "Show more". A value
  * the repository marks as part of a multi-value facet adds to the values already picked in that facet
- * (any of them matches); any other facet keeps a single value. The facets of the Alfresco Search Manager
- * start collapsed unless one of their values is picked.
+ * (any of them matches); any other facet keeps a single value. The generic facets of the Alfresco Search
+ * Manager (creator, dates, size, format) start collapsed unless one of their values is picked; the business
+ * facets (family, state, suppliers...) start open.
  *
  * Mixed into beCPG.custom.Search, whose criteria helpers it uses.
  *
@@ -16,7 +17,7 @@
 	var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, $html = Alfresco.util.encodeHTML;
 
 	var FACETS_SUFFIX = "-facets", FACETS_TOGGLE_SUFFIX = "-facets-toggle", HIDDEN_CLASS = "hidden", SELECTED_CLASS = "selected",
-			COLLAPSED_CLASS = "is-collapsed", OPEN_CLASS = "is-open", EXPANDED_ATTRIBUTE = "aria-expanded", PRESSED_ATTRIBUTE = "aria-pressed";
+			COLLAPSED_CLASS = "is-collapsed", GENERIC_FACET_PREFIX = "cm:", OPEN_CLASS = "is-open", EXPANDED_ATTRIBUTE = "aria-expanded", PRESSED_ATTRIBUTE = "aria-pressed";
 
 	var VALUE_CLASS = "search-facet-value", TOGGLE_CLASS = "search-facet-toggle", MORE_CLASS = "search-facet-more",
 			FACET_ATTRIBUTE = "data-facet", FIELD_ATTRIBUTE = "data-field", CRITERION_ATTRIBUTE = "data-criterion", VALUE_ATTRIBUTE = "data-value",
@@ -137,13 +138,13 @@
 
 		/**
 		 * The collapsed and expanded state of a facet: the one the user left it in, else collapsed for a
-		 * Search Manager facet without picked value, open for the others.
+		 * generic facet without picked value, open for the others.
 		 */
 		_getFacetState : function SearchFacets__getFacetState(facet, criteria) {
 			var state = this.facetStates[facet.field];
 			if (!state) {
 				state = {
-					collapsed : this._isSearchManagerFacet(facet) && !this._hasFacetSelection(facet, criteria),
+					collapsed : this._isGenericFacet(facet) && !this._hasFacetSelection(facet, criteria),
 					expanded : false
 				};
 				this.facetStates[facet.field] = state;
@@ -165,12 +166,13 @@
 		},
 
 		/**
-		 * A facet the search configuration does not list comes from the Alfresco Search Manager.
+		 * A generic facet is an Alfresco content facet (cm: creator, dates, size, format) that the search
+		 * configuration does not list: it is useful but secondary to the business facets.
 		 */
-		_isSearchManagerFacet : function SearchFacets__isSearchManagerFacet(facet) {
+		_isGenericFacet : function SearchFacets__isGenericFacet(facet) {
 			var datatype = this._getSearchCriteria().datatype || "", fields = this.options.facetFields[datatype]
 					|| this.options.facetFields[DEFAULT_FACETS_KEY] || "";
-			return beCPG.util.contains(fields.split(FIELD_SEPARATOR), facet.field) === false;
+			return facet.field.indexOf(GENERIC_FACET_PREFIX) === 0 && beCPG.util.contains(fields.split(FIELD_SEPARATOR), facet.field) === false;
 		},
 
 		/**
