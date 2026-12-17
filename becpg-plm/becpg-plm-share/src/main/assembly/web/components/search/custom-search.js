@@ -24,6 +24,11 @@
 	var SCROLL_THRESHOLD = 300;
 
 	/**
+	 * Every search is numbered: the answer of a search replaced by a newer one is dropped
+	 */
+	var searchRequestCount = 0;
+
+	/**
 	 * Aspect of the results the "Compare..." action of the selection menu compares
 	 */
 	var PRODUCT_ASPECT = "bcpg:productAspect";
@@ -38,14 +43,32 @@
 	var SAVED_SEARCH_TYPE = "product-list", FORM_FILTER_ID = "filterform", PREFIX_SEPARATOR = ":", BECPG_PREFIX = "bcpg",
 			MULTILINGUAL_SEPARATOR = /\$ML\$/g, SAVED_SEARCH_STORAGE_KEY = "fr.becpg.search.savedSearch", SAVED_SEARCH_DIALOG_WIDTH = "34em";
 
-	var DEFAULT_FACETS_KEY = "default", FACETS_SUFFIX = "-facets", FACET_LINK_CLASS = "search-facet-value", FACET_SELECTED_CLASS = "selected", PROPERTY_CRITERION_PREFIX = "prop_",
-			NODEREF_CRITERION_SUFFIX = "_added", HIERARCHY_FIELD = "Hierarchy",
-			NODEREF_PATTERN = /^\w+:\/\/\w+\/.+/;
+	var DEFAULT_FACETS_KEY = "default", SELECTED_CLASS = "selected", ACTIVE_CLASS = "is-active", PRESSED_ATTRIBUTE = "aria-pressed",
+			EXPANDED_ATTRIBUTE = "aria-expanded", DISABLED_ATTRIBUTE = "aria-disabled";
 
 	/**
-	 * Warnings of the repository about incomplete results, one message per warning code
+	 * The search runs again in place, its address kept up to date, unless its type or scope changes:
+	 * the criteria form, the export templates and the where-used action depend on them
 	 */
-	var SEARCH_WARNING_MSG_PREFIX = "message.search-warning.", SEARCH_WARNING_SEPARATOR = " ", SEARCH_WARNING_DISPLAY_TIME = 8;
+	var MODE_ARGUMENT = "m", LEXICAL_MODE = "lexical", DATATYPE_KEY = "datatype", CRITERIA_CHANGED_EVENT = "searchCriteriaChanged",
+			SEARCH_TEXT_SUFFIX = "-search-text", LOADING_SUFFIX = "-loading", INFO_SUFFIX = "-search-info", SCOPE_LINK_SUFFIXES = [ "-all-sites-link",
+					"-repo-link", "-site-link" ];
+
+	/**
+	 * Result rows, in the order of the product pages: name and state, then code, type, family,
+	 * sub-family and date, then the other properties, the folder last
+	 */
+	var ENTITY_STATE_PROPS = [ "prop_bcpg_productState", "prop_bcpg_supplierState", "prop_bcpg_clientState", "prop_bcpg_documentState",
+			"prop_bcpg_productCollectionState", "prop_ecm_ecoState", "prop_pjt_projectState", "prop_qa_batchState", "prop_qa_ncState", "prop_qa_qcState" ],
+			EFFECTIVITY_PROPS = [ "prop_cm_from", "prop_cm_to" ], CODE_PROP = "prop_bcpg_code", NUTRISCORE_PROP = "prop_bcpg_nutrientProfilingClass",
+			NUTRISCORE_CLASSES = [ "A", "B", "C", "D", "E" ], FAMILY_PATTERN = /Hierarchy1$/, SUB_FAMILY_PATTERN = /Hierarchy2$/, SUBTYPE = "subtype",
+			ADDED_SUFFIX = "_added", DESCRIPTION_MAX_LENGTH = 200, FACT_SEPARATOR = '<span class="search-row-sep" aria-hidden="true"> \u00b7 </span>',
+			HIERARCHY_SEPARATOR = '<span class="search-row-sep" aria-hidden="true"> \u203a </span>', DOCUMENT_TYPE = "document";
+
+	/**
+	 * Select-all box of the sheet header
+	 */
+	var SELECT_ALL_CLASS = "search-select-all", SHEET_NAME_CLASS = "yui-dt-col-sheetname", SHEET_NAME_LEFT_PROPERTY = "--search-sheet-name-left";
 
 	/**
 	 * List or grid of cards, kept per user in the browser
@@ -245,12 +268,15 @@
 										queryExecutionId : "queryExecutionId",
 										pageCursor : "pageCursor",
 										facets : "facets",
-										warnings : "warnings"
+										warnings : "warnings",
+										searchMode : "searchMode",
+										hybridAvailable : "hybridAvailable"
 									}
 								}
 							});
 
 							this.setupFacets();
+							this.setupSearchFilters();
 							this.setupViewToggle();
 							this.setupSavedSearches();
 							this.setupColumnPicker();
@@ -264,32 +290,16 @@
 							};
 							window.addEventListener(SCROLL_EVENT, onWindowChange);
 							window.addEventListener(RESIZE_EVENT, onWindowChange);
+							// The sheet scrolls inside its own frame, under a header that stays in view
+							Dom.get(this.id + RESULTS_SUFFIX).addEventListener(SCROLL_EVENT, onWindowChange);
 
 							// setup of the datatable.
 							this._setupDataTable();
 
-							// set initial value and register the "enter" event
-							// on the
-							// search text field
-							var queryInput = Dom.get(this.id + "-search-text");
+							// set initial value of the search text field, the advanced search component
+							// running the search on "enter"
+							var queryInput = Dom.get(this.id + SEARCH_TEXT_SUFFIX);
 							queryInput.value = this.options.initialSearchTerm;
-
-							// this.widgets.enterListener = new
-							// YAHOO.util.KeyListener(queryInput, {
-							// keys : YAHOO.util.KeyListener.KEY.ENTER
-							// }, {
-							// fn : me._searchEnterHandler,
-							// scope : this,
-							// correctScope : true
-							// }, "keydown").enable();
-
-							// this.widgets.enterListener.enable();
-
-							// search YUI button
-							// this.widgets.searchButton =
-							// Alfresco.util.createYUIButton(this,
-							// "search-button", this.onSearchClick);
-							// this._disableItems();
 
 							// trigger the initial search
 							YAHOO.Bubbling.fire("onSearch", {
@@ -307,15 +317,7 @@
 								menualignment : [ "tr", "br" ],
 								lazyloadmenu : false
 							});
-							// set initially selected sort button label
-							var menuItems = this.widgets.sortButton.getMenu().getItems();
-							for ( var m in menuItems) {
-								if (menuItems[m].value === this.options.initialSort) {
-									this.widgets.sortButton.set("label", this.msg("label.sortby", menuItems[m].cfg.getProperty("text")) + " "
-											+ Alfresco.constants.MENU_ARROW_SYMBOL);
-									break;
-								}
-							}
+							this.updateSortButton();
 							// event handler for sort menu
 							this.widgets.sortButton.getMenu().subscribe("click", function(p_sType, p_aArgs) {
 								var menuItem = p_aArgs[1];
@@ -332,6 +334,9 @@
 							if (Dom.get(this.id + "-wused")) {
 								this.widgets.wUsedButton = Alfresco.util.createYUIButton(this, "wused", this.onWUsedClick);
 							}
+
+							this.setupSimilarEntities();
+							this.setupScope();
 
 							/*
 							 * beCPG : export search in report
@@ -409,329 +414,322 @@
 							Dom.setStyle(this.id + "-body", "visibility", "visible");
 						},
 						/**
-						 * Refresh the search page by full URL refresh
+						 * Runs the search again with new arguments: in place, the address of the page kept
+						 * up to date, unless the type or the scope changes, which reloads the page.
 						 * 
 						 * @method refreshSearch
 						 * @param args
-						 *            {object} search args
+						 *            {object} searchTerm, searchTag, searchSort, searchQuery, searchAllSites,
+						 *            searchRepository and searchMode, each one kept when not given
 						 */
 						refreshSearch : function Search_refreshSearch(args) {
-							var searchTerm = this.searchTerm;
-							if (args.searchTerm !== undefined) {
-								searchTerm = args.searchTerm;
+							var next = this._getNextSearch(args), url = this._buildPageUrl(next);
+							this.similarState = null;
+							if (this._requiresPageLoad(next)) {
+								window.location = url;
+								return;
 							}
-							var searchTag = this.searchTag;
-							if (args.searchTag !== undefined) {
-								searchTag = args.searchTag;
+							try {
+								window.history.replaceState(null, "", url);
+							} catch (e) {
+								Alfresco.logger.warn("The address of the search cannot be updated");
 							}
-							var searchAllSites = this.searchAllSites;
-							if (args.searchAllSites !== undefined) {
-								searchAllSites = args.searchAllSites;
+							var previousQuery = this.options.searchQuery;
+							this.options.searchQuery = next.searchQuery;
+							this.options.defaultSearch = false;
+							this.searchMode = next.searchMode;
+							Dom.get(this.id + SEARCH_TEXT_SUFFIX).value = next.searchTerm;
+							this.updateModeSwitch();
+							if (previousQuery !== next.searchQuery) {
+								Bubbling.fire(CRITERIA_CHANGED_EVENT, {
+									searchQuery : next.searchQuery,
+									previousQuery : previousQuery
+								});
 							}
-							var searchRepository = this.searchRepository;
-							if (args.searchRepository !== undefined) {
-								searchRepository = args.searchRepository;
-							}
-							var searchSort = this.searchSort;
-							if (args.searchSort !== undefined) {
-								searchSort = args.searchSort;
-							}
-							var searchQuery = this.options.searchQuery;
-							if (args.searchQuery !== undefined) {
-								searchQuery = args.searchQuery;
-							}
+							this._disableItems();
+							this._performSearch(next);
+						},
 
-							// redirect back to the search page - with
-							// appropriate site context
+						_getNextSearch : function Search__getNextSearch(args) {
+							var pick = function(value, current) {
+								return value !== undefined ? value : current;
+							};
+							return {
+								searchTerm : pick(args.searchTerm, this.searchTerm),
+								searchTag : pick(args.searchTag, this.searchTag),
+								searchAllSites : pick(args.searchAllSites, this.searchAllSites),
+								searchRepository : pick(args.searchRepository, this.searchRepository),
+								searchSort : pick(args.searchSort, this.searchSort),
+								searchQuery : pick(args.searchQuery, this.options.searchQuery),
+								searchMode : pick(args.searchMode, this.searchMode)
+							};
+						},
+
+						/**
+						 * The criteria form, the export templates and the where-used action belong to the type
+						 * and scope the page was opened with: changing them reloads the page.
+						 */
+						_requiresPageLoad : function Search__requiresPageLoad(next) {
+							var nextType = this._parseCriteria(next.searchQuery)[DATATYPE_KEY] || "", currentType = this._getSearchCriteria()[DATATYPE_KEY] || "";
+							return nextType !== currentType || next.searchAllSites !== this.searchAllSites || next.searchRepository !== this.searchRepository;
+						},
+
+						/**
+						 * The address of the search page for a search.
+						 */
+						_buildPageUrl : function Search__buildPageUrl(next) {
 							var url = Alfresco.constants.URL_PAGECONTEXT;
 							if (this.options.siteId.length !== 0) {
 								url += "site/" + this.options.siteId + "/";
 							}
-
-							// add search data webscript arguments
-							url += "search?t=" + encodeURIComponent(searchTerm);
-							url += "&s=" + encodeURIComponent(searchSort);
-							if (searchQuery.length !== 0) {
-								// if we have a query (already encoded), then
-								// apply it
-								// most other options such as tag, terms are
-								// trumped
-								url += "&q=" + encodeURIComponent(searchQuery);
-							} else if (searchTag.length !== 0) {
-								url += "&tag=" + encodeURIComponent(searchTag);
+							url += "search?t=" + encodeURIComponent(next.searchTerm);
+							url += "&" + SORT_ARGUMENT + "=" + encodeURIComponent(next.searchSort);
+							if (next.searchQuery.length !== 0) {
+								// the query trumps the tag
+								url += "&" + QUERY_ARGUMENT + "=" + encodeURIComponent(next.searchQuery);
+							} else if (next.searchTag.length !== 0) {
+								url += "&tag=" + encodeURIComponent(next.searchTag);
 							}
-							url += "&a=" + searchAllSites + "&r=" + searchRepository;
-							window.location = url;
+							url += "&a=" + next.searchAllSites + "&r=" + next.searchRepository;
+							if (next.searchMode && next.searchMode !== LEXICAL_MODE) {
+								url += "&" + MODE_ARGUMENT + "=" + encodeURIComponent(next.searchMode);
+							}
+							return url;
+						},
+
+						/**
+						 * Lists the results of a search in place of the current ones.
+						 * 
+						 * @method _performSearch
+						 * @param args {object} searchTerm, searchTag, searchAllSites, searchRepository, searchSort
+						 */
+						_performSearch : function Search__performSearch(args) {
+							var searchTerm = YAHOO.lang.trim(args.searchTerm || "");
+							if (this.options.searchQuery.length === 0 && YAHOO.lang.trim(args.searchTag || "").length === 0
+									&& searchTerm.replace(/\*/g, "").length < this.options.minSearchTermLength) {
+								Alfresco.util.PopupManager.displayMessage({
+									text : this.msg("message.minimum-length", this.options.minSearchTermLength)
+								});
+								this._enableItems();
+								return;
+							}
+							this._setSearchState(args);
+							this.showSearchLoading(this.msg("search.info.searching"));
+							this.renderAppliedFilters();
+							this.updateSortButton();
+							var requestId = ++searchRequestCount;
+							this.currentRequestId = requestId;
+							this.widgets.dataSource.sendRequest(this._buildSearchParams(this.searchRepository, this.searchAllSites, this.searchTerm,
+									this.searchTag, this.searchSort), {
+								success : function(sRequest, oResponse, oPayload) {
+									if (requestId === this.currentRequestId) {
+										this.onSearchSuccess(sRequest, oResponse, oPayload);
+									}
+								},
+								failure : function(sRequest, oResponse) {
+									if (requestId === this.currentRequestId) {
+										this.onSearchFailure(oResponse);
+									}
+								},
+								scope : this
+							});
+						},
+
+						_setSearchState : function Search__setSearchState(args) {
+							this.searchTerm = YAHOO.lang.trim(args.searchTerm || "");
+							this.searchTag = YAHOO.lang.trim(args.searchTag || "");
+							this.searchAllSites = args.searchAllSites;
+							this.searchRepository = args.searchRepository;
+							this.searchSort = args.searchSort || "";
+							this.currentPage = 1;
+							this.resultsExhausted = false;
+							this.loadingMoreResults = false;
+							this.selectedItems = {};
+						},
+
+						/**
+						 * Empties the list and tells that a search runs, the previous notices and states put away.
+						 * 
+						 * @method showSearchLoading
+						 * @param text {string} what runs
+						 */
+						showSearchLoading : function Search_showSearchLoading(text) {
+							var dataTable = this.widgets.dataTable;
+							dataTable.deleteRows(0, dataTable.getRecordSet().getLength());
+							dataTable.set("MSG_EMPTY", "");
+							dataTable.render();
+							Dom.addClass(this.id + BOTTOM_BAR_SUFFIX, HIDDEN_CLASS);
+							this.hideStateCard();
+							this.setNotices([]);
+							Dom.get(this.id + INFO_SUFFIX).innerHTML = $html(text);
+							Dom.removeClass(this.id + LOADING_SUFFIX, HIDDEN_CLASS);
+							Dom.get(this.id + RESULTS_SUFFIX).setAttribute("aria-busy", "true");
+						},
+
+						/**
+						 * @method hideSearchLoading
+						 */
+						hideSearchLoading : function Search_hideSearchLoading() {
+							Dom.addClass(this.id + LOADING_SUFFIX, HIDDEN_CLASS);
+							Dom.get(this.id + RESULTS_SUFFIX).setAttribute("aria-busy", "false");
+						},
+
+						/**
+						 * @method onSearchSuccess
+						 */
+						onSearchSuccess : function Search_onSearchSuccess(sRequest, oResponse, oPayload) {
+							this.hideSearchLoading();
+							this.widgets.dataTable.onDataReturnInitializeTable.call(this.widgets.dataTable, sRequest, oResponse, oPayload);
+							this._updateResultsInfo();
+							this.renderAppliedFilters();
+							this.renderNotices(oResponse.meta ? oResponse.meta.warnings : null);
+							this._showEmptyStateIfNoResult();
+							if (!this.initialFocusDone) {
+								this.initialFocusDone = true;
+								Dom.get(this.id + SEARCH_TEXT_SUFFIX).focus();
+							}
+							Bubbling.fire("selectedItemsChanged");
+							this._enableItems();
+						},
+
+						/**
+						 * A failed search says so in plain words and offers to try again; the message of the
+						 * server stays available for support.
+						 * 
+						 * @method onSearchFailure
+						 */
+						onSearchFailure : function Search_onSearchFailure(oResponse) {
+							if (oResponse.status === 401) {
+								// Session has likely timed-out, so refresh to display login page
+								window.location.reload();
+								return;
+							}
+							this.hideSearchLoading();
+							this.resultsCount = 0;
+							Dom.get(this.id + INFO_SUFFIX).innerHTML = $html(this.msg("message.error.title"));
+							this.renderErrorState(oResponse.status === 408 ? this.msg("message.timeout") : this._getServerMessage(oResponse));
+							this.renderAppliedFilters();
+							this.renderLastFacets();
+							this._enableItems();
+						},
+
+						_getServerMessage : function Search__getServerMessage(oResponse) {
+							try {
+								return YAHOO.lang.JSON.parse(oResponse.responseText).message || oResponse.statusText;
+							} catch (e) {
+								return oResponse.statusText;
+							}
+						},
+
+						_showEmptyStateIfNoResult : function Search__showEmptyStateIfNoResult() {
+							if (this.resultsCount === 0) {
+								this.renderEmptyState();
+							} else {
+								this.hideStateCard();
+							}
+						},
+
+						/**
+						 * Lists rows built by the page (the similar products), without facets nor paging.
+						 * 
+						 * @method showRecords
+						 * @param records {Array} the data of each row
+						 */
+						showRecords : function Search_showRecords(records) {
+							this.hideSearchLoading();
+							this.selectedItems = {};
+							this.widgets.dataTable.onDataReturnInitializeTable.call(this.widgets.dataTable, "", {
+								results : records,
+								meta : {
+									fullListSize : records.length,
+									page : 1,
+									local : true
+								}
+							}, {});
+							this.resultsExhausted = true;
+							this._updateResultsInfo();
+							this.renderAppliedFilters();
+							this._showEmptyStateIfNoResult();
+							Bubbling.fire("selectedItemsChanged");
+						},
+
+						/**
+						 * The results count and where they were found, or how many similar products there are.
+						 * 
+						 * @method _updateResultsInfo
+						 */
+						_updateResultsInfo : function Search__updateResultsInfo() {
+							var count = this.resultsCount || 0, text;
+							if (this.similarState) {
+								text = this.msg(count <= 1 ? "search.info.similar.one" : "search.info.similar", count);
+							} else if (this.hasMoreResults) {
+								text = this.msg("search.info.more", count, this._getScopeText());
+							} else {
+								text = count <= 1 ? this.msg("search.info.one", count, this._getScopeText()) : this.msg("search.info.count", count, this._getScopeText());
+							}
+							Dom.get(this.id + INFO_SUFFIX).innerHTML = $html(text);
+						},
+
+						/**
+						 * Shows the sort of the search; ranking by meaning sorts by relevance only.
+						 * 
+						 * @method updateSortButton
+						 */
+						updateSortButton : function Search_updateSortButton() {
+							var button = this.widgets.sortButton;
+							if (!button) {
+								return;
+							}
+							var isLexical = this.searchMode === LEXICAL_MODE, sort = isLexical ? (this.searchSort || this.options.initialSort) : "",
+									menuItems = button.getMenu().getItems();
+							for (var i = 0; i < menuItems.length; i++) {
+								if (menuItems[i].value === sort) {
+									button.set("label", this.msg("label.sortby", menuItems[i].cfg.getProperty("text")) + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+								}
+							}
+							button.set("disabled", !isLexical);
+							button.set("title", isLexical ? "" : this.msg("label.sort.meaning"));
 						},
 
 						_setupDataTable : function Search_setupDataTable() {
-							/**
-							 * DataTable Cell Renderers
-							 * 
-							 * Each cell has a custom renderer defined as a
-							 * custom function. See YUI documentation for
-							 * details. These MUST be inline in order to have
-							 * access to the Alfresco.Search class (via the "me"
-							 * variable).
-							 */
 							var me = this;
 
-							/**
-							 * Thumbnail custom datacell formatter
-							 * 
-							 * @method renderCellThumbnail
-							 * @param elCell
-							 *            {object}
-							 * @param oRecord
-							 *            {object}
-							 * @param oColumn
-							 *            {object}
-							 * @param oData
-							 *            {object|string}
-							 */
-							renderCellThumbnail = function Search_renderCellThumbnail(elCell, oRecord, oColumn, oData) {
-								oColumn.width = 100;
+							var renderCellThumbnail = function Search_renderCellThumbnail(elCell, oRecord, oColumn) {
+								oColumn.width = me.currentView === SHEET_VIEW ? SHEET_THUMBNAIL_WIDTH : LIST_THUMBNAIL_WIDTH;
 								Dom.setStyle(elCell.parentNode, "width", oColumn.width + "px");
-								//Dom.setStyle(elCell.parentNode, "background-color", "#f4f4f4");
 								Dom.addClass(elCell, "thumbnail-cell");
-								if (oRecord.getData("type") === "document") {
+								if (oRecord.getData("type") === DOCUMENT_TYPE) {
 									Dom.addClass(elCell, "thumbnail");
 								}
-
 								elCell.innerHTML = me.buildThumbnailHtml(oRecord);
 							};
 
-							renderCellSelected = function(elCell, oRecord, oColumn, oData) {
+							var renderCellSelected = function Search_renderCellSelected(elCell, oRecord, oColumn, oData) {
 								Dom.setStyle(elCell, "width", oColumn.width + "px");
 								Dom.setStyle(elCell.parentNode, "width", oColumn.width + "px");
-
 								var rowLabel = me.msg("label.select-row", oRecord.getData("displayName") || oRecord.getData("name") || "");
-								elCell.innerHTML = '<input id="checkbox-' + oRecord.getId() + '" type="checkbox" name="fileChecked" value="' + oData
+								elCell.innerHTML = '<input id="checkbox-' + oRecord.getId() + '" type="checkbox" name="fileChecked" value="' + $html(oData)
 										+ '" aria-label="' + $html(rowLabel) + '"' + (me.selectedItems[oData] ? ' checked="checked">' : '>');
-
 							};
 
-							/**
-							 * Description/detail custom cell formatter
-							 * 
-							 * @method renderCellDescription
-							 * @param elCell
-							 *            {object}
-							 * @param oRecord
-							 *            {object}
-							 * @param oColumn
-							 *            {object}
-							 * @param oData
-							 *            {object|string}
-							 */
-							renderCellDescription = function Search_renderCellDescription(elCell, oRecord, oColumn, oData) {
-								// apply class to the appropriate TD cell
+							var renderCellDescription = function Search_renderCellDescription(elCell, oRecord) {
 								Dom.addClass(elCell.parentNode, "description");
-
-								// site and repository items render with
-								// different
-								// information available
-								var site = oRecord.getData("site");
-								var url = me._getBrowseUrlForRecord(oRecord);
-
-								// displayname and link to details page
-								var displayName = oRecord.getData("displayName");
-
-								var metadata = oRecord.getData("metadata");
-								
-								var entityStateProps = [
-										"prop_bcpg_productState",
-								 		"prop_bcpg_supplierState",
-								        "prop_bcpg_clientState",
-								        "prop_bcpg_documentState",
-								        "prop_bcpg_productCollectionState",
-								        "prop_ecm_ecoState",
-								        "prop_pjt_projectState",
-								        "prop_qa_batchState",
-								        "prop_qa_ncState",
-								        "prop_qa_qcState"
-								];
-
-								var effectivityProps = [
-										"prop_cm_from",
-								 		"prop_cm_to"
-								];
-
-								var desc = '<span class="itemname ' + (metadata ? (' ' + metadata) : '') + '"><a href="' + url
-										+ '" class="theme-color-1">' + $html(displayName);
-										
-										
-								var itemData = oRecord.getData("itemData");
-								
-								if (itemData != null) {
-								    var stateToDisplay = null;
-								
-								    for (var i = 0; i < entityStateProps.length; i++) {
-								        var entityStateProp = entityStateProps[i];
-								        if (itemData[entityStateProp] != null && itemData[entityStateProp].value != null) {
-								            stateToDisplay = itemData[entityStateProp];
-								            break;
-								        }
-								    }
-								
-								    if (stateToDisplay != null) {
-								        desc += ' <span class="product-state entity-' + Alfresco.util.encodeHTML(stateToDisplay.value) + '"><span class="state-bracket">[</span>' + Alfresco.util.encodeHTML(stateToDisplay.displayValue) + '<span class="state-bracket">]</span></span>';
-								    }
-								}
-										
-								desc += '</a>';
-								// add title (if any) to displayname area
-								var title = oRecord.getData("title");
-								if (title && title !== displayName) {
-									desc += '&nbsp;<span class="title">(' + $html(title) + ')</span>';
-								}
-
-								desc += '</span>';
-								
-								
-								// Nutriscore
-								if(oRecord.getData("itemData")!=null &&  oRecord.getData("itemData")["prop_bcpg_nutrientProfilingClass"]!=null
-										&&  oRecord.getData("itemData")["prop_bcpg_nutrientProfilingClass"].value!=null){
-									var nutriScore = oRecord.getData("itemData")["prop_bcpg_nutrientProfilingClass"].value;
-									desc += '<div class="nutriscore"><span class="nutrient-class">'
-							      	if (nutriScore != "" 
-							      	   && (
-							      			 nutriScore == "A"
-							      	       || nutriScore == "B"
-							      	       || nutriScore == "C"
-							      	       || nutriScore == "D"
-							      	       || nutriScore == "E")){
-							      		 desc += '<span class="'+( nutriScore == "A"? 'selected ':'' )+'nutrient-class-a">A</span>';
-								         desc += '<span class="'+( nutriScore == "B"? 'selected ':'' )+'nutrient-class-b">B</span>';
-								         desc += '<span class="'+( nutriScore == "C"? 'selected ':'' )+'nutrient-class-c">C</span>';
-								         desc += '<span class="'+( nutriScore == "D"? 'selected ':'' )+'nutrient-class-d">D</span>';
-								         desc += '<span class="'+( nutriScore == "E"? 'selected ':'' )+'nutrient-class-e">E</span>';
-							      	}
-									desc += '</span></div>';
-								} 
-								
-
-								// description (if any)
-								var txt = oRecord.getData("description");
-								if (txt) {
-									desc += '<div class="details meta ">';
-									
-									if(txt.length>200){
-										desc += $html(txt.substring(0,200).trim())+"...";
-									}  else {
-										desc += $html(txt);
-									}
-									desc +='</div>';
-								}
-
-								// detailed information, includes site etc. type
-								// specific
-								desc += '<div class="details">';
-								var type = oRecord.getData("type");
-								desc += me.buildTextForType(type);
-
-								// link to the site and other meta-data details
-								if (site) {
-									desc += ' ' + me.msg("message.insite");
-									desc += ' <a href="' + Alfresco.constants.URL_PAGECONTEXT + 'site/' + $html(site.shortName) + '/dashboard">'
-											+ $html(site.title) + '</a>';
-								}
-								if (oRecord.getData("size") !== -1) {
-									desc += ' ' + me.msg("message.ofsize");
-									desc += ' <span class="meta">' + Alfresco.util.formatFileSize(oRecord.getData("size")) + '</span>';
-								}
-								if (oRecord.getData("modifiedBy")) {
-									desc += ' ' + me.msg("message.modifiedby");
-									desc += ' <a href="' + Alfresco.constants.URL_PAGECONTEXT + 'user/'
-											+ encodeURI(oRecord.getData("modifiedByUser")) + '/profile">' + $html(YAHOO.lang.trim(oRecord.getData("modifiedBy")))
-											+ '</a>';
-								}
-								desc += ' ' + me.msg("message.modifiedon") + '&nbsp;<span class="meta">'
-										+ oRecord.getData("modifiedOn") + '</span>';
-								desc += '</div>';
-
-								// folder path (if any)
-								var path = oRecord.getData("path");
-								desc += me.buildPath(type, path, site);
-
-								// tags (if any)
-								var tags = oRecord.getData("tags");
-								if (tags && tags.length !== 0) {
-									var i, j;
-									desc += '<div class="details"><span class="tags">' + me.msg("label.tags") + ': ';
-									for (i = 0, j = tags.length; i < j; i++) {
-										desc += '<span id="' + me.id + '-' + $html(tags[i]) + '" class="searchByTag"><a class="search-tag" href="#">'
-												+ $html(tags[i]) + '</a> </span>';
-									}
-									desc += '</span></div>';
-								}
-								var itemType = oRecord.getData("itemType"), itemData = oRecord.getData("itemData");
-								if (itemData != null) {
-									for (key in itemData) {
-										if(key != null && entityStateProps.indexOf(key) == -1 && effectivityProps.indexOf(key) == -1 && key !="prop_bcpg_nutrientProfilingClass"){
-											
-											var item = itemData[key];
-											var propName = key + (item.type == 'subtype' ? "_added" : "");
-	
-											if (item.displayValue != null && item.displayValue.length > 0) {
-												desc += '<div class="details">' + $html(item.label) + ': ';
-												
-													desc += '<span id="' + me.id + '|' + $html(propName) + '|' + $html(item.value) + '|' + $html(itemType)
-															+ '" class="searchByProp" ><a class="search-prop" href="#">' + $html(item.displayValue)
-															+ '</a></span>';
-												desc += '</div>';
-											} else if (item.length > 0) {
-												for (jj in item) {
-													if (jj == 0) {
-														desc += '<div class="details">' + $html(item[jj].label) + ': ';
-													} else {
-														desc += ",&nbsp;";
-													}
-													desc += '<span id="' + me.id + '|' + $html(propName) + '|' + $html(item[jj].value) + '|'
-															+ $html(itemType) + '" class="searchByProp" ><a class="search-prop" href="#">'
-															+ $html(item[jj].displayValue) + '</a></span>';
-	
-												}
-												desc += '</div>';
-	
-											}
-										}
-									}
-								
-								    for (var i = 0; i < effectivityProps.length; i++) {
-								        var effectivityProp = effectivityProps[i];
-								        var effectivityItem = itemData[effectivityProp];
-								        if (effectivityItem != null && effectivityItem.value != null) {
-											
-								            desc += '<div class="details">' + $html(effectivityItem.label) + ': ';
-											
-											desc += '<span id="' + me.id + '|' + $html(effectivityProp) + '|' + $html(effectivityItem.value) + '|' + $html(itemType)
-													+ '" class="searchByProp" ><a class="search-prop" href="#">' + $html(effectivityItem.displayValue)
-													+ '</a></span>';
-											desc += '</div>';
-								        }
-								    }
-								}
-
-								elCell.innerHTML = desc;
+								elCell.innerHTML = me.buildResultSummary(oRecord);
 							};
 
-							// DataTable column defintions
 							var columnDefinitions = [ {
 								key : "nodeRef",
-								label : "",
+								label : '<input type="checkbox" class="' + SELECT_ALL_CLASS + '" aria-label="' + $html(me.msg("label.select-all")) + '">',
 								sortable : false,
 								formatter : renderCellSelected,
 								width : 16,
 								className : "search-select-cell-adv"
-							},
-
-							{
+							}, {
 								key : "image",
 								label : me.msg("message.preview"),
 								sortable : false,
 								formatter : renderCellThumbnail,
-								width : 100
+								width : LIST_THUMBNAIL_WIDTH
 							}, {
 								key : "summary",
 								label : me.msg("label.description"),
@@ -739,68 +737,21 @@
 								formatter : renderCellDescription
 							} ];
 
-							// DataTable definition
-							this.widgets.dataTable = new YAHOO.widget.DataTable(this.id + "-results", columnDefinitions, this.widgets.dataSource, {
+							this.widgets.dataTable = new YAHOO.widget.DataTable(this.id + RESULTS_SUFFIX, columnDefinitions, this.widgets.dataSource, {
 								renderLoopSize : Alfresco.util.RENDERLOOPSIZE,
 								initialLoad : false,
 								MSG_LOADING : ""
 							});
 
-							// show initial message
-							this._setDefaultDataTableErrors(this.widgets.dataTable);
-							if (this.options.initialSearchTerm.length === 0 && this.options.initialSearchTag.length === 0) {
-								this.widgets.dataTable.set("MSG_EMPTY", "");
-							}
+							// The empty and error states are drawn by the page, not in a row of the table
+							this.widgets.dataTable.set("MSG_EMPTY", "");
+							this.widgets.dataTable.set("MSG_ERROR", "");
 
-							// Override abstract function within DataTable to
-							// set
-							// custom error message
-							this.widgets.dataTable.doBeforeLoadData = function Search_doBeforeLoadData(sRequest, oResponse, oPayload) {
-								if (oResponse.error) {
-									try {
-										var response = YAHOO.lang.JSON.parse(oResponse.responseText);
-										me.widgets.dataTable.set("MSG_ERROR", response.message);
-									} catch (e) {
-										me._setDefaultDataTableErrors(me.widgets.dataTable);
-									}
-
-								} else if (oResponse.results) {
-									// Pagination
-									me.resultsCount = oResponse.meta.fullListSize;
-									me.currentPage = oResponse.meta.page;
-									me.queryExecutionId = oResponse.meta.queryExecutionId;
-									// On the OpenSearch index the next page is read after the last hit of this one;
-									// the repository ignores the cursor when another page is asked
-									me.pageCursor = oResponse.meta.pageCursor || null;
-									if (oResponse.meta.facets) {
-										me.renderFacets(oResponse.meta.facets);
-									}
-									// The index runs the search again for each page: tell it once, with the first one
-									if (me.currentPage <= 1) {
-										me.showSearchWarnings(oResponse.meta.warnings);
-									}
-
-									// clear the empty error message
-									me.widgets.dataTable.set("MSG_EMPTY", "");
-
-									// update the results count, update
-									// hasMoreResults.
-									// The repository stops at the cap, except for filtered searches that it runs unbounded
-									me.hasMoreResults = (me.resultsCount >= me.options.maxSearchResults);
-									if (me.hasMoreResults) {
-										oResponse.results = oResponse.results.slice(0, me.options.maxSearchResults);
-										me.resultsCount = me.options.maxSearchResults;
-									}
-
-									// display help text if no results were
-									// found
-									if (me.resultsCount === 0) {
-										Dom.removeClass(me.id + "-help", "hidden");
-									}
+							this.widgets.dataTable.doBeforeLoadData = function Search_doBeforeLoadData(sRequest, oResponse) {
+								if (!oResponse.error && oResponse.results) {
+									me.onResultsLoaded(oResponse);
 								}
-								// Must return true to have the "Loading..."
-								// message
-								// replaced by the error message
+								// Must return true to have the "Loading..." message replaced
 								return true;
 							};
 
@@ -810,12 +761,245 @@
 
 							// File checked handler
 							me.widgets.dataTable.subscribe("checkboxClickEvent", function(e) {
-								var id = e.target.value;
-								me.selectedItems[id] = e.target.checked;
+								me.selectedItems[e.target.value] = e.target.checked;
 								Bubbling.fire("selectedItemsChanged");
 							}, this, true);
-
+							me.widgets.dataTable.subscribe("theadCheckboxClickEvent", function(e) {
+								me.selectItems(e.target.checked ? "selectAll" : "selectNone");
+							}, this, true);
 						},
+
+						/**
+						 * Reads the paging, the facets and the search mode of a page of results; the count is
+						 * capped at the most results the page lists.
+						 * 
+						 * @method onResultsLoaded
+						 * @param oResponse {object} the parsed response
+						 */
+						onResultsLoaded : function Search_onResultsLoaded(oResponse) {
+							var meta = oResponse.meta || {};
+							this.resultsCount = meta.fullListSize;
+							this.currentPage = meta.page;
+							this.queryExecutionId = meta.queryExecutionId;
+							// On the OpenSearch index the next page is read after the last hit of this one;
+							// the repository ignores the cursor when another page is asked
+							this.pageCursor = meta.pageCursor || null;
+							if (meta.facets) {
+								this.renderFacets(meta.facets);
+							}
+							if (this.currentPage <= 1 && !meta.local) {
+								this.onSearchModeResponse(meta.searchMode, meta.hybridAvailable);
+							}
+							// The repository stops at the cap, except for filtered searches that it runs unbounded
+							this.hasMoreResults = this.resultsCount >= this.options.maxSearchResults;
+							if (this.hasMoreResults) {
+								oResponse.results = oResponse.results.slice(0, this.options.maxSearchResults);
+								this.resultsCount = this.options.maxSearchResults;
+							}
+						},
+
+						/**
+						 * The summary of a result, in the order of the product pages: name and state, then code,
+						 * type, family, sub-family and date, the other properties, and the folder last.
+						 * 
+						 * @method buildResultSummary
+						 * @param oRecord {object} the result
+						 * @return {string} the HTML of the summary cell
+						 */
+						buildResultSummary : function Search_buildResultSummary(oRecord) {
+							var itemData = oRecord.getData("itemData") || {};
+							return this._renderRowHead(oRecord, itemData) + this._renderRowFacts(oRecord, itemData) + this._renderRowDescription(oRecord)
+									+ this._renderRowProperties(oRecord, itemData) + this._renderRowTags(oRecord)
+									+ this._renderRowPath(oRecord);
+						},
+
+						_renderRowHead : function Search__renderRowHead(oRecord, itemData) {
+							var displayName = oRecord.getData("displayName") || oRecord.getData("name"), title = oRecord.getData("title"),
+									state = this._getEntityState(itemData), metadata = oRecord.getData("metadata");
+							var html = '<div class="search-row-head"><span class="itemname' + (metadata ? " " + $html(metadata) : "") + '"><a href="'
+									+ this._getBrowseUrlForRecord(oRecord) + '" class="theme-color-1">' + $html(displayName) + '</a></span>';
+							if (state) {
+								html += '<span class="product-state entity-' + $html(state.value) + '">' + $html(state.displayValue) + '</span>';
+							}
+							if (title && title !== displayName) {
+								html += '<span class="search-row-title">' + $html(title) + '</span>';
+							}
+							return html + this._renderNutriScore(itemData) + '</div>';
+						},
+
+						_getEntityState : function Search__getEntityState(itemData) {
+							for (var i = 0; i < ENTITY_STATE_PROPS.length; i++) {
+								var state = itemData[ENTITY_STATE_PROPS[i]];
+								if (state && state.value) {
+									return state;
+								}
+							}
+							return null;
+						},
+
+						/**
+						 * The Nutri-Score scale, the class reached named for screen readers.
+						 */
+						_renderNutriScore : function Search__renderNutriScore(itemData) {
+							var nutriScore = itemData[NUTRISCORE_PROP] ? itemData[NUTRISCORE_PROP].value : null;
+							if (!beCPG.util.contains(NUTRISCORE_CLASSES, nutriScore)) {
+								return "";
+							}
+							var html = '<div class="nutriscore nutrient-score-cell" role="img" aria-label="' + $html(this.msg("label.nutriscore", nutriScore))
+									+ '"><span class="nutrient-class" aria-hidden="true">';
+							for (var i = 0; i < NUTRISCORE_CLASSES.length; i++) {
+								var letter = NUTRISCORE_CLASSES[i];
+								html += '<span class="' + (letter === nutriScore ? SELECTED_CLASS + " " : "") + 'nutrient-class-' + letter.toLowerCase() + '">' + letter
+										+ '</span>';
+							}
+							return html + '</span></div>';
+						},
+
+						/**
+						 * Code, type, family and sub-family, site, size and last change, on one line.
+						 */
+						_renderRowFacts : function Search__renderRowFacts(oRecord, itemData) {
+							var facts = [], code = itemData[CODE_PROP], itemType = oRecord.getData("itemType"), site = oRecord.getData("site");
+							if (code && code.displayValue) {
+								facts.push('<span class="search-row-code">' + $html(code.displayValue) + '</span>');
+							}
+							facts.push('<span class="search-row-type">' + $html(this._getTypeLabel(oRecord)) + '</span>');
+							var hierarchy = this._renderHierarchy(itemData, itemType);
+							if (hierarchy) {
+								facts.push(hierarchy);
+							}
+							if (site) {
+								facts.push(this.msg("message.insite") + ' <a href="' + Alfresco.constants.URL_PAGECONTEXT + 'site/' + $html(site.shortName)
+										+ '/dashboard">' + $html(site.title) + '</a>');
+							}
+							if (oRecord.getData("size") > 0) {
+								facts.push('<span class="meta">' + Alfresco.util.formatFileSize(oRecord.getData("size")) + '</span>');
+							}
+							var modified = this._renderModified(oRecord);
+							if (modified) {
+								facts.push(modified);
+							}
+							return '<div class="details search-row-facts">' + facts.join(FACT_SEPARATOR) + '</div>';
+						},
+
+						/**
+						 * The type of an entity as the type menu names it; a document or a folder keeps its
+						 * generic label.
+						 */
+						_getTypeLabel : function Search__getTypeLabel(oRecord) {
+							var type = oRecord.getData("type"), typeLabel = type === "entity" ? this.options.typeLabels[oRecord.getData("itemType")] : null;
+							return typeLabel || this.buildTextForType(type);
+						},
+
+						_renderHierarchy : function Search__renderHierarchy(itemData, itemType) {
+							var levels = [];
+							for ( var key in itemData) {
+								if (itemData.hasOwnProperty(key) && (FAMILY_PATTERN.test(key) || SUB_FAMILY_PATTERN.test(key)) && itemData[key].displayValue) {
+									levels[FAMILY_PATTERN.test(key) ? 0 : 1] = this._renderPropLink(key, itemData[key], itemType);
+								}
+							}
+							var parts = [];
+							for (var i = 0; i < levels.length; i++) {
+								if (levels[i]) {
+									parts.push(levels[i]);
+								}
+							}
+							return parts.join(HIERARCHY_SEPARATOR);
+						},
+
+						_renderModified : function Search__renderModified(oRecord) {
+							var modifiedOn = oRecord.getData("modifiedOn"), modifiedBy = oRecord.getData("modifiedBy");
+							if (!modifiedOn) {
+								return "";
+							}
+							var html = this.msg("label.row.modified", '<span class="meta">' + $html(modifiedOn) + '</span>');
+							if (modifiedBy) {
+								html += ' ' + this.msg("label.row.by") + ' <a href="' + Alfresco.constants.URL_PAGECONTEXT + 'user/'
+										+ encodeURI(oRecord.getData("modifiedByUser")) + '/profile">' + $html(YAHOO.lang.trim(modifiedBy)) + '</a>';
+							}
+							return html;
+						},
+
+						_renderRowDescription : function Search__renderRowDescription(oRecord) {
+							var text = oRecord.getData("description");
+							if (!text) {
+								return "";
+							}
+							var shortText = text.length > DESCRIPTION_MAX_LENGTH ? YAHOO.lang.trim(text.substring(0, DESCRIPTION_MAX_LENGTH)) + "…" : text;
+							return '<div class="details search-row-description">' + $html(shortText) + '</div>';
+						},
+
+						/**
+						 * The other properties of the result, each value searching for the results sharing it.
+						 */
+						_renderRowProperties : function Search__renderRowProperties(oRecord, itemData) {
+							var itemType = oRecord.getData("itemType"), props = [];
+							for ( var key in itemData) {
+								if (itemData.hasOwnProperty(key) && this._isOtherProperty(key)) {
+									var prop = this._renderProperty(key, itemData[key], itemType);
+									if (prop) {
+										props.push(prop);
+									}
+								}
+							}
+							for (var i = 0; i < EFFECTIVITY_PROPS.length; i++) {
+								var effectivity = itemData[EFFECTIVITY_PROPS[i]];
+								if (effectivity && effectivity.value) {
+									props.push(this._renderProperty(EFFECTIVITY_PROPS[i], effectivity, itemType));
+								}
+							}
+							return props.length > 0 ? '<div class="details search-row-props">' + props.join("") + '</div>' : "";
+						},
+
+						_isOtherProperty : function Search__isOtherProperty(key) {
+							return !beCPG.util.contains(ENTITY_STATE_PROPS, key) && !beCPG.util.contains(EFFECTIVITY_PROPS, key) && key !== NUTRISCORE_PROP
+									&& key !== CODE_PROP && !FAMILY_PATTERN.test(key) && !SUB_FAMILY_PATTERN.test(key);
+						},
+
+						_renderProperty : function Search__renderProperty(key, item, itemType) {
+							var entries = YAHOO.lang.isArray(item) ? item : [ item ], links = [], label = null;
+							for (var i = 0; i < entries.length; i++) {
+								if (entries[i] && entries[i].displayValue !== undefined && entries[i].displayValue !== null && String(entries[i].displayValue).length > 0) {
+									label = label || entries[i].label;
+									links.push(this._renderPropLink(key, entries[i], itemType));
+								}
+							}
+							if (links.length === 0) {
+								return "";
+							}
+							return '<span class="search-row-prop"><span class="search-row-prop-label">' + $html(label) + ' :</span> ' + links.join(", ") + '</span>';
+						},
+
+						/**
+						 * A property value searching, on click, for the results of the same type sharing it.
+						 */
+						_renderPropLink : function Search__renderPropLink(key, item, itemType) {
+							var propName = key + (item.type === SUBTYPE ? ADDED_SUFFIX : "");
+							return '<span id="' + this.id + '|' + $html(propName) + '|' + $html(item.value) + '|' + $html(itemType)
+									+ '" class="searchByProp"><a class="search-prop" href="#">' + $html(item.displayValue) + '</a></span>';
+						},
+
+						_renderRowTags : function Search__renderRowTags(oRecord) {
+							var tags = oRecord.getData("tags");
+							if (!tags || tags.length === 0) {
+								return "";
+							}
+							var html = '<div class="details search-row-tags"><span class="tags">' + this.msg("label.tags") + ' : ';
+							for (var i = 0; i < tags.length; i++) {
+								html += '<span id="' + this.id + '-' + $html(tags[i]) + '" class="searchByTag"><a class="search-tag" href="#">' + $html(tags[i])
+										+ '</a> </span>';
+							}
+							return html + '</span></div>';
+						},
+
+						/**
+						 * The folder, muted and last: it tells where the result is, not what it is.
+						 */
+						_renderRowPath : function Search__renderRowPath(oRecord) {
+							var path = this.buildPath(oRecord.getData("type"), oRecord.getData("path"), oRecord.getData("site"));
+							return path ? '<div class="search-row-path">' + path + '</div>' : "";
+						},
+
 						/**
 						 * Offers the saved searches of the type being searched, and saves the current one.
 						 * 
@@ -899,135 +1083,18 @@
 						},
 
 						/**
-						 * Listens to the clicks on the facet values.
-						 * 
-						 * @method setupFacets
-						 */
-						setupFacets : function Search_setupFacets() {
-							Event.on(this.id + FACETS_SUFFIX, "click", this.onFacetClick, this, true);
-						},
-
-						/**
-						 * Tells the user that the results are incomplete, for instance when a filter on a
-						 * linked entity matched more entities than the repository looks for.
-						 * 
-						 * @method showSearchWarnings
-						 * @param warnings {Array} code, fieldTitle, criteria and limit of each warning, may be undefined
-						 */
-						showSearchWarnings : function Search_showSearchWarnings(warnings) {
-							if (!YAHOO.lang.isArray(warnings) || warnings.length === 0) {
-								return;
-							}
-							var texts = [];
-							for (var i = 0; i < warnings.length; i++) {
-								texts.push(this.msg(SEARCH_WARNING_MSG_PREFIX + warnings[i].code, warnings[i].limit, warnings[i].fieldTitle,
-										warnings[i].criteria));
-							}
-							Alfresco.util.PopupManager.displayMessage({
-								text : texts.join(SEARCH_WARNING_SEPARATOR),
-								displayTime : SEARCH_WARNING_DISPLAY_TIME
-							});
-						},
-
-						/**
-						 * Draws the facets of the search, the values already picked being marked.
-						 * 
-						 * @method renderFacets
-						 * @param facets {Array} field, label and values (value, label, count) of each facet
-						 */
-						renderFacets : function Search_renderFacets(facets) {
-							var criteria = this._getSearchCriteria(), html = "";
-							for (var i = 0; i < facets.length; i++) {
-								html += this._renderFacet(facets[i], criteria);
-							}
-							var container = Dom.get(this.id + FACETS_SUFFIX);
-							container.innerHTML = html;
-							if (html.length === 0) {
-								Dom.addClass(container, HIDDEN_CLASS);
-							} else {
-								Dom.removeClass(container, HIDDEN_CLASS);
-							}
-						},
-
-						_renderFacet : function Search__renderFacet(facet, criteria) {
-							var html = '<div class="search-facet"><div class="search-facet-title">' + $html(this._getFacetTitle(facet)) + '</div><ul>',
-									criterion = facet.criterion || "";
-							for (var i = 0; i < facet.values.length; i++) {
-								var value = facet.values[i], key = this._getFacetCriterionKey(facet.field, value.value, criterion);
-								html += '<li><a href="#" class="' + FACET_LINK_CLASS + (criteria[key] === value.value ? " " + FACET_SELECTED_CLASS : "")
-										+ '" data-field="' + $html(facet.field) + '" data-criterion="' + $html(criterion) + '" data-value="'
-										+ $html(value.value) + '"><span class="search-facet-label">' + $html(value.label)
-										+ '</span><span class="search-facet-count">' + value.count + '</span></a></li>';
-							}
-							return html + '</ul></div>';
-						},
-
-						/**
-						 * The title of a facet: a Search Manager message key the repository does not know is
-						 * looked up in the Share messages, the title sent by the repository being the fallback.
-						 */
-						_getFacetTitle : function Search__getFacetTitle(facet) {
-							if (facet.labelKey) {
-								var title = this.msg(facet.labelKey);
-								if (title !== facet.labelKey) {
-									return title;
-								}
-							}
-							return facet.label;
-						},
-
-						/**
-						 * A facet value is a criterion of the search: picking it narrows the results,
-						 * picking it again lifts it.
-						 * 
-						 * @method onFacetClick
-						 */
-						onFacetClick : function Search_onFacetClick(e) {
-							var link = Event.getTarget(e);
-							while (link && !Dom.hasClass(link, FACET_LINK_CLASS)) {
-								link = link.parentNode;
-							}
-							if (!link || !Dom.hasClass(link, FACET_LINK_CLASS)) {
-								return;
-							}
-							Event.preventDefault(e);
-							var criteria = this._getSearchCriteria(), value = link.getAttribute("data-value"),
-									key = this._getFacetCriterionKey(link.getAttribute("data-field"), value, link.getAttribute("data-criterion"));
-							if (criteria[key] === value) {
-								delete criteria[key];
-							} else {
-								criteria[key] = value;
-							}
-							this.refreshSearch({
-								searchQuery : YAHOO.lang.JSON.stringify(criteria)
-							});
-						},
-
-						/**
 						 * The criteria of the search, as the advanced search form writes them.
 						 */
 						_getSearchCriteria : function Search__getSearchCriteria() {
+							return this._parseCriteria(this.options.searchQuery);
+						},
+
+						_parseCriteria : function Search__parseCriteria(searchQuery) {
 							try {
-								return this.options.searchQuery.length !== 0 ? YAHOO.lang.JSON.parse(this.options.searchQuery) : {};
+								return searchQuery && searchQuery.length !== 0 ? YAHOO.lang.JSON.parse(searchQuery) : {};
 							} catch (e) {
 								return {};
 							}
-						},
-
-						/**
-						 * The criterion a facet value becomes: the one the repository names (date or size range,
-						 * mimetype), else a node of a hierarchy is matched by the hierarchy criterion, any other
-						 * node by the "added" criterion of its property.
-						 */
-						_getFacetCriterionKey : function Search__getFacetCriterionKey(field, value, criterion) {
-							if (criterion) {
-								return criterion;
-							}
-							var key = PROPERTY_CRITERION_PREFIX + field.replace(":", "_");
-							if (NODEREF_PATTERN.test(value) && field.indexOf(HIERARCHY_FIELD) < 0) {
-								key += NODEREF_CRITERION_SUFFIX;
-							}
-							return key;
 						},
 
 						/**
@@ -1038,7 +1105,8 @@
 						setupViewToggle : function Search_setupViewToggle() {
 							this.applyView(this._getStoredView());
 							Event.on(this.id + VIEW_TOGGLE_SUFFIX, "click", function(e) {
-								var target = Event.getTarget(e), view = target.getAttribute(VIEW_ATTRIBUTE);
+								var target = Event.getTarget(e), button = target.tagName === "BUTTON" ? target : Dom.getAncestorByTagName(target, "button"),
+										view = button ? button.getAttribute(VIEW_ATTRIBUTE) : null;
 								if (view) {
 									Event.preventDefault(e);
 									this.applyView(view);
@@ -1048,13 +1116,15 @@
 						},
 
 						applyView : function Search_applyView(view) {
-							var links = Dom.get(this.id + VIEW_TOGGLE_SUFFIX).getElementsByTagName("a");
+							var links = Dom.get(this.id + VIEW_TOGGLE_SUFFIX).getElementsByTagName("button");
 							this.currentView = view;
 							this._toggleClass(this.id + RESULTS_SUFFIX, GRID_VIEW_CLASS, view === GRID_VIEW);
 							this._toggleClass(this.id + RESULTS_SUFFIX, SHEET_VIEW_CLASS, view === SHEET_VIEW);
 							this._toggleClass(this.id + SHEET_COLUMNS_SUFFIX, VISIBLE_CLASS, view === SHEET_VIEW);
 							for (var i = 0; i < links.length; i++) {
-								this._toggleClass(links[i], FACET_SELECTED_CLASS, links[i].getAttribute(VIEW_ATTRIBUTE) === view);
+								var isCurrent = links[i].getAttribute(VIEW_ATTRIBUTE) === view;
+								this._toggleClass(links[i], SELECTED_CLASS, isCurrent);
+								links[i].setAttribute(PRESSED_ATTRIBUTE, String(isCurrent));
 							}
 							if (view === SHEET_VIEW) {
 								this._showSheetColumns();
@@ -1107,6 +1177,18 @@
 							}
 							// The new columns are filled by a new rendering of the rows already loaded
 							dataTable.render();
+						},
+
+						/**
+						 * The name column stays in view at the right of the select and picture columns,
+						 * whatever their width.
+						 */
+						_pinSheetNameColumn : function Search__pinSheetNameColumn() {
+							var results = Dom.get(this.id + RESULTS_SUFFIX), headers = results.getElementsByTagName("th"), left = 0;
+							for (var i = 0; i < headers.length && !Dom.hasClass(headers[i], SHEET_NAME_CLASS); i++) {
+								left += headers[i].offsetWidth;
+							}
+							results.style.setProperty(SHEET_NAME_LEFT_PROPERTY, left + "px");
 						},
 
 						_hideSheetColumns : function Search__hideSheetColumns() {
@@ -1218,11 +1300,17 @@
 								return;
 							}
 							this.columnsMenu = Dom.getElementsByClassName(COLUMNS_MENU_CLASS, "div", container)[0];
-							Event.on(Dom.getElementsByClassName(COLUMNS_BUTTON_CLASS, "a", container)[0], "click", this.onColumnsButtonClick, this, true);
+							this.columnsButton = Dom.getElementsByClassName(COLUMNS_BUTTON_CLASS, "button", container)[0];
+							Event.on(this.columnsButton, "click", this.onColumnsButtonClick, this, true);
 							Event.on(this.columnsMenu, "change", this.onColumnChoiceChange, this, true);
 							Event.on(document, "click", function(e) {
 								if (!Dom.isAncestor(container, Event.getTarget(e))) {
-									Dom.addClass(this.columnsMenu, HIDDEN_CLASS);
+									this._closeColumnsMenu(false);
+								}
+							}, this, true);
+							Event.on(container, "keydown", function(e) {
+								if (e.keyCode === YAHOO.util.KeyListener.KEY.ESCAPE) {
+									this._closeColumnsMenu(true);
 								}
 							}, this, true);
 						},
@@ -1232,8 +1320,24 @@
 							if (Dom.hasClass(this.columnsMenu, HIDDEN_CLASS)) {
 								this.columnsMenu.innerHTML = this._renderColumnChoices();
 								Dom.removeClass(this.columnsMenu, HIDDEN_CLASS);
+								this.columnsButton.setAttribute(EXPANDED_ATTRIBUTE, "true");
+								var firstChoice = this.columnsMenu.getElementsByTagName("input")[0];
+								if (firstChoice) {
+									firstChoice.focus();
+								}
 							} else {
-								Dom.addClass(this.columnsMenu, HIDDEN_CLASS);
+								this._closeColumnsMenu(false);
+							}
+						},
+
+						_closeColumnsMenu : function Search__closeColumnsMenu(returnFocus) {
+							if (!this.columnsMenu || Dom.hasClass(this.columnsMenu, HIDDEN_CLASS)) {
+								return;
+							}
+							Dom.addClass(this.columnsMenu, HIDDEN_CLASS);
+							this.columnsButton.setAttribute(EXPANDED_ATTRIBUTE, "false");
+							if (returnFocus) {
+								this.columnsButton.focus();
 							}
 						},
 
@@ -1295,8 +1399,10 @@
 						},
 
 						_renderSheetValue : function Search__renderSheetValue(elCell, oRecord, oColumn) {
-							var data = (oRecord.getData("itemData") || {})[oColumn.getKey().substring(SHEET_COLUMN_PREFIX.length)];
-							elCell.innerHTML = this._getSheetValues(data).join(VALUE_SEPARATOR);
+							var data = (oRecord.getData("itemData") || {})[oColumn.getKey().substring(SHEET_COLUMN_PREFIX.length)],
+									html = this._getSheetValues(data).join(VALUE_SEPARATOR);
+							// a long value is cut at the column width: its whole text stays at hand
+							elCell.innerHTML = html.length !== 0 ? '<span title="' + html.replace(/"/g, "&quot;") + '">' + html + '</span>' : "";
 						},
 
 						_getStoredView : function Search__getStoredView() {
@@ -1324,6 +1430,7 @@
 						onResultsRendered : function Search_onResultsRendered() {
 							if (this.currentView === SHEET_VIEW) {
 								this._showSheetColumns();
+								this._pinSheetNameColumn();
 							}
 							if (this._hasMoreResults()) {
 								Dom.removeClass(this.id + BOTTOM_BAR_SUFFIX, HIDDEN_CLASS);
@@ -1340,7 +1447,12 @@
 						 */
 						onResultsScroll : function Search_onResultsScroll() {
 							var results = Dom.get(this.id + RESULTS_SUFFIX);
-							if (results && results.getBoundingClientRect().bottom - Dom.getViewportHeight() < SCROLL_THRESHOLD) {
+							if (!results) {
+								return;
+							}
+							var isOwnScroll = results.scrollHeight > results.clientHeight + 1, remaining = isOwnScroll ? results.scrollHeight - results.scrollTop
+									- results.clientHeight : results.getBoundingClientRect().bottom - Dom.getViewportHeight();
+							if (remaining < SCROLL_THRESHOLD) {
 								this.loadMoreResults();
 							}
 						},
@@ -1369,10 +1481,19 @@
 							this.widgets.showMoreButton.set("disabled", true);
 							this.currentPage++;
 
+							var requestId = this.currentRequestId;
 							this.widgets.dataSource.sendRequest(this._buildSearchParams(this.searchRepository, this.searchAllSites, this.searchTerm,
 									this.searchTag, this.searchSort), {
-								success : this.onMoreResultsLoaded,
-								failure : this.onMoreResultsFailure,
+								success : function(sRequest, oResponse, oPayload) {
+									if (requestId === this.currentRequestId) {
+										this.onMoreResultsLoaded(sRequest, oResponse, oPayload);
+									}
+								},
+								failure : function(sRequest, oResponse) {
+									if (requestId === this.currentRequestId) {
+										this.onMoreResultsFailure(sRequest, oResponse);
+									}
+								},
 								scope : this
 							});
 						},
@@ -1542,7 +1663,9 @@
 						 * @method _buildSearchParams
 						 */
 						_buildSearchParams : function Search__buildSearchParams(searchRepository, searchAllSites, searchTerm, searchTag, searchSort) {
-							var site = searchAllSites ? "" : this.options.siteId;
+							var site = searchAllSites ? "" : this.options.siteId, isLexical = !this.searchMode || this.searchMode === LEXICAL_MODE;
+							// Ranking by meaning sorts by relevance only
+							searchSort = isLexical ? searchSort : "";
 							var params = YAHOO.lang
 									.substitute(
 											"site={site}&term={term}&tag={tag}&maxResults={maxResults}&sort={sort}&query={query}&repo={repo}&metadataFields={metadataFields}&page={page}&pageSize={pageSize}&rootNode={rootNode}",
@@ -1560,6 +1683,9 @@
 												// Above 1000 the repository drops the cap entirely
 												maxResults : this.options.maxSearchResults
 											});
+							if (!isLexical) {
+								params += "&mode=" + encodeURIComponent(this.searchMode);
+							}
 
 							// A cached result list belongs to one set of criteria: without this, a new search
 							// would come back with the identifier of the previous one, and the server would
@@ -1598,60 +1724,50 @@
 							return this.options.facetFields[datatype] || this.options.facetFields[DEFAULT_FACETS_KEY] || "";
 						},
 
+						/**
+						 * The scope buttons wait for the running search: a click then is ignored.
+						 * 
+						 * @method setupScope
+						 */
+						setupScope : function Search_setupScope() {
+							var handlers = [ this.onAllSiteSearch, this.onRepositorySearch, this.onSiteSearch ];
+							for (var i = 0; i < SCOPE_LINK_SUFFIXES.length; i++) {
+								var button = Dom.get(this.id + SCOPE_LINK_SUFFIXES[i]);
+								if (button) {
+									Event.on(button, "click", this._createScopeHandler(button, handlers[i]), this, true);
+								}
+							}
+						},
+
+						_createScopeHandler : function Search__createScopeHandler(button, handler) {
+							return function(e) {
+								Event.preventDefault(e);
+								if (button.getAttribute(DISABLED_ATTRIBUTE) !== "true" && !Dom.hasClass(button, ACTIVE_CLASS)) {
+									handler.call(this, e);
+								}
+							};
+						},
+
 						_disableItems : function Search__disableItems() {
-							// disables "All Sites" link
-							var toggleLink = Dom.get(this.id + "-all-sites-link");
-							if (toggleLink) {
-								Event.removeListener(toggleLink, "click");
-								toggleLink.style.color = "#aaa";
-							}
-							// disables "Repository" link
-							toggleLink = Dom.get(this.id + "-repo-link");
-							if (toggleLink) {
-								Event.removeListener(toggleLink, "click");
-								toggleLink.style.color = "#aaa";
-							}
-							// disables Site link
-							toggleLink = Dom.get(this.id + "-site-link");
-							if (toggleLink) {
-								Event.removeListener(toggleLink, "click");
-								toggleLink.style.color = "#aaa";
-							}
-							// // disables Search button
-							// this.widgets.searchButton.set("disabled", true);
-							//
-							// // disables KeyListener (Enter)
-							// if (this.widgets.enterListener)
-							// {
-							// this.widgets.enterListener.disable();
-							// }
+							this._setScopeDisabled(true);
 						},
 
 						/**
-						 * Enables Search button and links
+						 * Enables the scope buttons once the search is over.
 						 * 
 						 * @method _enableItems
 						 */
 						_enableItems : function Search__enableItems() {
-							// enables "All Sites" link
-							var toggleLink = Dom.get(this.id + "-all-sites-link");
-							if (toggleLink) {
-								Event.addListener(toggleLink, "click", this.onAllSiteSearch, this, true);
-								toggleLink.style.color = "";
-							}
-							// enables "Repository" link
-							toggleLink = Dom.get(this.id + "-repo-link");
-							if (toggleLink) {
-								Event.addListener(toggleLink, "click", this.onRepositorySearch, this, true);
-								toggleLink.style.color = "";
-							}
-							// enables "Site" link
-							toggleLink = Dom.get(this.id + "-site-link");
-							if (toggleLink) {
-								Event.addListener(toggleLink, "click", this.onSiteSearch, this, true);
-								toggleLink.style.color = "";
-							}
+							this._setScopeDisabled(false);
+						},
 
+						_setScopeDisabled : function Search__setScopeDisabled(isDisabled) {
+							for (var i = 0; i < SCOPE_LINK_SUFFIXES.length; i++) {
+								var button = Dom.get(this.id + SCOPE_LINK_SUFFIXES[i]);
+								if (button) {
+									button.setAttribute(DISABLED_ATTRIBUTE, String(isDisabled));
+								}
+							}
 						},
 
 						/**
@@ -1822,8 +1938,22 @@
 								}
 							}
 							this.widgets.selectedItems.set("disabled", (items.length === 0));
+							this._updateSelectAllBox(items.length);
+							this.updateSimilarButton();
 							beCPG.util.updateCompareMenuItem(this.widgets.selectedItems.getMenu(), this.allPages ? 0 : this._getSelectedProductNodeRefs().length);
 
+						},
+
+						/**
+						 * The header box is checked when every loaded result is, mixed when some are.
+						 */
+						_updateSelectAllBox : function Search__updateSelectAllBox(selectedCount) {
+							var box = Dom.getElementsByClassName(SELECT_ALL_CLASS, "input", this.widgets.dataTable.getTheadEl())[0],
+									total = this.widgets.dataTable.getRecordSet().getLength();
+							if (box) {
+								box.checked = total > 0 && selectedCount === total;
+								box.indeterminate = selectedCount > 0 && selectedCount < total;
+							}
 						},
 
 						/**
@@ -2049,5 +2179,10 @@
 	if (beCPG.component.SavedSearchPicker) {
 		YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SavedSearchPicker);
 	}
+
+	// Facet column, applied filters and states, similar products
+	YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SearchFacets);
+	YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SearchFilters);
+	YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SimilarEntitiesSearch);
 
 })();

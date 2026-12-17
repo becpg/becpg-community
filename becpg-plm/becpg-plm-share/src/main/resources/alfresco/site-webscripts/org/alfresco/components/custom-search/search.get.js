@@ -27,6 +27,148 @@ function getExportSearchTpls(datatype)
 var DEFAULT_FACETS_KEY = "default", FACET_TYPES_SEPARATOR = ",", DEFAULT_MAX_RESULTS = 1000;
 
 /**
+ * Search modes the page offers: the keywords one is the default and stays out of the address
+ */
+var LEXICAL_MODE = "lexical", SEARCH_MODES = [ LEXICAL_MODE, "hybrid", "semantic" ], MODE_ARGUMENT = "m";
+
+/**
+ * Users allowed to configure the Search Manager filters: the administrators and this group
+ */
+var SEARCH_ADMINISTRATORS_GROUP = "GROUP_ALFRESCO_SEARCH_ADMINISTRATORS";
+
+/**
+ * The groups of the type menu, by searched type: a type listed nowhere goes to the last group
+ */
+var TYPE_GROUPS = [ {
+    id : "products",
+    types : [ "bcpg:finishedProduct", "bcpg:semiFinishedProduct", "bcpg:rawMaterial", "bcpg:packagingMaterial", "bcpg:packagingKit",
+            "bcpg:logisticUnit", "bcpg:resourceProduct" ]
+}, {
+    id : "partners",
+    types : [ "bcpg:client", "bcpg:supplier" ]
+}, {
+    id : "quality",
+    types : [ "qa:nc", "qa:qualityControl", "qa:batch" ]
+} ], OTHER_TYPE_GROUP = "other", TYPE_GROUP_MSG_PREFIX = "search.form.group.";
+
+/**
+ * The search mode asked in the address, the keywords one when none or an unknown one is given.
+ */
+function getSearchMode()
+{
+    var mode = page.url.args[MODE_ARGUMENT];
+    for (var i = 0; mode != null && i < SEARCH_MODES.length; i++)
+    {
+        if (SEARCH_MODES[i] == mode)
+        {
+            return SEARCH_MODES[i];
+        }
+    }
+    return LEXICAL_MODE;
+}
+
+/**
+ * States whether the current user may open the Search Manager: an administrator, or a member of the
+ * search administrators group, read from the repository once per page.
+ */
+function canConfigureFacets()
+{
+    if (user.isAdmin)
+    {
+        return true;
+    }
+    try
+    {
+        var result = remote.connect("alfresco").get("/api/people/" + encodeURIComponent(user.name) + "?groups=true");
+        if (result.status.code == status.STATUS_OK)
+        {
+            var groups = jsonUtils.toObject(result.response).groups || [];
+            for (var i = 0; i < groups.length; i++)
+            {
+                if (groups[i].itemName == SEARCH_ADMINISTRATORS_GROUP)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    catch (e)
+    {
+        logger.log("The groups of the current user cannot be read: " + e);
+    }
+    return false;
+}
+
+/**
+ * The group of the type menu a searched type belongs to.
+ */
+function getTypeGroup(type)
+{
+    for (var i = 0; i < TYPE_GROUPS.length; i++)
+    {
+        for (var j = 0; j < TYPE_GROUPS[i].types.length; j++)
+        {
+            if (TYPE_GROUPS[i].types[j] == type)
+            {
+                return TYPE_GROUPS[i].id;
+            }
+        }
+    }
+    return OTHER_TYPE_GROUP;
+}
+
+/**
+ * The search forms split by group, in the order of the groups, the groups without form left out.
+ */
+function groupSearchForms(searchForms)
+{
+    var groupIds = [], formsByGroup = {}, groups = [];
+    for (var i = 0; i < TYPE_GROUPS.length; i++)
+    {
+        groupIds.push(TYPE_GROUPS[i].id);
+    }
+    groupIds.push(OTHER_TYPE_GROUP);
+    for (var j = 0; j < searchForms.length; j++)
+    {
+        var form = searchForms[j];
+        if (form.type != null)
+        {
+            var groupId = getTypeGroup(form.type);
+            formsByGroup[groupId] = formsByGroup[groupId] || [];
+            formsByGroup[groupId].push(form);
+        }
+    }
+    for (var k = 0; k < groupIds.length; k++)
+    {
+        if (formsByGroup[groupIds[k]])
+        {
+            groups.push({
+                id : groupIds[k],
+                label : msg.get(TYPE_GROUP_MSG_PREFIX + groupIds[k]),
+                forms : formsByGroup[groupIds[k]]
+            });
+        }
+    }
+    return groups;
+}
+
+/**
+ * The label of each searched type, by type, as the type menu shows it.
+ */
+function getTypeLabels(searchForms)
+{
+    var labels = {};
+    for (var i = 0; i < searchForms.length; i++)
+    {
+        if (searchForms[i].type != null)
+        {
+            labels[searchForms[i].type] = searchForms[i].label;
+        }
+    }
+    return labels;
+}
+
+/**
  * The most results the search page lists, from the "max-results" element of the Search
  * configuration. It replaces the stock "max-search-results" of Share, kept for the other searches.
  */
@@ -102,6 +244,9 @@ function customSearchMain()
             model.widgets[i].options.facetFields = getFacetFieldsByType();
             model.widgets[i].options.maxSearchResults = getMaxSearchResults();
 			model.widgets[i].options.initialSearchRepository = model.searchRepo;
+            model.widgets[i].options.initialSearchMode = model.searchMode;
+            model.widgets[i].options.typeLabels = getTypeLabels(model.searchForms);
+            model.widgets[i].options.canConfigureFacets = model.canConfigureFacets;
         }
     }
 }
@@ -174,6 +319,9 @@ function advSearch()
     
     model.siteId = siteId;
     model.searchForms = searchForms;
+    model.searchFormGroups = groupSearchForms(searchForms);
+    model.searchMode = getSearchMode();
+    model.canConfigureFacets = canConfigureFacets();
     model.searchPath = "{site}search?t={terms}&q={query}&r={repo}";
     
     

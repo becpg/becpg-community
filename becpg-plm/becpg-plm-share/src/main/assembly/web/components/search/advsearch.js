@@ -41,6 +41,18 @@
 			TAB_SELECTED_CLASS = "selected", TABBED_FORM_CLASS = "adv-search-tabbed", HIDDEN_CLASS = "hidden", MIN_TABBED_SETS = 2;
 
 	/**
+	 * Keys moving between the tabs of the criteria, and the count of filled criteria of each tab
+	 */
+	var KEY = YAHOO.util.KeyListener.KEY, TAB_COUNT_CLASS = "adv-search-tab-count", TAB_LABEL_CLASS = "adv-search-tab-label";
+
+	/**
+	 * Events of the search page: its criteria changed in place, or a chip asks for its criterion
+	 */
+	var CRITERIA_CHANGED_EVENT = "searchCriteriaChanged", EDIT_CRITERION_EVENT = "editSearchCriterion", DATATYPE_KEY = "datatype",
+			MODE_ARGUMENT_PATTERN = /[?&]m=([^&]*)/, IGNORED_FIELD_NAME = "-", HELPER_FIELD_PATTERN = /(_removed|_isListProperty|-mode)$/, FIELD_CONTROL_SUFFIXES = [ "-cntrl-autocomplete-input", "-autocomplete",
+					"-entry", "-cntrl-date", "-cntrl-min", "" ];
+
+	/**
 	 * Advanced Search constructor.
 	 * 
 	 * @param {String}
@@ -54,6 +66,8 @@
 		Bubbling.on("beforeFormRuntimeInit", this.onBeforeFormRuntimeInit, this);
 		Bubbling.on("afterFormRuntimeInit", this.onAfterFormRuntimeInit, this);
 		Bubbling.on("objectFinderReady", this.onObjectFinderReady, this);
+		Bubbling.on(CRITERIA_CHANGED_EVENT, this.onSearchCriteriaChanged, this);
+		Bubbling.on(EDIT_CRITERION_EVENT, this.onEditSearchCriterion, this);
 
 		return this;
 	};
@@ -136,15 +150,15 @@
 
 			if (Dom.get(this.id + "-adv-search-button") != null) {
 
+				// The panel opens under any type: without one it tells to pick it first and lists the types
 				this.widgets.formPanel = Alfresco.util.createYUIButton(this, "adv-search-button", null, {
 					label : this.msg("search.form.filter") + " " + Alfresco.constants.MENU_ARROW_SYMBOL,
 					title : this.msg("search.form.filter"),
 					type : "menu",
 					menu : "adv-search-panel",
-					menualignment : FORM_PANEL_ALIGNMENT,
-					disabled : true
+					menualignment : FORM_PANEL_ALIGNMENT
 				});
-
+				this._setupFormPanel();
 			}
 
 			// search YUI button and menus
@@ -152,23 +166,10 @@
 			this.widgets.searchButton2 = Alfresco.util.createYUIButton(this, "search-button-2", this.onSearchClick);
 
 			this.widgets.formButton = Alfresco.util.createYUIButton(this, "selected-form-button", function(p_sType, p_aArgs) {
-				// update selected item menu button
-				// label
-				var form = this.options.searchForms[p_aArgs[1].index];
-				this.widgets.formButton.set("label", form.label + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
-				this.widgets.formButton.set("title", form.description);
-
-				if (form.type == null) {
-					if (this.widgets.formPanel != null) {
-						this.widgets.formPanel.set("disabled", true);
-					}
-					this.currentForm = null;
-				} else {
-					// render the appropriate form
-					// template
-					this.renderFormTemplate(form);
+				var form = this._findFormByLabel(YAHOO.lang.trim(p_aArgs[1].element.textContent));
+				if (form) {
+					this.selectForm(form);
 				}
-
 			}, {
 				label : defaultForm.label + " " + Alfresco.constants.MENU_ARROW_SYMBOL,
 				title : defaultForm.description,
@@ -179,6 +180,8 @@
 			if (defaultForm.type != null) {
 				// render initial form template
 				this.renderFormTemplate(defaultForm, true);
+			} else {
+				this._showTypeChoice(true);
 			}
 
 			// register the "enter" event on the search text
@@ -199,6 +202,279 @@
 		},
 
 		/**
+		 * The type menu is split in groups: a picked entry is found by its label.
+		 */
+		_findFormByLabel : function ADVSearch__findFormByLabel(label) {
+			for (var i = 0; i < this.options.searchForms.length; i++) {
+				if (this.options.searchForms[i].label === label) {
+					return this.options.searchForms[i];
+				}
+			}
+			return null;
+		},
+
+		/**
+		 * Makes a type the one searched: its criteria form shows in the panel, or, for all types,
+		 * the panel lists the types to pick from.
+		 *
+		 * @method selectForm
+		 * @param form {object} a search form
+		 */
+		selectForm : function ADVSearch_selectForm(form) {
+			this.widgets.formButton.set("label", form.label + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+			this.widgets.formButton.set("title", form.description);
+			if (form.type == null) {
+				this.currentForm = null;
+				this._hideForms();
+				this._showTypeChoice(true);
+				this._updateFilterButtonLabel(0);
+			} else {
+				this._showTypeChoice(false);
+				this.renderFormTemplate(form);
+			}
+		},
+
+		_hideForms : function ADVSearch__hideForms() {
+			var children = Dom.get(this.id + "-forms").children;
+			for (var i = 0; i < children.length; i++) {
+				Dom.addClass(children[i], HIDDEN_CLASS);
+			}
+		},
+
+		/**
+		 * Without a type the panel has no criteria: it says so and lists the types, a click on one
+		 * loading its criteria in place.
+		 */
+		_showTypeChoice : function ADVSearch__showTypeChoice(isShown) {
+			var hint = Dom.get(this.id + "-forms-hint"), types = Dom.get(this.id + "-forms-types");
+			if (!hint || !types) {
+				return;
+			}
+			if (isShown && types.children.length === 0) {
+				this._renderTypeChoice(types);
+			}
+			Dom[isShown ? "removeClass" : "addClass"](hint, HIDDEN_CLASS);
+			Dom[isShown ? "removeClass" : "addClass"](types, HIDDEN_CLASS);
+			// nothing to reset without criteria
+			Dom[isShown ? "addClass" : "removeClass"](this.id + "-adv-reset", HIDDEN_CLASS);
+		},
+
+		_renderTypeChoice : function ADVSearch__renderTypeChoice(container) {
+			for (var i = 0; i < this.options.searchForms.length; i++) {
+				var form = this.options.searchForms[i];
+				if (form.type != null) {
+					var button = document.createElement("button");
+					button.type = "button";
+					button.className = "adv-search-type";
+					button.appendChild(document.createTextNode(form.label));
+					Event.on(button, "click", this._createTypeChoiceHandler(form), this, true);
+					container.appendChild(button);
+				}
+			}
+		},
+
+		_createTypeChoiceHandler : function ADVSearch__createTypeChoiceHandler(form) {
+			return function(e) {
+				Event.stopEvent(e);
+				this.selectForm(form);
+			};
+		},
+
+		/**
+		 * The criteria panel: its button tells whether it is open, Escape and "Close" shut it and give
+		 * the focus back to the button, "Reset" empties the criteria.
+		 *
+		 * @method _setupFormPanel
+		 */
+		_setupFormPanel : function ADVSearch__setupFormPanel() {
+			var menu = this.widgets.formPanel.getMenu(), panel = Dom.get(this.id + "-adv-search-panel"), button = this._getFilterButtonElement();
+			menu.subscribe("show", function() {
+				button.setAttribute("aria-expanded", "true");
+				this._focusFirstCriterion();
+			}, this, true);
+			menu.subscribe("hide", function() {
+				button.setAttribute("aria-expanded", "false");
+				if (Dom.isAncestor(panel, document.activeElement) || document.activeElement === document.body) {
+					button.focus();
+				}
+			}, this, true);
+			Event.on(panel, "keydown", function(e) {
+				if (e.keyCode === KEY.ESCAPE) {
+					Event.stopEvent(e);
+					this.closeFormPanel();
+				}
+			}, this, true);
+			Event.on(this.id + "-adv-close", "click", this.closeFormPanel, this, true);
+			Event.on(this.id + "-adv-reset", "click", this.resetCriteria, this, true);
+		},
+
+		_isFormPanelOpen : function ADVSearch__isFormPanelOpen() {
+			return this.widgets.formPanel != null && this.widgets.formPanel.getMenu().cfg.getProperty("visible") === true;
+		},
+
+		_getFilterButtonElement : function ADVSearch__getFilterButtonElement() {
+			return this.widgets.formPanel.get("element").getElementsByTagName("button")[0];
+		},
+
+		/**
+		 * @method closeFormPanel
+		 */
+		closeFormPanel : function ADVSearch_closeFormPanel() {
+			this.widgets.formPanel.getMenu().hide();
+			this._getFilterButtonElement().focus();
+		},
+
+		/**
+		 * Empties every criterion of the current form, the search running only on "Search".
+		 *
+		 * @method resetCriteria
+		 */
+		resetCriteria : function ADVSearch_resetCriteria() {
+			if (!this.currentForm || !this.currentForm.runtime) {
+				return;
+			}
+			var elForm = Dom.get(this.currentForm.runtime.formId);
+			for (var i = 0; i < elForm.elements.length; i++) {
+				this._clearElement(elForm.elements[i]);
+			}
+			Bubbling.fire("formContentsUpdated");
+			this._updateTabCounts(elForm);
+		},
+
+		_clearElement : function ADVSearch__clearElement(element) {
+			if (element.type === "button" || element.type === "submit") {
+				return;
+			}
+			if (element.type === "checkbox" || element.type === "radio") {
+				element.checked = false;
+			} else if (element.tagName === "SELECT") {
+				for (var j = 0; j < element.options.length; j++) {
+					element.options[j].selected = false;
+				}
+				element.selectedIndex = element.multiple ? -1 : 0;
+			} else {
+				this._applySavedValue(element, "");
+			}
+		},
+
+		_focusFirstCriterion : function ADVSearch__focusFirstCriterion() {
+			var panel = Dom.get(this.id + "-adv-search-panel"), tab = Selector.query("ul." + TABS_CLASS + " li." + TAB_SELECTED_CLASS, panel, true);
+			var target = tab || Selector.query("input:not([type=hidden]), select, textarea, button.adv-search-type", panel, true);
+			if (target && target.offsetParent !== null) {
+				target.focus();
+			}
+		},
+
+		/**
+		 * The search page changed its criteria in place (a facet, a chip): the form follows.
+		 *
+		 * @method onSearchCriteriaChanged
+		 */
+		onSearchCriteriaChanged : function ADVSearch_onSearchCriteriaChanged(layer, args) {
+			var previous = this._parseQuery(args[1].previousQuery), next = this._parseQuery(args[1].searchQuery);
+			this.options.savedQuery = args[1].searchQuery;
+			if (!this.currentForm || !this.currentForm.runtime) {
+				return;
+			}
+			var elForm = Dom.get(this.currentForm.runtime.formId), keys = this._getChangedKeys(previous, next);
+			for (var i = 0; i < elForm.elements.length; i++) {
+				if (beCPG.util.contains(keys, elForm.elements[i].name)) {
+					this._applySavedValue(elForm.elements[i], this._toFieldValue(next[elForm.elements[i].name]));
+				}
+			}
+			Bubbling.fire("formContentsUpdated");
+			this._updateTabCounts(elForm);
+		},
+
+		_getChangedKeys : function ADVSearch__getChangedKeys(previous, next) {
+			var keys = [], key;
+			for (key in previous) {
+				if (previous.hasOwnProperty(key) && YAHOO.lang.JSON.stringify(previous[key]) !== YAHOO.lang.JSON.stringify(next[key])) {
+					keys.push(key);
+				}
+			}
+			for (key in next) {
+				if (next.hasOwnProperty(key) && !previous.hasOwnProperty(key)) {
+					keys.push(key);
+				}
+			}
+			return keys;
+		},
+
+		_parseQuery : function ADVSearch__parseQuery(query) {
+			try {
+				return query && query.length !== 0 ? YAHOO.lang.JSON.parse(query) : {};
+			} catch (e) {
+				return {};
+			}
+		},
+
+		/**
+		 * A multi-value criterion of the facets fills a form field as a comma separated list.
+		 */
+		_toFieldValue : function ADVSearch__toFieldValue(value) {
+			if (value === undefined || value === null) {
+				return "";
+			}
+			return YAHOO.lang.isArray(value) ? value.join(",") : value;
+		},
+
+		/**
+		 * A chip asks for its criterion: the panel opens on the tab holding it, the focus on its field.
+		 *
+		 * @method onEditSearchCriterion
+		 */
+		onEditSearchCriterion : function ADVSearch_onEditSearchCriterion(layer, args) {
+			if (!this.widgets.formPanel || !this.currentForm || !this.currentForm.runtime) {
+				return;
+			}
+			var elForm = Dom.get(this.currentForm.runtime.formId), element = this._findNamedElement(elForm, args[1].key), menu = this.widgets.formPanel.getMenu();
+			menu.cfg.setProperty("context", [ this.widgets.formPanel.get("element"), FORM_PANEL_ALIGNMENT[0], FORM_PANEL_ALIGNMENT[1] ]);
+			menu.show();
+			menu.align();
+			if (element) {
+				this._selectTabOf(elForm, element);
+				this._focusField(element);
+			}
+		},
+
+		_findNamedElement : function ADVSearch__findNamedElement(elForm, name) {
+			for (var i = 0; i < elForm.elements.length; i++) {
+				if (elForm.elements[i].name === name) {
+					return elForm.elements[i];
+				}
+			}
+			return null;
+		},
+
+		_selectTabOf : function ADVSearch__selectTabOf(elForm, element) {
+			var tabs = Selector.query("ul." + TABS_CLASS, elForm, true), sets = this._getTopLevelSets(elForm);
+			for (var i = 0; tabs && i < sets.length; i++) {
+				if (Dom.isAncestor(sets[i], element)) {
+					this._selectSetTab(tabs, sets, i);
+					return;
+				}
+			}
+		},
+
+		/**
+		 * Focuses the visible control of a field: its picker, its list or its own input.
+		 */
+		_focusField : function ADVSearch__focusField(element) {
+			for (var i = 0; i < FIELD_CONTROL_SUFFIXES.length; i++) {
+				var control = FIELD_CONTROL_SUFFIXES[i].length !== 0 ? Dom.get(element.id + FIELD_CONTROL_SUFFIXES[i]) : element;
+				if (control && control.offsetParent !== null && control.focus) {
+					control.focus();
+					return;
+				}
+			}
+			var field = Dom.getAncestorByClassName(element, "form-field"), focusable = field ? Selector.query("input:not([type=hidden]), select, textarea, button", field, true) : null;
+			if (focusable) {
+				focusable.focus();
+			}
+		},
+
+		/**
 		 * DEFAULT ACTION EVENT HANDLERS Handlers for standard events fired from
 		 * YUI widgets, e.g. "click"
 		 */
@@ -215,8 +491,9 @@
 		 *            supplied data
 		 */
 		/**
-		 * Turns the sets of a criteria form into tabs, once per form: a long form then fits
-		 * the panel instead of running down the page.
+		 * Turns the sets of a criteria form into tabs, once per form: a long form then fits the panel
+		 * instead of running down the page. The tabs follow the ARIA tab pattern (arrow keys, Home and
+		 * End) and each one counts its filled criteria.
 		 *
 		 * @method _showSetsAsTabs
 		 * @private
@@ -224,27 +501,145 @@
 		_showSetsAsTabs : function ADVSearch__showSetsAsTabs(formEl) {
 			var sets = this._getTopLevelSets(formEl);
 			if (sets.length < MIN_TABBED_SETS || Dom.hasClass(formEl, TABBED_FORM_CLASS)) {
+				this._watchCriteriaCount(formEl);
 				return;
 			}
 			Dom.addClass(formEl, TABBED_FORM_CLASS);
 			var tabs = document.createElement("ul");
 			tabs.className = TABS_CLASS;
+			tabs.setAttribute("role", "tablist");
+			tabs.setAttribute("aria-label", this.msg("label.criteria-tabs"));
 			for (var i = 0; i < sets.length; i++) {
-				var title = Selector.query(SET_TITLE_SELECTOR, sets[i], true), tab = document.createElement("li");
-				tab.appendChild(document.createTextNode(title ? title.textContent.replace(/\s+/g, " ").trim() : String(i + 1)));
-				tabs.appendChild(tab);
+				tabs.appendChild(this._createSetTab(formEl, sets[i], i));
 			}
 			sets[0].parentNode.insertBefore(tabs, sets[0]);
 			Event.on(tabs, "click", function(e) {
-				var tab = Event.getTarget(e);
+				var tab = Dom.getAncestorByTagName(Event.getTarget(e), "li") || Event.getTarget(e);
 				if (tab.tagName === "LI") {
 					this._selectSetTab(tabs, sets, Array.prototype.indexOf.call(tabs.children, tab));
 				}
 			}, this, true);
+			Event.on(tabs, "keydown", function(e) {
+				this._onTabKeyDown(e, tabs, sets);
+			}, this, true);
 			this._selectSetTab(tabs, sets, 0);
+			this._watchCriteriaCount(formEl);
+		},
+
+		_createSetTab : function ADVSearch__createSetTab(formEl, set, index) {
+			var title = Selector.query(SET_TITLE_SELECTOR, set, true), tab = document.createElement("li"), label = document.createElement("span"),
+					count = document.createElement("span");
+			set.id = set.id || formEl.id + "-set-" + index;
+			tab.id = formEl.id + "-tab-" + index;
+			tab.setAttribute("role", "tab");
+			tab.setAttribute("aria-controls", set.id);
+			set.setAttribute("role", "tabpanel");
+			set.setAttribute("aria-labelledby", tab.id);
+			label.className = TAB_LABEL_CLASS;
+			label.appendChild(document.createTextNode(title ? title.textContent.replace(/\s+/g, " ").trim() : String(index + 1)));
+			count.className = TAB_COUNT_CLASS + " " + HIDDEN_CLASS;
+			tab.appendChild(label);
+			tab.appendChild(count);
+			return tab;
 		},
 
 		/**
+		 * Left and right move to the previous and next tab, Home and End to the first and last.
+		 */
+		_onTabKeyDown : function ADVSearch__onTabKeyDown(e, tabs, sets) {
+			var current = Array.prototype.indexOf.call(tabs.children, Event.getTarget(e)), last = sets.length - 1, next = null;
+			switch (e.keyCode) {
+			case KEY.LEFT:
+				next = current <= 0 ? last : current - 1;
+				break;
+			case KEY.RIGHT:
+				next = current >= last ? 0 : current + 1;
+				break;
+			case KEY.HOME:
+				next = 0;
+				break;
+			case KEY.END:
+				next = last;
+				break;
+			}
+			if (next !== null && current >= 0) {
+				Event.preventDefault(e);
+				this._selectSetTab(tabs, sets, next);
+				tabs.children[next].focus();
+			}
+		},
+
+		/**
+		 * Counts again the filled criteria of each tab and of the whole form whenever a field changes.
+		 */
+		_watchCriteriaCount : function ADVSearch__watchCriteriaCount(formEl) {
+			if (formEl.getAttribute("data-counted") === "true") {
+				this._updateTabCounts(formEl);
+				return;
+			}
+			formEl.setAttribute("data-counted", "true");
+			var update = function() {
+				this._updateTabCounts(formEl);
+			};
+			Event.on(formEl, "change", update, this, true);
+			Event.on(formEl, "input", update, this, true);
+			Bubbling.on("formContentsUpdated", function() {
+				var me = this;
+				window.setTimeout(function() {
+					me._updateTabCounts(formEl);
+				}, 0);
+			}, this);
+			this._updateTabCounts(formEl);
+		},
+
+		_updateTabCounts : function ADVSearch__updateTabCounts(formEl) {
+			var tabs = Selector.query("ul." + TABS_CLASS, formEl, true), sets = this._getTopLevelSets(formEl);
+			for (var i = 0; tabs && i < sets.length; i++) {
+				var count = this._countFilledCriteria(sets[i]), badge = Dom.getElementsByClassName(TAB_COUNT_CLASS, "span", tabs.children[i])[0];
+				badge.innerHTML = count > 0 ? String(count) : "";
+				badge.setAttribute("aria-label", this.msg("label.criteria-count", count));
+				Dom[count > 0 ? "removeClass" : "addClass"](badge, HIDDEN_CLASS);
+			}
+			if (!Dom.hasClass(formEl.parentNode, HIDDEN_CLASS)) {
+				this._updateFilterButtonLabel(this._countFilledCriteria(formEl));
+			}
+		},
+
+		/**
+		 * The named fields of a part of the form holding a value; the empty "-" fields of the forms
+		 * runtime and the removed values of the pickers do not count.
+		 */
+		_countFilledCriteria : function ADVSearch__countFilledCriteria(container) {
+			var elements = Selector.query("[name]", container), names = [];
+			for (var i = 0; i < elements.length; i++) {
+				var element = elements[i], name = element.name;
+				if (name && name !== IGNORED_FIELD_NAME && !HELPER_FIELD_PATTERN.test(name) && !beCPG.util.contains(names, name) && this._hasValue(element)) {
+					names.push(name);
+				}
+			}
+			return names.length;
+		},
+
+		_hasValue : function ADVSearch__hasValue(element) {
+			if (element.type === "button" || element.type === "submit") {
+				return false;
+			}
+			if (element.type === "checkbox" || element.type === "radio") {
+				return element.checked && element.value !== "" && element.value !== "false";
+			}
+			var value = YAHOO.lang.trim(String(element.value || ""));
+			return value.length !== 0 && value !== "|";
+		},
+
+		_updateFilterButtonLabel : function ADVSearch__updateFilterButtonLabel(count) {
+			if (this.widgets.formPanel) {
+				var label = count > 0 ? this.msg("search.form.filter.count", count) : this.msg("search.form.filter");
+				this.widgets.formPanel.set("label", label + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+				this._getFilterButtonElement().setAttribute("aria-label", label);
+			}
+		},
+
+	/**
 		 * The sets of a form that no other set holds: a nested set stays inside its tab.
 		 */
 		_getTopLevelSets : function ADVSearch__getTopLevelSets(formEl) {
@@ -261,13 +656,11 @@
 
 		_selectSetTab : function ADVSearch__selectSetTab(tabs, sets, index) {
 			for (var i = 0; i < sets.length; i++) {
-				if (i === index) {
-					Dom.removeClass(sets[i], HIDDEN_CLASS);
-					Dom.addClass(tabs.children[i], TAB_SELECTED_CLASS);
-				} else {
-					Dom.addClass(sets[i], HIDDEN_CLASS);
-					Dom.removeClass(tabs.children[i], TAB_SELECTED_CLASS);
-				}
+				var isSelected = i === index;
+				Dom[isSelected ? "removeClass" : "addClass"](sets[i], HIDDEN_CLASS);
+				Dom[isSelected ? "addClass" : "removeClass"](tabs.children[i], TAB_SELECTED_CLASS);
+				tabs.children[i].setAttribute("aria-selected", String(isSelected));
+				tabs.children[i].setAttribute("tabindex", isSelected ? "0" : "-1");
 			}
 		},
 
@@ -318,8 +711,12 @@
 				me._showSetsAsTabs(Dom.get(form.htmlid));
 				me._openFormPanelWhenAsked();
 
-				// reset focus to search input textbox
-				Dom.get(this.id + "-search-text").focus();
+				// a form loaded from the open panel keeps the focus in the panel, else it goes to the search field
+				if (me._isFormPanelOpen()) {
+					me._focusFirstCriterion();
+				} else {
+					Dom.get(me.id + "-search-text").focus();
+				}
 
 			};
 
@@ -378,108 +775,92 @@
 		repopulateCurrentForm : function ADVSearch_repopulateCurrentForm() {
 			if (this.options.savedQuery.length !== 0) {
 				var savedQuery = YAHOO.lang.JSON.parse(this.options.savedQuery);
-				var elForm = Dom.get(this.currentForm.runtime.formId);				
-				
-				for (var i = 0, j = elForm.elements.length; i < j; i++) {
-					var element = elForm.elements[i];
-					var name = element.name;
-					if (name != undefined && name !== "-") {
-						var savedValue = savedQuery[name];
-		
-						if (savedValue !== undefined && savedValue !== "") {
-							if (element.type === "checkbox") {
-								element.checked = (savedValue === "true");
-							} else if (element.type === "radio") {
-								// radio groups such as boolean.ftl submit the value of the checked radio (e.g. "=true" in search mode)
-								element.checked = (element.value === savedValue);
-							} else if (name.match("-range$") == "-range") {
-								// found number range?
-								var cntrl = Dom.get(element.id + "-cntrl-min");
-								if (cntrl) {
-									// populate number range
-									// elements
-									cntrl.value = savedValue.substring(0, savedValue.indexOf("|"));
-									cntrl = Dom.get(element.id + "-cntrl-max");
-									cntrl.value = savedValue.substring(savedValue.indexOf("|") + 1, savedValue.length);
-									// set range value to the
-									// input hidden field
-									cntrl = Dom.get(element.id);
-									cntrl.value = savedValue;
-								} else {
-									// probably date range -
-									// just set value and
-									// control will handle it
-									element.value = savedValue;
-								}
-							} else if (name.indexOf("assoc_") == 0 && name.indexOf("_added") > 0) {
-								element.value = savedValue;
-								
-								var cleanElementId = element.id.split("-")[0];
-	
-								if(Dom.get(cleanElementId + "-autocomplete") != null){
-									Bubbling.fire(cleanElementId + "refreshContent", savedValue, this );
-								}
-								
-								
-								
-							} else if(name.indexOf("assoc_") != 0){
-								element.value = savedValue;
-								
-								if (element.type === "hidden" ) {
-									var cleanElementId = element.id.split("-")[0];
-									
-									if(Dom.get(cleanElementId + "-autocomplete") != null){
-											Bubbling.fire(cleanElementId + "refreshContent", savedValue, this );
-									}			
-								}
-										
-								
-							}
-							
+				var elForm = Dom.get(this.currentForm.runtime.formId);
 
-							// reverse value setting doesn't
-							// work with
-							// checkboxes or multi-select boxes
-							// because of the
-							// hidden field used to store the
-							// underlying field
-							// value
-							if (element.type === "hidden") {
-								// hidden fields could be a part
-								// of a checkbox
-								// or similar in the Forms
-								// runtime
-								// so look if there is a entry
-								// element attached
-								// this hidden field and set the
-								// value
-								var cntrl = Dom.get(element.id + "-entry");
-								if (cntrl) {
-									switch (cntrl.type) {
-									case "checkbox":
-										cntrl.checked = (savedValue === "true");
-										break;
-									case "select-multiple":
-										if (cntrl.options) {
-											for (var k in cntrl.options) {
-												var option = cntrl.options[k];
-												if (option.value && savedValue.includes(option.value)) {
-													option.selected = true;
-												}
-											}
-										}
-										break;
-									default:
-										cntrl.value = savedValue;
-										break;
-									}
-								}
-							}
+				for (var i = 0, j = elForm.elements.length; i < j; i++) {
+					var element = elForm.elements[i], name = element.name;
+					if (name != undefined && name !== IGNORED_FIELD_NAME) {
+						var savedValue = this._toFieldValue(savedQuery[name]);
+						if (savedValue !== "") {
+							this._applySavedValue(element, savedValue);
 						}
 					}
 				}
 
 				Bubbling.fire("formContentsUpdated");
+			}
+		},
+
+		/**
+		 * Sets a value of the search criteria into a form field, an empty value clearing it: check
+		 * boxes, radio groups, ranges, pickers and the hidden fields of lists each take it their way.
+		 *
+		 * @method _applySavedValue
+		 * @param element {HTMLElement} a named element of the form
+		 * @param savedValue {string} the value, "" to clear
+		 */
+		_applySavedValue : function ADVSearch__applySavedValue(element, savedValue) {
+			var name = element.name;
+			if (element.type === "checkbox") {
+				element.checked = (savedValue === "true");
+			} else if (element.type === "radio") {
+				// radio groups such as boolean.ftl submit the value of the checked radio (e.g. "=true" in search mode)
+				element.checked = (element.value === savedValue);
+			} else if (name.match("-range$") == "-range") {
+				this._applyRangeValue(element, savedValue);
+			} else if (name.indexOf("assoc_") === 0 && name.indexOf("_added") > 0) {
+				element.value = savedValue;
+				this._refreshAutocomplete(element, savedValue);
+			} else if (name.indexOf("assoc_") !== 0) {
+				element.value = savedValue;
+				if (element.type === "hidden") {
+					this._refreshAutocomplete(element, savedValue);
+				}
+			}
+			// reverse value setting doesn't work with checkboxes or multi-select boxes because of the
+			// hidden field used to store the underlying field value
+			if (element.type === "hidden") {
+				this._applyEntryValue(element, savedValue);
+			}
+		},
+
+		_applyRangeValue : function ADVSearch__applyRangeValue(element, savedValue) {
+			var cntrl = Dom.get(element.id + "-cntrl-min"), separator = savedValue.indexOf("|");
+			if (cntrl) {
+				cntrl.value = separator < 0 ? "" : savedValue.substring(0, separator);
+				Dom.get(element.id + "-cntrl-max").value = separator < 0 ? "" : savedValue.substring(separator + 1);
+			}
+			// a date range control handles the value of its hidden field
+			element.value = savedValue;
+		},
+
+		_refreshAutocomplete : function ADVSearch__refreshAutocomplete(element, savedValue) {
+			var cleanElementId = element.id.split("-")[0];
+			if (Dom.get(cleanElementId + "-autocomplete") != null) {
+				Bubbling.fire(cleanElementId + "refreshContent", savedValue, this);
+			}
+		},
+
+		_applyEntryValue : function ADVSearch__applyEntryValue(element, savedValue) {
+			var cntrl = Dom.get(element.id + "-entry");
+			if (!cntrl) {
+				return;
+			}
+			switch (cntrl.type) {
+			case "checkbox":
+				cntrl.checked = (savedValue === "true");
+				break;
+			case "select-multiple":
+				var values = savedValue.split(",");
+				for (var k = 0; k < cntrl.options.length; k++) {
+					var optionValue = cntrl.options[k].value;
+					cntrl.options[k].selected = optionValue !== ""
+							&& (beCPG.util.contains(values, optionValue) || beCPG.util.contains(values, optionValue.replace(/^=/, "")));
+				}
+				break;
+			default:
+				cntrl.value = savedValue;
+				break;
 			}
 		},
 
@@ -506,7 +887,7 @@
 				url = YAHOO.lang.substitute(Alfresco.constants.URL_PAGECONTEXT + this.options.searchPath, {
 					site : (this.options.siteId.length !== 0 ? ("site/" + this.options.siteId + "/") : ""),
 					terms : encodeURIComponent(Dom.get(this.id + "-search-text").value),
-					query : encodeURIComponent(YAHOO.lang.JSON.stringify(this.cleanFilterData(formData))),
+					query : encodeURIComponent(YAHOO.lang.JSON.stringify(this._keepOtherCriteria(this.cleanFilterData(formData)))),
 					scope : this.options.searchScope.toString(),
 					repo : (this.options.searchScope.toString() == "repo") ? "true" : "false"
 				});
@@ -519,7 +900,38 @@
 				});
 			}
 
-			window.location.href = url;
+			window.location.href = url + this._getModeArgument();
+		},
+
+		/**
+		 * The criteria the form does not hold (the facets of the Search Manager, the values of a
+		 * multi-value facet) stay in the search, as long as the type does not change.
+		 */
+		_keepOtherCriteria : function ADVSearch__keepOtherCriteria(criteria) {
+			var current = this._parseQuery(this.options.savedQuery), elForm = Dom.get(this.currentForm.runtime.formId);
+			if (current[DATATYPE_KEY] !== criteria[DATATYPE_KEY]) {
+				return criteria;
+			}
+			for ( var key in current) {
+				if (!current.hasOwnProperty(key)) {
+					continue;
+				}
+				var isFormField = this._findNamedElement(elForm, key) !== null;
+				if (!isFormField && criteria[key] === undefined) {
+					criteria[key] = current[key];
+				} else if (YAHOO.lang.isArray(current[key]) && criteria[key] === current[key].join(",")) {
+					criteria[key] = current[key];
+				}
+			}
+			return criteria;
+		},
+
+		/**
+		 * The search by meaning, when the page runs one, stays on with the new criteria.
+		 */
+		_getModeArgument : function ADVSearch__getModeArgument() {
+			var match = window.location.search.match(MODE_ARGUMENT_PATTERN);
+			return match ? "&m=" + match[1] : "";
 		},
 		
 
