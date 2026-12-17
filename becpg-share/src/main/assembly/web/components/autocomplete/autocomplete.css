@@ -203,13 +203,18 @@ stickers
 /**
  choices: the name with the typed words marked, then a muted line telling homonyms apart
 **/
-.yui-ac .yui-ac-content li .ac-choice-label,
+.yui-ac .yui-ac-content li .ac-choice-label {
+	display: inline;
+	overflow-wrap: anywhere;
+}
+
 .yui-ac .yui-ac-content li .ac-choice-meta {
 	display: block;
 	overflow-wrap: anywhere;
 }
 
 .yui-ac .ac-choice-label mark {
+	display: inline;
 	background: transparent;
 	color: inherit;
 	font-weight: bold;
