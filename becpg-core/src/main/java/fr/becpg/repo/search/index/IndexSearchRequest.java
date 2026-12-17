@@ -110,6 +110,17 @@ public class IndexSearchRequest {
     }
 
     /**
+     * Drops the nearest neighbours of the k-NN condition, if any, whose similarity is below a threshold.
+     *
+     * @param similarity the cosine similarity below which a neighbour is dropped, 0 to keep the k nearest
+     */
+    public void setKnnMinSimilarity(float similarity) {
+        if (knn != null) {
+            knn = knn.withMinSimilarity(similarity);
+        }
+    }
+
+    /**
      * Tells whether there is nothing for the index to add to the AFTS query.
      *
      * @return {@code true} when empty
@@ -163,7 +174,7 @@ public class IndexSearchRequest {
             knnFilters.add(IndexQueryFactory.toQuery(condition));
         }
         return new KnnClause(knn.aspects().isEmpty() ? IndexContract.EMBEDDING_FIELD : IndexContract.EMBEDDING_ASPECT_VECTOR_FIELD,
-                knn.vector(), knn.k(), knnFilters, knn.aspects(), knn.seedId());
+                knn.vector(), knn.k(), knnFilters, knn.aspects(), knn.seedId(), knn.minSimilarity());
     }
 
     /**

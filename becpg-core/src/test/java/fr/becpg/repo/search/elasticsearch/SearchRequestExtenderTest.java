@@ -1,6 +1,7 @@
 package fr.becpg.repo.search.elasticsearch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -118,6 +119,24 @@ public class SearchRequestExtenderTest {
 
         assertEquals("{\"knn\":{\"emb\":{\"vector\":[0.5,0.25],\"k\":5,\"filter\":{\"bool\":{\"filter\":[{\"match_all\":{}},"
                 + "{\"term\":{\"becpg_wused_compo\":{\"value\":\"workspace://SpacesStore/a\"}}}]}}}}}", extended.query().toJsonString());
+    }
+
+    @Test
+    public void aMinimumSimilarityBecomesAMinimumScoreAboveOne() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setKnnClause(new KnnClause(IndexContract.EMBEDDING_FIELD, new float[] { 0.5f, 0.25f }, 5, List.of(), List.of(), null, 0.6f));
+
+        SearchRequest extended = SearchRequestExtender.extend(request(), searchParameters);
+
+        assertEquals(1.6d, extended.minScore(), 1e-6);
+    }
+
+    @Test
+    public void aKnnSearchWithoutMinimumSimilarityKeepsTheKNearest() {
+        BeCPGSearchParameters searchParameters = new BeCPGSearchParameters();
+        searchParameters.setKnnClause(new KnnClause(IndexContract.EMBEDDING_FIELD, new float[] { 0.5f, 0.25f }, 5, List.of()));
+
+        assertNull(SearchRequestExtender.extend(request(), searchParameters).minScore());
     }
 
     @Test

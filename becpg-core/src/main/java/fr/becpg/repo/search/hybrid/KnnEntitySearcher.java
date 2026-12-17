@@ -21,6 +21,7 @@ import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.QName;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
@@ -33,6 +34,18 @@ import fr.becpg.repo.search.BeCPGQueryBuilder;
  */
 @Service("knnEntitySearcher")
 public class KnnEntitySearcher {
+
+    private final float minSimilarity;
+
+    /**
+     * Creates the searcher.
+     *
+     * @param minSimilarity the cosine similarity below which a neighbour is dropped ({@code becpg.search.knn.min-similarity},
+     *            0 by default to keep the k nearest); the right value depends on the embedding model
+     */
+    public KnnEntitySearcher(@Value("${becpg.search.knn.min-similarity:0}") float minSimilarity) {
+        this.minSimilarity = minSimilarity;
+    }
 
     /**
      * Finds the nearest entities.
@@ -72,9 +85,9 @@ public class KnnEntitySearcher {
     public List<NodeRef> findNearest(float[] vector, String path, QName type, List<String> aspects, int k) {
         BeCPGQueryBuilder queryBuilder = entityQuery(path, type);
         if (!aspects.isEmpty()) {
-            return queryBuilder.andKnnOnAspects(vector, k, aspects).maxResults(k).list();
+            return queryBuilder.andKnnOnAspects(vector, k, aspects).knnMinSimilarity(minSimilarity).maxResults(k).list();
         }
-        return queryBuilder.andKnn(vector, k).maxResults(k).list();
+        return queryBuilder.andKnn(vector, k).knnMinSimilarity(minSimilarity).maxResults(k).list();
     }
 
     /**
@@ -88,7 +101,7 @@ public class KnnEntitySearcher {
      * @return the entities, nearest first
      */
     public List<NodeRef> findNearestTo(NodeRef seed, QName type, List<String> aspects, int k) {
-        return entityQuery("", type).andKnnLike(seed, k, aspects).maxResults(k).list();
+        return entityQuery("", type).andKnnLike(seed, k, aspects).knnMinSimilarity(minSimilarity).maxResults(k).list();
     }
 
     private static BeCPGQueryBuilder entityQuery(String path, QName type) {

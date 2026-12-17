@@ -27,8 +27,9 @@ import java.util.List;
  * @param filters additional conditions every candidate matches
  * @param aspects the embedding aspects compared, empty for the whole entity
  * @param seedId the id of the entity whose stored vector is the query vector, {@code null} when the vector is given
+ * @param minSimilarity the cosine similarity below which a neighbour is dropped, 0 to keep the k nearest
  */
-public record IndexKnn(float[] vector, int k, List<IndexCondition> filters, List<String> aspects, String seedId) {
+public record IndexKnn(float[] vector, int k, List<IndexCondition> filters, List<String> aspects, String seedId, float minSimilarity) {
 
     private static final float[] NO_VECTOR = new float[0];
 
@@ -40,6 +41,7 @@ public record IndexKnn(float[] vector, int k, List<IndexCondition> filters, List
      * @param filters additional conditions every candidate matches
      * @param aspects the embedding aspects compared ({@code emb_aspects}), empty for the whole entity ({@code emb})
      * @param seedId the seed entity id, {@code null} when the vector is given
+     * @param minSimilarity the cosine similarity below which a neighbour is dropped, 0 to keep the k nearest
      */
     public IndexKnn {
         filters = List.copyOf(filters);
@@ -54,7 +56,7 @@ public record IndexKnn(float[] vector, int k, List<IndexCondition> filters, List
      * @param filters additional conditions every candidate matches
      */
     public IndexKnn(float[] vector, int k, List<IndexCondition> filters) {
-        this(vector, k, filters, List.of(), null);
+        this(vector, k, filters, List.of(), null, 0f);
     }
 
     /**
@@ -66,7 +68,7 @@ public record IndexKnn(float[] vector, int k, List<IndexCondition> filters, List
      * @param aspects the embedding aspects compared, empty for the whole entity
      */
     public IndexKnn(float[] vector, int k, List<IndexCondition> filters, List<String> aspects) {
-        this(vector, k, filters, aspects, null);
+        this(vector, k, filters, aspects, null, 0f);
     }
 
     /**
@@ -78,6 +80,14 @@ public record IndexKnn(float[] vector, int k, List<IndexCondition> filters, List
      * @return the condition
      */
     public static IndexKnn like(String seedId, int k, List<String> aspects) {
-        return new IndexKnn(NO_VECTOR, k, List.of(), aspects, seedId);
+        return new IndexKnn(NO_VECTOR, k, List.of(), aspects, seedId, 0f);
+    }
+
+    /**
+     * @param similarity the cosine similarity below which a neighbour is dropped, 0 to keep the k nearest
+     * @return the same condition with that threshold
+     */
+    public IndexKnn withMinSimilarity(float similarity) {
+        return new IndexKnn(vector, k, filters, aspects, seedId, similarity);
     }
 }
