@@ -7,6 +7,10 @@
  * Manager (creator, dates, size, format) start collapsed unless one of their values is picked; the business
  * facets (family, state, suppliers...) start open.
  *
+ * The column opens and closes from the "Filters" button of the search row, the choice being kept per
+ * user in the browser (a narrow screen always starts with it closed). Its own field narrows the groups
+ * and values shown, ignoring case and accents, and "Reset" lifts the values picked in the facets.
+ *
  * Mixed into beCPG.custom.Search, whose criteria helpers it uses.
  *
  * @namespace beCPG.component
@@ -16,8 +20,22 @@
 
 	var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, $html = Alfresco.util.encodeHTML;
 
-	var FACETS_SUFFIX = "-facets", FACETS_TOGGLE_SUFFIX = "-facets-toggle", HIDDEN_CLASS = "hidden", SELECTED_CLASS = "selected",
-			COLLAPSED_CLASS = "is-collapsed", GENERIC_FACET_PREFIX = "cm:", OPEN_CLASS = "is-open", EXPANDED_ATTRIBUTE = "aria-expanded", PRESSED_ATTRIBUTE = "aria-pressed";
+	var FACETS_SUFFIX = "-facets", FACETS_LIST_SUFFIX = "-facets-list", FACETS_TOGGLE_SUFFIX = "-facets-toggle", FACETS_TOGGLE_LABEL_SUFFIX = "-facets-toggle-label",
+			FACETS_RESET_SUFFIX = "-facets-reset", FACETS_FILTER_SUFFIX = "-facets-filter", FACETS_EMPTY_SUFFIX = "-facets-empty", HIDDEN_CLASS = "hidden",
+			SELECTED_CLASS = "selected", COLLAPSED_CLASS = "is-collapsed", GENERIC_FACET_PREFIX = "cm:", CLOSED_CLASS = "is-closed",
+			EXPANDED_ATTRIBUTE = "aria-expanded", PRESSED_ATTRIBUTE = "aria-pressed";
+
+	/**
+	 * The open or closed column, kept per user; below the narrow width it starts closed
+	 */
+	var FACETS_STORAGE_PREFIX = "fr.becpg.search.facetsOpen.", NARROW_MEDIA = "(max-width: 900px)", TRUE_TEXT = "true", SHOW_FACETS_EVENT = "showSearchFacets";
+
+	/**
+	 * Narrowing the groups by their text: a group whose title matches shows all its values, else only the
+	 * matching values show; a group without match hides
+	 */
+	var FILTER_HIDDEN_CLASS = "is-filter-hidden", FILTER_OPEN_CLASS = "is-filter-open", FILTER_MISS_CLASS = "is-filter-miss",
+			ACCENTS_PATTERN = /[\u0300-\u036f]/g;
 
 	var VALUE_CLASS = "search-facet-value", TOGGLE_CLASS = "search-facet-toggle", MORE_CLASS = "search-facet-more",
 			FACET_ATTRIBUTE = "data-facet", FIELD_ATTRIBUTE = "data-field", CRITERION_ATTRIBUTE = "data-criterion", VALUE_ATTRIBUTE = "data-value",
@@ -29,7 +47,7 @@
 	/**
 	 * Values listed before "Show more", and the address of the Search Manager
 	 */
-	var VISIBLE_VALUES = 5, SEARCH_MANAGER_PAGE = "dp/ws/faceted-search-config";
+	var VISIBLE_VALUES = 5;
 
 	beCPG.component.SearchFacets = function() {
 	};
@@ -44,8 +62,64 @@
 		setupFacets : function SearchFacets_setupFacets() {
 			this.facetStates = {};
 			this.facetLabels = {};
-			Event.on(this.id + FACETS_SUFFIX, "click", this.onFacetClick, this, true);
+			Event.on(this.id + FACETS_LIST_SUFFIX, "click", this.onFacetClick, this, true);
 			Event.on(this.id + FACETS_TOGGLE_SUFFIX, "click", this.onFacetsToggleClick, this, true);
+			Event.on(this.id + FACETS_RESET_SUFFIX, "click", this.resetFacets, this, true);
+			Event.on(this.id + FACETS_FILTER_SUFFIX, "input", this.onFacetsFilterInput, this, true);
+			YAHOO.Bubbling.on(SHOW_FACETS_EVENT, function() {
+				this.setFacetsOpen(true, false);
+			}, this);
+			this.setFacetsOpen(this._getStoredFacetsOpen(), false);
+		},
+
+		/**
+		 * Opens or closes the filters column, the results taking the whole width when it is closed.
+		 *
+		 * @method setFacetsOpen
+		 * @param isOpen {boolean}
+		 * @param isStored {boolean} true to keep the choice for the next visits
+		 */
+		setFacetsOpen : function SearchFacets_setFacetsOpen(isOpen, isStored) {
+			this._toggleClass(this.id + FACETS_SUFFIX, CLOSED_CLASS, !isOpen);
+			Dom.get(this.id + FACETS_TOGGLE_SUFFIX).setAttribute(EXPANDED_ATTRIBUTE, String(isOpen));
+			if (isStored) {
+				this._storeFacetsOpen(isOpen);
+			}
+			this.onResultsScroll();
+		},
+
+		isFacetsOpen : function SearchFacets_isFacetsOpen() {
+			return !Dom.hasClass(this.id + FACETS_SUFFIX, CLOSED_CLASS);
+		},
+
+		_isNarrowScreen : function SearchFacets__isNarrowScreen() {
+			return window.matchMedia ? window.matchMedia(NARROW_MEDIA).matches : false;
+		},
+
+		_getStoredFacetsOpen : function SearchFacets__getStoredFacetsOpen() {
+			if (this._isNarrowScreen()) {
+				return false;
+			}
+			try {
+				var stored = window.localStorage.getItem(FACETS_STORAGE_PREFIX + Alfresco.constants.USERNAME);
+				return stored === null || stored === TRUE_TEXT;
+			} catch (e) {
+				return true;
+			}
+		},
+
+		/**
+		 * Only the wide layout keeps the choice: on a narrow screen the column sits above the results.
+		 */
+		_storeFacetsOpen : function SearchFacets__storeFacetsOpen(isOpen) {
+			if (this._isNarrowScreen()) {
+				return;
+			}
+			try {
+				window.localStorage.setItem(FACETS_STORAGE_PREFIX + Alfresco.constants.USERNAME, String(isOpen));
+			} catch (e) {
+				Alfresco.logger.warn("The filters column state cannot be kept in this browser");
+			}
 		},
 
 		/**
@@ -60,14 +134,15 @@
 			this.lastFacets = facets;
 			this.facetsFromCriteria = fromCriteria === true;
 			this.facetLabels = {};
+			this.facetSelectionCount = 0;
 			for (var i = 0; i < facets.length; i++) {
 				body += this._renderFacet(facets[i], criteria, i);
 			}
-			var container = Dom.get(this.id + FACETS_SUFFIX), hasFacets = body.length !== 0;
-			container.innerHTML = hasFacets ? this._renderFacetsHeader() + body : "";
-			this._toggleClass(container, HIDDEN_CLASS, !hasFacets);
-			this._toggleClass(this.id + FACETS_TOGGLE_SUFFIX, HIDDEN_CLASS, !hasFacets);
-			this._updateFacetsToggle();
+			var container = Dom.get(this.id + FACETS_LIST_SUFFIX);
+			container.innerHTML = body;
+			this._toggleClass(this.id + FACETS_RESET_SUFFIX, HIDDEN_CLASS, this.facetSelectionCount === 0);
+			this.filterFacets();
+			this.updateFacetsToggle();
 			this._restoreFacetFocus(container, focusKey);
 		},
 
@@ -89,18 +164,7 @@
 		 * @method hideFacets
 		 */
 		hideFacets : function SearchFacets_hideFacets() {
-			Dom.addClass(this.id + FACETS_SUFFIX, HIDDEN_CLASS);
-			Dom.addClass(this.id + FACETS_TOGGLE_SUFFIX, HIDDEN_CLASS);
-		},
-
-		_renderFacetsHeader : function SearchFacets__renderFacetsHeader() {
-			var html = '<div class="search-facets-header"><h2 class="search-facets-heading">' + $html(this.msg("label.filters")) + '</h2>';
-			if (this.options.canConfigureFacets) {
-				html += '<a class="search-facets-config" href="' + Alfresco.constants.URL_PAGECONTEXT + SEARCH_MANAGER_PAGE + '" target="_blank" rel="noopener" title="'
-						+ $html(this.msg("label.configure-facets")) + '"><span class="visually-hidden">' + $html(this.msg("label.configure-facets"))
-						+ '</span></a>';
-			}
-			return html + '</div>';
+			this.renderFacets([]);
 		},
 
 		_renderFacet : function SearchFacets__renderFacet(facet, criteria, index) {
@@ -109,6 +173,7 @@
 			for (var i = 0; i < values.length; i++) {
 				var isSelected = this._isFacetValueSelected(facet, values[i], criteria);
 				selectedCount += isSelected ? 1 : 0;
+				this.facetSelectionCount += isSelected ? 1 : 0;
 				this._rememberFacetLabel(facet, values[i], title);
 				items += this._renderFacetValue(facet, values[i], isSelected, i >= VISIBLE_VALUES && !state.expanded && !isSelected);
 			}
@@ -268,7 +333,7 @@
 		},
 
 		_getClickedButton : function SearchFacets__getClickedButton(target) {
-			var container = Dom.get(this.id + FACETS_SUFFIX);
+			var container = Dom.get(this.id + FACETS_LIST_SUFFIX);
 			while (target && target !== container && target.tagName !== "BUTTON") {
 				target = target.parentNode;
 			}
@@ -290,7 +355,9 @@
 
 		_toggleFacetGroup : function SearchFacets__toggleFacetGroup(button) {
 			var section = Dom.getAncestorByTagName(button, "section"), state = this.facetStates[section.getAttribute(FACET_ATTRIBUTE)] || {};
-			state.collapsed = !Dom.hasClass(section, COLLAPSED_CLASS);
+			state.collapsed = Dom.hasClass(section, FILTER_OPEN_CLASS) || !Dom.hasClass(section, COLLAPSED_CLASS);
+			// a group the filter field opened closes on its title like any other
+			Dom.removeClass(section, FILTER_OPEN_CLASS);
 			this._toggleClass(section, COLLAPSED_CLASS, state.collapsed);
 			button.setAttribute(EXPANDED_ATTRIBUTE, String(!state.collapsed));
 		},
@@ -311,29 +378,114 @@
 		},
 
 		/**
-		 * On a narrow screen the facets sit above the results behind a "Filters" button.
+		 * The "Filters" button of the search row opens or closes the column.
 		 *
 		 * @method onFacetsToggleClick
 		 */
-		onFacetsToggleClick : function SearchFacets_onFacetsToggleClick() {
-			var container = Dom.get(this.id + FACETS_SUFFIX);
-			this._toggleClass(container, OPEN_CLASS, !Dom.hasClass(container, OPEN_CLASS));
-			this._updateFacetsToggle();
+		onFacetsToggleClick : function SearchFacets_onFacetsToggleClick(e) {
+			Event.preventDefault(e);
+			this.setFacetsOpen(!this.isFacetsOpen(), true);
 		},
 
-		_updateFacetsToggle : function SearchFacets__updateFacetsToggle() {
-			var toggle = Dom.get(this.id + FACETS_TOGGLE_SUFFIX), count = this.getFilterCount();
-			if (toggle) {
-				toggle.setAttribute(EXPANDED_ATTRIBUTE, String(Dom.hasClass(this.id + FACETS_SUFFIX, OPEN_CLASS)));
-				toggle.innerHTML = $html(count > 0 ? this.msg("label.filters.count", count) : this.msg("label.filters"));
+		/**
+		 * The "Filters" button counts the criteria of the search.
+		 *
+		 * @method updateFacetsToggle
+		 */
+		updateFacetsToggle : function SearchFacets_updateFacetsToggle() {
+			var label = Dom.get(this.id + FACETS_TOGGLE_LABEL_SUFFIX), count = this.getFilterCount();
+			if (label) {
+				label.textContent = count > 0 ? this.msg("label.filters.count", count) : this.msg("label.filters");
 			}
+		},
+
+		/**
+		 * Lifts the values picked in the facets; the words, the type, the mode and the criteria of the
+		 * advanced panel stay.
+		 *
+		 * @method resetFacets
+		 */
+		resetFacets : function SearchFacets_resetFacets() {
+			var criteria = this._getSearchCriteria();
+			for ( var key in this.facetLabels) {
+				if (this.facetLabels.hasOwnProperty(key)) {
+					for ( var value in this.facetLabels[key].values) {
+						if (this.facetLabels[key].values.hasOwnProperty(value) && this._hasCriterionValue(criteria, key, value)) {
+							this._removeCriterionValue(criteria, key, value);
+						}
+					}
+				}
+			}
+			Dom.get(this.id + FACETS_FILTER_SUFFIX).focus();
+			this.refreshSearch({
+				searchQuery : this._stringifyCriteria(criteria)
+			});
+		},
+
+		/**
+		 * @method onFacetsFilterInput
+		 */
+		onFacetsFilterInput : function SearchFacets_onFacetsFilterInput() {
+			if (this.lastFacets && YAHOO.lang.trim(Dom.get(this.id + FACETS_FILTER_SUFFIX).value).length === 0) {
+				// the groups come back as the user left them
+				this.renderFacets(this.lastFacets, this.facetsFromCriteria);
+			} else {
+				this.filterFacets();
+			}
+		},
+
+		/**
+		 * Shows the groups and values matching the text of the filter field, the groups holding a match
+		 * opened; tells when nothing matches, or when the search has no facet.
+		 *
+		 * @method filterFacets
+		 */
+		filterFacets : function SearchFacets_filterFacets() {
+			var query = this._foldText(YAHOO.lang.trim(Dom.get(this.id + FACETS_FILTER_SUFFIX).value)), sections = Dom.get(this.id + FACETS_LIST_SUFFIX)
+					.getElementsByTagName("section"), matchCount = 0;
+			for (var i = 0; query.length !== 0 && i < sections.length; i++) {
+				matchCount += this._filterFacet(sections[i], query) ? 1 : 0;
+			}
+			var message = null;
+			if (sections.length === 0) {
+				message = this.msg("message.facets.none");
+			} else if (query.length !== 0 && matchCount === 0) {
+				message = this.msg("message.facets.no-match", YAHOO.lang.trim(Dom.get(this.id + FACETS_FILTER_SUFFIX).value));
+			}
+			var empty = Dom.get(this.id + FACETS_EMPTY_SUFFIX);
+			empty.textContent = message || "";
+			this._toggleClass(empty, HIDDEN_CLASS, message === null);
+			this._toggleClass(Dom.get(this.id + FACETS_FILTER_SUFFIX).parentNode, HIDDEN_CLASS, sections.length === 0);
+		},
+
+		_filterFacet : function SearchFacets__filterFacet(section, query) {
+			var titleMatches = this._foldText(Dom.getElementsByClassName("search-facet-title", "span", section)[0].textContent).indexOf(query) >= 0,
+					items = section.getElementsByTagName("li"), valueMatches = 0;
+			for (var i = 0; i < items.length; i++) {
+				var isMatch = titleMatches || this._foldText(items[i].textContent).indexOf(query) >= 0;
+				valueMatches += isMatch ? 1 : 0;
+				this._toggleClass(items[i], FILTER_MISS_CLASS, !isMatch);
+			}
+			var isShown = titleMatches || valueMatches > 0;
+			this._toggleClass(section, FILTER_HIDDEN_CLASS, !isShown);
+			this._toggleClass(section, FILTER_OPEN_CLASS, isShown);
+			Dom.getElementsByClassName(TOGGLE_CLASS, "button", section)[0].setAttribute(EXPANDED_ATTRIBUTE, String(isShown || !Dom.hasClass(section, COLLAPSED_CLASS)));
+			return isShown;
+		},
+
+		/**
+		 * A text in lower case and without accents: "Végétarien" matches "vegetarien".
+		 */
+		_foldText : function SearchFacets__foldText(text) {
+			var folded = String(text).toLowerCase();
+			return folded.normalize ? folded.normalize("NFD").replace(ACCENTS_PATTERN, "") : folded;
 		},
 
 		/**
 		 * The facet value holding the focus, so that the redrawn column gives it back.
 		 */
 		_getFocusedFacetKey : function SearchFacets__getFocusedFacetKey() {
-			var focused = document.activeElement, container = Dom.get(this.id + FACETS_SUFFIX);
+			var focused = document.activeElement, container = Dom.get(this.id + FACETS_LIST_SUFFIX);
 			if (!focused || !container || !Dom.isAncestor(container, focused)) {
 				return null;
 			}

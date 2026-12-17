@@ -5,20 +5,9 @@
    padding-left: 22px;
 }
 
-
-.search .search-bar span.wused-button
-{
-   background: transparent url("../../components/images/wused-16.png") no-repeat 12px 4px;
-   padding-left: 22px;
-}
-
 .search .selected-form-button span.yui-button {
     background: none repeat scroll 0 0 transparent;
     border-width: 1px;
-}
-
-div.selected-items, div.item-select {
-	float:left;
 }
 
 .search .results .itemname {
@@ -100,7 +89,7 @@ div.selected-items, div.item-select {
 .search .search-scope {
 	display: inline-flex;
 	flex-wrap: wrap;
-	margin: 12px 16px 0;
+	margin: 12px 18px 0;
 }
 
 .search .search-scope-option {
@@ -132,14 +121,15 @@ div.selected-items, div.item-select {
 	cursor: progress;
 }
 
-/* --- Search row: the field grows, the type, filter, search and saved searches follow ------------- */
+/* --- Search row: the field grows, the type, the semantic toggle, the filters, the search and the saved
+   searches follow, 8px apart, every control 32px high ------------------------------------------------ */
 .search .search-box-adv {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 	height: auto;
-	margin: 12px 16px;
+	margin: 12px 18px;
 }
 
 .search .search-box-adv > div {
@@ -149,9 +139,10 @@ div.selected-items, div.item-select {
 .search .search-field {
 	display: flex;
 	flex: 1 1 360px;
-	align-items: stretch;
+	align-items: center;
+	gap: 4px;
 	min-width: 0;
-	max-width: 720px;
+	max-width: 640px;
 }
 
 .search .search-box-adv .search-field input.terms {
@@ -162,49 +153,67 @@ div.selected-items, div.item-select {
 	padding: 4px 10px;
 }
 
-.search .search-mode {
+.search .search-help-button {
+	flex: 0 0 auto;
+	width: 32px;
+	height: 32px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	cursor: pointer;
+}
+
+/* Buttons drawn by the page: the same box as the YUI buttons of the row */
+.search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button) {
 	display: inline-flex;
 	flex: 0 0 auto;
-}
-
-.search .search-mode.hidden {
-	display: none;
-}
-
-.search .search-mode-option {
-	margin-left: -1px;
-	padding: 0 10px;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	height: 32px;
+	margin: 0;
+	padding: 0 12px;
 	border: 1px solid currentColor;
+	border-radius: 6px;
 	background: transparent;
 	font: inherit;
 	white-space: nowrap;
 	cursor: pointer;
 }
 
-.search .search-mode-option.is-active {
-	font-weight: 600;
-	cursor: default;
+.search .search-semantic-toggle.hidden {
+	display: none;
 }
 
-.search .search-help-button {
-	flex: 0 0 auto;
-	width: 34px;
-	margin-left: 4px;
-	border: 1px solid transparent;
-	border-radius: 5px;
-	background: transparent;
-	cursor: pointer;
+.search :is(.search-semantic-icon, .search-facets-toggle-icon, .search-criteria-icon) {
+	flex: 0 0 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: var(--search-button-icon) center / 16px 16px no-repeat;
+	mask: var(--search-button-icon) center / 16px 16px no-repeat;
+}
+
+.search .search-semantic-icon {
+	--search-button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3Cpath d='M4 17v2'/%3E%3Cpath d='M5 18H3'/%3E%3C/svg%3E");
+}
+
+.search .search-facets-toggle-icon {
+	--search-button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 4h-7'/%3E%3Cpath d='M10 4H3'/%3E%3Cpath d='M21 12h-9'/%3E%3Cpath d='M8 12H3'/%3E%3Cpath d='M21 20h-5'/%3E%3Cpath d='M12 20H3'/%3E%3Cpath d='M14 2v4'/%3E%3Cpath d='M8 10v4'/%3E%3Cpath d='M16 18v4'/%3E%3C/svg%3E");
+}
+
+.search .search-criteria-icon {
+	--search-button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M7 12h10'/%3E%3Cpath d='M10 18h4'/%3E%3C/svg%3E");
 }
 
 .search .search-box-adv .savedSearchPicker {
 	display: inline-flex;
 	align-items: center;
-	gap: 2px;
+	gap: 4px;
 }
 
 .search .savedSearchPicker .yui-push-button button {
-	width: 28px;
-	min-width: 28px;
+	width: 30px;
+	min-width: 30px;
 }
 
 .search .savedSearchPicker .create-saved-search span.first-child {
@@ -224,8 +233,8 @@ div.selected-items, div.item-select {
 	position: absolute;
 	z-index: 30;
 	box-sizing: border-box;
-	width: min(560px, calc(100vw - 32px));
-	margin: -4px 16px 0;
+	width: min(560px, calc(100vw - 36px));
+	margin: -4px 18px 0;
 	padding: 16px;
 	border: 1px solid currentColor;
 	border-radius: 6px;
@@ -288,19 +297,23 @@ div.selected-items, div.item-select {
 	font-weight: 600;
 }
 
-/* --- Applied filters: one chip per criterion, under the results line ------------------------------ */
+/* --- Applied filters: one chip per criterion, in the results card under its header ------------------ */
 .search .search-applied {
 	display: flex;
-	clear: both;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px 12px;
+	gap: 6px 8px;
 	margin: 0;
-	padding: 10px 0 2px;
+	padding: 10px 0 0;
 }
 
 .search .search-applied.hidden {
 	display: none;
+}
+
+.search .search-applied-label {
+	font-size: 12px;
+	font-weight: 600;
 }
 
 .search .search-chips {
@@ -365,23 +378,63 @@ div.selected-items, div.item-select {
 	cursor: pointer;
 }
 
-.search .search-notices {
-	margin: 8px 18px 0;
-}
-
+/* --- Notices: one quiet line of information, closed for the current search by its own button -------- */
 .search .search-notices:empty {
 	display: none;
 }
 
-.search .search-notice {
-	margin: 0 0 4px;
-	padding: 8px 12px;
-	border: 1px solid currentColor;
-	border-radius: 5px;
+.search .search-notices {
+	padding: 10px 0 0;
 }
 
-/* --- Facets on the left of the results, the results taking the rest of the width ----------------- */
-/* One page gutter, the toolbar's (18px): the notices, the facets, the results and the empty state line up on it */
+.search .search-notice {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	padding: 4px 4px 4px 10px;
+	border: 1px solid currentColor;
+	border-radius: 5px;
+	line-height: 1.4;
+}
+
+.search .search-notice-icon {
+	flex: 0 0 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+}
+
+.search .search-notice-text {
+	flex: 1 1 240px;
+	margin: 0;
+}
+
+.search .search-notice-more {
+	padding: 2px 4px;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.search .search-notice-dismiss {
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	cursor: pointer;
+}
+
+/* --- Facets on the left of the results card, which takes the whole width when they are closed ------- */
+/* One page gutter (18px): the search row, the facets, the results card and the empty state line up on it */
 .search .search-body {
 	display: flex;
 	align-items: flex-start;
@@ -389,32 +442,31 @@ div.selected-items, div.item-select {
 	padding: 0 18px;
 }
 
-body.yui-skin-ember-light .search .search-body > .search-facets,
-.search .search-body > .search-facets {
-	margin-left: 0;
-}
-
-body.yui-skin-ember-light .search .search-main {
-	margin-right: 0;
-}
-
 .search .search-main {
 	flex: 1 1 auto;
 	min-width: 0;
 }
 
+/* the theme gives both columns a gutter of their own: the body's is the only one */
+body.yui-skin-ember-light .search .search-body > .search-facets,
+.search .search-body > .search-facets {
+	margin-left: 0;
+}
+
+body.yui-skin-ember-light .search .search-body > .search-main {
+	margin-right: 0;
+}
+
 .search .search-facets {
 	position: sticky;
 	top: 8px;
-	flex: 0 0 232px;
+	flex: 0 0 256px;
 	box-sizing: border-box;
 	max-height: calc(100vh - 16px);
 	overflow-y: auto;
-	margin-left: 16px;
 }
 
-.search .search-facets.hidden,
-.search .search-facets-toggle {
+.search .search-facets.is-closed {
 	display: none;
 }
 
@@ -422,7 +474,8 @@ body.yui-skin-ember-light .search .search-main {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	margin-bottom: 4px;
+	min-height: 24px;
+	margin-bottom: 8px;
 }
 
 .search .search-facets-heading {
@@ -432,7 +485,7 @@ body.yui-skin-ember-light .search .search-main {
 	font-weight: 600;
 }
 
-.search .search-facets-clear {
+.search .search-facets-reset {
 	padding: 2px 4px;
 	border: 0;
 	background: transparent;
@@ -443,11 +496,82 @@ body.yui-skin-ember-light .search .search-main {
 	cursor: pointer;
 }
 
+.search .search-facets-reset.hidden {
+	display: none;
+}
+
 .search a.search-facets-config {
 	display: inline-block;
 	width: 24px;
 	height: 24px;
 	border-radius: 5px;
+}
+
+.search .search-facets .search-criteria-button {
+	width: 100%;
+	margin-bottom: 8px;
+}
+
+.search .search-criteria-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The field narrowing the facets, its magnifier drawn by a mask */
+.search .search-facets-filter {
+	position: relative;
+	margin-bottom: 4px;
+}
+
+.search .search-facets-filter.hidden,
+.search .search-facets-empty.hidden {
+	display: none;
+}
+
+.search .search-facets-filter::before {
+	content: "";
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	width: 14px;
+	height: 14px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+	pointer-events: none;
+}
+
+.search input.search-facets-filter-input {
+	box-sizing: border-box;
+	width: 100%;
+	height: 30px;
+	margin: 0;
+	padding: 0 8px 0 28px;
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	font: inherit;
+}
+
+.search .search-facets-empty {
+	margin: 8px 0 0;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+/* Narrowed by the field: the matching groups open with their matching values, the others hide */
+.search .search-facet.is-filter-hidden,
+.search .search-facet.is-filter-open li.is-filter-miss,
+.search .search-facet.is-filter-open .search-facet-more {
+	display: none;
+}
+
+.search .search-facet.is-filter-open .search-facet-body,
+.search .search-facet.is-filter-open li.hidden:not(.is-filter-miss) {
+	display: block;
+}
+
+.search .search-facet.is-filter-open .search-facet-toggle::before {
+	transform: none;
 }
 
 .search .search-facet {
@@ -587,13 +711,16 @@ body.yui-skin-ember-light .search .search-main {
 	cursor: pointer;
 }
 
-/* --- Result rows, in the order of the product pages --------------------------------------------- */
+/* --- Result rows: name, then code, type and family, the description, the key properties and the
+   last change; the Nutri-Score and the row menu on the right ------------------------------------------ */
 .search .results .search-row-head {
+	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px 8px;
-	padding: 4px 0 2px 5px;
+	min-height: 28px;
+	padding: 0 36px 2px 0;
 }
 
 .search .results .search-row-head .itemname {
@@ -608,13 +735,14 @@ body.yui-skin-ember-light .search .search-main {
 
 .search .results .search-row-head div.nutriscore {
 	position: static;
-	margin: 0 8px 0 auto;
+	margin: 0 0 0 auto;
 }
 
 .search .results div.details {
 	clear: both;
 	max-width: 900px;
-	padding-left: 5px;
+	padding: 2px 0 0;
+	line-height: 1.45;
 	word-wrap: break-word;
 }
 
@@ -627,19 +755,107 @@ body.yui-skin-ember-light .search .search-main {
 	font-variant-numeric: tabular-nums;
 }
 
+/* one line of description: a clamp, which, unlike "nowrap", does not widen the table */
+.search .results div.search-row-description {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 1;
+	line-clamp: 1;
+}
+
 .search .results .search-row-props {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 2px 16px;
+	gap: 0 16px;
 }
 
-.search .results .search-row-path {
-	padding-left: 5px;
+/* "modifié le ..." opens the last line: its first letter takes a capital */
+.search .results .search-row-meta {
 	font-size: 12px;
 }
 
-.search .results .search-row-path .details {
-	padding-left: 0;
+.search .results .search-row-modified {
+	display: inline-block;
+}
+
+.search .results .search-row-modified::first-letter {
+	text-transform: uppercase;
+}
+
+/* The row menu button: a 28px target, its three dots drawn by a mask */
+.search .results .search-row-menu-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 28px;
+	height: 28px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	cursor: pointer;
+}
+
+.search .results .search-row-menu-button::before {
+	content: "";
+	display: block;
+	width: 100%;
+	height: 100%;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='12' cy='5' r='1'/%3E%3Ccircle cx='12' cy='19' r='1'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='12' cy='5' r='1'/%3E%3Ccircle cx='12' cy='19' r='1'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+}
+
+/* The row menu: a floating list under its button */
+.search .search-row-menu {
+	position: absolute;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-width: 240px;
+	max-width: calc(100vw - 16px);
+	padding: 4px;
+	border: 1px solid currentColor;
+	border-radius: 6px;
+}
+
+.search .search-row-menu.hidden {
+	display: none;
+}
+
+.search .search-row-menu-item {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	font: inherit;
+	line-height: 1.4;
+	text-align: left;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.search .search-row-menu-heading {
+	display: block;
+	padding: 6px 10px 2px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.search .search-row-menu-heading ~ .search-row-menu-item {
+	padding-left: 20px;
+}
+
+.search .search-row-menu-separator {
+	height: 1px;
+	margin: 4px 0;
 }
 
 .search .product-state {
@@ -738,7 +954,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 	display: inline-block;
 	box-sizing: border-box;
 	width: 32px;
-	height: 28px;
+	height: 32px;
 	margin: 0;
 	padding: 0;
 	border: 1px solid currentColor;
@@ -775,7 +991,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 	gap: 12px;
-	padding: 8px 0;
+	padding: 16px;
 }
 
 .search .results.search-grid-view tbody.yui-dt-data > tr {
@@ -817,7 +1033,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 
 /* A card keeps the name, the state, the codes and the Nutri-Score: the description, the other
    properties, the tags and the folder belong to the list */
-.search .results.search-grid-view :is(.search-row-description, .search-row-props, .search-row-tags, .search-row-path) {
+.search .results.search-grid-view :is(.search-row-description, .search-row-props, .search-row-meta) {
 	display: none;
 }
 
@@ -921,7 +1137,7 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 
 .search .search-sheet-columns-menu {
 	position: absolute;
-	top: 32px;
+	top: 36px;
 	right: 0;
 	z-index: 20;
 	display: flex;
@@ -1097,87 +1313,50 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 	max-width: 100%;
 }
 
-/* --- Narrow screens: the facets go above the results behind a "Filters" button, the toolbar wraps -- */
+/* --- Narrow screens: the facets go above the results, the header of the results wraps ------------------- */
 @media (max-width: 900px) {
 	.search .search-body {
 		flex-direction: column;
 		align-items: stretch;
-		gap: 8px;
-	}
-
-	.search .search-facets-toggle:not(.hidden) {
-		display: inline-flex;
-		align-self: flex-start;
-		align-items: center;
-		gap: 6px;
-		min-height: 32px;
-		margin: 0;
-		padding: 4px 14px;
-		border: 1px solid currentColor;
-		border-radius: 5px;
-		background: transparent;
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
+		gap: 12px;
 	}
 
 	.search .search-facets {
 		position: static;
-		display: none;
 		flex-basis: auto;
 		max-height: none;
-		margin: 0;
-	}
-
-	.search .search-facets.is-open:not(.hidden) {
-		display: block;
-	}
-
-	.search .search-main {
-		margin: 0;
-	}
-
-	.search > .search-bar.yui-ge > .yui-u {
-		float: none;
-		width: auto;
-	}
-
-	.search > .search-bar.yui-ge > .yui-u.align-right {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: flex-start;
-		gap: 8px;
-		margin-top: 8px;
-		text-align: left;
 	}
 
 	.search .results .search-row-head div.nutriscore {
+		order: 5;
 		flex-basis: 100%;
 		margin: 2px 0 0;
 	}
 }
 
 @media (max-width: 600px) {
+	.search .search-scope,
+	.search .search-box-adv {
+		margin-right: 16px;
+		margin-left: 16px;
+	}
+
+	.search .search-body {
+		padding: 0 16px;
+	}
+
 	.search .search-field {
 		flex-basis: 100%;
-		flex-wrap: wrap;
-		row-gap: 6px;
 		max-width: none;
 	}
 
-	.search .search-box-adv .search-field input.terms {
-		flex-basis: calc(100% - 40px);
-	}
-
-	.search .search-mode {
-		order: 3;
+	.search .search-bar-display {
 		flex-basis: 100%;
 	}
 
-	.search .search-mode-option {
-		flex: 1 1 50%;
-		min-height: 32px;
+	.search .search-bar-display .search-info {
+		flex-basis: 100%;
+		margin-right: 0;
 	}
 
 	.search .results .yui-dt-col-image {
@@ -1190,19 +1369,19 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 }
 
 /* --- Ember Light ---------------------------------------------------------------------------------- */
-.yui-skin-ember-light .search :is(.search-scope-option, .search-mode-option) {
+.yui-skin-ember-light .search .search-scope-option {
 	border-color: var(--bc-field-border);
 	background: var(--bc-card);
 	color: var(--bc-ink-soft);
 	font-size: var(--bc-font-xs);
 }
 
-.yui-skin-ember-light .search :is(.search-scope-option, .search-mode-option):hover:not(.is-active) {
+.yui-skin-ember-light .search .search-scope-option:hover:not(.is-active) {
 	background: var(--bc-hover);
 	color: var(--bc-ink);
 }
 
-.yui-skin-ember-light .search :is(.search-scope-option, .search-mode-option).is-active {
+.yui-skin-ember-light .search .search-scope-option.is-active {
 	position: relative;
 	z-index: 1;
 	border-color: var(--bc-teal);
@@ -1210,18 +1389,79 @@ body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .e
 	color: var(--bc-card);
 }
 
-.yui-skin-ember-light .search .search-mode-option {
+/* The search row: every control 32px high, the field included */
+html body.yui-skin-ember-light .search .search-box-adv .search-field input.terms {
+	height: 32px !important;
+}
+
+html body.yui-skin-ember-light .search .search-box-adv .yui-button > .first-child > button {
+	height: 30px !important;
+	line-height: 30px;
+}
+
+/* the actions of the results header are borderless: their button takes the whole 32px */
+html body.yui-skin-ember-light .search .search-bar .yui-button button {
+	height: 32px !important;
+	line-height: 32px;
+}
+
+/* Semantic search, Filters and the advanced criteria: secondary buttons; the semantic toggle when on
+   takes the pale teal of a pressed control */
+.yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button) {
+	border-color: var(--bc-check-border);
+	background: var(--bc-card);
+	color: var(--bc-teal);
 	font-size: var(--bc-font-sm);
 }
 
-.yui-skin-ember-light .search .search-mode-option:last-child {
-	border-radius: 0 var(--bc-radius) var(--bc-radius) 0;
+/* the theme pushes every button 6px from its neighbour: the row's 8px gap is the only spacing */
+html body.yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button, .search-help-button) {
+	margin: 0;
 }
 
-/* the field and its mode switch read as one control */
-html body.yui-skin-ember-light .search .search-field:has(.search-mode:not(.hidden)) input.terms {
-	border-top-right-radius: 0;
-	border-bottom-right-radius: 0;
+html body.yui-skin-ember-light .search .search-facets .search-criteria-button {
+	margin-bottom: 8px;
+}
+
+.yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button):hover {
+	border-color: var(--bc-teal);
+	background: var(--bc-hover);
+}
+
+.yui-skin-ember-light .search .search-semantic-toggle[aria-pressed="true"],
+.yui-skin-ember-light .search .search-facets-toggle[aria-expanded="true"],
+.yui-skin-ember-light .search .search-criteria-button[aria-expanded="true"] {
+	border-color: var(--bc-teal);
+	background: var(--bc-teal-pale);
+	color: var(--bc-teal);
+	font-weight: 600;
+}
+
+/* Search: the primary action of the row, filled teal */
+html body.yui-skin-ember-light .search .search-submit .yui-button > .first-child {
+	border-color: var(--bc-teal);
+	background: var(--bc-teal);
+}
+
+html body.yui-skin-ember-light .search .search-submit .yui-button {
+	background: var(--bc-teal);
+}
+
+html body.yui-skin-ember-light .search .search-submit .yui-button > .first-child > button {
+	padding: 0 16px 0 30px;
+	color: var(--bc-card) !important;
+	font-weight: 600;
+}
+
+/* its magnifier, teal elsewhere, turns white on the teal fill */
+html body.yui-skin-ember-light .search .search-submit .yui-button > .first-child::before {
+	background-color: var(--bc-card);
+}
+
+html body.yui-skin-ember-light .search .search-submit .yui-button:is(:hover, .yui-button-hover) > .first-child,
+html body.yui-skin-ember-light .search .search-submit .yui-button:is(:hover, .yui-button-hover) {
+	border-color: var(--bc-ink);
+	background: var(--bc-ink);
 }
 
 .search .search-help-button,
@@ -1270,7 +1510,7 @@ html body.yui-skin-ember-light .search .search-field:has(.search-mode:not(.hidde
 	color: var(--bc-ink-soft);
 }
 
-.search :is(.search-help-close, .search-chip-remove)::before {
+.search :is(.search-help-close, .search-chip-remove, .search-notice-dismiss)::before {
 	content: "";
 	display: block;
 	width: 100%;
@@ -1309,24 +1549,66 @@ html body.yui-skin-ember-light .search .search-field:has(.search-mode:not(.hidde
 	background: var(--bc-teal-pale);
 }
 
-.yui-skin-ember-light .search :is(.search-chips-clear, .search-facets-clear, .search-facet-more) {
+.yui-skin-ember-light .search :is(.search-chips-clear, .search-facets-reset, .search-facet-more, .search-notice-more) {
 	color: var(--bc-teal);
 }
 
+.yui-skin-ember-light .search .search-applied-label {
+	color: var(--bc-ink-soft);
+}
+
+/* The notice: neutral information on the pale teal, its icon and actions in teal */
 .yui-skin-ember-light .search .search-notice {
-	border-color: var(--bc-warn);
-	background: var(--bc-warn-pale);
+	border-color: var(--bc-teal-pale);
+	background: var(--bc-teal-pale);
 	color: var(--bc-ink);
 	font-size: var(--bc-font-sm);
 }
 
-/* Facet column: a flat card */
-.yui-skin-ember-light .search .search-facets {
-	padding: 12px;
+.yui-skin-ember-light .search :is(.search-notice-icon, .search-notice-dismiss) {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-notice-dismiss:hover {
+	background: var(--bc-card);
+}
+
+/* Facet column and results: flat cards */
+.yui-skin-ember-light .search .search-facets,
+.yui-skin-ember-light .search .search-main {
 	border: 1px solid var(--bc-line);
 	border-radius: var(--bc-radius);
 	background: var(--bc-card);
 	color: var(--bc-ink);
+}
+
+.yui-skin-ember-light .search .search-facets {
+	padding: 12px;
+}
+
+.yui-skin-ember-light .search .search-facets-empty {
+	color: var(--bc-ink-soft);
+}
+
+.yui-skin-ember-light .search input.search-facets-filter-input {
+	border-color: var(--bc-field-border);
+	background: var(--bc-card);
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search input.search-facets-filter-input::placeholder {
+	color: var(--bc-ink-muted);
+}
+
+.yui-skin-ember-light .search input.search-facets-filter-input:focus {
+	border-color: var(--bc-teal);
+	outline: 2px solid var(--bc-teal);
+	outline-offset: 1px;
+}
+
+.yui-skin-ember-light .search .search-facets-filter::before {
+	color: var(--bc-ink-muted);
 }
 
 .yui-skin-ember-light .search .search-facets-heading {
@@ -1396,12 +1678,6 @@ html body.yui-skin-ember-light .search .search-field:has(.search-mode:not(.hidde
 	color: var(--bc-teal);
 }
 
-.yui-skin-ember-light .search .search-facets-toggle {
-	border-color: var(--bc-field-border);
-	background: var(--bc-card);
-	color: var(--bc-teal);
-}
-
 /* Result rows: the name leads, in teal; the path closes the row, muted */
 .yui-skin-ember-light .search .results .itemname a {
 	color: var(--bc-teal) !important;
@@ -1432,14 +1708,43 @@ html body.yui-skin-ember-light .search .search-field:has(.search-mode:not(.hidde
 	color: var(--bc-ink-soft);
 }
 
-.yui-skin-ember-light .search .results .search-row-path,
-.yui-skin-ember-light .search .results .search-row-path :is(.details, a) {
-	color: var(--bc-ink-muted);
+.yui-skin-ember-light .search .results .search-row-meta {
+	color: var(--bc-ink-soft);
 	font-size: var(--bc-font-xs);
 }
 
-.yui-skin-ember-light .search .results .search-row-path a:hover {
-	color: var(--bc-teal-text);
+.yui-skin-ember-light .search .results .search-row-menu-button {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .results .search-row-menu-button:is(:hover, [aria-expanded="true"]) {
+	border-color: var(--bc-line);
+	background: var(--bc-mint-pale);
+}
+
+.yui-skin-ember-light .search .search-row-menu {
+	border-color: var(--bc-line);
+	background: var(--bc-card);
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--bc-teal) 16%, transparent);
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-row-menu-item {
+	color: var(--bc-ink);
+}
+
+.yui-skin-ember-light .search .search-row-menu-item:is(:hover, :focus) {
+	background: var(--bc-mint-pale);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-row-menu-heading {
+	color: var(--bc-ink-soft);
+}
+
+.yui-skin-ember-light .search .search-row-menu-separator {
+	background: var(--bc-line);
 }
 
 /* outweighs "body.yui-skin-ember-light .search .results:not(.search-grid-view) div.nutriscore" of the theme */
@@ -1661,100 +1966,178 @@ body.yui-skin-ember-light .search .search-chip :focus-visible {
 	outline-offset: -2px;
 }
 
-/* --- Result toolbar: one row of equal actions, 8px apart, each with its icon (#35261) ------------ */
-/* The actions take the width the views and the sort leave, instead of the fixed 75% of the YUI grid */
-.search > .search-bar.yui-ge {
+/* --- Results card: its header (selection and actions on the left, count, view and sort on the right),
+   the applied filters and the notice, then the results ---------------------------------------------- */
+.search .search-main > .search-bar {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: flex-start;
-	column-gap: 16px;
-}
-
-.search > .search-bar.yui-ge > .yui-u.first {
-	flex: 1 1 0;
-	min-width: 0;
-	width: auto;
-	float: none;
-}
-
-.search > .search-bar.yui-ge > .yui-u.align-right {
-	display: flex;
-	flex: 0 0 auto;
 	align-items: center;
-	gap: 8px;
-	width: auto;
-	min-height: 32px;
-	float: none;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin: 0;
+	padding: 12px 16px;
 }
 
-.search > .search-bar.yui-ge > .yui-u.align-right > * {
-	margin-top: 0;
-	margin-bottom: 0;
-}
-
-.search > .search-bar.yui-ge > .search-applied {
-	flex: 1 0 100%;
-}
-
-.search > .search-bar > .yui-u.first {
+.search .search-bar-actions,
+.search .search-bar-display {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 }
 
-/* The results count takes its own line under the actions */
-.search > .search-bar > .yui-u.first > .yui-ge {
+.search .search-bar > :is(.search-applied, .search-notices) {
 	flex: 1 0 100%;
 }
 
-.search > .search-bar > .yui-u.first > .yui-button,
-.search > .search-bar > .yui-u.first > div > .yui-button {
+.search .search-bar .yui-button {
 	margin: 0;
 }
 
-.search > .search-bar > .yui-u.first .yui-button button {
+.search .search-select-all-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
 	height: 32px;
-	line-height: 30px;
+	margin-right: 4px;
+	padding: 0 2px;
+	white-space: nowrap;
+	cursor: pointer;
 }
 
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.item-select > .yui-button,
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.selected-items > .yui-button,
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button {
+.search .search-select-all-label input {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+.search .search-bar-display .search-info {
+	margin-right: 8px;
+	padding: 0;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.search .search-view-toggle {
+	align-items: center;
+}
+
+.search .search-view-label {
+	margin-right: 6px;
+	font-size: 12px;
+}
+
+/* The results sit in the card: no second frame around the list, the sheet or the state cards */
+html body.yui-skin-ember-light .search .search-body .search-main .results.yui-dt {
+	border: 0 !important;
+	border-top: 1px solid var(--bc-line) !important;
+	border-radius: 0 0 var(--bc-radius) var(--bc-radius) !important;
+}
+
+.search .search-main > :is(.search-loading, .search-empty) {
+	padding: 16px;
+}
+
+.search .search-main > .search-empty .search-empty-card {
+	max-width: 720px;
+	padding: 8px 0;
+	border: 0;
+}
+
+.search .search-bar-bottom {
+	padding: 12px 16px;
+}
+
+.search .search-bar-bottom.hidden {
+	display: none;
+}
+
+/* Grid of cards: the row menu sits in the top right corner of its card */
+.search .results.search-grid-view .search-row-head {
+	position: static;
+	padding-right: 0;
+}
+
+.search .results.search-grid-view .search-row-menu-button {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	z-index: 1;
+}
+
+body.yui-skin-ember-light .search .search-bar-display .search-info {
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+	font-weight: 600;
+}
+
+body.yui-skin-ember-light .search :is(.search-view-label, .search-select-all-label) {
+	color: var(--bc-ink-soft);
+}
+
+body.yui-skin-ember-light .search .search-select-all-label {
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+body.yui-skin-ember-light .search .search-select-all-label input {
+	accent-color: var(--bc-teal);
+}
+
+/* Icons of the actions of the results, in front of their label */
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button {
 	padding-left: 22px;
 	background-repeat: no-repeat;
 	background-position: 12px center;
 }
 
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.item-select > .yui-button {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
-}
-
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.selected-items > .yui-button {
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button[id$="-actions-button"] {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 17 2 2 4-4'/%3E%3Cpath d='m3 7 2 2 4-4'/%3E%3Cpath d='M13 6h8'/%3E%3Cpath d='M13 12h8'/%3E%3Cpath d='M13 18h8'/%3E%3C/svg%3E");
 }
 
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button[id$="-export-menubutton"] {
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button[id$="-export-menubutton"] {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M12 15V3'/%3E%3C/svg%3E");
 }
 
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.similar-button {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3Cpath d='M5 15a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3C/svg%3E");
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button.bulk-edit-button {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/%3E%3Cpath d='M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z'/%3E%3C/svg%3E");
 }
 
-/* A disabled action greys its icon like its label */
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first div.selected-items > .yui-button.yui-button-disabled {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a9a9c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 17 2 2 4-4'/%3E%3Cpath d='m3 7 2 2 4-4'/%3E%3Cpath d='M13 6h8'/%3E%3Cpath d='M13 12h8'/%3E%3Cpath d='M13 18h8'/%3E%3C/svg%3E");
+/* An entry that cannot run now (no selection, no permission) reads muted */
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-disabled,
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-disabled span {
+	color: var(--bc-ink-muted);
+	cursor: default;
 }
 
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.similar-button.yui-button-disabled {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a9a9c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3Cpath d='M5 15a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0'/%3E%3C/svg%3E");
+/* An entry opening a sub-menu ends with its chevron */
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-hassubmenu {
+	position: relative;
+	padding-right: 32px;
 }
 
-/* The where-used icon sat 4px high: center it like the others */
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.wused-button,
-body.yui-skin-ember-light .search > .search-bar > .yui-u.first > .yui-button.bulk-edit-button {
-	background-position: 12px center;
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-hassubmenu::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 10px;
+	width: 12px;
+	height: 12px;
+	margin-top: -6px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The groups of the actions menu: a quiet title over each */
+body.yui-skin-ember-light .search .search-actions-menu h6 {
+	margin: 0;
+	padding: 8px 12px 2px;
+	border: 0;
+	color: var(--bc-ink-soft);
+	font-size: var(--bc-font-xs);
+	font-weight: 600;
+	text-transform: none;
 }
 
 /* --- Loading: the message sits with the placeholder rows, the count line only greys out ----------- */

@@ -11,16 +11,13 @@
  */
 (function() {
 
-	var Dom = YAHOO.util.Dom;
-
 	/**
-	 * Turns the "Similar products" action of the search page on or off
+	 * Turns the "Similar products" actions of the search page (results menu and row menu) on or off
 	 */
 	var SIMILAR_ACTION_ENABLED = true;
 
 	var SIMILAR_URL = "becpg/remote/ai/similar", MAX_SEEDS = 5, MAX_RESULTS_PER_SEED = 20, COMPOSITION_ASPECTS = "composition",
-			SIMILAR_SUFFIX = "-similar", SIMILAR_MENU_SUFFIX = "-similar-menu", ENTITY_TYPE = "entity", HIDDEN_CLASS = "hidden",
-			COMPOSITION_ACTION = "similar-composition", CODE_PROPERTY = "prop_bcpg_code";
+			SIMILAR_MENU_SUFFIX = "-similar-menu", ENTITY_TYPE = "entity", CODE_PROPERTY = "prop_bcpg_code";
 
 	/**
 	 * Reads the entities similar to the given ones, most similar first: one call per entity (the first
@@ -116,27 +113,37 @@
 	beCPG.component.SimilarEntitiesSearch.prototype = {
 
 		/**
-		 * The "Similar products" menu of the selection toolbar: the whole sheet or the composition.
+		 * The "Similar products" entry of the results actions menu opens a sub-menu: the whole sheet or
+		 * the composition. It is removed when the action is turned off.
 		 *
 		 * @method setupSimilarEntities
+		 * @param actionsMenu {YAHOO.widget.Menu} the results actions menu
 		 */
-		setupSimilarEntities : function SimilarEntitiesSearch_setupSimilarEntities() {
-			if (!SIMILAR_ACTION_ENABLED || !Dom.get(this.id + SIMILAR_SUFFIX)) {
-				return;
+		setupSimilarEntities : function SimilarEntitiesSearch_setupSimilarEntities(actionsMenu) {
+			this.similarMenuItem = this._findSubmenuItem(actionsMenu, this.id + SIMILAR_MENU_SUFFIX);
+			if (this.similarMenuItem && !this.isSimilarEnabled()) {
+				actionsMenu.removeItem(this.similarMenuItem, this.similarMenuItem.groupIndex);
+				this.similarMenuItem = null;
 			}
-			Dom.removeClass(this.id + SIMILAR_SUFFIX, HIDDEN_CLASS);
-			this.widgets.similarButton = new YAHOO.widget.Button(this.id + SIMILAR_SUFFIX, {
-				type : "menu",
-				menu : this.id + SIMILAR_MENU_SUFFIX,
-				lazyloadmenu : false,
-				disabled : true
-			});
-			this.widgets.similarButton.getMenu().subscribe("click", function(type, args) {
-				var item = args[1];
-				if (item) {
-					this.findSimilarEntities(Alfresco.util.findEventClass(item) === COMPOSITION_ACTION);
+		},
+
+		/**
+		 * @method isSimilarEnabled
+		 * @return {boolean} whether the similar products can be searched
+		 */
+		isSimilarEnabled : function SimilarEntitiesSearch_isSimilarEnabled() {
+			return SIMILAR_ACTION_ENABLED;
+		},
+
+		_findSubmenuItem : function SimilarEntitiesSearch__findSubmenuItem(menu, submenuId) {
+			var items = menu.getItems();
+			for (var i = 0; i < items.length; i++) {
+				var submenu = items[i].cfg.getProperty("submenu");
+				if (submenu && submenu.id === submenuId) {
+					return items[i];
 				}
-			}, this, true);
+			}
+			return null;
 		},
 
 		/**
@@ -145,8 +152,8 @@
 		 * @method updateSimilarButton
 		 */
 		updateSimilarButton : function SimilarEntitiesSearch_updateSimilarButton() {
-			if (this.widgets.similarButton) {
-				this.widgets.similarButton.set("disabled", this.similarLoading || this._getSimilarSeeds().length === 0);
+			if (this.similarMenuItem) {
+				this.similarMenuItem.cfg.setProperty("disabled", this.similarLoading === true || this._getSimilarSeeds().length === 0);
 			}
 		},
 
@@ -168,9 +175,10 @@
 		 *
 		 * @method findSimilarEntities
 		 * @param byComposition {boolean} true to compare the compositions only
+		 * @param givenSeeds {Array} nodeRef and name of the entities to compare with, the selection when not given
 		 */
-		findSimilarEntities : function SimilarEntitiesSearch_findSimilarEntities(byComposition) {
-			var seeds = this._getSimilarSeeds(), nodeRefs = [];
+		findSimilarEntities : function SimilarEntitiesSearch_findSimilarEntities(byComposition, givenSeeds) {
+			var seeds = givenSeeds || this._getSimilarSeeds(), nodeRefs = [];
 			if (seeds.length === 0) {
 				return;
 			}

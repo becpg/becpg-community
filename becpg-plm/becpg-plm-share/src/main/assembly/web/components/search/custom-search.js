@@ -63,12 +63,21 @@
 			EFFECTIVITY_PROPS = [ "prop_cm_from", "prop_cm_to" ], CODE_PROP = "prop_bcpg_code", NUTRISCORE_PROP = "prop_bcpg_nutrientProfilingClass",
 			NUTRISCORE_CLASSES = [ "A", "B", "C", "D", "E" ], FAMILY_PATTERN = /Hierarchy1$/, SUB_FAMILY_PATTERN = /Hierarchy2$/, SUBTYPE = "subtype",
 			ADDED_SUFFIX = "_added", DESCRIPTION_MAX_LENGTH = 200, FACT_SEPARATOR = '<span class="search-row-sep" aria-hidden="true"> \u00b7 </span>',
-			HIERARCHY_SEPARATOR = '<span class="search-row-sep" aria-hidden="true"> \u203a </span>', DOCUMENT_TYPE = "document";
+			HIERARCHY_SEPARATOR = '<span class="search-row-sep" aria-hidden="true"> \u203a </span>', DOCUMENT_TYPE = "document",
+					FOLDER_TYPES = [ DOCUMENT_TYPE, "folder", "entity" ];
 
 	/**
-	 * Select-all box of the sheet header
+	 * Select-all boxes: the one of the results header and the one of the sheet header
 	 */
-	var SELECT_ALL_CLASS = "search-select-all", SHEET_NAME_CLASS = "yui-dt-col-sheetname", SHEET_NAME_LEFT_PROPERTY = "--search-sheet-name-left";
+	var SELECT_ALL_CLASS = "search-select-all", SELECT_ALL_SUFFIX = "-select-all", SHEET_NAME_CLASS = "yui-dt-col-sheetname",
+			SHEET_NAME_LEFT_PROPERTY = "--search-sheet-name-left";
+
+	/**
+	 * The results actions menu: the selection, the actions on the selected results (enabled once a result
+	 * is selected and the permissions allow them), the where-used and the similar products
+	 */
+	var SELECT_ACTIONS = [ "selectAll", "selectNone", "selectInvert" ], SIMILAR_SHEET_ACTION = "similar-sheet", SIMILAR_COMPOSITION_ACTION = "similar-composition",
+			SELECTION_ATTRIBUTE = "data-selection", ALL_PAGES_PERMISSION = "allPages";
 
 	/**
 	 * List or grid of cards, kept per user in the browser
@@ -331,12 +340,9 @@
 							// bulk-edit YUI button
 							this.widgets.bulkEditButton = Alfresco.util.createYUIButton(this, "bulk-edit", this.onBulkEditClick);
 
-							if (Dom.get(this.id + "-wused")) {
-								this.widgets.wUsedButton = Alfresco.util.createYUIButton(this, "wused", this.onWUsedClick);
-							}
-
-							this.setupSimilarEntities();
+							this.setupActionsMenu();
 							this.setupScope();
+							this.setupRowMenu();
 
 							/*
 							 * beCPG : export search in report
@@ -350,15 +356,16 @@
 									lazyloadmenu : false
 								});
 
-								// set initially selected export button label
-								var menuItems = this.widgets.exportButton.getMenu().getItems();
-								for ( var m in menuItems) {
+								// the empty choice only named the button
+								var exportMenu = this.widgets.exportButton.getMenu(), menuItems = exportMenu.getItems();
+								for (var m = 0; m < menuItems.length; m++) {
 									if (menuItems[m].value === "-") {
-										this.widgets.exportButton.set("label", this.msg("label.export-search", menuItems[m].cfg.getProperty("text"))
-												+ " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+										exportMenu.removeItem(menuItems[m]);
 										break;
 									}
 								}
+								this.widgets.exportButton.set("label", this.msg("button.export") + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
+								this.widgets.exportButton.set("title", this.msg("label.export-search"));
 								// event handler for export menu
 								this.widgets.exportButton.getMenu().subscribe("click", function(p_sType, p_aArgs) {
 									var menuItem = p_aArgs[1];
@@ -387,23 +394,6 @@
 							};
 							YAHOO.Bubbling.addDefaultAction("search-tag", fnActionHandler);
 							YAHOO.Bubbling.addDefaultAction("search-prop", fnActionHandler);
-
-							// Item Select menu button
-							this.widgets.itemSelect = Alfresco.util.createYUIButton(this, "itemSelect-button", this.onItemSelect, {
-								type : "menu",
-								menu : "itemSelect-menu",
-								disabled : false
-							});
-
-							// Selected Items menu button
-							this.widgets.selectedItems = Alfresco.util.createYUIButton(this, "selectedItems-button", this.onSelectedItems, {
-								type : "menu",
-								menu : "selectedItems-menu",
-								lazyloadmenu : false,
-								disabled : true
-							});
-
-							
 
 							// DocLib Actions module
 					        this.modules.actions = new Alfresco.module.DoclibActions();
@@ -560,7 +550,8 @@
 							dataTable.render();
 							Dom.addClass(this.id + BOTTOM_BAR_SUFFIX, HIDDEN_CLASS);
 							this.hideStateCard();
-							this.setNotices([]);
+							this.resetNotices();
+							this.closeRowMenu(false);
 							// The loading message shows where the results come, the count line only greys out until the new count
 							Dom.get(this.id + LOADING_LABEL_SUFFIX).innerHTML = $html(text);
 							Dom.addClass(this.id + INFO_SUFFIX, STALE_CLASS);
@@ -662,15 +653,15 @@
 						 * @method _updateResultsInfo
 						 */
 						_updateResultsInfo : function Search__updateResultsInfo() {
-							var count = this.resultsCount || 0, text;
+							var count = this.resultsCount || 0, formattedCount = this.formatCount(count), html;
 							if (this.similarState) {
-								text = this.msg(count <= 1 ? "search.info.similar.one" : "search.info.similar", count);
-							} else if (this.hasMoreResults) {
-								text = this.msg("search.info.more", count, this._getScopeText());
+								html = $html(this.msg(count <= 1 ? "search.info.similar.one" : "search.info.similar", formattedCount));
 							} else {
-								text = count <= 1 ? this.msg("search.info.one", count, this._getScopeText()) : this.msg("search.info.count", count, this._getScopeText());
+								// the scope tabs show where the search ran: screen readers hear it with the count
+								var key = this.hasMoreResults ? "search.info.more" : (count <= 1 ? "search.info.one" : "search.info.count");
+								html = $html(YAHOO.lang.trim(this.msg(key, formattedCount, ""))) + '<span class="visually-hidden"> ' + $html(this._getScopeText()) + '</span>';
 							}
-							Dom.get(this.id + INFO_SUFFIX).innerHTML = $html(text);
+							Dom.get(this.id + INFO_SUFFIX).innerHTML = html;
 						},
 
 						/**
@@ -812,22 +803,26 @@
 						buildResultSummary : function Search_buildResultSummary(oRecord) {
 							var itemData = oRecord.getData("itemData") || {};
 							return this._renderRowHead(oRecord, itemData) + this._renderRowFacts(oRecord, itemData) + this._renderRowDescription(oRecord)
-									+ this._renderRowProperties(oRecord, itemData) + this._renderRowTags(oRecord)
-									+ this._renderRowPath(oRecord);
+									+ this._renderRowProperties(oRecord, itemData) + this._renderRowMeta(oRecord);
 						},
 
+						/**
+						 * The name, its state and its other name, the Nutri-Score and the row menu; the folder of the result
+						 * is the tooltip of its name.
+						 */
 						_renderRowHead : function Search__renderRowHead(oRecord, itemData) {
 							var displayName = oRecord.getData("displayName") || oRecord.getData("name"), title = oRecord.getData("title"),
-									state = this._getEntityState(itemData), metadata = oRecord.getData("metadata");
+									state = this._getEntityState(itemData), metadata = oRecord.getData("metadata"), folder = this.getRecordFolder(oRecord);
 							var html = '<div class="search-row-head"><span class="itemname' + (metadata ? " " + $html(metadata) : "") + '"><a href="'
-									+ this._getBrowseUrlForRecord(oRecord) + '" class="theme-color-1">' + $html(displayName) + '</a></span>';
+									+ this._getBrowseUrlForRecord(oRecord) + '" class="theme-color-1"'
+									+ (folder ? ' title="' + $html(this.msg("message.infolderpath") + " : " + folder.text) + '"' : "") + '>' + $html(displayName) + '</a></span>';
 							if (state) {
 								html += '<span class="product-state entity-' + $html(state.value) + '">' + $html(state.displayValue) + '</span>';
 							}
 							if (title && title !== displayName) {
 								html += '<span class="search-row-title">' + $html(title) + '</span>';
 							}
-							return html + this._renderNutriScore(itemData) + '</div>';
+							return html + this._renderNutriScore(itemData) + this.renderRowMenuButton(oRecord, displayName) + '</div>';
 						},
 
 						_getEntityState : function Search__getEntityState(itemData) {
@@ -859,10 +854,10 @@
 						},
 
 						/**
-						 * Code, type, family and sub-family, site, size and last change, on one line.
+						 * Code, type, family and sub-family, on one line.
 						 */
 						_renderRowFacts : function Search__renderRowFacts(oRecord, itemData) {
-							var facts = [], code = itemData[CODE_PROP], itemType = oRecord.getData("itemType"), site = oRecord.getData("site");
+							var facts = [], code = itemData[CODE_PROP], itemType = oRecord.getData("itemType");
 							if (code && code.displayValue) {
 								facts.push('<span class="search-row-code">' + $html(code.displayValue) + '</span>');
 							}
@@ -871,18 +866,49 @@
 							if (hierarchy) {
 								facts.push(hierarchy);
 							}
+							return '<div class="details search-row-facts">' + facts.join(FACT_SEPARATOR) + '</div>';
+						},
+
+						/**
+						 * The last change, the site and the size of a file, on the last line.
+						 */
+						_renderRowMeta : function Search__renderRowMeta(oRecord) {
+							var facts = [], site = oRecord.getData("site"), modified = this._renderModified(oRecord);
+							if (modified) {
+								facts.push('<span class="search-row-modified">' + modified + '</span>');
+							}
 							if (site) {
-								facts.push(this.msg("message.insite") + ' <a href="' + Alfresco.constants.URL_PAGECONTEXT + 'site/' + $html(site.shortName)
-										+ '/dashboard">' + $html(site.title) + '</a>');
+								facts.push(this.msg("message.insite") + ' <a href="' + Alfresco.constants.URL_PAGECONTEXT + 'site/' + $html(site.shortName) + '/dashboard">'
+										+ $html(site.title) + '</a>');
 							}
 							if (oRecord.getData("size") > 0) {
 								facts.push('<span class="meta">' + Alfresco.util.formatFileSize(oRecord.getData("size")) + '</span>');
 							}
-							var modified = this._renderModified(oRecord);
-							if (modified) {
-								facts.push(modified);
+							return facts.length > 0 ? '<div class="details search-row-meta">' + facts.join(FACT_SEPARATOR) + '</div>' : "";
+						},
+
+						/**
+						 * The folder of a result, as a text and as the address of the folder.
+						 *
+						 * @method getRecordFolder
+						 * @param oRecord {object} the result
+						 * @return {object} text and url, null when the result has no folder
+						 */
+						getRecordFolder : function Search_getRecordFolder(oRecord) {
+							var type = oRecord.getData("type"), path = oRecord.getData("path"), site = oRecord.getData("site");
+							if (!beCPG.util.contains(FOLDER_TYPES, type)) {
+								return null;
 							}
-							return '<div class="details search-row-facts">' + facts.join(FACT_SEPARATOR) + '</div>';
+							if (site) {
+								return {
+									text : "/" + (path || ""),
+									url : this.getBrowseUrlForFolderPath(path || "", site)
+								};
+							}
+							return path ? {
+								text : path,
+								url : this.getBrowseUrlForFolderPath(path)
+							} : null;
 						},
 
 						/**
@@ -936,7 +962,7 @@
 						 * The other properties of the result, each value searching for the results sharing it.
 						 */
 						_renderRowProperties : function Search__renderRowProperties(oRecord, itemData) {
-							var itemType = oRecord.getData("itemType"), props = [];
+							var itemType = oRecord.getData("itemType"), props = [], tags = this._renderRowTags(oRecord);
 							for ( var key in itemData) {
 								if (itemData.hasOwnProperty(key) && this._isOtherProperty(key)) {
 									var prop = this._renderProperty(key, itemData[key], itemType);
@@ -950,6 +976,9 @@
 								if (effectivity && effectivity.value) {
 									props.push(this._renderProperty(EFFECTIVITY_PROPS[i], effectivity, itemType));
 								}
+							}
+							if (tags) {
+								props.push(tags);
 							}
 							return props.length > 0 ? '<div class="details search-row-props">' + props.join("") + '</div>' : "";
 						},
@@ -987,20 +1016,11 @@
 							if (!tags || tags.length === 0) {
 								return "";
 							}
-							var html = '<div class="details search-row-tags"><span class="tags">' + this.msg("label.tags") + ' : ';
+							var html = '<span class="search-row-prop search-row-tags"><span class="search-row-prop-label">' + $html(this.msg("label.tags")) + ' :</span> ';
 							for (var i = 0; i < tags.length; i++) {
-								html += '<span id="' + this.id + '-' + $html(tags[i]) + '" class="searchByTag"><a class="search-tag" href="#">' + $html(tags[i])
-										+ '</a> </span>';
+								html += '<span id="' + this.id + '-' + $html(tags[i]) + '" class="searchByTag"><a class="search-tag" href="#">' + $html(tags[i]) + '</a> </span>';
 							}
-							return html + '</span></div>';
-						},
-
-						/**
-						 * The folder, muted and last: it tells where the result is, not what it is.
-						 */
-						_renderRowPath : function Search__renderRowPath(oRecord) {
-							var path = this.buildPath(oRecord.getData("type"), oRecord.getData("path"), oRecord.getData("site"));
-							return path ? '<div class="search-row-path">' + path + '</div>' : "";
+							return html + '</span>';
 						},
 
 						/**
@@ -1859,103 +1879,127 @@
 						},
 
 						/**
-						 * Selected Item Menu
+						 * The results actions menu: the selection, the actions on the selected results, the where-used
+						 * and the similar products.
+						 *
+						 * @method setupActionsMenu
 						 */
-
-						/**
-						 * @method onSelectedItemsChanged React on
-						 *         onSelectedItemsChanged event
-						 */
-						onSelectedItemsChanged : function() {
-
-							if (this.allPages) {
-								Dom.get(this.id + "-message").innerHTML = '<span class="info">'
-										+ this.msg("message.edit.allPages", this.totalRecords) + '</span>';
-								Dom.removeClass(this.id + "-message", "hidden");
-							} else {
-								Dom.addClass(this.id + "-message", "hidden");
-							}
-
-							var items = this.getSelectedItems(), item, userAccess = {}, itemAccess, menuItems = this.widgets.selectedItems.getMenu()
-									.getItems(), menuItem, actionPermissions, disabled, i, ii, disabledForAllPages;
-
-							// Check each item for user permissions
-							for (i = 0, ii = items.length; i < ii; i++) {
-								item = items[i];
-								
-								if(!item.jsNode.isContainer){
-									item.permissions.userAccess.content = true;
-								}
-
-								// Required user access level - logical AND of
-								// each
-								// item's permissions
-								itemAccess = item.permissions.userAccess;
-								for ( var index in itemAccess) {
-									if (itemAccess.hasOwnProperty(index)) {
-										userAccess[index] = (userAccess[index] === undefined ? itemAccess[index] : userAccess[index]
-												&& itemAccess[index]);
-									}
-								}
-							}
-
-							// Now go through the menu items, setting the
-							// disabled flag
-							// appropriately
-							for ( var index in menuItems) {
-								if (menuItems.hasOwnProperty(index)) {
-									// Defaulting to enabled
-									menuItem = menuItems[index];
-									disabled = false;
-									disabledForAllPages = true;
-
-									if (menuItem.element.firstChild) {
-										// Check permissions required - stored
-										// in "rel"
-										// attribute in the DOM
-										if (menuItem.element.firstChild.rel && menuItem.element.firstChild.rel !== "") {
-											// Comma-separated indicates and
-											// "AND" match
-											actionPermissions = menuItem.element.firstChild.rel.split(",");
-											for (i = 0, ii = actionPermissions.length; i < ii; i++) {
-												// Disable if the user doesn't
-												// have ALL the
-												// permissions
-												if (actionPermissions[i] != "allPages") {
-													if ((!userAccess[actionPermissions[i]])) {
-														disabled = true;
-														break;
-													}
-												} else {
-													disabledForAllPages = false;
-												}
-											}
-										}
-
-										if (this.allPages && (this.queryExecutionId == null || disabledForAllPages)) {
-											disabled = true;
-										}
-
-										menuItem.cfg.setProperty("disabled", disabled);
-									}
-								}
-							}
-							this.widgets.selectedItems.set("disabled", (items.length === 0));
-							this._updateSelectAllBox(items.length);
-							this.updateSimilarButton();
-							beCPG.util.updateCompareMenuItem(this.widgets.selectedItems.getMenu(), this.allPages ? 0 : this._getSelectedProductNodeRefs().length);
-
+						setupActionsMenu : function Search_setupActionsMenu() {
+							this.widgets.actionsButton = Alfresco.util.createYUIButton(this, "actions-button", this.onActionsMenu, {
+								type : "menu",
+								menu : "actions-menu",
+								lazyloadmenu : false
+							});
+							this.widgets.actionsMenu = this.widgets.actionsButton.getMenu();
+							this.setupSimilarEntities(this.widgets.actionsMenu);
+							Event.on(this.id + SELECT_ALL_SUFFIX, "click", function(e) {
+								this.selectItems(Event.getTarget(e).checked ? "selectAll" : "selectNone");
+							}, this, true);
 						},
 
 						/**
-						 * The header box is checked when every loaded result is, mixed when some are.
+						 * Runs the entry picked in the results actions menu, its class naming the action.
+						 *
+						 * @method onActionsMenu
+						 * @param sType {string} event type
+						 * @param aArgs {Array} [0] the DOM event, [1] the menu item
+						 */
+						onActionsMenu : function Search_onActionsMenu(sType, aArgs) {
+							var menuItem = aArgs[1], action = menuItem ? Alfresco.util.findEventClass(menuItem) : null;
+							if (aArgs[0]) {
+								Event.preventDefault(aArgs[0]);
+							}
+							if (!action || (menuItem.cfg && menuItem.cfg.getProperty("disabled"))) {
+								return;
+							}
+							if (beCPG.util.contains(SELECT_ACTIONS, action)) {
+								this.selectItems(action);
+							} else if (action === SIMILAR_SHEET_ACTION || action === SIMILAR_COMPOSITION_ACTION) {
+								this.findSimilarEntities(action === SIMILAR_COMPOSITION_ACTION);
+							} else if (typeof this[action] === "function") {
+								this[action].call(this, this.getSelectedItems());
+							}
+						},
+
+						/**
+						 * The actions on the selected results follow the selection: each needs a selected result and the
+						 * permissions its "rel" names on every one of them.
+						 *
+						 * @method onSelectedItemsChanged
+						 */
+						onSelectedItemsChanged : function Search_onSelectedItemsChanged() {
+							if (!this.widgets.actionsMenu) {
+								return;
+							}
+							var items = this.getSelectedItems(), userAccess = this._getSelectionAccess(items), menuItems = this.widgets.actionsMenu.getItems();
+							for (var i = 0; i < menuItems.length; i++) {
+								var link = menuItems[i].element.firstChild;
+								if (link && link.getAttribute && link.getAttribute(SELECTION_ATTRIBUTE) === "true" && !menuItems[i].cfg.getProperty("submenu")) {
+									menuItems[i].cfg.setProperty("disabled", items.length === 0 || !this._hasPermissions(link.rel, userAccess));
+								}
+							}
+							this._updateSelectAllBox(items.length);
+							this.updateSimilarButton();
+							beCPG.util.updateCompareMenuItem(this.widgets.actionsMenu, this._getSelectedProductNodeRefs().length);
+							this._updateDisabledStates(this.widgets.actionsMenu.getItems());
+						},
+
+						/**
+						 * Screen readers hear the entries of the actions menu that cannot run now.
+						 */
+						_updateDisabledStates : function Search__updateDisabledStates(menuItems) {
+							for (var i = 0; i < menuItems.length; i++) {
+								var link = menuItems[i].element.firstChild;
+								if (link && link.setAttribute) {
+									link.setAttribute(DISABLED_ATTRIBUTE, String(menuItems[i].cfg.getProperty("disabled") === true));
+								}
+							}
+						},
+
+						/**
+						 * The access the user has on every selected result: a permission counts when all of them grant it.
+						 */
+						_getSelectionAccess : function Search__getSelectionAccess(items) {
+							var userAccess = {};
+							for (var i = 0; i < items.length; i++) {
+								if (!items[i].jsNode.isContainer) {
+									items[i].permissions.userAccess.content = true;
+								}
+								var itemAccess = items[i].permissions.userAccess;
+								for ( var permission in itemAccess) {
+									if (itemAccess.hasOwnProperty(permission)) {
+										userAccess[permission] = userAccess[permission] === undefined ? itemAccess[permission] : userAccess[permission] && itemAccess[permission];
+									}
+								}
+							}
+							return userAccess;
+						},
+
+						/**
+						 * States whether the selection grants every permission of a comma separated list.
+						 */
+						_hasPermissions : function Search__hasPermissions(rel, userAccess) {
+							var permissions = rel ? rel.split(",") : [];
+							for (var i = 0; i < permissions.length; i++) {
+								if (permissions[i] !== ALL_PAGES_PERMISSION && permissions[i].length !== 0 && !userAccess[permissions[i]]) {
+									return false;
+								}
+							}
+							return true;
+						},
+
+						/**
+						 * The select-all boxes are checked when every loaded result is, mixed when some are.
 						 */
 						_updateSelectAllBox : function Search__updateSelectAllBox(selectedCount) {
-							var box = Dom.getElementsByClassName(SELECT_ALL_CLASS, "input", this.widgets.dataTable.getTheadEl())[0],
-									total = this.widgets.dataTable.getRecordSet().getLength();
-							if (box) {
-								box.checked = total > 0 && selectedCount === total;
-								box.indeterminate = selectedCount > 0 && selectedCount < total;
+							var total = this.widgets.dataTable.getRecordSet().getLength(),
+									boxes = [ Dom.get(this.id + SELECT_ALL_SUFFIX), Dom.getElementsByClassName(SELECT_ALL_CLASS, "input", this.widgets.dataTable.getTheadEl())[0] ];
+							for (var i = 0; i < boxes.length; i++) {
+								if (boxes[i]) {
+									boxes[i].checked = total > 0 && selectedCount === total;
+									boxes[i].indeterminate = selectedCount > 0 && selectedCount < total;
+									boxes[i].disabled = total === 0;
+								}
 							}
 						},
 
@@ -1978,58 +2022,6 @@
 							return nodeRefs;
 						},
 
-						/**
-						 * Selected Items button click handler
-						 * 
-						 * @method onSelectedItems
-						 * @param sType
-						 *            {string} Event type, e.g. "click"
-						 * @param aArgs
-						 *            {array} Arguments array, [0] = DomEvent,
-						 *            [1] = EventTarget
-						 * @param p_obj
-						 *            {object} Object passed back from subscribe
-						 *            method
-						 */
-						onSelectedItems : function Search_onSelectedItems(sType, aArgs, p_obj) {
-							var domEvent = aArgs[0], eventTarget = aArgs[1];
-
-							// Check mandatory docList module is present
-
-							// Get the function related to the clicked item
-							var fn = Alfresco.util.findEventClass(eventTarget);
-							if (fn && (typeof this[fn] == "function")) {
-								this[fn].call(this, this.getSelectedItems());
-							}
-
-							Event.preventDefault(domEvent);
-						},
-
-						/**
-						 * Multi-item select button click handler
-						 * 
-						 * @method onItemSelect
-						 * @param sType
-						 *            {string} Event type, e.g. "click"
-						 * @param aArgs
-						 *            {array} Arguments array, [0] = DomEvent,
-						 *            [1] = EventTarget
-						 * @param p_obj
-						 *            {object} Object passed back from subscribe
-						 *            method
-						 */
-						onItemSelect : function Search_onItemSelect(sType, aArgs, p_obj) {
-							
-							var domEvent = aArgs[0], eventTarget = aArgs[1];
-
-							// Select based upon the className of the clicked
-							// item
-
-							this.selectItems(Alfresco.util.findEventClass(eventTarget));
-							Event.preventDefault(domEvent);
-						},
-						
-						
 						/**
 					       * Delete Multiple Records.
 					       *
@@ -2183,9 +2175,10 @@
 		YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SavedSearchPicker);
 	}
 
-	// Facet column, applied filters and states, similar products
+	// Facet column, applied filters and states, similar products, row menu
 	YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SearchFacets);
 	YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SearchFilters);
 	YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SimilarEntitiesSearch);
+	YAHOO.lang.augmentProto(beCPG.custom.Search, beCPG.component.SearchRowMenu);
 
 })();

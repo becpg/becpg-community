@@ -32,7 +32,7 @@
 	/**
 	 * Hash asking for the criteria panel to be open on arrival, and how that panel aligns on its button
 	 */
-	var FORM_PANEL_HASH = "panel=form", FORM_PANEL_ALIGNMENT = [ "tr", "bl" ];
+	var FORM_PANEL_HASH = "panel=form", FORM_PANEL_ALIGNMENT = [ "tl", "bl" ], FORM_PANEL_ZINDEX = 100, SHOW_FACETS_EVENT = "showSearchFacets";
 
 	/**
 	 * Criteria grouped in sets are shown one set at a time, behind a tab bar
@@ -149,15 +149,14 @@
 			}
 
 			if (Dom.get(this.id + "-adv-search-button") != null) {
-
-				// The panel opens under any type: without one it tells to pick it first and lists the types
-				this.widgets.formPanel = Alfresco.util.createYUIButton(this, "adv-search-button", null, {
-					label : this.msg("search.form.filter") + " " + Alfresco.constants.MENU_ARROW_SYMBOL,
-					title : this.msg("search.form.filter"),
-					type : "menu",
-					menu : "adv-search-panel",
-					menualignment : FORM_PANEL_ALIGNMENT
+				// The panel opens under any type: without one it tells to pick it first and lists the types.
+				// It is a menu of its own, opened from the filters column or from a chip
+				this.widgets.formPanel = new YAHOO.widget.Menu(this.id + "-adv-search-panel", {
+					zindex : FORM_PANEL_ZINDEX,
+					clicktohide : true,
+					constraintoviewport : true
 				});
+				this.widgets.formPanel.render();
 				this._setupFormPanel();
 			}
 
@@ -287,7 +286,7 @@
 		 * @method _setupFormPanel
 		 */
 		_setupFormPanel : function ADVSearch__setupFormPanel() {
-			var menu = this.widgets.formPanel.getMenu(), panel = Dom.get(this.id + "-adv-search-panel"), button = this._getFilterButtonElement();
+			var menu = this.widgets.formPanel, panel = Dom.get(this.id + "-adv-search-panel"), button = this._getFilterButtonElement();
 			menu.subscribe("show", function() {
 				button.setAttribute("aria-expanded", "true");
 				this._focusFirstCriterion();
@@ -306,21 +305,58 @@
 			}, this, true);
 			Event.on(this.id + "-adv-close", "click", this.closeFormPanel, this, true);
 			Event.on(this.id + "-adv-reset", "click", this.resetCriteria, this, true);
+			// a click outside the panel closes it on mouse down: the click on the button then must not open it again
+			Event.on(button, "mousedown", function() {
+				this.formPanelWasOpen = this._isFormPanelOpen();
+			}, this, true);
+			Event.on(button, "click", this.onFormPanelButtonClick, this, true);
+		},
+
+		/**
+		 * Opens the criteria panel, or closes it when it is open.
+		 *
+		 * @method onFormPanelButtonClick
+		 */
+		onFormPanelButtonClick : function ADVSearch_onFormPanelButtonClick(e) {
+			var wasOpen = this.formPanelWasOpen !== undefined ? this.formPanelWasOpen : this._isFormPanelOpen();
+			this.formPanelWasOpen = undefined;
+			Event.preventDefault(e);
+			if (wasOpen) {
+				this.closeFormPanel();
+			} else {
+				this.showFormPanel();
+			}
+		},
+
+		/**
+		 * Opens the criteria panel under its button, the filters column being opened first when the
+		 * user closed it.
+		 *
+		 * @method showFormPanel
+		 */
+		showFormPanel : function ADVSearch_showFormPanel() {
+			var menu = this.widgets.formPanel, button = this._getFilterButtonElement();
+			if (button.offsetParent === null) {
+				Bubbling.fire(SHOW_FACETS_EVENT);
+			}
+			menu.cfg.setProperty("context", [ button, FORM_PANEL_ALIGNMENT[0], FORM_PANEL_ALIGNMENT[1] ]);
+			menu.show();
+			menu.align();
 		},
 
 		_isFormPanelOpen : function ADVSearch__isFormPanelOpen() {
-			return this.widgets.formPanel != null && this.widgets.formPanel.getMenu().cfg.getProperty("visible") === true;
+			return this.widgets.formPanel != null && this.widgets.formPanel.cfg.getProperty("visible") === true;
 		},
 
 		_getFilterButtonElement : function ADVSearch__getFilterButtonElement() {
-			return this.widgets.formPanel.get("element").getElementsByTagName("button")[0];
+			return Dom.get(this.id + "-adv-search-button");
 		},
 
 		/**
 		 * @method closeFormPanel
 		 */
 		closeFormPanel : function ADVSearch_closeFormPanel() {
-			this.widgets.formPanel.getMenu().hide();
+			this.widgets.formPanel.hide();
 			this._getFilterButtonElement().focus();
 		},
 
@@ -428,10 +464,8 @@
 			if (!this.widgets.formPanel || !this.currentForm || !this.currentForm.runtime) {
 				return;
 			}
-			var elForm = Dom.get(this.currentForm.runtime.formId), element = this._findNamedElement(elForm, args[1].key), menu = this.widgets.formPanel.getMenu();
-			menu.cfg.setProperty("context", [ this.widgets.formPanel.get("element"), FORM_PANEL_ALIGNMENT[0], FORM_PANEL_ALIGNMENT[1] ]);
-			menu.show();
-			menu.align();
+			var elForm = Dom.get(this.currentForm.runtime.formId), element = this._findNamedElement(elForm, args[1].key);
+			this.showFormPanel();
 			if (element) {
 				this._selectTabOf(elForm, element);
 				this._focusField(element);
@@ -633,9 +667,11 @@
 
 		_updateFilterButtonLabel : function ADVSearch__updateFilterButtonLabel(count) {
 			if (this.widgets.formPanel) {
-				var label = count > 0 ? this.msg("search.form.filter.count", count) : this.msg("search.form.filter");
-				this.widgets.formPanel.set("label", label + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
-				this._getFilterButtonElement().setAttribute("aria-label", label);
+				var label = count > 0 ? this.msg("search.form.filter.count", count) : this.msg("search.form.filter"),
+						labelElement = Selector.query(".search-criteria-label", this._getFilterButtonElement(), true);
+				if (labelElement) {
+					labelElement.textContent = label;
+				}
 			}
 		},
 
@@ -678,10 +714,7 @@
 			this.formPanelOpened = true;
 			// The request is served: a reload or a back navigation keeps the results without the panel
 			window.history.replaceState(null, "", window.location.pathname + window.location.search);
-			var menu = this.widgets.formPanel.getMenu();
-			menu.cfg.setProperty("context", [ this.widgets.formPanel.get("element"), FORM_PANEL_ALIGNMENT[0], FORM_PANEL_ALIGNMENT[1] ]);
-			menu.show();
-			menu.align();
+			this.showFormPanel();
 		},
 
 		renderFormTemplate : function ADVSearch_renderFormTemplate(form, repopulate) {
@@ -700,10 +733,6 @@
 						Dom.addClass(c[i], "hidden");
 						break;
 					}
-				}
-
-				if (me.widgets.formPanel != null) {
-					me.widgets.formPanel.set("disabled", false);
 				}
 
 				// display cached form element

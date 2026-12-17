@@ -1,6 +1,6 @@
 /**
  * What the search page tells about the search itself: the chips of the applied filters, the notices
- * of incomplete results, the empty and error states, the search tips and the keywords / meaning switch.
+ * of incomplete results, the empty and error states, the search tips and the semantic search toggle.
  *
  * Mixed into beCPG.custom.Search, whose state (searchTerm, searchMode, options.searchQuery...) it reads.
  *
@@ -17,7 +17,17 @@
 			ACTIVE_CLASS = "is-active", EXPANDED_ATTRIBUTE = "aria-expanded", PRESSED_ATTRIBUTE = "aria-pressed", RESULTS_SUFFIX = "-results",
 			EMPTY_RESULTS_CLASS = "is-empty";
 
-	var CHIP_ATTRIBUTE = "data-chip", EDIT_ATTRIBUTE = "data-edit", ACTION_ATTRIBUTE = "data-action", MODE_ATTRIBUTE = "data-mode", DATATYPE_KEY = "datatype";
+	var CHIP_ATTRIBUTE = "data-chip", EDIT_ATTRIBUTE = "data-edit", ACTION_ATTRIBUTE = "data-action", DATATYPE_KEY = "datatype";
+
+	/**
+	 * The notice line: its "learn more" opens the search tips, its close button hides it until the next search
+	 */
+	var NOTICE_MORE_CLASS = "search-notice-more", NOTICE_DISMISS_CLASS = "search-notice-dismiss", INFO_SUFFIX = "-search-info";
+
+	/**
+	 * Thousands are grouped with a narrow no-break space, as French typography does
+	 */
+	var THOUSANDS_PATTERN = /\B(?=(\d{3})+(?!\d))/g, THOUSANDS_SEPARATOR = "\u202f";
 
 	/**
 	 * Names of the nodes a criterion points to, read in one call per search and kept for the page
@@ -64,6 +74,7 @@
 			Event.on(this.id + APPLIED_SUFFIX, "click", this.onChipClick, this, true);
 			Event.on(this.id + EMPTY_SUFFIX, "click", this.onEmptyStateClick, this, true);
 			Event.on(this.id + MODE_SUFFIX, "click", this.onModeClick, this, true);
+			Event.on(this.id + NOTICES_SUFFIX, "click", this.onNoticeClick, this, true);
 			// the labels of the criteria come with the criteria form, loaded after the first results
 			YAHOO.Bubbling.on("afterFormRuntimeInit", this.onCriteriaFormLoaded, this);
 			this.setupHelp();
@@ -169,7 +180,7 @@
 			}
 			this._addCriterionChips(criteria, chips);
 			if (this.searchMode !== LEXICAL_MODE) {
-				chips.push(this._createChip(CHIP_MODE, this.msg("label.chip.mode"), this.msg("search.mode.hybrid")));
+				chips.push(this._createChip(CHIP_MODE, this.msg("label.chip.mode"), this.msg("search.mode.semantic.value")));
 			}
 			return chips;
 		},
@@ -245,7 +256,7 @@
 			if (!container) {
 				return;
 			}
-			var html = this._renderChips(this.appliedFilters);
+			var html = '<span class="search-applied-label">' + $html(this.msg("label.active-filters")) + '</span>' + this._renderChips(this.appliedFilters);
 			if (this.getFilterCount() > 0 || this.searchMode !== LEXICAL_MODE) {
 				html += '<button type="button" class="search-chips-clear" ' + ACTION_ATTRIBUTE + '="' + ACTION_CLEAR + '">'
 						+ $html(this.msg("button.clear-filters")) + '</button>';
@@ -253,6 +264,9 @@
 			container.innerHTML = html;
 			// the empty state lists the chips itself
 			this._toggleClass(container, HIDDEN_CLASS, this.appliedFilters.length === 0 || this._isEmptyStateShown());
+			if (this.updateFacetsToggle) {
+				this.updateFacetsToggle();
+			}
 			this.resolveChipNodeNames();
 		},
 
@@ -566,7 +580,7 @@
 				texts.push(this.msg("message.search-warning." + warnings[i].code, warnings[i].limit, warnings[i].fieldTitle, warnings[i].criteria));
 			}
 			if (this.hasMoreResults) {
-				texts.push(this.msg("message.search-cap", this.options.maxSearchResults));
+				texts.push(this.msg("message.search-cap", this.formatCount(this.options.maxSearchResults)));
 			}
 			if (this.requestedMode && this.appliedMode && this.requestedMode !== this.appliedMode) {
 				texts.push(this.msg("message.search-mode-unavailable"));
@@ -575,17 +589,59 @@
 		},
 
 		/**
-		 * Shows notices, or clears them with an empty list.
+		 * Shows the notices on one quiet line, or clears it with an empty list. A notice the user
+		 * closed stays closed until the next search.
 		 *
 		 * @method setNotices
 		 * @param texts {Array} the plain texts to show
 		 */
 		setNotices : function SearchFilters_setNotices(texts) {
-			var container = Dom.get(this.id + NOTICES_SUFFIX), html = "";
-			for (var i = 0; i < texts.length; i++) {
-				html += '<p class="search-notice">' + $html(texts[i]) + '</p>';
+			var container = Dom.get(this.id + NOTICES_SUFFIX);
+			if (texts.length === 0 || this.noticesDismissed) {
+				container.innerHTML = "";
+				return;
 			}
-			container.innerHTML = html;
+			container.innerHTML = '<div class="search-notice"><span class="search-notice-icon" aria-hidden="true"></span><p class="search-notice-text">'
+					+ $html(texts.join(" ")) + '</p><button type="button" class="' + NOTICE_MORE_CLASS + '">' + $html(this.msg("button.notice.more"))
+					+ '</button><button type="button" class="' + NOTICE_DISMISS_CLASS + '" aria-label="' + $html(this.msg("button.notice.dismiss")) + '" title="'
+					+ $html(this.msg("button.notice.dismiss")) + '"></button></div>';
+		},
+
+		/**
+		 * A new search shows its notices again, even those closed for the previous one.
+		 *
+		 * @method resetNotices
+		 */
+		resetNotices : function SearchFilters_resetNotices() {
+			this.noticesDismissed = false;
+			this.setNotices([]);
+		},
+
+		/**
+		 * "Learn more" opens the search tips; the close button hides the line for this search.
+		 *
+		 * @method onNoticeClick
+		 */
+		onNoticeClick : function SearchFilters_onNoticeClick(e) {
+			var target = this._getChipButton(Event.getTarget(e));
+			if (Dom.hasClass(target, NOTICE_MORE_CLASS)) {
+				this.showHelp(target);
+			} else if (Dom.hasClass(target, NOTICE_DISMISS_CLASS)) {
+				this.noticesDismissed = true;
+				this.setNotices([]);
+				Dom.get(this.id + INFO_SUFFIX).focus();
+			}
+		},
+
+		/**
+		 * A count with its thousands grouped: "1 000".
+		 *
+		 * @method formatCount
+		 * @param count {number}
+		 * @return {string}
+		 */
+		formatCount : function SearchFilters_formatCount(count) {
+			return String(count).replace(THOUSANDS_PATTERN, THOUSANDS_SEPARATOR);
 		},
 
 		/**
@@ -792,18 +848,16 @@
 			}
 		},
 
-		/* ---------------------------------------------------------------- keywords / meaning switch */
+		/* ---------------------------------------------------------------- semantic search toggle */
 
 		/**
-		 * A click on "Keywords" or "By meaning" runs the search again in that mode.
+		 * The "Semantic search" toggle runs the search again by meaning, or by keywords when it was on.
 		 *
 		 * @method onModeClick
 		 */
 		onModeClick : function SearchFilters_onModeClick(e) {
-			var mode = Event.getTarget(e).getAttribute(MODE_ATTRIBUTE);
-			if (mode && mode !== this.searchMode) {
-				this.setSearchMode(mode);
-			}
+			Event.preventDefault(e);
+			this.setSearchMode(this.searchMode === LEXICAL_MODE ? HYBRID_MODE : LEXICAL_MODE);
 		},
 
 		/**
@@ -835,22 +889,20 @@
 		},
 
 		/**
-		 * Shows the switch while the repository can rank by meaning, or while the page asks for it.
+		 * Shows the toggle while the repository can rank by meaning, or while the page asks for it,
+		 * pressed while the search runs by meaning.
 		 *
 		 * @method updateModeSwitch
 		 */
 		updateModeSwitch : function SearchFilters_updateModeSwitch() {
-			var container = Dom.get(this.id + MODE_SUFFIX);
-			if (!container) {
+			var toggle = Dom.get(this.id + MODE_SUFFIX);
+			if (!toggle) {
 				return;
 			}
-			var buttons = container.getElementsByTagName("button"), activeMode = this.searchMode === LEXICAL_MODE ? LEXICAL_MODE : HYBRID_MODE;
-			this._toggleClass(container, HIDDEN_CLASS, !this.hybridAvailable && this.searchMode === LEXICAL_MODE);
-			for (var i = 0; i < buttons.length; i++) {
-				var isActive = buttons[i].getAttribute(MODE_ATTRIBUTE) === activeMode;
-				this._toggleClass(buttons[i], ACTIVE_CLASS, isActive);
-				buttons[i].setAttribute(PRESSED_ATTRIBUTE, String(isActive));
-			}
+			var isOn = this.searchMode !== LEXICAL_MODE;
+			this._toggleClass(toggle, HIDDEN_CLASS, !this.hybridAvailable && !isOn);
+			this._toggleClass(toggle, ACTIVE_CLASS, isOn);
+			toggle.setAttribute(PRESSED_ATTRIBUTE, String(isOn));
 		},
 
 		_getStoredHybridAvailable : function SearchFilters__getStoredHybridAvailable() {
