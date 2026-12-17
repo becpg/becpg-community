@@ -16,7 +16,7 @@
 	 */
 	var SIMILAR_ACTION_ENABLED = true;
 
-	var SIMILAR_URL = "becpg/remote/ai/similar", MAX_SEEDS = 5, MAX_RESULTS_PER_SEED = 20, COMPOSITION_ASPECTS = "composition",
+	var SIMILAR_URL = "becpg/remote/ai/similar", SEARCH_URL = "becpg/search", MAX_SEEDS = 5, MAX_RESULTS_PER_SEED = 20, COMPOSITION_ASPECTS = "composition",
 			SIMILAR_MENU_SUFFIX = "-similar-menu", ENTITY_TYPE = "entity", CODE_PROPERTY = "prop_bcpg_code";
 
 	/**
@@ -216,13 +216,68 @@
 				this.renderErrorState(this.msg("message.similar.failure"));
 				return;
 			}
-			var records = [];
-			for (var i = 0; i < result.items.length; i++) {
-				records.push(this._buildSimilarRecord(result.items[i]));
-			}
-			this.showRecords(records);
 			this.hideFacets();
 			this.setNotices(result.failedCount > 0 ? [ this.msg("message.similar.partial") ] : []);
+			if (result.items.length === 0) {
+				this.showRecords([]);
+				return;
+			}
+			this._loadSimilarRows(result.items);
+		},
+
+		/**
+		 * Reads the similar entities as the search lists them (state, hierarchy, clients...) and shows them most
+		 * similar first; an entity the search does not return keeps the row built from the similar call.
+		 *
+		 * @param items {Array} the similar entities, most similar first
+		 */
+		_loadSimilarRows : function SimilarEntitiesSearch__loadSimilarRows(items) {
+			var state = this.similarState, ids = [];
+			for (var i = 0; i < items.length; i++) {
+				ids.push("ID:\"" + items[i].nodeRef + "\"");
+			}
+			var url = Alfresco.constants.PROXY_URI + SEARCH_URL + "?site=&repo=true&tag=&sort=&query=&rootNode=&page=1"
+					+ "&maxResults=" + items.length + "&pageSize=" + items.length
+					+ "&metadataFields=" + encodeURIComponent(this.options.metadataFields || "")
+					+ "&term=" + encodeURIComponent(ids.join(" OR "));
+			var showRows = function(rows) {
+				if (this.similarState === state) {
+					this.showRecords(this._orderSimilarRows(items, rows));
+				}
+			};
+			Alfresco.util.Ajax.jsonGet({
+				url : url,
+				successCallback : {
+					fn : function(response) {
+						showRows.call(this, response.json && response.json.items ? response.json.items : []);
+					},
+					scope : this
+				},
+				failureCallback : {
+					fn : function() {
+						showRows.call(this, []);
+					},
+					scope : this
+				}
+			});
+		},
+
+		/**
+		 * Puts the rows of the search in the order of similarity.
+		 *
+		 * @param items {Array} the similar entities, most similar first
+		 * @param rows {Array} the rows the search returned, in any order
+		 * @return {Array} one row per similar entity
+		 */
+		_orderSimilarRows : function SimilarEntitiesSearch__orderSimilarRows(items, rows) {
+			var rowsByNodeRef = {}, ordered = [];
+			for (var i = 0; i < rows.length; i++) {
+				rowsByNodeRef[rows[i].nodeRef] = rows[i];
+			}
+			for (var j = 0; j < items.length; j++) {
+				ordered.push(rowsByNodeRef[items[j].nodeRef] || this._buildSimilarRecord(items[j]));
+			}
+			return ordered;
 		},
 
 		/**
