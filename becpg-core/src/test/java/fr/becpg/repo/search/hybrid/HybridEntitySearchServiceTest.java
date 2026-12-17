@@ -135,6 +135,15 @@ public class HybridEntitySearchServiceTest {
     }
 
     @Test
+    public void keepsTheLexicalRankingWhenTheKnnSearchFails() {
+        when(embeddingClient.embedQuery("pizza")).thenReturn(Optional.of(VECTOR));
+        when(knnSearcher.findNearest(VECTOR, "", null, List.of(), 50)).thenThrow(new IllegalStateException("Field 'emb' is not knn_vector type"));
+        when(exactRanker.putExactMatchesFirst("pizza", List.of(LEXICAL))).thenReturn(List.of(LEXICAL));
+
+        assertEquals(List.of(LEXICAL), service(true, ELASTICSEARCH).rank(new HybridSearchQuery("pizza", List.of(LEXICAL), null)));
+    }
+
+    @Test
     public void parsesTheSearchModes() {
         assertEquals(SearchMode.AUTO, SearchMode.parse(null));
         assertEquals(SearchMode.SEMANTIC, SearchMode.parse(" Semantic "));

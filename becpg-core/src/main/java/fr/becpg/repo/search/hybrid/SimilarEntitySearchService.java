@@ -60,10 +60,11 @@ public class SimilarEntitySearchService {
      * Finds the entities that resemble an entity.
      *
      * @param query the seed entity, the type and aspects compared, the maximum number of results
-     * @return the entities readable by the user, most similar first; empty when the seed entity has no stored vector
+     * @return the entities readable by the user, most similar first; empty when the seed entity has no stored vector or
+     *         the index cannot answer a k-NN search
      */
     public List<NodeRef> findSimilar(SimilarEntityQuery query) {
-        List<NodeRef> nearest = knnSearcher.findNearestTo(query.seed(), query.type(), query.aspects(), candidates(query.maxResults()));
+        List<NodeRef> nearest = nearestTo(query);
         Predicate<NodeRef> kept = keptFilter(query);
         List<NodeRef> similar = new ArrayList<>();
         for (NodeRef entity : nearest) {
@@ -78,6 +79,16 @@ public class SimilarEntitySearchService {
             logger.debug("Similar entities of " + query.seed() + ": " + similar.size() + " kept among " + nearest.size() + " nearest");
         }
         return similar;
+    }
+
+    private List<NodeRef> nearestTo(SimilarEntityQuery query) {
+        try {
+            return knnSearcher.findNearestTo(query.seed(), query.type(), query.aspects(), candidates(query.maxResults()));
+        } catch (RuntimeException e) {
+            // An index whose vectors were enabled but not written yet has no knn_vector mapping
+            logger.warn("k-NN search of the entities similar to " + query.seed() + " failed: " + e.getMessage());
+            return List.of();
+        }
     }
 
     static int candidates(int maxResults) {

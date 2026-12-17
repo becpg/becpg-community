@@ -169,7 +169,14 @@ public class HybridEntitySearchService {
     }
 
     private List<NodeRef> nearest(HybridSearchQuery query, float[] vector, UnaryOperator<List<NodeRef>> nearestFilter) {
-        List<NodeRef> nearest = knnSearcher.findNearest(vector, query.path(), query.type(), query.aspects(), settings.k());
+        List<NodeRef> nearest;
+        try {
+            nearest = knnSearcher.findNearest(vector, query.path(), query.type(), query.aspects(), settings.k());
+        } catch (RuntimeException e) {
+            // An index whose vectors were enabled but not written yet has no knn_vector mapping: keep the lexical ranking
+            logger.warn("k-NN search failed, the search keeps its lexical ranking: " + e.getMessage());
+            return List.of();
+        }
         return nearest.isEmpty() ? nearest : nearestFilter.apply(nearest);
     }
 }

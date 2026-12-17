@@ -79,4 +79,11 @@ public class SimilarEntitySearchServiceTest {
     public void boundsTheCandidates() {
         assertEquals(SimilarEntitySearchService.MAX_CANDIDATES, SimilarEntitySearchService.candidates(5000));
     }
+
+    @Test
+    public void findsNothingWhenTheKnnSearchFails() {
+        when(knnSearcher.findNearestTo(any(NodeRef.class), any(), anyList(), anyInt())).thenThrow(new IllegalStateException("Field 'emb' is not knn_vector type"));
+
+        assertEquals(List.of(), service.findSimilar(new SimilarEntityQuery(SEED, RAW_MATERIAL, List.of(), 10, false)));
+    }
 }
