@@ -52,6 +52,32 @@
     var FLOATING_CHOICES_HOSTS = ["yui-panel", "filterform-panel"];
 
     /**
+     * Colors a suggestion may carry: a hexadecimal, a named or a functional CSS color, nothing that could close
+     * the style attribute
+     */
+    var SAFE_COLOR = /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(rgb|rgba|hsl|hsla)\([0-9.,%\s]+\))$/;
+
+    /**
+     * Escapes a server value before it is written into the HTML of the choices, as a text or an attribute.
+     *
+     * @param value {string} the value, possibly null
+     * @return {string} the escaped value, empty for null
+     */
+    function AutoCompletePicker_escape(value) {
+        return value === null || value === undefined ? "" : $html(String(value));
+    }
+
+    /**
+     * Keeps a color only when it is a plain CSS color.
+     *
+     * @param color {string} the color of a suggestion, possibly null
+     * @return {string} the color, or an empty string when it is not a plain CSS color
+     */
+    function AutoCompletePicker_safeColor(color) {
+        return color && SAFE_COLOR.test(color) ? color : "";
+    }
+
+    /**
      * Tells whether a field lies in a dialog or a filter panel.
      *
      * @param fieldBody {HTMLElement} the element holding the input and its toggle
@@ -357,15 +383,15 @@
                                     }
                                     var html = "<table><tr><td>"
                                         + '<img src="' + Alfresco.constants.PROXY_URI_RELATIVE + "api/node/"
-                                        + nodeRef + "/content/thumbnails/doclib?c=queue&ph=true" + '" />'
+                                        + AutoCompletePicker_escape(nodeRef) + "/content/thumbnails/doclib?c=queue&ph=true" + '" />'
                                         + "</td><td>";
                                     if (title != null && title.length > 0) {
                                         width = 350;
-                                        html += "<h3>" + title + "</h3>";
+                                        html += "<h3>" + AutoCompletePicker_escape(title) + "</h3>";
                                     }
                                     if (description != null && description.length > 0) {
                                         width = 350;
-                                        html += "<p>" + description + "</p>";
+                                        html += "<p>" + AutoCompletePicker_escape(description) + "</p>";
                                     }
 
                                     html += "</td></table>";
@@ -396,11 +422,11 @@
 
                             var showColorSpan = "";
                             if (me.options.showColor) {
-                                showColorSpan = "<span class='show-color' style='background:" + getColor(oResultData[3]) + "'>&nbsp;</span>";
+                                showColorSpan = "<span class='show-color' style='background:" + AutoCompletePicker_safeColor(getColor(oResultData[3])) + "'>&nbsp;</span>";
                             }
 
-                            return showColorSpan + "<span id='ac-choice-" + me.fieldHtmlId + "-" + oResultData[0] + "' class='" + oResultData[2] + "'>" +
-                                "<span class='ctn-fav'></span> " + oResultData[1] + "</span>";
+                            return showColorSpan + "<span id='ac-choice-" + me.fieldHtmlId + "-" + AutoCompletePicker_escape(oResultData[0]) + "' class='"
+                                + AutoCompletePicker_escape(oResultData[2]) + "'>" + "<span class='ctn-fav'></span> " + AutoCompletePicker_escape(oResultData[1]) + "</span>";
                         };
 
                         // Toggle button
@@ -707,14 +733,14 @@
                  */
                 addToBasket: function AutoCompletePicker_addToBasket(basket, itemTitle, itemValue) {
 
-                    var displayVal = "<span id='ac-m-selected-" + this.fieldHtmlId + "-" + itemValue + "' class='ac-m-selected'>";
+                    var displayVal = "<span id='ac-m-selected-" + this.fieldHtmlId + "-" + AutoCompletePicker_escape(itemValue) + "' class='ac-m-selected'>";
                     if (this.options.isParentMode && basket != null && basket.innerHTML != '') {
                         displayVal += "<span  class='ac-parent-sep' >&nbsp;</span>";
                     }
                     displayVal += "<span class='ac-m-selected-body'>";
-                    displayVal += itemTitle;
+                    displayVal += AutoCompletePicker_escape(itemTitle);
                     displayVal += "</span>";
-                    displayVal += "<span id='ac-close-" + this.fieldHtmlId + "-" + itemValue + "' class='ac-closebutton' ></span>";
+                    displayVal += "<span id='ac-close-" + this.fieldHtmlId + "-" + AutoCompletePicker_escape(itemValue) + "' class='ac-closebutton' ></span>";
 
                     displayVal += "</span>";
 
@@ -820,10 +846,10 @@
                                         });
 
                                     displayValue += this.objectRenderer.renderItem(item, 16,
-                                        "<div>{icon} <a href='" + link + "'>{name}</a></div>");
+                                        "<div>{icon} <a href='" + AutoCompletePicker_escape(link) + "'>{name}</a></div>");
                                 }
                                 else {
-                                    displayValue += item.name;
+                                    displayValue += AutoCompletePicker_escape(item.name);
                                 }
                             }
                             Dom.get(this.fieldHtmlId + "-values").innerHTML = displayValue;
