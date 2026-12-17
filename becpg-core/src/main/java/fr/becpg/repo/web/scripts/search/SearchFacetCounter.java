@@ -25,7 +25,8 @@ import fr.becpg.repo.search.index.FacetBucket;
  * counts can come from the index instead ({@link #toFacet(QName, List)}), labelled and ordered the
  * same way.
  *
- * Dates are left out: one value per day makes no useful filter.
+ * Dates are left out: one value per day makes no useful filter. So is a node reference without label, a deleted or
+ * unreadable node still referenced by some results: its raw reference would mean nothing to the user.
  *
  * @author matthieu
  */
@@ -139,15 +140,20 @@ public final class SearchFacetCounter {
 	private List<FacetValue> toFacetValues(QName field, Map<String, Integer> counts, Map<String, Serializable> rawValues) {
 		List<FacetValue> values = new ArrayList<>(counts.size());
 		for (Map.Entry<String, Integer> entry : counts.entrySet()) {
-			values.add(new FacetValue(entry.getKey(), labelOf(field, rawValues.get(entry.getKey())), entry.getValue()));
+			Serializable rawValue = rawValues.get(entry.getKey());
+			String label = labelResolver.apply(field, rawValue);
+			if (hasText(label)) {
+				values.add(new FacetValue(entry.getKey(), label, entry.getValue()));
+			} else if (!(rawValue instanceof NodeRef)) {
+				values.add(new FacetValue(entry.getKey(), rawValue.toString(), entry.getValue()));
+			}
 		}
 		values.sort(Comparator.comparingInt(FacetValue::count).reversed().thenComparing(FacetValue::label, String.CASE_INSENSITIVE_ORDER));
 		return values.size() > maxValues ? new ArrayList<>(values.subList(0, maxValues)) : values;
 	}
 
-	private String labelOf(QName field, Serializable value) {
-		String label = labelResolver.apply(field, value);
-		return label != null && !label.isBlank() ? label : value.toString();
+	private static boolean hasText(String label) {
+		return (label != null) && !label.isBlank();
 	}
 
 	/**

@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -20,6 +21,7 @@ import org.alfresco.query.PagingResults;
 import org.alfresco.service.cmr.dictionary.DataTypeDefinition;
 import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.alfresco.util.Pair;
@@ -63,6 +65,7 @@ public class AdvSearchServiceImplTest {
 	private static final QName PROJECT_LEGENDS = QName.createQName(PJT_URI, "projectLegends");
 	private static final QName PROJECT_STATE = QName.createQName(PJT_URI, "projectState");
 	private static final String LEGEND = "workspace://SpacesStore/271eb3f5-d31a-4814-bf43-0bf484687bea";
+	private static final NodeRef DELETED_HIERARCHY = new NodeRef("workspace://SpacesStore/17e76bd8-184e-4960-9722-ede4dbb39389");
 
 	@Mock
 	private BeCPGCacheService beCPGCacheService;
@@ -78,6 +81,9 @@ public class AdvSearchServiceImplTest {
 
 	@Mock
 	private AdvSearchIndexCompiler advSearchIndexCompiler;
+
+	@Mock
+	private NodeService nodeService;
 
 	private static final QName COMPO_LIST = QName.createQName(BeCPGModel.BECPG_URI, "compoList");
 
@@ -120,6 +126,17 @@ public class AdvSearchServiceImplTest {
 		advSearchService.queryAdvSearch(null, queryBuilder, new HashMap<>(Map.of("prop_pjt_projectState", "InProgress")), RepoConsts.MAX_RESULTS_256);
 
 		verify(queryBuilder).andPropQuery(PROJECT_STATE, "InProgress");
+	}
+
+	@Test
+	public void aDeletedHierarchyStillSearchesTheProductsReferencingIt() {
+		when(nodeService.exists(DELETED_HIERARCHY)).thenReturn(false);
+
+		advSearchService.queryAdvSearch(null, queryBuilder,
+				new HashMap<>(Map.of("prop_bcpg_productHierarchy2", DELETED_HIERARCHY.toString())), RepoConsts.MAX_RESULTS_256);
+
+		verify(queryBuilder).andFTSQuery(contains(DELETED_HIERARCHY.toString()));
+		verify(nodeService, never()).getProperty(DELETED_HIERARCHY, BeCPGModel.PROP_DEPTH_LEVEL);
 	}
 
 	private static PropertyDefinition property(QName dataTypeName) {

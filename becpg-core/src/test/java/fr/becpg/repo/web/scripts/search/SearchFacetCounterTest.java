@@ -29,6 +29,8 @@ public class SearchFacetCounterTest {
 	private static final String VALID = "Valid";
 	private static final String SIMULATION = "Simulation";
 	private static final String VALID_LABEL = "Validé";
+	private static final String DELETED_FAMILY_UUID = "17e76bd8-184e-4960-9722-ede4dbb39389";
+	private static final String FAMILY_LABEL = "Quiches";
 
 	private final Map<NodeRef, Map<QName, Serializable>> properties = new HashMap<>();
 
@@ -107,6 +109,39 @@ public class SearchFacetCounterTest {
 	@Test
 	public void testGivesNoFacetWhenTheIndexCountedNoValue() {
 		assertTrue(counter(10).toFacet(CLIENTS, List.of(new FacetBucket(" ", 2L))).isEmpty());
+	}
+
+	@Test
+	public void testLeavesOutANodeWithoutLabelFromTheIndexBuckets() {
+		List<FacetBucket> buckets = List.of(new FacetBucket(DELETED_FAMILY_UUID, 11L), new FacetBucket(VALID, 4L));
+
+		List<SearchFacetCounter.FacetValue> values = counter(10).toFacet(STATE, buckets).orElseThrow().values();
+
+		assertEquals(1, values.size());
+		assertEquals(VALID, values.get(0).value());
+	}
+
+	@Test
+	public void testLeavesOutANodeWithoutLabelFromTheCountedResults() {
+		NodeRef deletedFamily = new NodeRef(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE, DELETED_FAMILY_UUID);
+		List<NodeRef> nodes = List.of(node(STATE, deletedFamily), node(STATE, SIMULATION));
+
+		List<SearchFacetCounter.FacetValue> values = counter(10).count(nodes, List.of(STATE)).get(0).values();
+
+		assertEquals(1, values.size());
+		assertEquals(SIMULATION, values.get(0).value());
+	}
+
+	@Test
+	public void testKeepsANodeThatHasALabel() {
+		NodeRef family = new NodeRef(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE, DELETED_FAMILY_UUID);
+		SearchFacetCounter counter = new SearchFacetCounter((nodeRef, field) -> null,
+				(field, value) -> family.equals(value) ? FAMILY_LABEL : null, 10);
+
+		List<SearchFacetCounter.FacetValue> values = counter.toFacet(STATE, List.of(new FacetBucket(DELETED_FAMILY_UUID, 2L)))
+				.orElseThrow().values();
+
+		assertEquals(FAMILY_LABEL, values.get(0).label());
 	}
 
 	@Test

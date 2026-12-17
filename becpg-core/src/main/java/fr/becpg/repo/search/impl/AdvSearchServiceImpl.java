@@ -779,9 +779,13 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	 * <p>getHierarchyLevel.</p>
 	 *
 	 * @param hierarchyNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @return a {@link java.lang.Integer} object
+	 * @return the depth level of the hierarchy, null when it no longer exists: products may still reference a deleted
+	 *         hierarchy, and searching them by it must not fail
 	 */
 	private Integer getHierarchyLevel(NodeRef hierarchyNodeRef) {
+		if (!nodeService.exists(hierarchyNodeRef)) {
+			return null;
+		}
 		return (Integer) nodeService.getProperty(hierarchyNodeRef, BeCPGModel.PROP_DEPTH_LEVEL);
 	}
 
