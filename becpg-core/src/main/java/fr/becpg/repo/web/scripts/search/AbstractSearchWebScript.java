@@ -170,11 +170,23 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 	 * @throws JSONException when the query or filter data parameter is not a JSON object
 	 */
 	protected SearchQuery prepareSearch(WebScriptRequest req) throws JSONException {
+		return prepareSearch(req, true);
+	}
+
+	/**
+	 * Builds the query of a search request, with or without its search text.
+	 *
+	 * @param req the search request
+	 * @param withTerm false to leave the search text out, to check the other criteria only
+	 * @return the query and the advanced search criteria
+	 * @throws JSONException when the query or filter data parameter is not a JSON object
+	 */
+	protected SearchQuery prepareSearch(WebScriptRequest req, boolean withTerm) throws JSONException {
 
 		String query = req.getParameter(PARAM_QUERY);
 		String sort = req.getParameter(PARAM_SORT);
 		Map<String, Boolean> sortMap = WebscriptHelper.extractSortMap(sort, namespaceService);
-		String term = req.getParameter(PARAM_TERM);
+		String term = withTerm ? req.getParameter(PARAM_TERM) : null;
 		String tag = req.getParameter(PARAM_TAG);
 		String siteId = req.getParameter(PARAM_SITE);
 		String containerId = req.getParameter(PARAM_CONTAINER);

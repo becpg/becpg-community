@@ -8,10 +8,13 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.alfresco.query.PagingResults;
 import org.alfresco.repo.dictionary.constraint.ListOfValuesConstraint;
@@ -63,6 +66,9 @@ import fr.becpg.repo.search.index.IndexAggregation;
 import fr.becpg.repo.search.index.IndexFacetResolver;
 import fr.becpg.repo.search.index.IndexRangeFacet;
 import fr.becpg.repo.search.index.IndexPageRequest;
+import fr.becpg.repo.search.hybrid.HybridEntitySearchService;
+import fr.becpg.repo.search.hybrid.SearchMode;
+import fr.becpg.repo.web.scripts.search.SearchResultRanker.RankingQuery;
 import fr.becpg.repo.web.scripts.WebscriptHelper;
 
 /**
@@ -114,6 +120,13 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 	private static final String FACET_COUNT = "count";
 
+	/** The ranking asked by the user: lexical (default), hybrid or semantic. */
+	static final String PARAM_MODE = "mode";
+
+	private static final String SEARCH_MODE = "searchMode";
+
+	private static final String HYBRID_AVAILABLE = "hybridAvailable";
+
 	private ServiceRegistry serviceRegistry;
 
 	private AttributeExtractorService attributeExtractorService;
@@ -121,6 +134,17 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	private PaginatedSearchCache paginatedSearchCache;
 
 	private SolrFacetService solrFacetService;
+
+	private SearchResultRanker resultRanker = new SearchResultRanker(null);
+
+	/**
+	 * <p>Setter for the field <code>hybridEntitySearchService</code>.</p>
+	 *
+	 * @param hybridEntitySearchService ranks the results by the meaning of the search text, on demand
+	 */
+	public void setHybridEntitySearchService(HybridEntitySearchService hybridEntitySearchService) {
+		this.resultRanker = new SearchResultRanker(hybridEntitySearchService);
+	}
 
 	/**
 	 * <p>Setter for the field <code>solrFacetService</code>.</p>
@@ -177,7 +201,11 @@ public class SearchWebScript extends AbstractSearchWebScript {
 
 		try {
 			List<SearchFacetRequest> facetFields = paging.page() == FIRST_PAGE ? facetRequests(req) : List.of();
-			JSONObject ret = isPagedOnIndex(req, facetFields) ? searchPageOnIndex(req, paging, facetFields) : searchWithCache(req, paging, facetFields);
+			SearchMode mode = resultRanker.effectiveMode(parseMode(req), req.getParameter(PARAM_TERM));
+			JSONObject ret = (mode == SearchMode.LEXICAL) && isPagedOnIndex(req, facetFields) ? searchPageOnIndex(req, paging, facetFields)
+					: searchWithCache(req, paging, facetFields, mode);
+			ret.put(SEARCH_MODE, mode.name().toLowerCase(Locale.ROOT));
+			ret.put(HYBRID_AVAILABLE, resultRanker.isAvailable());
 
 			res.setContentType("application/json");
 			res.setContentEncoding("UTF-8");
@@ -304,7 +332,8 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	 * @return the response
 	 * @throws JSONException when the criteria cannot be read
 	 */
-	private JSONObject searchWithCache(WebScriptRequest req, SearchPaging paging, List<SearchFacetRequest> facetFields) throws JSONException {
+	private JSONObject searchWithCache(WebScriptRequest req, SearchPaging paging, List<SearchFacetRequest> facetFields, SearchMode mode)
+			throws JSONException {
 		String queryExecutionId = paging.queryExecutionId();
 		List<NodeRef> results = null;
 		List<SearchFacetCounter.Facet> facets = null;
@@ -313,7 +342,7 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			results = paginatedSearchCache.getSearchResults(queryExecutionId);
 		}
 		if (results == null) {
-			FacetedResults searched = search(req, paging.maxResults(), facetFields);
+			FacetedResults searched = search(req, paging.maxResults(), facetFields, mode);
 			results = searched.nodes();
 			facets = searched.facets();
 			warnings = searched.warnings();
@@ -387,13 +416,53 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	 * @return the nodes and the facets
 	 * @throws JSONException when the criteria cannot be read
 	 */
-	private FacetedResults search(WebScriptRequest req, Integer maxResults, List<SearchFacetRequest> facetFields) throws JSONException {
+	private FacetedResults search(WebScriptRequest req, Integer maxResults, List<SearchFacetRequest> facetFields, SearchMode mode)
+			throws JSONException {
 		SearchQuery searchQuery = prepareSearch(req);
 		Map<QName, String> indexFacets = requestIndexFacets(searchQuery, facetFields);
 		AdvSearchResults results = advSearchService.queryAdvSearchResults(searchQuery.datatype(), searchQuery.queryBuilder(), searchQuery.criteria(),
 				maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
+		if (mode != SearchMode.LEXICAL) {
+			RankingQuery rankingQuery = new RankingQuery(mode, req.getParameter(PARAM_TERM), searchQuery.datatype());
+			List<NodeRef> ranked = resultRanker.rank(rankingQuery, results.nodes(), nearest -> keepMatchingCriteria(req, nearest));
+			return new FacetedResults(ranked, countFacets(ranked, facetFields, Map.of(), Map.of()), searchQuery.queryBuilder().getWarnings());
+		}
 		Map<String, List<FacetBucket>> buckets = results.filteredAfterQuery() ? Map.of() : searchQuery.queryBuilder().getFacets();
 		return new FacetedResults(results.nodes(), countFacets(results.nodes(), facetFields, indexFacets, buckets), searchQuery.queryBuilder().getWarnings());
+	}
+
+	/**
+	 * Keeps the nearest entities that match every other criterion of the search: the search without its text,
+	 * restricted to them.
+	 *
+	 * @param req the search request
+	 * @param nearest the nearest entities, nearest first
+	 * @return the matching ones, in the same order
+	 */
+	private List<NodeRef> keepMatchingCriteria(WebScriptRequest req, List<NodeRef> nearest) {
+		try {
+			SearchQuery criteriaQuery = prepareSearch(req, false);
+			criteriaQuery.queryBuilder().andIDs(new HashSet<>(nearest));
+			Set<NodeRef> matching = new HashSet<>(advSearchService.queryAdvSearch(criteriaQuery.datatype(), criteriaQuery.queryBuilder(),
+					criteriaQuery.criteria(), nearest.size()));
+			List<NodeRef> kept = new ArrayList<>(matching.size());
+			for (NodeRef nodeRef : nearest) {
+				if (matching.contains(nodeRef)) {
+					kept.add(nodeRef);
+				}
+			}
+			return kept;
+		} catch (JSONException e) {
+			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Unable to read the search criteria: " + e.getMessage(), e);
+		}
+	}
+
+	private static SearchMode parseMode(WebScriptRequest req) {
+		try {
+			return SearchMode.parse(req.getParameter(PARAM_MODE));
+		} catch (IllegalArgumentException e) {
+			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Unknown search mode, expected lexical, hybrid or semantic");
+		}
 	}
 
 	/**

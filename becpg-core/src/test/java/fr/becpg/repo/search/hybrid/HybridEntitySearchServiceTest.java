@@ -111,6 +111,30 @@ public class HybridEntitySearchServiceTest {
     }
 
     @Test
+    public void fusesOnlyTheNearestEntitiesTheFilterKeeps() {
+        when(embeddingClient.embedQuery("pizza")).thenReturn(Optional.of(VECTOR));
+        when(knnSearcher.findNearest(VECTOR, "", null, List.of(), 50)).thenReturn(List.of(NEAREST, BOTH));
+        when(exactRanker.putExactMatchesFirst("pizza", List.of(BOTH, LEXICAL))).thenReturn(List.of(BOTH, LEXICAL));
+
+        List<NodeRef> ranked = service(true, ELASTICSEARCH).rank(new HybridSearchQuery("pizza", List.of(BOTH, LEXICAL), null),
+                nearest -> List.of(BOTH));
+
+        assertEquals(List.of(BOTH, LEXICAL), ranked);
+    }
+
+    @Test
+    public void ranksByMeaningOnlyTheNearestEntitiesTheFilterKeeps() {
+        when(embeddingClient.embedQuery("pizza")).thenReturn(Optional.of(VECTOR));
+        when(knnSearcher.findNearest(VECTOR, "", null, List.of(), 50)).thenReturn(List.of(NEAREST, BOTH));
+        when(exactRanker.putExactMatchesFirst("pizza", List.of(BOTH, LEXICAL))).thenReturn(List.of(BOTH, LEXICAL));
+
+        List<NodeRef> ranked = service(true, ELASTICSEARCH).rankByMeaning(new HybridSearchQuery("pizza", List.of(LEXICAL), null),
+                nearest -> List.of(BOTH));
+
+        assertEquals(List.of(BOTH, LEXICAL), ranked);
+    }
+
+    @Test
     public void parsesTheSearchModes() {
         assertEquals(SearchMode.AUTO, SearchMode.parse(null));
         assertEquals(SearchMode.SEMANTIC, SearchMode.parse(" Semantic "));

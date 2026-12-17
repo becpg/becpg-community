@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.apache.commons.logging.Log;
@@ -114,11 +115,22 @@ public class HybridEntitySearchService {
      * @return the fused ranking, exact identifier matches first
      */
     public List<NodeRef> rank(HybridSearchQuery query) {
+        return rank(query, UnaryOperator.identity());
+    }
+
+    /**
+     * Ranks the entities of a plain text search whose other criteria the nearest entities must also match.
+     *
+     * @param query the search text and its lexical result
+     * @param nearestFilter keeps, in their order, the nearest entities matching the other criteria of the search
+     * @return the fused ranking, exact identifier matches first
+     */
+    public List<NodeRef> rank(HybridSearchQuery query, UnaryOperator<List<NodeRef>> nearestFilter) {
         Optional<float[]> vector = embeddingClient.embedQuery(query.text());
         if (vector.isEmpty()) {
             return query.lexicalHits();
         }
-        List<NodeRef> nearest = knnSearcher.findNearest(vector.get(), query.path(), query.type(), query.aspects(), settings.k());
+        List<NodeRef> nearest = nearest(query, vector.get(), nearestFilter);
         List<NodeRef> fused = ReciprocalRankFusion.fuse(List.of(query.lexicalHits(), nearest), settings.rankConstant());
         if (logger.isDebugEnabled()) {
             logger.debug("Hybrid search: " + query.lexicalHits().size() + " lexical and " + nearest.size() + " k-NN hits fused into "
@@ -136,12 +148,28 @@ public class HybridEntitySearchService {
      *         without query vector
      */
     public List<NodeRef> rankByMeaning(HybridSearchQuery query) {
+        return rankByMeaning(query, UnaryOperator.identity());
+    }
+
+    /**
+     * Ranks by meaning the entities of a plain text search whose other criteria the nearest entities must also match.
+     *
+     * @param query the search text, its path and type; its lexical hits are the answer when no query vector is available
+     * @param nearestFilter keeps, in their order, the nearest entities matching the other criteria of the search
+     * @return the exact identifier matches, then the nearest entities, then the other lexical hits
+     */
+    public List<NodeRef> rankByMeaning(HybridSearchQuery query, UnaryOperator<List<NodeRef>> nearestFilter) {
         Optional<float[]> vector = embeddingClient.embedQuery(query.text());
         if (vector.isEmpty()) {
             return query.lexicalHits();
         }
-        Set<NodeRef> ranked = new LinkedHashSet<>(knnSearcher.findNearest(vector.get(), query.path(), query.type(), query.aspects(), settings.k()));
+        Set<NodeRef> ranked = new LinkedHashSet<>(nearest(query, vector.get(), nearestFilter));
         ranked.addAll(query.lexicalHits());
         return exactRanker.putExactMatchesFirst(query.text(), new ArrayList<>(ranked));
+    }
+
+    private List<NodeRef> nearest(HybridSearchQuery query, float[] vector, UnaryOperator<List<NodeRef>> nearestFilter) {
+        List<NodeRef> nearest = knnSearcher.findNearest(vector, query.path(), query.type(), query.aspects(), settings.k());
+        return nearest.isEmpty() ? nearest : nearestFilter.apply(nearest);
     }
 }

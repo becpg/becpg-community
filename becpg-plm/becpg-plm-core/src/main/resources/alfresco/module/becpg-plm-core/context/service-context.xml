@@ -180,6 +180,7 @@
 		<property name="attributeExtractorService" ref="attributeExtractorService" />
 		<property name="paginatedSearchCache" ref="paginatedSearchCache" />
 		<property name="solrFacetService" ref="solrFacetService" />
+		<property name="hybridEntitySearchService" ref="hybridEntitySearchService" />
 	</bean>
   
 	<!-- Migration -->
