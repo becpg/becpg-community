@@ -109,8 +109,8 @@ public class BeCPGPLMTestHelper {
 		if (!PLMBaseTestCase.INSTANCE2.authenticationService.authenticationExists(userName)) {
 			PLMBaseTestCase.INSTANCE2.authenticationService.createAuthentication(userName, "PWD".toCharArray());
 
-			NodeRef userOne = PLMBaseTestCase.INSTANCE2.personService.getPerson(userName);
-			if (userOne == null) {
+			// getPerson would create a missing person on the fly, named after its login, so ask personExists
+			if (!PLMBaseTestCase.INSTANCE2.personService.personExists(userName)) {
 				PropertyMap ppOne = new PropertyMap(4);
 				ppOne.put(ContentModel.PROP_USERNAME, userName);
 				ppOne.put(ContentModel.PROP_FIRSTNAME, "firstName");
@@ -118,9 +118,8 @@ public class BeCPGPLMTestHelper {
 				ppOne.put(ContentModel.PROP_EMAIL, "email@email.com");
 				ppOne.put(ContentModel.PROP_JOBTITLE, "jobTitle");
 				return PLMBaseTestCase.INSTANCE2.personService.createPerson(ppOne);
-			} else {
-				return userOne;
 			}
+			return PLMBaseTestCase.INSTANCE2.personService.getPerson(userName);
 		} else {
 			return PLMBaseTestCase.INSTANCE2.personService.getPerson(userName);
 		}

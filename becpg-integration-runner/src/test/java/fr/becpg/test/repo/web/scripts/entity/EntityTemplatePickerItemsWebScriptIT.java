@@ -106,6 +106,8 @@ public class EntityTemplatePickerItemsWebScriptIT extends PLMBaseTestCase {
 
     private void createReader(String userName, Locale contentLocale) {
         NodeRef personNodeRef = BeCPGPLMTestHelper.createUser(userName);
+        nodeService.setProperty(personNodeRef, ContentModel.PROP_FIRSTNAME, "firstName");
+        nodeService.setProperty(personNodeRef, ContentModel.PROP_LASTNAME, "lastName");
         nodeService.setProperty(personNodeRef, BeCPGModel.PROP_USER_CONTENT_LOCAL, contentLocale.getLanguage());
         permissionService.setPermission(getTestFolderNodeRef(), userName, PermissionService.CONSUMER, true);
     }
