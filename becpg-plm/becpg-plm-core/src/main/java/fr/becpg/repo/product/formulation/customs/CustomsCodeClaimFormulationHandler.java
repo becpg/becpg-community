@@ -161,7 +161,7 @@ public class CustomsCodeClaimFormulationHandler extends FormulationBaseHandler<P
 		for (NodeRef certificate : Optional.ofNullable(line.getCertifications()).orElse(List.of())) {
 			certificates.add(certificateOf(certificate));
 		}
-		List<Finding> findings = CertificateCheck.findingsOf(productData.getSuppliers(), certificates, LocalDate.now());
+		List<Finding> findings = CertificateCheck.findingsOf(productData.getSuppliers(), certificates, LocalDate.now(ZoneId.systemDefault()));
 		if (!findings.isEmpty() && (productData.getReqCtrlList() == null)) {
 			productData.setReqCtrlList(new ArrayList<>());
 		}
