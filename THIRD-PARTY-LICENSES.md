@@ -403,3 +403,13 @@ Lists of 400 third-party dependencies.
      (The Apache Software License, Version 2.0) Xerces2-j (xerces:xercesImpl:2.12.2 - https://xerces.apache.org/xerces2-j/)
      (The Apache Software License, Version 2.0) XML Commons Resolver Component (xml-resolver:xml-resolver:1.2 - http://xml.apache.org/commons/components/resolver/)
 ```
+
+## Services of the Docker Compose stack
+
+Started next to beCPG by `./run.sh build_start`, as separate containers:
+
+| Service | Licence | Source |
+|---|---|---|
+| OpenSearch (`opensearchproject/opensearch`) | Apache License 2.0 | https://github.com/opensearch-project/OpenSearch |
+| beCPG search indexer (`becpg-search-indexer`), fork of Alfresco Community Search | GNU LGPL v3 | https://github.com/becpg/becpg-search-indexer |
+| Alfresco Transform Core AIO (`alfresco/alfresco-transform-core-aio`) | GNU LGPL v3 | https://github.com/Alfresco/alfresco-transform-core |
