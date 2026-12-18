@@ -77,7 +77,7 @@ public class ComplianceResult {
 		FINISHED,
 		NOT_APPLICABLE,
 		UP_TO_DATE,
-		/** The user is not a member of GROUP_RegulatoryUser: the check was not run. */
+		/** The user is not a member of GROUP_RegulatoryUser, or the license does not open the regulatory module: the check was not run. */
 		NOT_AUTHORIZED,
 	}
 	

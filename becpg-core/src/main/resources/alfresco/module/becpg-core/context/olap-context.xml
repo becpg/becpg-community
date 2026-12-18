@@ -30,6 +30,7 @@
 	<bean id="webscript.fr.becpg.olap.olapChart.get" class="fr.becpg.repo.olap.webscripts.OlapChartWebScript"
 		parent="webscript">
 		<property name="olapService" ref="olapService" />
+		<property name="moduleAccessGuard" ref="moduleAccessGuard" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.olap.olapPaths.get" class="fr.becpg.repo.olap.webscripts.OlapPathsWebScript"

@@ -9,6 +9,8 @@ import org.springframework.extensions.webscripts.AbstractWebScript;
 import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
+import fr.becpg.model.SystemGroup;
+import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.repo.regulatory.becpg.regulatory.RegulatoryComplianceViewService;
 
 /**
@@ -24,6 +26,8 @@ public class RegulatoryViewConfigWebScript extends AbstractWebScript {
 
 	private RegulatoryComplianceViewService regulatoryComplianceViewService;
 
+	private ModuleAccessGuard moduleAccessGuard;
+
 	/**
 	 * @param regulatoryComplianceViewService the compliance view service
 	 */
@@ -31,11 +35,20 @@ public class RegulatoryViewConfigWebScript extends AbstractWebScript {
 		this.regulatoryComplianceViewService = regulatoryComplianceViewService;
 	}
 
+	/**
+	 * @param moduleAccessGuard the access rule of the licensed modules
+	 */
+	public void setModuleAccessGuard(ModuleAccessGuard moduleAccessGuard) {
+		this.moduleAccessGuard = moduleAccessGuard;
+	}
+
 	/** {@inheritDoc} */
 	@Override
 	public void execute(WebScriptRequest req, WebScriptResponse res) throws IOException {
 		res.setContentType(CONTENT_TYPE_JSON);
-		Optional<String> uiUrl = regulatoryComplianceViewService.uiUrl();
+		Optional<String> uiUrl = moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.RegulatoryUser)
+				? regulatoryComplianceViewService.uiUrl()
+				: Optional.empty();
 		try {
 			JSONObject config = new JSONObject();
 			config.put(KEY_ENABLED, uiUrl.isPresent());
