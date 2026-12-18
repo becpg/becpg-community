@@ -59,11 +59,19 @@ public class TaskFormulationHandlerTest {
 
     private static final String FRIDAY_18_DECEMBER = "18/12/2026";
 
+    private static final String FRIDAY_4_DECEMBER = "04/12/2026";
+
+    private static final String WEDNESDAY_16_DECEMBER = "16/12/2026";
+
     private static final int FIVE_DAYS = 5;
 
     private final NodeRef projectNodeRef = new NodeRef("workspace://SpacesStore/project");
 
     private final NodeRef taskNodeRef = new NodeRef("workspace://SpacesStore/task-1");
+
+    private final NodeRef lastTaskNodeRef = new NodeRef("workspace://SpacesStore/task-2");
+
+    private final NodeRef calendarNodeRef = new NodeRef("workspace://SpacesStore/calendar-wednesday-off");
 
     private final NodeRef roleNodeRef = new NodeRef("workspace://SpacesStore/role-project-manager");
 
@@ -208,7 +216,29 @@ public class TaskFormulationHandlerTest {
         assertTrue(project.getTargetStartDate().before(project.getStartDate()));
     }
 
-    private ProjectData createPlannedProject(Date startDate, Date dueDate, TaskListDataItem task) {
+    @Test
+    public void testPlanningWithDueDateEndsTheLastTaskOnTheDueDateWithItsOwnCalendar() throws ParseException {
+        TaskListDataItem firstTask = createPlannedTask(FIVE_DAYS);
+        TaskListDataItem lastTask = createPlannedTask(lastTaskNodeRef, FIVE_DAYS, List.of(taskNodeRef));
+        ProjectData project = createPlannedProject(parseDate(MONDAY_7_DECEMBER), parseDate(FRIDAY_18_DECEMBER), firstTask, lastTask);
+        givenWednesdayOffCalendarOn(lastTaskNodeRef);
+
+        handler.process(project);
+
+        assertEquals(parseDate(FRIDAY_18_DECEMBER), lastTask.getTargetEnd());
+        assertEquals(parseDate(FRIDAY_4_DECEMBER), project.getTargetStartDate());
+    }
+
+    private void givenWednesdayOffCalendarOn(NodeRef task) {
+        when(calendarService.getCalendar(task)).thenReturn(calendarNodeRef);
+        when(calendarService.isWorkingDay(any(Date.class), eq(calendarNodeRef))).thenAnswer(invocation -> {
+            Date date = invocation.getArgument(0);
+            return new DefaultWorkingDayProvider().isWorkingDay(date)
+                    && !WEDNESDAY_16_DECEMBER.equals(new SimpleDateFormat(DATE_FORMAT).format(date));
+        });
+    }
+
+    private ProjectData createPlannedProject(Date startDate, Date dueDate, TaskListDataItem... tasks) {
         ProjectData project = new ProjectData();
         project.setNodeRef(projectNodeRef);
         project.setName("Planned project");
@@ -217,18 +247,22 @@ public class TaskFormulationHandlerTest {
         project.setStartDate(startDate);
         project.setDueDate(dueDate);
         project.setCreated(startDate);
-        project.setTaskList(new ArrayList<>(List.of(task)));
+        project.setTaskList(new ArrayList<>(List.of(tasks)));
         project.setDeliverableList(new ArrayList<>());
         return project;
     }
 
     private TaskListDataItem createPlannedTask(int duration) {
+        return createPlannedTask(taskNodeRef, duration, List.of());
+    }
+
+    private TaskListDataItem createPlannedTask(NodeRef nodeRef, int duration, List<NodeRef> prevTasks) {
         TaskListDataItem task = TaskListDataItem.build()
-                .withNodeRef(taskNodeRef)
-                .withTaskName("Task 1")
+                .withNodeRef(nodeRef)
+                .withTaskName(nodeRef.getId())
                 .withTaskState(TaskState.Planned)
                 .withDuration(duration)
-                .withPrevTasks(new ArrayList<>())
+                .withPrevTasks(new ArrayList<>(prevTasks))
                 .withResources(new ArrayList<>());
         task.setNotificationAuthorities(new ArrayList<>());
         task.setObservers(new ArrayList<>());
