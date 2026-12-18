@@ -119,6 +119,7 @@ import fr.becpg.repo.helper.impl.EntitySourceAssoc;
 import fr.becpg.repo.hierarchy.HierarchyService;
 import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.license.BeCPGLicenseManager;
+import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.repo.mail.BeCPGMailService;
 import fr.becpg.repo.olap.OlapService;
 import fr.becpg.repo.report.entity.EntityReportService;
@@ -188,6 +189,8 @@ public final class BeCPGScriptHelper extends BaseScopableProcessorExtension {
 	private EntityReportService entityReportService;
 
 	private BeCPGLicenseManager beCPGLicenseManager;
+
+	private ModuleAccessGuard moduleAccessGuard;
 
 	private BeCPGMailService beCPGMailService;
 
@@ -332,6 +335,13 @@ public final class BeCPGScriptHelper extends BaseScopableProcessorExtension {
 	 */
 	public void setBeCPGLicenseManager(BeCPGLicenseManager beCPGLicenseManager) {
 		this.beCPGLicenseManager = beCPGLicenseManager;
+	}
+
+	/**
+	 * @param moduleAccessGuard the access rule of the licensed modules
+	 */
+	public void setModuleAccessGuard(ModuleAccessGuard moduleAccessGuard) {
+		this.moduleAccessGuard = moduleAccessGuard;
 	}
 
 	/**
@@ -2042,14 +2052,14 @@ public final class BeCPGScriptHelper extends BaseScopableProcessorExtension {
 	}
 
 	/**
-	 * Tells whether a user, as a member of the group of a module, may use that module.
+	 * Tells whether a user may use a licensed module, with the rule the server applies to the calls of that module.
 	 *
 	 * @param moduleGroupName the name of the group of the module: OlapUser, AiUser or RegulatoryUser
-	 * @param userName the member of the group
-	 * @return true when the license enables the module or the user is a special license user
+	 * @param userName the user whose access is computed
+	 * @return true when the user is a member of the group and the license opens the module to that user
 	 */
-	public boolean isModuleOpenTo(String moduleGroupName, String userName) {
-		return beCPGLicenseManager.isModuleOpenTo(SystemGroup.valueOf(moduleGroupName), userName);
+	public boolean hasModuleAccess(String moduleGroupName, String userName) {
+		return moduleAccessGuard.isGranted(SystemGroup.valueOf(moduleGroupName), userName);
 	}
 
 	/**

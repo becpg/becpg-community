@@ -22,6 +22,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
+import fr.becpg.model.SystemGroup;
+import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.repo.regulatory.becpg.regulatory.RegulatoryComplianceViewService;
 
 /**
@@ -32,6 +34,7 @@ public class RegulatoryViewWebScriptTest {
 	private static final String NODE_REF = "workspace://SpacesStore/0e3b5e0e-6b4a-4c79-9d53-b2d2f7d6a1c4";
 
 	private RegulatoryComplianceViewService service;
+	private ModuleAccessGuard moduleAccessGuard;
 	private RegulatoryViewWebScript webScript;
 	private WebScriptRequest request;
 	private WebScriptResponse response;
@@ -42,6 +45,9 @@ public class RegulatoryViewWebScriptTest {
 		service = mock(RegulatoryComplianceViewService.class);
 		webScript = new RegulatoryViewWebScript();
 		webScript.setRegulatoryComplianceViewService(service);
+		moduleAccessGuard = mock(ModuleAccessGuard.class);
+		webScript.setModuleAccessGuard(moduleAccessGuard);
+		when(moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.RegulatoryUser)).thenReturn(true);
 		request = mock(WebScriptRequest.class);
 		response = mock(WebScriptResponse.class);
 		body = new StringWriter();
@@ -69,6 +75,17 @@ public class RegulatoryViewWebScriptTest {
 		verify(service, never()).fetchView(any(), anyBoolean());
 		verify(response).setStatus(Status.STATUS_SERVICE_UNAVAILABLE);
 		assertEquals("{\"error\":\"" + RegulatoryViewWebScript.ERROR_NOT_CONFIGURED + "\"}", body.toString());
+	}
+
+	@Test
+	public void userWithoutTheRegulatoryModuleIsRefusedWithoutCallingTheService() throws Exception {
+		when(moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.RegulatoryUser)).thenReturn(false);
+
+		webScript.execute(request, response);
+
+		verify(service, never()).fetchView(any(), anyBoolean());
+		verify(response).setStatus(Status.STATUS_FORBIDDEN);
+		assertEquals("{\"error\":\"" + RegulatoryViewWebScript.ERROR_NOT_LICENSED + "\"}", body.toString());
 	}
 
 	@Test

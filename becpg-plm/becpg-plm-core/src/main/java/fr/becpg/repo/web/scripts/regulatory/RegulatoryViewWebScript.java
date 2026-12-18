@@ -15,6 +15,8 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
+import fr.becpg.model.SystemGroup;
+import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.repo.regulatory.becpg.regulatory.RegulatoryComplianceViewService;
 
 /**
@@ -22,7 +24,8 @@ import fr.becpg.repo.regulatory.becpg.regulatory.RegulatoryComplianceViewService
  * embedded regulatory view of Share. Read only: nothing is written in the repository.
  * <p>
  * Failures are answered with a JSON body {@code {"error": "<code>"}} that the view turns
- * into a message: {@code notConfigured}, {@code invalidProduct} or {@code unavailable}.
+ * into a message: {@code notConfigured}, {@code regulatoryNotLicensed}, {@code invalidProduct} or
+ * {@code unavailable}.
  *
  * @author matthieu
  */
@@ -37,14 +40,24 @@ public class RegulatoryViewWebScript extends AbstractWebScript {
 	static final String ERROR_NOT_CONFIGURED = "notConfigured";
 	static final String ERROR_INVALID_PRODUCT = "invalidProduct";
 	static final String ERROR_UNAVAILABLE = "unavailable";
+	static final String ERROR_NOT_LICENSED = "regulatoryNotLicensed";
 
 	private RegulatoryComplianceViewService regulatoryComplianceViewService;
+
+	private ModuleAccessGuard moduleAccessGuard;
 
 	/**
 	 * @param regulatoryComplianceViewService the compliance view service
 	 */
 	public void setRegulatoryComplianceViewService(RegulatoryComplianceViewService regulatoryComplianceViewService) {
 		this.regulatoryComplianceViewService = regulatoryComplianceViewService;
+	}
+
+	/**
+	 * @param moduleAccessGuard the access rule of the licensed modules
+	 */
+	public void setModuleAccessGuard(ModuleAccessGuard moduleAccessGuard) {
+		this.moduleAccessGuard = moduleAccessGuard;
 	}
 
 	/** {@inheritDoc} */
@@ -56,6 +69,10 @@ public class RegulatoryViewWebScript extends AbstractWebScript {
 		res.setContentEncoding("UTF-8");
 		if (regulatoryComplianceViewService.uiUrl().isEmpty()) {
 			writeError(res, Status.STATUS_SERVICE_UNAVAILABLE, ERROR_NOT_CONFIGURED);
+			return;
+		}
+		if (!moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.RegulatoryUser)) {
+			writeError(res, Status.STATUS_FORBIDDEN, ERROR_NOT_LICENSED);
 			return;
 		}
 		try {
