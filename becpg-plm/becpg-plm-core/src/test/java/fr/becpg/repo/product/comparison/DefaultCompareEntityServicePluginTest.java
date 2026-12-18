@@ -4,7 +4,12 @@ import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.alfresco.service.cmr.dictionary.DictionaryService;
 import org.alfresco.service.cmr.dictionary.PropertyDefinition;
@@ -22,6 +27,8 @@ import fr.becpg.model.BeCPGModel;
 public class DefaultCompareEntityServicePluginTest {
 
 	private static final QName PIVOT = QName.createQName(BeCPGModel.BECPG_URI, "pivotTest");
+	private static final QName EMPTY_LIST_PROPERTY = QName.createQName(BeCPGModel.BECPG_URI, "emptyListTest");
+	private static final QName FILLED_LIST_PROPERTY = QName.createQName(BeCPGModel.BECPG_URI, "filledListTest");
 
 	private static final NodeRef CHILD = new NodeRef("workspace://SpacesStore/child");
 	private static final NodeRef PARENT = new NodeRef("workspace://SpacesStore/parent");
@@ -61,6 +68,18 @@ public class DefaultCompareEntityServicePluginTest {
 		givenItem(CHILD, "child", CHILD);
 
 		assertEquals("child", plugin.getKeyFromPivots(CHILD, List.of(PIVOT)));
+	}
+
+	@Test
+	public void emptyMultiValuedPropertyComparesAsUnset() {
+		Map<QName, Serializable> properties = new HashMap<>();
+		properties.put(EMPTY_LIST_PROPERTY, new ArrayList<NodeRef>());
+		properties.put(FILLED_LIST_PROPERTY, new ArrayList<>(List.of(CHILD)));
+		properties.put(PIVOT, "value");
+
+		Map<QName, Serializable> filtered = DefaultCompareEntityServicePlugin.withoutEmptyCollections(properties);
+
+		assertEquals(Set.of(FILLED_LIST_PROPERTY, PIVOT), filtered.keySet());
 	}
 
 	private void givenItem(NodeRef item, String pivotValue, NodeRef parentLevel) {

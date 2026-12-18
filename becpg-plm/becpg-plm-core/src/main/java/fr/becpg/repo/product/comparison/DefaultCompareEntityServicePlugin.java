@@ -2,6 +2,7 @@ package fr.becpg.repo.product.comparison;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1057,8 +1058,8 @@ public class DefaultCompareEntityServicePlugin implements CompareEntityServicePl
 		 */
 
 		PropertyFormats propertyFormats = PropertyFormats.forMode(FormatMode.COMP, false);
-		Map<QName, Serializable> properties1 = nodeRef1 == null ? new TreeMap<>() : nodeService.getProperties(nodeRef1);
-		Map<QName, Serializable> properties2 = nodeRef2 == null ? new TreeMap<>() : nodeService.getProperties(nodeRef2);
+		Map<QName, Serializable> properties1 = nodeRef1 == null ? new TreeMap<>() : withoutEmptyCollections(nodeService.getProperties(nodeRef1));
+		Map<QName, Serializable> properties2 = nodeRef2 == null ? new TreeMap<>() : withoutEmptyCollections(nodeService.getProperties(nodeRef2));
 		for (Map.Entry<QName, Serializable> entry : properties1.entrySet()) {
 			QName propertyQName = entry.getKey();
 
@@ -1221,6 +1222,22 @@ public class DefaultCompareEntityServicePlugin implements CompareEntityServicePl
 
 		addComparisonDataItem(comparisonMap, dataListType, charactName, privotKey, propertyQName, strValue1, strValue2, nbEntities,
 				comparisonPosition, isDifferent);
+	}
+
+	/**
+	 * Drops the multi-valued properties saved as an empty list, so that they compare as an unset property.
+	 *
+	 * @param properties the node properties
+	 * @return a copy of the properties without the empty collections
+	 */
+	static Map<QName, Serializable> withoutEmptyCollections(Map<QName, Serializable> properties) {
+		Map<QName, Serializable> filtered = new TreeMap<>();
+		for (Map.Entry<QName, Serializable> entry : properties.entrySet()) {
+			if (!(entry.getValue() instanceof Collection<?> collection && collection.isEmpty())) {
+				filtered.put(entry.getKey(), entry.getValue());
+			}
+		}
+		return filtered;
 	}
 
 	/**
