@@ -17,11 +17,13 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.authentication.BeCPGTicketService;
 import fr.becpg.repo.license.AiModuleSwitch;
+import fr.becpg.repo.license.ModuleAccessGuard;
+import fr.becpg.model.SystemGroup;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
- * Unit tests of the switch-off of {@link AiSuggestionsProxyWebScript}: an instance whose AI is switched off starts
- * no suggestion, even with a becpg-ai address configured.
+ * Unit tests of the refusals of {@link AiSuggestionsProxyWebScript}: an instance whose AI is switched off, or a user
+ * without the AI module, starts no suggestion, even with a becpg-ai address configured.
  */
 public class AiSuggestionsProxyWebScriptTest {
 
@@ -31,9 +33,13 @@ public class AiSuggestionsProxyWebScriptTest {
 
 	private static final String NOT_CONFIGURED_ANSWER = "{\"error\":\"aiNotConfigured\"}";
 
+	private static final String NOT_LICENSED_ANSWER = "{\"error\":\"aiNotLicensed\"}";
+
 	private final SystemConfigurationService configuration = mock(SystemConfigurationService.class);
 
 	private final BeCPGTicketService ticketService = mock(BeCPGTicketService.class);
+
+	private final ModuleAccessGuard moduleAccessGuard = mock(ModuleAccessGuard.class);
 
 	private final WebScriptRequest request = mock(WebScriptRequest.class);
 
@@ -47,6 +53,7 @@ public class AiSuggestionsProxyWebScriptTest {
 	public void setUp() throws IOException {
 		proxy.setSystemConfigurationService(configuration);
 		proxy.setBeCPGTicketService(ticketService);
+		proxy.setModuleAccessGuard(moduleAccessGuard);
 		proxy.setOperation("suggestions");
 		when(response.getWriter()).thenReturn(answer);
 		when(configuration.confValue(CONF_AI_SERVER_URL)).thenReturn(UNREACHABLE_AI_SERVER);
@@ -61,5 +68,27 @@ public class AiSuggestionsProxyWebScriptTest {
 		verify(response).setStatus(Status.STATUS_SERVICE_UNAVAILABLE);
 		Assert.assertEquals(NOT_CONFIGURED_ANSWER, answer.toString());
 		verify(ticketService, never()).getCurrentAuthToken();
+	}
+
+	@Test
+	public void userWithoutTheAiModuleStartsNoSuggestion() throws IOException {
+		when(moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.AiUser)).thenReturn(false);
+
+		proxy.execute(request, response);
+
+		verify(response).setStatus(Status.STATUS_FORBIDDEN);
+		Assert.assertEquals(NOT_LICENSED_ANSWER, answer.toString());
+		verify(ticketService, never()).getCurrentAuthToken();
+	}
+
+	@Test
+	public void userWithTheAiModuleReachesTheAiServer() throws IOException {
+		when(moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.AiUser)).thenReturn(true);
+		when(request.getParameter("nodeRef")).thenReturn("workspace://SpacesStore/0000");
+
+		proxy.execute(request, response);
+
+		verify(ticketService).getCurrentAuthToken();
+		verify(response, never()).setStatus(Status.STATUS_FORBIDDEN);
 	}
 }

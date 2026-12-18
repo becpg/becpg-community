@@ -37,9 +37,11 @@ import org.springframework.extensions.webscripts.WebScriptException;
 import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
+import fr.becpg.model.SystemGroup;
 import fr.becpg.repo.authentication.BeCPGTicketService;
 import fr.becpg.repo.helper.RestTemplateHelper;
 import fr.becpg.repo.license.AiModuleSwitch;
+import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -62,7 +64,9 @@ import fr.becpg.repo.system.SystemConfigurationService;
  *
  * <p>The upstream status is forwarded as-is rather than collapsed, so that a caller can tell
  * "becpg-ai refused you" (401/403) from "becpg-ai is not configured" (503) from "becpg-ai broke"
- * (502). An unset {@code beCPG.ai.serverUrl}, or {@code beCPG.ai.enabled=false}, answers 503.</p>
+ * (502). An unset {@code beCPG.ai.serverUrl}, or {@code beCPG.ai.enabled=false}, answers 503. A user
+ * without the AI module, as {@link ModuleAccessGuard} decides it, is answered 403 {@code aiNotLicensed}
+ * and becpg-ai is not called.</p>
  *
  * @author matthieu
  */
@@ -76,12 +80,27 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 	/** The becpg-ai API root, appended to the configured base URL. */
 	private static final String AI_API_BASE = "/api/";
 
+	private static final String NOT_CONFIGURED_ANSWER = "{\"error\":\"aiNotConfigured\"}";
+
+	private static final String NOT_LICENSED_ANSWER = "{\"error\":\"aiNotLicensed\"}";
+
 	/** The operation this instance of the bean serves; injected by the Spring context. */
 	private String operation;
 
 	private BeCPGTicketService beCPGTicketService;
 
 	private SystemConfigurationService systemConfigurationService;
+
+	private ModuleAccessGuard moduleAccessGuard;
+
+	/**
+	 * <p>Setter for the field <code>moduleAccessGuard</code>.</p>
+	 *
+	 * @param moduleAccessGuard the access rule of the licensed modules
+	 */
+	public void setModuleAccessGuard(ModuleAccessGuard moduleAccessGuard) {
+		this.moduleAccessGuard = moduleAccessGuard;
+	}
 
 	/**
 	 * <p>Setter for the field <code>operation</code>.</p>
@@ -119,10 +138,12 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 		if ((baseUrl == null) || baseUrl.trim().isEmpty() || !AiModuleSwitch.isEnabled(systemConfigurationService)) {
 			// Not an error: an instance without becpg-ai, or whose AI is switched off, says so, and the
 			// caller turns its AI features off rather than showing a failure.
-			res.setStatus(Status.STATUS_SERVICE_UNAVAILABLE);
-			res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-			res.setContentEncoding("UTF-8");
-			res.getWriter().write("{\"error\":\"aiNotConfigured\"}");
+			write(res, Status.STATUS_SERVICE_UNAVAILABLE, NOT_CONFIGURED_ANSWER);
+			return;
+		}
+
+		if (!moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.AiUser)) {
+			write(res, Status.STATUS_FORBIDDEN, NOT_LICENSED_ANSWER);
 			return;
 		}
 
