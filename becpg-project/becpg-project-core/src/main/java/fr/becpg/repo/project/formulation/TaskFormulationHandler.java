@@ -416,7 +416,7 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 						startDate = ProjectHelper.removeTime(projectData.getStartDate());
 					}
 				}
-				targetStartDate = calculateTargetStartDate(projectData, startDate, tasks, provider);
+				targetStartDate = calculateTargetStartDate(projectData, startDate, tasks);
 			} else {
 				startDate = ProjectHelper.calculateNextStartDate(today, provider);
 				targetStartDate = startDate;
@@ -452,22 +452,21 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 
 	/**
 	 * Computes the target start date of a project in Planning mode. Without due date, the target start is the
-	 * real start. With a due date, the target start is the due date minus the longest task path, in working
-	 * days of the project calendar, so the planned dates show the schedule needed to meet the due date and can
-	 * be compared with the real dates calculated from the start date.
+	 * real start. With a due date, the tasks are scheduled backward from the due date, each one with its own
+	 * calendar, so that the planned end of the last task falls on the due date; the planned dates then show the
+	 * schedule needed to meet the due date and can be compared with the real dates calculated from the start date.
 	 *
 	 * @param projectData the project being formulated
 	 * @param startDate the real start date of the project
 	 * @param tasks the tasks of the project
-	 * @param provider the working day provider of the project calendar
 	 * @return the target start date of the project
 	 */
-	private Date calculateTargetStartDate(ProjectData projectData, Date startDate, Set<TaskWrapper> tasks, WorkingDayProvider provider) {
+	private Date calculateTargetStartDate(ProjectData projectData, Date startDate, Set<TaskWrapper> tasks) {
 		Date dueDate = ProjectHelper.removeTime(projectData.getDueDate());
 		if (dueDate == null) {
 			return startDate;
 		}
-		return ProjectHelper.calculateStartDate(dueDate, TaskWrapper.calculateMaxDuration(tasks), provider);
+		return new PlanningTargetStartCalculator(this::getTaskWorkingDayProvider).calculate(dueDate, tasks);
 	}
 
 	/**
