@@ -200,7 +200,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
 	}
 
 	private boolean isOpen(NodeRef projectNodeRef) {
-		return OPEN_PROJECT_STATES.contains((String) nodeService.getProperty(projectNodeRef, ProjectModel.PROP_PROJECT_STATE));
+		return OPEN_PROJECT_STATES.contains(nodeService.getProperty(projectNodeRef, ProjectModel.PROP_PROJECT_STATE));
 	}
 
 	/**

@@ -6,6 +6,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -48,11 +49,12 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	private static final String PROPERTIES = ".properties";
 	private static final String MESSAGES_DIR = "messages";
 	private static final String CUSTOM_MESSAGES_PACKAGE = "alfresco.messages.custom.";
-	private static final String CUSTOM_MESSAGES_PATH = "/shared/classes/alfresco/messages/custom";
+	private static final String[] CUSTOM_MESSAGES_PATH = { "shared", "classes", "alfresco", "messages", "custom" };
 	private static final String CATALINA_BASE = "catalina.base";
 	private static final String LANGUAGES_CONFIG = "Languages";
 	private static final String UI_LANGUAGES_ELEMENT = "ui-languages";
 	private static final String LOCALE_ATTRIBUTE = "locale";
+	private static final String CONFIG_RESPONSE_TYPE = "config";
 	/** Constant <code>FILE_SEPARATOR="System.getProperty(file.separator)"</code> */
 	private static final String FILE_SEPARATOR = System.getProperty("file.separator");
 
@@ -121,7 +123,7 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	private MessagesBundleWriter createBundleWriter() {
 		List<String> uiLocales = configService.getConfig(LANGUAGES_CONFIG).getConfigElement(UI_LANGUAGES_ELEMENT).getChildren().stream()
 				.map(c -> c.getAttribute(LOCALE_ATTRIBUTE)).toList();
-		File classPathDir = new File(System.getProperty(CATALINA_BASE) + CUSTOM_MESSAGES_PATH);
+		File classPathDir = Path.of(System.getProperty(CATALINA_BASE), CUSTOM_MESSAGES_PATH).toFile();
 		return new MessagesBundleWriter(classPathDir, uiLocales, Locale.getDefault());
 	}
 
@@ -160,7 +162,7 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	 */
 	private boolean publishProperties(String nodeRef, String fileName) {
 		JSONObject jsonResponse = alfrescoRequest(HttpMethod.POST, "/becpg/designer/model/publish?nodeRef=" + nodeRef + "&writeXml=false");
-		if (!jsonResponse.has("type") || !jsonResponse.getString("type").equals("config")) {
+		if (!jsonResponse.has("type") || !jsonResponse.getString("type").equals(CONFIG_RESPONSE_TYPE)) {
 			return false;
 		}
 		writeFileOnDisk(configPath + FILE_SEPARATOR + MESSAGES_DIR, fileName, jsonResponse.getString("content"));
@@ -191,7 +193,7 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	 */
 	private void publishXml(String nodeRef, String fileName, Boolean writeXml) {
 		JSONObject jsonResponse = alfrescoRequest(HttpMethod.POST, "/becpg/designer/model/publish?nodeRef=" + nodeRef + "&writeXml=" + writeXml);
-		if (jsonResponse.has("type") && jsonResponse.getString("type").equals("config")) {
+		if (jsonResponse.has("type") && jsonResponse.getString("type").equals(CONFIG_RESPONSE_TYPE)) {
 			if (fileName.endsWith(XML)) {
 				if (jsonResponse.has(PUBLISHED_CONFIG_NAME)) {
 					deleteFileOnDisk(configPath, jsonResponse.getString(PUBLISHED_CONFIG_NAME));
@@ -209,7 +211,7 @@ public class SharePublishService implements ApplicationListener<ContextRefreshed
 	 */
 	public void unpublishDocument(String nodeRef, String fileName) {
 		JSONObject jsonResponse = alfrescoRequest(HttpMethod.POST, "/becpg/designer/model/unpublish?nodeRef=" + nodeRef);
-		if (jsonResponse.has("type") && jsonResponse.getString("type").equals("config")) {
+		if (jsonResponse.has("type") && jsonResponse.getString("type").equals(CONFIG_RESPONSE_TYPE)) {
 			if (fileName.endsWith(XML)) {
 				deleteFileOnDisk(configPath, fileName);
 			} else if (fileName.endsWith(PROPERTIES)) {
