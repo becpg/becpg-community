@@ -76,6 +76,7 @@
 		<property name="entityReportService" ref="entityReportService" />
 		<property name="contentService" ref="contentService"/>
 		<property name="beCPGLicenseManager" ref="becpgLicenseManager"/>
+		<property name="moduleAccessGuard" ref="moduleAccessGuard"/>
         <property name="repositoryHelper" ref="repositoryHelper" />
 		<property name="formulationService" ref="formulationService" />
 		<property name="hierarchyService" ref="hierarchyService" />

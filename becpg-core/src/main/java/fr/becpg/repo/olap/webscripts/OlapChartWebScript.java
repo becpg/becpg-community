@@ -17,6 +17,7 @@
  ******************************************************************************/
 package fr.becpg.repo.olap.webscripts;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +31,8 @@ import org.springframework.extensions.webscripts.WebScriptException;
 import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
+import fr.becpg.model.SystemGroup;
+import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.repo.olap.OlapService;
 import fr.becpg.repo.olap.data.OlapChart;
 import fr.becpg.repo.olap.data.OlapChartData;
@@ -48,7 +51,21 @@ public class OlapChartWebScript  extends AbstractWebScript
 	/** Constant <code>PARAM_QUERY_ID="olapQueryId"</code> */
 	private static final String PARAM_QUERY_ID = "olapQueryId";
 	
+	private static final String NOT_LICENSED_ANSWER = "{\"error\":\"olapNotLicensed\"}";
+
+	private static final String CONTENT_TYPE_JSON = "application/json";
+
 	private OlapService olapService;
+
+	private ModuleAccessGuard moduleAccessGuard;
+
+	/**
+	 * @param moduleAccessGuard the access rule of the licensed modules
+	 */
+	public void setModuleAccessGuard(ModuleAccessGuard moduleAccessGuard) {
+		this.moduleAccessGuard = moduleAccessGuard;
+	}
+
 	
 	
     /**
@@ -70,6 +87,11 @@ public class OlapChartWebScript  extends AbstractWebScript
     {
     	logger.debug("Call OlapChartWebScript");
     	
+    	if (!moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.OlapUser)) {
+    		refuse(res);
+    		return;
+    	}
+
     	String olapQueryId = req.getParameter(PARAM_QUERY_ID);
     	String mdx = req.getParameter("mdx");
     	String cube = req.getParameter("cube");
@@ -133,4 +155,15 @@ public class OlapChartWebScript  extends AbstractWebScript
     	
     	
     }
+
+	private void refuse(WebScriptResponse res) {
+		res.setStatus(Status.STATUS_FORBIDDEN);
+		res.setContentEncoding("UTF-8");
+		res.setContentType(CONTENT_TYPE_JSON);
+		try {
+			res.getWriter().write(NOT_LICENSED_ANSWER);
+		} catch (IOException e) {
+			throw new WebScriptException(Status.STATUS_INTERNAL_SERVER_ERROR, e.getMessage(), e);
+		}
+	}
 }
