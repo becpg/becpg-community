@@ -67,7 +67,7 @@ public class DatagridColumnOrderTest {
     @Test
     public void nutrientGridShowsTheValuesBeforeTheLimits() throws XPathExpressionException {
         List<String> expected = List.of(NUTRIENT, "bcpg:nutListValue", "bcpg:nutListValuePerServing", "bcpg:nutListRoundedValue", "bcpg:nutListGDAPerc",
-                MINI, MAXI, "bcpg:nutListLossPerc", "bcpg:nutListMethod");
+                "dataList_bcpg:reqCtrlList", MINI, MAXI, "bcpg:nutListLossPerc", "bcpg:nutListMethod");
         assertEquals(expected, shownAmong(NUT_LIST, DATAGRID, expected.toArray(new String[0])));
     }
 

@@ -39,15 +39,21 @@ if (beCPG.module.EntityDataGridRenderers) {
     };
 
     /** Nutrient columns whose title carries the basis of the values, "Valeur (/100 g)" (#38976) */
-    var BASIS_IN_TITLE_FIELDS = ["prop_bcpg_nutListValue", "prop_bcpg_nutListValuePrepared", "prop_bcpg_nutListMini", "prop_bcpg_nutListMaxi"];
+    var BASIS_IN_TITLE_FIELDS = ["prop_bcpg_nutListValue", "prop_bcpg_nutListValuePrepared"];
 
     /**
-     * Tells whether the title of a nutrient column already gives the basis of its values, either
-     * because a form configuration wrote it ("Valeur /100g") or because the column shows one serving.
+     * Nutrient columns whose cells show the measure alone without a basis in their title: one
+     * serving, and the limits, read on the basis of the value beside them, so that they stay narrow
+     */
+    var MEASURE_ONLY_FIELDS = ["prop_bcpg_nutListValuePerServing", "prop_bcpg_nutListMini", "prop_bcpg_nutListMaxi"];
+
+    /**
+     * Tells whether the cells of a nutrient column show the measure alone, either because a form
+     * configuration wrote the basis in its title ("Valeur /100g") or because the column needs none.
      */
     var isBasisGivenByColumn = function(oColumn) {
         var title = oColumn.nutrientTitle != null ? oColumn.nutrientTitle : oColumn.label;
-        return oColumn.field == "prop_bcpg_nutListValuePerServing"
+        return beCPG.util.contains(MEASURE_ONLY_FIELDS, oColumn.field)
             || (title != null && title.indexOf && (title.indexOf("100g") > 0 || title.indexOf("/") > 0));
     };
 
@@ -184,16 +190,20 @@ if (beCPG.module.EntityDataGridRenderers) {
     };
 
     /**
-     * Second line of a declared value cell: the tolerances of the regulation of the content
-     * language, under the value they bound (#38976).
+     * Declared value of the regulation of the content language between its tolerances, on one
+     * line: "36,6 < 44,6 < 52,6" (#38976).
      */
-    var renderToleranceLine = function(scope, jsonData, regulationKey, minimumFractionDigits) {
+    var renderDeclaredValue = function(scope, jsonData, regulationKey, declaredValue, minimumFractionDigits) {
+        var valueHtml = formatNutrientNumber(declaredValue, minimumFractionDigits);
         var tolerances = getTolerances(jsonData, regulationKey);
         if (tolerances === null) {
-            return "";
+            return '<span class="green">' + valueHtml + '</span>';
         }
-        return '<div class="nut-tolerance" title="' + Alfresco.util.encodeHTML(scope.msg("nutrient.tolerance.title", regulationKey)) + '">'
-            + formatTolerances(scope, tolerances, "nutrient.tolerance", minimumFractionDigits) + '</div>';
+        var formatBound = function(bound) {
+            return formatNutrientNumber(bound, minimumFractionDigits);
+        };
+        return '<span class="nut-declared" title="' + Alfresco.util.encodeHTML(scope.msg("nutrient.tolerance.title", regulationKey)) + '">'
+            + beCPG.util.NutrientTolerance.renderBounded(tolerances, valueHtml, formatBound) + '</span>';
     };
 
     /**
@@ -1390,7 +1400,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                         var minimumFractionDigits = getDeclaredFractionDigits(jsonData, key, jsonData.v[key]);
                         var declaredValue = key == "US" ? getRegulationValue(jsonData, "vps", key) : jsonData.v[key];
                         if (declaredValue !== null) {
-                            ret += '<span class="green">' + formatNutrientNumber(declaredValue, key == "US" ? 0 : minimumFractionDigits) + '</span>';
+                            ret += renderDeclaredValue(scope, jsonData, key, declaredValue, key == "US" ? 0 : minimumFractionDigits);
                         }
 
                         var nutName = oRecord._oData.itemData.assoc_bcpg_nutListNut[0].displayValue || '';
@@ -1405,7 +1415,6 @@ if (beCPG.module.EntityDataGridRenderers) {
                         ret += '<a class="show-details ' + NUTDETAILS_EVENTCLASS + '" title="' + scope.msg("link.title.nut-details") + ' (' + key + ')"' + flagStyle + ' href="" >';
                         ret += "&nbsp;";
                         ret += "</a></span>";
-                        ret += renderToleranceLine(scope, jsonData, key, minimumFractionDigits);
                     }
                 }
             }

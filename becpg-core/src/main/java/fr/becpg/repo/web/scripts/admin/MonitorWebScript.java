@@ -279,6 +279,12 @@ public class MonitorWebScript extends DeclarativeWebScript {
 		ret.put("allowedNamedWrite", licenseManager.getAllowedNamedWrite());
 		ret.put("allowedNamedRead", licenseManager.getAllowedNamedRead());
 		ret.put("licenseName", licenseManager.getLicenseName());
+		ret.put("allowedOlapNamed", licenseManager.getAllowedModuleNamed(SystemGroup.OlapUser));
+		ret.put("allowedAiNamed", licenseManager.getAllowedModuleNamed(SystemGroup.AiUser));
+		ret.put("allowedRegulatoryNamed", licenseManager.getAllowedModuleNamed(SystemGroup.RegulatoryUser));
+		ret.put("olapUsers", licenseManager.countLicensedMembers(SystemGroup.OlapUser));
+		ret.put("aiUsers", licenseManager.countLicensedMembers(SystemGroup.AiUser));
+		ret.put("regulatoryUsers", licenseManager.countLicensedMembers(SystemGroup.RegulatoryUser));
 		ret.put("withoutLicenseUsers", usersByLicense.getOrDefault(UserLicense.NO_LICENSE, 0L));
 		ret.put("becpgSchema", becpgSchema.replace("-SNAPSHOT",""));
 		

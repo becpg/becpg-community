@@ -21,6 +21,7 @@
 
         options: {
             ticket: null,
+            locked: false,
             minWidth: 500,
             minHeight: 600,
             defaultWidth: 1000,
@@ -155,6 +156,16 @@
             Event.removeListener(document, 'mouseup', this.endResize);
         },
 
+        /**
+         * Fill the chat of a user who cannot use AI: the reason, and an input that takes no question
+         *
+         * @param chatFrame {HTMLElement} The element holding the chat
+         */
+        showLockedChat: function(chatFrame) {
+            chatFrame.innerHTML = '<div class="watson-locked"><p>' + Alfresco.util.encodeHTML(this.msg("ai.locked.tip"))
+                + '</p><textarea disabled="disabled" rows="2"></textarea></div>';
+        },
+
         // Fired by YUI when parent element is available for scripting
         onReady: function() {
 
@@ -178,6 +189,10 @@
                 }
             };
 
+            if (this.options.locked) {
+                Dom.setAttribute("watson-chatbot-chat-activate-bar", "title", this.msg("ai.locked.tip"));
+            }
+
             // Bind click event to handle chat button click
             Event.addListener(Dom.get("watson-chatbot-chat-activate-bar"), 'click',
                 function() {
@@ -196,7 +211,9 @@
                         me.resetChatSize();
                     }
 
-                    if (!me.isIFrameLoaded) {
+                    if (me.options.locked) {
+                        me.showLockedChat(chatFrame);
+                    } else if (!me.isIFrameLoaded) {
                         var currentUrl = window.location.href;
 
                         // Load iframe with chat URL including current URL

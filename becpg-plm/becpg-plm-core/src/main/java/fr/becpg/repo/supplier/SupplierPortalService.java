@@ -161,6 +161,15 @@ public interface SupplierPortalService {
 	String getOrCreateSupplierGroup(NodeRef supplierNodeRef, List<NodeRef> resources);
 
 	/**
+	 * Keeps the supplier-side accounts among the given people: internal license holders and
+	 * administrators are dropped, as are nodes without a user name and duplicates.
+	 *
+	 * @param candidates the people to filter, in order
+	 * @return the supplier accounts, in their first order of appearance
+	 */
+	List<NodeRef> selectSupplierAccounts(List<NodeRef> candidates);
+
+	/**
 	 * <p>isCurrentUserInSupplierGroup.</p>
 	 *
 	 * @param supplierNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object

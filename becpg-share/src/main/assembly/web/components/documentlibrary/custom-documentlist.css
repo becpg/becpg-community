@@ -102,3 +102,9 @@ div.entityFolderInstructions {
     color: orange !important;
 }
 
+
+/* AI action of a user who cannot use AI */
+.item-social a.ai-suggestion-action.ai-locked {
+	cursor: not-allowed;
+	opacity: 0.45;
+}

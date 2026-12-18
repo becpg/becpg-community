@@ -14,14 +14,17 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ScriptableObject;
 
 /**
- * Unit tests for beCPG.util.NutrientTolerance of nutrient-unit.js (#38976): the tolerances shown under
- * a declared nutrient value, both sides for the EU, one side for Canada.
+ * Unit tests for beCPG.util.NutrientTolerance of nutrient-unit.js (#38976): the tolerances shown around
+ * a declared nutrient value, both sides for the EU, one side for Canada, and the one-line rendering of
+ * the value between them.
  */
 public class NutrientToleranceTest {
 
     private static final Path SCRIPT_PATH = Path.of("src/main/assembly/web/modules/custom-entity-datagrid/nutrient-unit.js");
 
     private static final String NONE = "null";
+
+    private static final String SEPARATOR = "&#8239;&lt;&#8239;";
 
     private Context context;
 
@@ -67,6 +70,28 @@ public class NutrientToleranceTest {
     @Test
     public void readsNoToleranceForARegulationWithout() {
         assertEquals(NONE, evaluate("String(beCPG.util.NutrientTolerance.read({v: {US: 40}}, 'US'))"));
+    }
+
+    @Test
+    public void writesTheDeclaredValueBetweenBothTolerances() {
+        assertEquals("<span class=\"red\">36.6</span>" + SEPARATOR + "<span class=\"green\">44,6</span>" + SEPARATOR + "<span class=\"red\">52.6</span>",
+                renderBounded("{tu: {EU: 36.6}, tl: {EU: 52.6}}", "EU"));
+    }
+
+    @Test
+    public void writesTheBoundedSideOnly() {
+        assertEquals("<span class=\"red\">31.5</span>" + SEPARATOR + "<span class=\"green\">44,6</span>", renderBounded("{tu: {CA: 31.5}}", "CA"));
+        assertEquals("<span class=\"green\">44,6</span>" + SEPARATOR + "<span class=\"red\">10</span>", renderBounded("{tl: {CA: 10}}", "CA"));
+    }
+
+    @Test
+    public void writesTheDeclaredValueAloneWithoutTolerance() {
+        assertEquals("<span class=\"green\">44,6</span>", renderBounded("{v: {US: 40}}", "US"));
+    }
+
+    private String renderBounded(String jsonData, String regulationKey) {
+        return evaluate("var t = beCPG.util.NutrientTolerance; t.renderBounded(t.read(" + jsonData + ", '" + regulationKey
+                + "'), '44,6', function(bound) { return String(bound); })");
     }
 
     private String read(String jsonData, String regulationKey, String side) {

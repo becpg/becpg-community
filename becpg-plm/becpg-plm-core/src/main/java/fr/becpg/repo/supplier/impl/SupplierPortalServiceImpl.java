@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -199,7 +200,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
 	}
 
 	private boolean isOpen(NodeRef projectNodeRef) {
-		return OPEN_PROJECT_STATES.contains((String) nodeService.getProperty(projectNodeRef, ProjectModel.PROP_PROJECT_STATE));
+		return OPEN_PROJECT_STATES.contains(nodeService.getProperty(projectNodeRef, ProjectModel.PROP_PROJECT_STATE));
 	}
 
 	/**
@@ -519,13 +520,48 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
 
 		for (NodeRef resourceRef : resources) {
 			String userName = (String) nodeService.getProperty(resourceRef, ContentModel.PROP_USERNAME);
-			if (userName != null) {
+			if ((userName != null) && !isInternalOrAdmin(userName)) {
 				addToGroupIfMissing(groupName, userName);
 				ensureExternalUserGroup(userName);
+			} else if (logger.isDebugEnabled()) {
+				logger.debug("Skip non supplier account '" + userName + "' for supplier group " + groupName);
 			}
 		}
 
 		return groupName;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public List<NodeRef> selectSupplierAccounts(List<NodeRef> candidates) {
+		Set<NodeRef> supplierAccounts = new LinkedHashSet<>();
+		for (NodeRef candidate : candidates) {
+			if (isSupplierAccount(candidate)) {
+				supplierAccounts.add(candidate);
+			}
+		}
+		return new ArrayList<>(supplierAccounts);
+	}
+
+	/**
+	 * <p>isSupplierAccount.</p>
+	 *
+	 * @param personNodeRef the person to check
+	 * @return true when the person is an account that neither holds an internal license nor administers the instance
+	 */
+	private boolean isSupplierAccount(NodeRef personNodeRef) {
+		String userName = (String) nodeService.getProperty(personNodeRef, ContentModel.PROP_USERNAME);
+		return (userName != null) && !isInternalOrAdmin(userName);
+	}
+
+	/**
+	 * <p>isInternalOrAdmin.</p>
+	 *
+	 * @param userName the account to check
+	 * @return true when the account administers the instance or holds an internal license
+	 */
+	private boolean isInternalOrAdmin(String userName) {
+		return authorityService.isAdminAuthority(userName) || isInternalAccount(authorityService.getAuthoritiesForUser(userName));
 	}
 
 	/**
@@ -676,7 +712,7 @@ public class SupplierPortalServiceImpl implements SupplierPortalService {
 
 				}
 
-			} else {
+			} else if (!resources.isEmpty()) {
 
 				//For old supplier portal dest folder was the userHome this should be deprecated
 				NodeRef resourceRef = resources.get(0);
