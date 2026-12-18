@@ -23,6 +23,7 @@ public class BeCPGQueryBuilderTest {
 	private static final String SUPPLIERS_TITLE = "Suppliers";
 	private static final String COUNTRY = "Country";
 	private static final int LIMIT = 2000;
+	private static final String QUOTED_VALUE = "\"R-C\u0153ur\" reusable packaging";
 	private static final NodeRef NODE_REF = new NodeRef("workspace://SpacesStore/2bd2bc27-7c5b-4d9a-9b55-3c0f4a8f0e11");
 
 	@Test
@@ -33,6 +34,19 @@ public class BeCPGQueryBuilderTest {
 		assertFalse(query.contains("SELECT"));
 		assertTrue(query.contains("TYPE:\"" + BeCPGModel.TYPE_ENTITY_V2 + "\""));
 		assertTrue(query.contains("=" + BeCPGModel.PROP_CODE + ":\"" + CODE + "\""));
+	}
+
+	@Test
+	public void escapesTheQuotesOfAnExactValue() {
+		String query = BeCPGQueryBuilder.createQuery().ofType(BeCPGModel.TYPE_LIST_VALUE)
+				.andPropEquals(BeCPGModel.PROP_LV_VALUE, QUOTED_VALUE).inDB().toString();
+
+		assertTrue(query.contains("=" + BeCPGModel.PROP_LV_VALUE + ":\"\\\"R-C\u0153ur\\\" reusable packaging\""));
+	}
+
+	@Test
+	public void keepsAValueWithoutQuotesUnchanged() {
+		assertEquals(CODE, BeCPGQueryBuilder.escapeQuotes(CODE));
 	}
 
 	@Test
