@@ -94,6 +94,10 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	/** Constant <code>DEFAULT_FIELD_NAME="keywords"</code> */
 	private static final String DEFAULT_FIELD_NAME = "keywords";
 
+	private static final String DOUBLE_QUOTE = "\"";
+
+	private static final String ESCAPED_DOUBLE_QUOTE = "\\\"";
+
 	/** Constant <code>CANNED_QUERY_FILEFOLDER_LIST="fileFolderGetChildrenCannedQueryFactory"</code> */
 	private static final String CANNED_QUERY_FILEFOLDER_LIST = "fileFolderGetChildrenCannedQueryFactory";
 
@@ -1350,7 +1354,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 
 		if (!propQueriesEqualMap.isEmpty()) {
 			for (Map.Entry<QName, String> propQueryEntry : propQueriesEqualMap.entrySet()) {
-				runnedQuery.append(equalsQuery(getCondContainsValue(propQueryEntry.getKey(), "\"" + propQueryEntry.getValue() + "\"")));
+				runnedQuery.append(equalsQuery(getCondContainsValue(propQueryEntry.getKey(), "\"" + escapeQuotes(propQueryEntry.getValue()) + "\"")));
 			}
 		}
 
@@ -1956,4 +1960,14 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	}
 
 
+	/**
+	 * Escapes the double quotes of a value searched as an exact phrase, so that a value such as
+	 * {@code "R-Cœur" reusable packaging} does not close the phrase early.
+	 *
+	 * @param value the searched value
+	 * @return the value with each double quote preceded by a backslash
+	 */
+	static String escapeQuotes(String value) {
+		return value.replace(DOUBLE_QUOTE, ESCAPED_DOUBLE_QUOTE);
+	}
 }
