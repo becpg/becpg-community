@@ -39,7 +39,11 @@ import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.SystemGroup;
 import fr.becpg.repo.entity.EntityDictionaryService;
+import fr.becpg.repo.license.AiModuleSwitch;
+import fr.becpg.repo.license.ModuleAccessGuard;
+import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
  * <p>Capabilities &amp; bootstrap probe for the AI remote API ({@code /becpg/remote/ai/capabilities}).</p>
@@ -49,6 +53,10 @@ import fr.becpg.repo.entity.EntityDictionaryService;
  * (2) bootstrap a small context so it can avoid repeated round-trips: the current user (+ home folder), the
  * available entity types/models, and the beCPG version. Runs as the authenticated user, so the returned
  * person/home reflect the caller.
+ * <p>
+ * {@code aiAccess} tells becpg-ai whether the caller may use AI on this instance: the rule of
+ * {@link ModuleAccessGuard} for the AI module, and false for everyone when {@code beCPG.ai.enabled} is false.
+ * becpg-ai refuses its channels (suggestions, MCP, Chef AI) on false; an older beCPG does not send the field.
  *
  * @author matthieu
  */
@@ -57,11 +65,15 @@ public class AiCapabilitiesWebScript extends AbstractWebScript {
 	/** Bump when the AI remote API contract changes in a way clients must detect. */
 	private static final String API_VERSION = "1";
 
+	private static final String KEY_AI_ACCESS = "aiAccess";
+
 	private NodeService nodeService;
 	private NamespaceService namespaceService;
 	private PersonService personService;
 	private EntityDictionaryService entityDictionaryService;
 	private ModuleService moduleService;
+	private ModuleAccessGuard moduleAccessGuard;
+	private SystemConfigurationService systemConfigurationService;
 
 	/** {@inheritDoc} */
 	@Override
@@ -73,6 +85,7 @@ public class AiCapabilitiesWebScript extends AbstractWebScript {
 			out.put("becpgVersion", resolveBecpgVersion());
 			out.put("user", buildUser());
 			out.put("entityTypes", buildEntityTypes());
+			out.put(KEY_AI_ACCESS, hasAiAccess());
 
 			resp.setContentType("application/json");
 			resp.setContentEncoding("UTF-8");
@@ -81,6 +94,10 @@ public class AiCapabilitiesWebScript extends AbstractWebScript {
 		} catch (JSONException e) {
 			throw new WebScriptException("Cannot serialize AI capabilities: " + e.getMessage());
 		}
+	}
+
+	private boolean hasAiAccess() {
+		return AiModuleSwitch.isEnabled(systemConfigurationService) && moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.AiUser);
 	}
 
 	private JSONObject buildUser() throws JSONException {
@@ -183,4 +200,21 @@ public class AiCapabilitiesWebScript extends AbstractWebScript {
 		this.moduleService = moduleService;
 	}
 
+	/**
+	 * <p>Setter for the field <code>moduleAccessGuard</code>.</p>
+	 *
+	 * @param moduleAccessGuard the access rule of the licensed modules
+	 */
+	public void setModuleAccessGuard(ModuleAccessGuard moduleAccessGuard) {
+		this.moduleAccessGuard = moduleAccessGuard;
+	}
+
+	/**
+	 * <p>Setter for the field <code>systemConfigurationService</code>.</p>
+	 *
+	 * @param systemConfigurationService the configuration of the instance
+	 */
+	public void setSystemConfigurationService(SystemConfigurationService systemConfigurationService) {
+		this.systemConfigurationService = systemConfigurationService;
+	}
 }
