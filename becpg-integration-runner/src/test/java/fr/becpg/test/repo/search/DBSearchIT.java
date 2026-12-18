@@ -30,6 +30,8 @@ public class DBSearchIT extends RepoBaseTestCase {
 
 	protected static final Log logger = LogFactory.getLog(DBSearchIT.class);
 
+	private static final String QUOTED_LEGAL_NAME = "\"R-Cœur\" reusable packaging ";
+
 
 	@Test
 	public void testDBSearch() throws Exception {
@@ -70,6 +72,26 @@ public class DBSearchIT extends RepoBaseTestCase {
 					.size(), 0);
 
 			return true;
+		});
+	}
+
+	@Test
+	public void testExactSearchOnValueWithQuotes() {
+		String legalName = QUOTED_LEGAL_NAME + Calendar.getInstance().getTimeInMillis();
+		NodeRef productNodeRef = inWriteTx(() -> {
+			FinishedProductData product = new FinishedProductData();
+			product.setName("Quoted search test");
+			product.setLegalName(legalName);
+			return alfrescoRepository.create(getTestFolderNodeRef(), product).getNodeRef();
+		});
+		waitForSolr();
+
+		inReadTx(() -> {
+			assertEquals(List.of(productNodeRef), BeCPGQueryBuilder.createQuery().ofType(PLMModel.TYPE_FINISHEDPRODUCT).inDB().ftsLanguage()
+					.andPropEquals(BeCPGModel.PROP_LEGAL_NAME, legalName).list());
+			assertEquals(List.of(productNodeRef),
+					BeCPGQueryBuilder.createQuery().ofType(PLMModel.TYPE_FINISHEDPRODUCT).andPropEquals(BeCPGModel.PROP_LEGAL_NAME, legalName).list());
+			return null;
 		});
 	}
 

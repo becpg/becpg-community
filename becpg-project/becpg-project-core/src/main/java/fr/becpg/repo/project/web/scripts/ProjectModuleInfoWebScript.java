@@ -19,6 +19,7 @@ package fr.becpg.repo.project.web.scripts;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -100,6 +101,7 @@ public class ProjectModuleInfoWebScript extends AbstractWebScript {
 
 			NodeRef projectContainer = projectService.getProjectsContainer(siteId);
 			List<NodeRef> legends = projectService.getTaskLegendList();
+			Map<NodeRef, Long> nbProjectsByLegend = projectNodeRef == null ? projectService.getNbProjectsByLegends(legends, siteId) : Map.of();
 
 			JSONObject obj = new JSONObject();
 			JSONArray jsonArray = new JSONArray();
@@ -118,7 +120,7 @@ public class ProjectModuleInfoWebScript extends AbstractWebScript {
 				lObj.put("label", label);
 				lObj.put("color", nodeService.getProperty(legend, BeCPGModel.PROP_COLOR));
 				if (projectNodeRef == null) {
-					lObj.put("nbProjects", projectService.getNbProjectsByLegend(legend, siteId));
+					lObj.put("nbProjects", nbProjectsByLegend.getOrDefault(legend, 0L));
 				}
 				lObj.put("sort", nodeService.getProperty(legend, BeCPGModel.PROP_SORT));
 

@@ -318,6 +318,19 @@
 		</property>
 	</bean>
 
+	<!-- Override the Alfresco Search Manager default filters so that each beCPG module ships its own, as Alfresco does:
+		alfresco/module/<module>/solr-facets-config.properties sits between the Alfresco defaults and the
+		solr-facets-config-custom.properties of the installation, which can still override them -->
+	<bean id="solrFacetRawProperties" class="org.springframework.beans.factory.config.PropertiesFactoryBean">
+		<property name="locations">
+			<list>
+				<value>classpath*:alfresco/subsystems/Search/solr/facet/solr-facets-config.properties</value>
+				<value>classpath*:alfresco/module/*/solr-facets-config.properties</value>
+				<value>classpath*:alfresco/extension/solr-facets-config-custom.properties</value>
+			</list>
+		</property>
+	</bean>
+
 	<!-- Override the Alfresco CMIS dictionaries so that they are built on first use, not at each startup -->
 
 	<bean id="OpenCMISDictionaryService" class="fr.becpg.repo.dictionary.LazyCMISDictionaryService" init-method="init">

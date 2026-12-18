@@ -30,10 +30,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.query.PagingResults;
 import org.alfresco.repo.model.Repository;
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.repository.ContentReader;
 import org.alfresco.service.cmr.repository.ContentService;
+import org.alfresco.service.cmr.dictionary.DataTypeDefinition;
+import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.StoreRef;
 import org.alfresco.service.cmr.repository.NodeService;
@@ -41,6 +44,7 @@ import org.alfresco.service.cmr.repository.Path;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.alfresco.util.ISO9075;
+import org.alfresco.util.Pair;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,8 +57,16 @@ import fr.becpg.repo.cache.BeCPGCacheService;
 import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.search.AdvSearchPlugin;
 import fr.becpg.repo.search.AdvSearchQueryFilter;
+import fr.becpg.repo.search.AdvSearchResults;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.CriterionValues;
+import fr.becpg.repo.search.FreeTextQueryBuilder;
+import fr.becpg.repo.search.RelevanceBoostQueryBuilder;
+import fr.becpg.repo.search.SearchTemplateResolver;
+import fr.becpg.repo.search.index.IndexPage;
+import fr.becpg.repo.search.index.IndexPageRequest;
+import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
  * This class do a search on the repository (association, properties and
@@ -73,7 +85,10 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	private static final int MAX_QUERY_FILTER_IDS = 1000;
 
 	private static final String SUFFIX_OR_ADDED = "_or_added";
+	/** Key of the clauses ranking the results of the search page by relevance. */
+	private static final String RELEVANCE_BOOSTS_KEY = "beCPG.search.relevanceBoosts";
 	private static final String PREFIX_ASSOC = "assoc_";
+	private static final String EQUALS_PREFIX = "=";
 
 	private static final int ISO_DATE_LENGTH = 10;
 
@@ -100,6 +115,18 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 	@Autowired
 	private Repository repository;
+
+	@Autowired
+	private SearchIndexerSettings searchIndexerSettings;
+
+	@Autowired
+	private AdvSearchIndexCompiler advSearchIndexCompiler;
+
+	@Autowired
+	private SearchTemplateResolver searchTemplateResolver;
+
+	@Autowired
+	private SystemConfigurationService systemConfigurationService;
 
 	/**
 	 * Constant
@@ -136,84 +163,190 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	/** {@inheritDoc} */
 	@Override
 	public List<NodeRef> queryAdvSearch(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults) {
+		return queryAdvSearchResults(datatype, beCPGQueryBuilder, criteria, maxResults).nodes();
+	}
 
-		SearchConfig searchConfig = getSearchConfig();
+	/** {@inheritDoc} */
+	@Override
+	public AdvSearchResults queryAdvSearchResults(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria, int maxResults) {
+		PreparedSearch prepared = prepareSearch(datatype, beCPGQueryBuilder, criteria);
+		return runAndFilter(prepared, beCPGQueryBuilder, resultLimit(prepared, maxResults));
+	}
 
-		logger.debug("advSearch, dataType=" + datatype + ", \ncriteria=" + criteria + "\nplugins: " + Arrays.asList(advSearchPlugins));
-		replaceIndexedAssocs(criteria);
-		boolean searchFiltered = isSearchFiltered(criteria);
-		if (searchFiltered || (maxResults > RepoConsts.MAX_RESULTS_1000)) {
-			maxResults = RepoConsts.MAX_RESULTS_UNLIMITED;
-		} else if (maxResults <= 0) {
-			maxResults = RepoConsts.MAX_RESULTS_1000;
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>When a plugin still filters the results in Java, the page is cut from the filtered list, as before.</p>
+	 */
+	@Override
+	public PagingResults<NodeRef> queryAdvSearchPage(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria,
+			IndexPageRequest pageRequest) {
+		PreparedSearch prepared = prepareSearch(datatype, beCPGQueryBuilder, criteria);
+		if (prepared.isFilteredAfterQuery()) {
+			List<NodeRef> nodes = runAndFilter(prepared, beCPGQueryBuilder, RepoConsts.MAX_RESULTS_UNLIMITED).nodes();
+			return pageOf(nodes, pageRequest);
+		}
+		pageRequest.applyTo(beCPGQueryBuilder.ofType(datatype));
+		PagingResults<NodeRef> results = beCPGQueryBuilder.pagingResults();
+		return pageRequest.toPage(results, beCPGQueryBuilder.getNextSearchAfter());
+	}
+
+	/**
+	 * What the criteria became once added to the query.
+	 *
+	 * @param datatype the searched type
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @param postFilteringPlugins the plugins whose criteria the index did not take
+	 * @param searchFiltered whether one of those plugins has a criterion to filter on
+	 * @param queryFilter the query filter built by those plugins
+	 * @param queryFilterApplied whether the query filter was added to the query
+	 */
+	private record PreparedSearch(QName datatype, Map<String, String> criteria, SearchConfig searchConfig, List<AdvSearchPlugin> postFilteringPlugins,
+			boolean searchFiltered, AdvSearchQueryFilter queryFilter, boolean queryFilterApplied) {
+
+		private boolean isPostFiltered() {
+			return !queryFilterApplied || queryFilter.requiresPostFiltering();
 		}
 
-		Set<String> ignoredFields = new HashSet<>(IGNORED_FIELDS);
+		private boolean isFilteredAfterQuery() {
+			return searchFiltered && isPostFiltered();
+		}
+	}
 
+	/**
+	 * Adds the criteria to the query: the index conditions on the Elasticsearch subsystem, the query filter of the
+	 * plugins and the property criteria.
+	 */
+	private PreparedSearch prepareSearch(QName datatype, BeCPGQueryBuilder beCPGQueryBuilder, Map<String, String> criteria) {
+		SearchConfig searchConfig = getSearchConfig();
+		logger.debug("advSearch, dataType=" + datatype + ", \ncriteria=" + criteria + "\nplugins: " + Arrays.asList(advSearchPlugins));
+		replaceIndexedAssocs(criteria);
+		List<AdvSearchPlugin> postFilteringPlugins = addIndexQuery(datatype, beCPGQueryBuilder, criteria, searchConfig);
+		boolean searchFiltered = isSearchFiltered(postFilteringPlugins, criteria);
+		AdvSearchQueryFilter queryFilter = buildQueryFilter(postFilteringPlugins, datatype, criteria, searchConfig);
+		boolean queryFilterApplied = applyQueryFilter(beCPGQueryBuilder, queryFilter);
+		addCriteriaMap(beCPGQueryBuilder, criteria, ignoredFields(datatype, searchConfig));
+		return new PreparedSearch(datatype, criteria, searchConfig, postFilteringPlugins, searchFiltered, queryFilter, queryFilterApplied);
+	}
+
+	private Set<String> ignoredFields(QName datatype, SearchConfig searchConfig) {
+		Set<String> ignoredFields = new HashSet<>(IGNORED_FIELDS);
 		if (advSearchPlugins != null) {
 			for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
 				ignoredFields.addAll(advSearchPlugin.getIgnoredFields(datatype, searchConfig));
 			}
 		}
+		return ignoredFields;
+	}
 
-		AdvSearchQueryFilter queryFilter = buildQueryFilter(datatype, criteria, searchConfig);
-		boolean queryFilterApplied = applyQueryFilter(beCPGQueryBuilder, queryFilter);
-		if (queryFilterApplied && !queryFilter.requiresPostFiltering() && maxResults == RepoConsts.MAX_RESULTS_UNLIMITED) {
-			maxResults = RepoConsts.MAX_RESULTS_1000;
+	/**
+	 * Gives the number of nodes to read: every node when they are filtered afterwards, 1000 at most otherwise.
+	 */
+	private static int resultLimit(PreparedSearch prepared, int maxResults) {
+		int limit = maxResults;
+		if (prepared.searchFiltered() || (limit > RepoConsts.MAX_RESULTS_1000)) {
+			limit = RepoConsts.MAX_RESULTS_UNLIMITED;
+		} else if (limit <= 0) {
+			limit = RepoConsts.MAX_RESULTS_1000;
 		}
+		if (prepared.queryFilterApplied() && !prepared.queryFilter().requiresPostFiltering() && (limit == RepoConsts.MAX_RESULTS_UNLIMITED)) {
+			limit = RepoConsts.MAX_RESULTS_1000;
+		}
+		return limit;
+	}
 
-		addCriteriaMap(beCPGQueryBuilder, criteria, ignoredFields);
-
+	private AdvSearchResults runAndFilter(PreparedSearch prepared, BeCPGQueryBuilder beCPGQueryBuilder, int maxResults) {
 		StopWatch watch = new StopWatch();
 		watch.start();
 		if (maxResults == RepoConsts.MAX_RESULTS_UNLIMITED) {
 			// An unlimited search is filtered afterwards: batch loading would bring every node found, kept or not
 			beCPGQueryBuilder.bulkFetchEnabled(false);
 		}
-		List<NodeRef> nodes = beCPGQueryBuilder.maxResults(maxResults).ofType(datatype).inDBIfPossible().list();
+		List<NodeRef> nodes = beCPGQueryBuilder.maxResults(maxResults).ofType(prepared.datatype()).inDBIfPossible().list();
 		watch.stop();
-		if (watch.getTotalTimeSeconds() > 5 && searchFiltered) {
+		if (watch.getTotalTimeSeconds() > 5 && prepared.searchFiltered()) {
+			Map<String, String> criteria = prepared.criteria();
 			logger.warn("Slow advSearch query for user " + AuthenticationUtil.getRunAsUser() + ", executed in " + watch.getTotalTimeSeconds() + " seconds. Consider indexing assocs: "
 					+ String.join(", ", criteria.keySet().stream().filter(k -> k.startsWith(PREFIX_ASSOC))
 							.filter(k -> criteria.get(k) != null && !criteria.get(k).isBlank()).toList()));
 		}
+		if (prepared.isPostFiltered()) {
+			nodes = filterWithPlugins(prepared, nodes);
+		}
+		return new AdvSearchResults(nodes, prepared.isFilteredAfterQuery());
+	}
 
-		if (advSearchPlugins != null && (!queryFilterApplied || queryFilter.requiresPostFiltering())) {
-			watch = null;
-			for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
-				if (logger.isDebugEnabled()) {
-					watch = new StopWatch();
-					watch.start();
-				}
-
-				nodes = advSearchPlugin.filter(nodes, datatype, criteria, searchConfig);
-
-				if (logger.isDebugEnabled() && (watch != null)) {
-					watch.stop();
-					logger.debug("query filter " + advSearchPlugin.getClass().getName() + " executed in  " + watch.getTotalTimeSeconds()
-							+ " seconds, new size: " + nodes.size());
-				}
+	private List<NodeRef> filterWithPlugins(PreparedSearch prepared, List<NodeRef> nodes) {
+		List<NodeRef> filtered = nodes;
+		for (AdvSearchPlugin advSearchPlugin : prepared.postFilteringPlugins()) {
+			StopWatch watch = new StopWatch();
+			watch.start();
+			filtered = advSearchPlugin.filter(filtered, prepared.datatype(), prepared.criteria(), prepared.searchConfig());
+			watch.stop();
+			if (logger.isDebugEnabled()) {
+				logger.debug("query filter " + advSearchPlugin.getClass().getName() + " executed in  " + watch.getTotalTimeSeconds()
+						+ " seconds, new size: " + filtered.size());
 			}
 		}
+		return filtered;
+	}
 
-		return nodes;
+	private static PagingResults<NodeRef> pageOf(List<NodeRef> nodes, IndexPageRequest pageRequest) {
+		int start = Math.min((pageRequest.page() - 1) * pageRequest.pageSize(), nodes.size());
+		int end = Math.min(start + pageRequest.pageSize(), nodes.size());
+		return new IndexPage(nodes.subList(start, end), end < nodes.size(), new Pair<>(nodes.size(), nodes.size()), null);
+	}
 
+	/**
+	 * Compiles the criteria into index conditions when the Elasticsearch search subsystem is active: the remote data
+	 * list items, then the criteria of every plugin able to do it. On Solr nothing is compiled.
+	 *
+	 * @param datatype the searched type
+	 * @param queryBuilder the query receiving the index conditions
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @return the plugins whose criteria still need the query filter and the post filtering
+	 */
+	private List<AdvSearchPlugin> addIndexQuery(QName datatype, BeCPGQueryBuilder queryBuilder, Map<String, String> criteria, SearchConfig searchConfig) {
+		List<AdvSearchPlugin> plugins = advSearchPlugins != null ? Arrays.asList(advSearchPlugins) : List.of();
+		if ((criteria == null) || !searchIndexerSettings.isElasticsearchSubsystem() || !isIndexed(datatype)) {
+			return plugins;
+		}
+		advSearchIndexCompiler.compileDataListItems(criteria).addTo(queryBuilder);
+		List<AdvSearchPlugin> postFilteringPlugins = new ArrayList<>();
+		for (AdvSearchPlugin plugin : plugins) {
+			if (!plugin.addIndexQuery(datatype, criteria, searchConfig, queryBuilder)) {
+				postFilteringPlugins.add(plugin);
+			}
+		}
+		return postFilteringPlugins;
+	}
+
+	/**
+	 * Tells whether the searched type is in the index. Most data list item types are not: their grids are filtered on the
+	 * database, where an index condition would match nothing.
+	 *
+	 * @param datatype the searched type, {@code null} for any type
+	 * @return {@code true} when the documents of that type are indexed
+	 */
+	private static boolean isIndexed(QName datatype) {
+		return (datatype == null) || !BeCPGQueryBuilder.isExcludedFromIndex(datatype);
 	}
 
 	/**
 	 * <p>buildQueryFilter.</p>
 	 *
+	 * @param plugins the plugins still filtering on the database path
 	 * @param datatype a {@link org.alfresco.service.namespace.QName} object
 	 * @param criteria a {@link java.util.Map} object
 	 * @param searchConfig a {@link fr.becpg.repo.search.impl.SearchConfig} object
 	 * @return a {@link fr.becpg.repo.search.AdvSearchQueryFilter} object
 	 */
-	private AdvSearchQueryFilter buildQueryFilter(QName datatype, Map<String, String> criteria, SearchConfig searchConfig) {
+	private AdvSearchQueryFilter buildQueryFilter(List<AdvSearchPlugin> plugins, QName datatype, Map<String, String> criteria, SearchConfig searchConfig) {
 		AdvSearchQueryFilter queryFilter = AdvSearchQueryFilter.empty();
-		if (advSearchPlugins != null) {
-			for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
-				queryFilter.merge(advSearchPlugin.buildQueryFilter(datatype, criteria, searchConfig));
-			}
+		for (AdvSearchPlugin advSearchPlugin : plugins) {
+			queryFilter.merge(advSearchPlugin.buildQueryFilter(datatype, criteria, searchConfig));
 		}
 		return queryFilter;
 	}
@@ -246,10 +379,13 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	}
 
 	/**
-	 * <p>replaceIndexedAssocs.</p>
+	 * Replaces an association criterion by a criterion on the property that mirrors it, when the model defines one.
 	 *
-	 * @param criteria a {@link java.util.Map} object
+	 * @param criteria the advanced search criteria, changed in place
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it. On OpenSearch the mirror property is still searched here, which gives the same
+	 *             nodes as the association field as long as the property is maintained.
 	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
 	private void replaceIndexedAssocs(Map<String, String> criteria) {
 		if (criteria != null) {
 			Map<String, String> toAdd = new HashMap<>();
@@ -282,7 +418,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 		BeCPGQueryBuilder beCPGQueryBuilder = BeCPGQueryBuilder.createQuery();
 		// Simple keyword search and tag specific search
 		if ((term != null) && !term.isEmpty()) {
-			beCPGQueryBuilder.andFTSQuery(cleanFTSQuery(term));
+			addTermQuery(beCPGQueryBuilder, datatype, cleanFTSQuery(term));
 		} else if ((tag != null) && !tag.isEmpty()) {
 			beCPGQueryBuilder.andFTSQuery("TAG:\"" + tag + "\"");
 		}
@@ -304,6 +440,29 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 		beCPGQueryBuilder.excludeSearch();
 
 		return beCPGQueryBuilder;
+	}
+
+	/**
+	 * Searches the text on the fields of the default search template and of the searched type, and, when it is a plain
+	 * code, on the code fields whatever its case and its leading zeros.
+	 *
+	 * @param queryBuilder the query, completed in place
+	 * @param datatype the searched type, null for every type
+	 * @param term the search text
+	 */
+	private void addTermQuery(BeCPGQueryBuilder queryBuilder, QName datatype, String term) {
+		String searchTemplate = searchTemplateResolver.searchPageTemplate(datatype);
+		queryBuilder.inSearchTemplate(searchTemplate);
+		queryBuilder.andFTSQuery(FreeTextQueryBuilder.searchTermQuery(term, searchTemplateResolver.codeFields(searchTemplate)));
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void addRelevanceBoosts(BeCPGQueryBuilder queryBuilder) {
+		String boostQuery = RelevanceBoostQueryBuilder.boostQuery(systemConfigurationService.listValue(RELEVANCE_BOOSTS_KEY));
+		if (!boostQuery.isEmpty()) {
+			queryBuilder.andFTSQuery(boostQuery);
+		}
 	}
 
 	// Advanced search form data search.
@@ -388,44 +547,15 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 								}
 
 							} else if (propName.contains("Hierarchy")) {
-								String hierarchyQuery = getHierarchyQuery(propName, propValue);
-
-								if ((hierarchyQuery != null) && !hierarchyQuery.isEmpty()) {
-									List<String> hierarchyNodes = new ArrayList<>();
-									String[] results = hierarchyQuery.split(",");
-									for (String result : results) {
-										result = result.replace("\"", "");
-										hierarchyNodes.add(result);
-									}
-
-									String hierarchyPropName = propName;
-									if (!hierarchyNodes.isEmpty()) {
-										Integer depthLevel = getHierarchyLevel(new NodeRef(hierarchyNodes.get(0)));
-										if ((depthLevel != null) && !hierarchyPropName.contains(depthLevel.toString())) {
-											hierarchyPropName = hierarchyPropName.replaceAll("\\d", depthLevel.toString());
-										}
-										if (entityDictionaryService.getProperty(QName.createQName(hierarchyPropName, namespaceService)) == null) {
-											hierarchyPropName = propName;
-										}
-
-									}
-
-									String hierarchyNodesString = hierarchyNodes.toString().replace(", ", "\" OR @" + hierarchyPropName + ":\"")
-											.replaceAll(Pattern.quote("["), "\"").replaceAll(Pattern.quote("]"), "\"");
-									StringBuilder hierarchiesQuery = new StringBuilder();
-									hierarchiesQuery.append("@");
-									hierarchiesQuery.append(hierarchyPropName);
-									hierarchiesQuery.append(":");
-									hierarchiesQuery.append(hierarchyNodesString);
-
-									queryBuilder.andFTSQuery(hierarchiesQuery.toString());
-
+								String hierarchiesQuery = anyOf(hierarchyQueries(propName, propValue));
+								if (!hierarchiesQuery.isEmpty()) {
+									queryBuilder.andFTSQuery(hierarchiesQuery);
 								}
 
 							} else if (propName.endsWith(":added")) {
 
 								List<String> nodes = new ArrayList<>();
-								String[] results = propValue.split(",");
+								String[] results = CriterionValues.toCommaSeparated(propValue).split(",");
 								for (String result : results) {
 									result = result.replace("\"", "");
 									nodes.add(result);
@@ -455,7 +585,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 									queryBuilder.andBetween(QName.createQName(propName, namespaceService), "0", propValue);
 								}
 							} else if (propName.indexOf("cm:taggable") != -1) {
-								queryBuilder.andFTSQuery(processDefaultTagProperty(propValue.split(",")));
+								queryBuilder.andFTSQuery(processDefaultTagProperty(CriterionValues.toCommaSeparated(propValue).split(",")));
 							} else if (isCategoryProperty(criteriaMap, key)) {
 								// If there's no suffix it means this property holds the value for categories
 								if ((propName.indexOf("usesubcats") == -1) && (propName.indexOf("isCategory") == -1)) {
@@ -466,7 +596,7 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 									// Build list of category terms to search for
 									String catQuery = "";
-									String[] cats = propValue.split(",");
+									String[] cats = CriterionValues.toCommaSeparated(propValue).split(",");
 									if (propName.indexOf("cm:categories") != -1) {
 										catQuery = processDefaultCategoryProperty(cats, useSubCats);
 									}
@@ -477,6 +607,8 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 									}
 								}
+							} else if (CriterionValues.isMultiple(propValue)) {
+								queryBuilder.andFTSQuery(anyPropertyValueQuery(QName.createQName(propName, namespaceService), propValue));
 							} else if (!propValue.startsWith("=") && (isMultiValueProperty(propValue, modePropValue) || isListProperty(criteriaMap, key))) {
 								if (propName.indexOf("isListProperty") == -1) {
 									queryBuilder.andFTSQuery(processMultiValue(propName, propValue, modePropValue, false));
@@ -491,13 +623,17 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 
 								if(propValue.startsWith("=")) {
 									queryBuilder.andPropEquals(QName.createQName(propName, namespaceService), propValue.replaceFirst("=",""));
+								} else if (isNodeRefCriterion(QName.createQName(propName, namespaceService), propValue)) {
+									queryBuilder.andPropEquals(QName.createQName(propName, namespaceService), propValue);
 								} else {
 									queryBuilder.andPropQuery(QName.createQName(propName, namespaceService), cleanValue(propValue));
 								}
 							}
 						} else {
 
-							if (isMultiValueProperty(propValue, modePropValue)) {
+							if (CriterionValues.isMultiple(propValue)) {
+								queryBuilder.andFTSQuery(processMultiValue(propName, CriterionValues.toCommaSeparated(propValue), null, true));
+							} else if (isMultiValueProperty(propValue, modePropValue)) {
 								queryBuilder.andFTSQuery(processMultiValue(propName, propValue, modePropValue, true));
 							} else {
 								// pseudo cm:content property - e.g.
@@ -606,6 +742,92 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	}
 
 	/**
+	 * Gives the query of each value of a hierarchy criterion: the nodes of a hierarchy given by its node reference or
+	 * its name, on the hierarchy property of the depth level of the first node found.
+	 *
+	 * @param propName the hierarchy property
+	 * @param propValue the criterion value, holding one or several hierarchies
+	 * @return the query of each value matching a hierarchy
+	 */
+	private List<String> hierarchyQueries(String propName, String propValue) {
+		List<String> queries = new ArrayList<>();
+		for (String hierarchy : CriterionValues.split(propValue)) {
+			String hierarchyQuery = getHierarchyQuery(propName, hierarchy);
+			if ((hierarchyQuery != null) && !hierarchyQuery.isEmpty()) {
+				queries.add(hierarchyNodesQuery(propName, hierarchyQuery));
+			}
+		}
+		return queries;
+	}
+
+	private String hierarchyNodesQuery(String propName, String hierarchyQuery) {
+		List<String> hierarchyNodes = new ArrayList<>();
+		for (String result : hierarchyQuery.split(",")) {
+			hierarchyNodes.add(result.replace("\"", ""));
+		}
+		String hierarchyPropName = hierarchyPropertyName(propName, hierarchyNodes.get(0));
+		String hierarchyNodesString = hierarchyNodes.toString().replace(", ", "\" OR @" + hierarchyPropName + ":\"")
+				.replaceAll(Pattern.quote("["), "\"").replaceAll(Pattern.quote("]"), "\"");
+		return "@" + hierarchyPropName + ":" + hierarchyNodesString;
+	}
+
+	private String hierarchyPropertyName(String propName, String firstNode) {
+		String hierarchyPropName = propName;
+		Integer depthLevel = getHierarchyLevel(new NodeRef(firstNode));
+		if ((depthLevel != null) && !hierarchyPropName.contains(depthLevel.toString())) {
+			hierarchyPropName = hierarchyPropName.replaceAll("\\d", depthLevel.toString());
+		}
+		if (entityDictionaryService.getProperty(QName.createQName(hierarchyPropName, namespaceService)) == null) {
+			hierarchyPropName = propName;
+		}
+		return hierarchyPropName;
+	}
+
+	/**
+	 * Builds the query matching any of the values of a property criterion, each value being matched as a single value
+	 * criterion is: exactly when it starts with {@code =} or is a node reference of a d:noderef property, as a contained
+	 * value otherwise.
+	 *
+	 * @param propQName the property
+	 * @param propValue the criterion value, holding several values
+	 * @return the FTS query
+	 */
+	String anyPropertyValueQuery(QName propQName, String propValue) {
+		List<String> valueQueries = new ArrayList<>();
+		for (String value : CriterionValues.split(propValue)) {
+			valueQueries.add(propertyValueQuery(propQName, value));
+		}
+		return anyOf(valueQueries);
+	}
+
+	private String propertyValueQuery(QName propQName, String value) {
+		if (value.startsWith(EQUALS_PREFIX)) {
+			return exactValueQuery(propQName, value.substring(EQUALS_PREFIX.length()));
+		}
+		if (isNodeRefCriterion(propQName, value)) {
+			return exactValueQuery(propQName, value);
+		}
+		return propQName + ":(" + cleanValue(value) + ")";
+	}
+
+	private static String exactValueQuery(QName propQName, String value) {
+		return EQUALS_PREFIX + propQName + ":\"" + value.replace("\"", "\\\"") + "\"";
+	}
+
+	/**
+	 * Joins queries with OR, each in its own group.
+	 *
+	 * @param queries the queries
+	 * @return the query matching any of them, empty when there is none
+	 */
+	static String anyOf(List<String> queries) {
+		if (queries.isEmpty()) {
+			return "";
+		}
+		return "(" + String.join(") OR (", queries) + ")";
+	}
+
+	/**
 	 * <p>getHierarchyQuery.</p>
 	 *
 	 * @param propName a {@link java.lang.String} object
@@ -655,20 +877,25 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	 * <p>getHierarchyLevel.</p>
 	 *
 	 * @param hierarchyNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @return a {@link java.lang.Integer} object
+	 * @return the depth level of the hierarchy, null when it no longer exists: products may still reference a deleted
+	 *         hierarchy, and searching them by it must not fail
 	 */
 	private Integer getHierarchyLevel(NodeRef hierarchyNodeRef) {
+		if (!nodeService.exists(hierarchyNodeRef)) {
+			return null;
+		}
 		return (Integer) nodeService.getProperty(hierarchyNodeRef, BeCPGModel.PROP_DEPTH_LEVEL);
 	}
 
 	/**
 	 * <p>isSearchFiltered.</p>
 	 *
+	 * @param plugins the plugins still filtering on the database path
 	 * @param criteria a {@link java.util.Map} object
 	 * @return a boolean
 	 */
-	private boolean isSearchFiltered(Map<String, String> criteria) {
-		for (AdvSearchPlugin advSearchPlugin : advSearchPlugins) {
+	private boolean isSearchFiltered(List<AdvSearchPlugin> plugins, Map<String, String> criteria) {
+		for (AdvSearchPlugin advSearchPlugin : plugins) {
 			if (advSearchPlugin.isSearchFiltered(criteria)) {
 				return true;
 			}
@@ -733,6 +960,22 @@ public class AdvSearchServiceImpl implements AdvSearchService {
 	 */
 	private boolean isListProperty(Map<String, String> criteriaMap, String prop) {
 		return (prop.indexOf("isListProperty") != -1) || criteriaMap.containsKey(prop + "_isListProperty");
+	}
+
+	/**
+	 * Tells whether a criterion gives a node reference for a d:noderef property, such as the legends of a project. It
+	 * is searched as an exact quoted value: the escaped contains clause found nothing on the database query engine.
+	 *
+	 * @param propQName the property of the criterion
+	 * @param propValue the value of the criterion
+	 * @return true for a node reference on a d:noderef property
+	 */
+	private boolean isNodeRefCriterion(QName propQName, String propValue) {
+		if (!NodeRef.isNodeRef(propValue)) {
+			return false;
+		}
+		PropertyDefinition property = entityDictionaryService.getProperty(propQName);
+		return (property != null) && DataTypeDefinition.NODE_REF.equals(property.getDataType().getName());
 	}
 
 	/**

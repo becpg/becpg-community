@@ -52,8 +52,9 @@
 	</config>
 
 	<config evaluator="string-compare" condition="Search">
+		<!-- Project facets are the Search Manager filters of becpg-project-core solr-facets-config.properties;
+			see becpg-plm-search-config.xml for the legacy facets element -->
 		<facets>
-			<facet types="pjt:project">pjt:projectState,pjt:projectHierarchy1,cm:creator</facet>
 		</facets>
 	</config>
 	

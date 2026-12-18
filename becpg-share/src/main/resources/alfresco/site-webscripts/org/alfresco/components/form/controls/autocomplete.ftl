@@ -44,7 +44,7 @@
 			 		</#if>
 			 		<input id="${fieldHtmlId}" type="text" name="-" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" tabindex="0"
 	                placeholder="${msg("form.control.autocomplete.placeholder")?html}"
-	                <#if field.description?exists>title="${field.description}"</#if>
+	                <#if field.description?exists>title="${field.description?html}"</#if>
 	                <#if field.control.params.maxLength?exists>maxlength="${field.control.params.maxLength}"</#if> 
 	                <#if field.control.params.size?exists>size="${field.control.params.size}"</#if> 
 	                <#if (field.disabled && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true"))>disabled="true"</#if> 
@@ -53,7 +53,7 @@
 		        	<input id="${fieldHtmlId}" type="text" name="${field.name}" tabindex="0"
 		            placeholder="${msg("form.control.autocomplete.placeholder")?html}"
 		            <#if field.value?is_number>value="${field.value?c}"<#else>value="${field.value?html}"</#if>
-		            <#if field.description?exists>title="${field.description}"</#if>
+		            <#if field.description?exists>title="${field.description?html}"</#if>
 		            <#if field.control.params.maxLength?exists>maxlength="${field.control.params.maxLength}"</#if> 
 		            <#if field.control.params.size?exists>size="${field.control.params.size}"</#if> 
 		            <#if (field.disabled && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true"))>disabled="true"</#if> 
@@ -75,7 +75,7 @@
 <script type="text/javascript">//<![CDATA[
 new beCPG.component.AutoCompletePicker('${fieldHtmlId}', '${fieldHtmlId}', <#if field.dataType == 'noderef' >true<#else>false</#if>).setOptions(
 			   {
-			 		currentValue: "${field.value}",
+			 		currentValue: "${field.value?string?js_string}",
 			 		mode: "${form.mode}",
 			 		formId: "${formId}",
 			 		readOnly : ${(field.disabled && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true"))?string},
@@ -88,7 +88,7 @@ new beCPG.component.AutoCompletePicker('${fieldHtmlId}', '${fieldHtmlId}', <#if 
 			      multipleSelectMode: ${field.repeating?string}, 
 			</#if>
 			      isMandatory : ${field.mandatory?string},
-			 		dsStr:"${ds}"
+			 		dsStr:"${ds?js_string}"
 			<#if field.control.params.parent??>
 					<#assign parentFieldHtmlId=args.htmlid + "_prop_" + field.control.params.parent >
 		 		,parentFieldHtmlId:"${parentFieldHtmlId}"
@@ -125,7 +125,7 @@ new beCPG.component.AutoCompletePicker('${fieldHtmlId}', '${fieldHtmlId}', <#if 
 			    	 	<#assign urlParamsToPass=urlParamsToPass + "extra." +urlParam + "=" + arg?eval>		
 			     	</#if>
 				</#list>
-				urlParamsToPass:"${urlParamsToPass}"
+				urlParamsToPass:"${urlParamsToPass?js_string}"
 			</#if>
 	 });
 //]]></script>

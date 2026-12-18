@@ -189,11 +189,14 @@ public interface EntityDictionaryService extends DictionaryService {
 	String getDescription(ClassAttributeDefinition attributeDefinition, QName nodeType);
 	
 	/**
-	 * <p>getAssocIndexQName.</p>
+	 * Gives the property that mirrors the targets of an association for the search index, named after the
+	 * association with the {@code AssocIndex} suffix.
 	 *
-	 * @param assocQName a {@link org.alfresco.service.namespace.QName} object
-	 * @return a {@link org.alfresco.service.namespace.QName} object
+	 * @param assocQName the association
+	 * @return the mirror property, null when the model defines none
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
 	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
 	QName getAssocIndexQName(QName assocQName);
 
 	/**

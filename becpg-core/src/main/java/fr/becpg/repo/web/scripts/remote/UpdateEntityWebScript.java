@@ -34,6 +34,7 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteParams;
+import fr.becpg.repo.search.IndexedWrite;
 import fr.becpg.repo.entity.version.EntityVersionService;
 
 /**
@@ -71,6 +72,23 @@ public class UpdateEntityWebScript extends AbstractEntityWebScript {
 			throw new WebScriptException(Status.STATUS_UNAUTHORIZED, "You cannot update this entity since it is archived");
 		}
 
+		RemoteEntityFormat format = getFormat(req);
+		IndexedWrite<NodeRef> written = writeEntity(req, body -> {
+			createVersionIfAsked(req, entityNodeRef);
+			logger.debug("Update entity: " + entityNodeRef);
+			return remoteEntityService.createOrUpdateEntity(entityNodeRef, body.open(), new RemoteParams(format));
+		});
+		sendOKStatus(written, resp, format);
+
+	}
+
+	/**
+	 * Records the current state of the entity as a version before the update, when the request asks for it.
+	 *
+	 * @param req the request
+	 * @param entityNodeRef the entity
+	 */
+	private void createVersionIfAsked(WebScriptRequest req, NodeRef entityNodeRef) {
 		if ("true".equals(req.getParameter(PARAM_CREATE_VERSION))) {
 			String description = "";
 
@@ -94,10 +112,5 @@ public class UpdateEntityWebScript extends AbstractEntityWebScript {
 			entityVersionService.createVersion(entityNodeRef, properties);
 
 		}
-		logger.debug("Update entity: " + entityNodeRef);
-		RemoteEntityFormat format = getFormat(req);
-		NodeRef newNodeRef = remoteEntityService.createOrUpdateEntity(entityNodeRef, req.getContent().getInputStream(), new RemoteParams(format));
-		sendOKStatus(newNodeRef, resp, format);
-
 	}
 }

@@ -25,6 +25,7 @@ import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.util.Pair;
 
 import fr.becpg.repo.RepoConsts;
+import fr.becpg.repo.search.SearchWarning;
 
 /**
  * DataList Pagination container
@@ -47,6 +48,26 @@ public class DataListPagination {
 	private Integer startIndex = null;
 
 	private Integer maxItems = null;
+
+	private final List<SearchWarning> warnings = new ArrayList<>();
+
+	/**
+	 * Keeps the warnings of the search that produced the list, to send them with the page.
+	 *
+	 * @param searchWarnings the warnings of the search
+	 */
+	public void addWarnings(List<SearchWarning> searchWarnings) {
+		warnings.addAll(searchWarnings);
+	}
+
+	/**
+	 * Gives the warnings of the search run for this request, empty when the list was read from the cache or is complete.
+	 *
+	 * @return the warnings
+	 */
+	public List<SearchWarning> getWarnings() {
+		return List.copyOf(warnings);
+	}
 
 	/**
 	 * <p>Getter for the field <code>maxResults</code>.</p>

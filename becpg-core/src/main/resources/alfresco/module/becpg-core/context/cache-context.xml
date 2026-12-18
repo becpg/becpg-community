@@ -42,6 +42,7 @@
 			  <entry key="fr.becpg.repo.entity.impl.EntityTplServiceImpl" value="20" />
 			  <entry key="fr.becpg.repo.search.PaginatedSearchCache" value="300" />
 			  <entry key="fr.becpg.repo.search.PaginatedSearchCache.multiLevel" value="300" />
+			  <entry key="fr.becpg.repo.search.PaginatedSearchCache.deferred" value="300" />
 			  <entry key="fr.becpg.repo.entity.datalist.MultiLevelDataListService" value="50" />
 			  <entry key="fr.becpg.repo.entity.impl.EntityDictionaryServiceImpl" value="5000" />
 			  <entry key="fr.becpg.repo.product.formulation.SecurityFormulationHandler" value="20" />

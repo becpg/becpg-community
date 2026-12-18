@@ -91,7 +91,7 @@ public class BeCPGTrashcanCleaner extends TrashcanCleaner
     public BeCPGTrashcanCleaner(NodeService nodeService, TransactionService transactionService,
             int deleteBatchCount, String keepPeriod, NodeArchiveService nodeArchiveService)
     {
-    	super(nodeService, transactionService, deleteBatchCount, keepPeriod);
+    	super(nodeService, transactionService, deleteBatchCount, keepPeriod, nodeArchiveService);
         this.nodeService = nodeService;
         this.transactionService = transactionService;
         this.deleteBatchCount = deleteBatchCount;

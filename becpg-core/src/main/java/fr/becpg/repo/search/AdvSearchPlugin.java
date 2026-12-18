@@ -43,6 +43,21 @@ public interface AdvSearchPlugin {
 	}
 
 	/**
+	 * Compiles the criteria of this plugin into index conditions added to the query, when the Elasticsearch search
+	 * subsystem is active. A plugin returning <code>true</code> is no longer asked for a query filter nor for a post
+	 * filtering; a plugin returning <code>false</code> (the default) keeps its database and Java path.
+	 *
+	 * @param datatype the searched type
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @param queryBuilder the query receiving the index conditions
+	 * @return <code>true</code> when every criterion of the plugin is answered by the index
+	 */
+	default boolean addIndexQuery(QName datatype, Map<String, String> criteria, SearchConfig searchConfig, BeCPGQueryBuilder queryBuilder) {
+		return false;
+	}
+
+	/**
 	 * <p>getIgnoredFields.</p>
 	 *
 	 * @param datatype a {@link org.alfresco.service.namespace.QName} object.

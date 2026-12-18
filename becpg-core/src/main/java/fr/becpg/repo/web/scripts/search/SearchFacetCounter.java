@@ -8,17 +8,27 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.regex.Pattern;
 
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.repository.StoreRef;
 import org.alfresco.service.namespace.QName;
+
+import fr.becpg.repo.search.index.FacetBucket;
 
 /**
  * Counts, over the nodes a search found, how many carry each value of a few properties. The counts
  * are made on the result list itself rather than asked to the index, so they hold whatever served
- * the search (database, index, or a filter applied afterwards).
+ * the search (database, index, or a filter applied afterwards). On the Elasticsearch subsystem the
+ * counts can come from the index instead ({@link #toFacet(SearchFacetRequest, List)}), labelled and ordered the
+ * same way.
  *
- * Dates are left out: one value per day makes no useful filter.
+ * A date or size facet counts fixed ranges instead of values, in the order of its ranges. A facet of values leaves out
+ * the dates, one value per day making no useful filter, and a node reference without label, a deleted or unreadable
+ * node still referenced by some results: its raw reference would mean nothing to the user. Each facet keeps the values
+ * reaching its hit threshold, at most its maximum number of values.
  *
  * @author matthieu
  */
@@ -35,77 +45,183 @@ public final class SearchFacetCounter {
 	}
 
 	/**
-	 * The values found for one property, the most frequent first.
+	 * The values found for one facet, the most frequent first, or its ranges in their order.
 	 *
-	 * @param field the property
+	 * @param request the facet asked
 	 * @param values its values
 	 */
-	public record Facet(QName field, List<FacetValue> values) {
+	public record Facet(SearchFacetRequest request, List<FacetValue> values) {
+
+		/**
+		 * Gives the field counted.
+		 *
+		 * @return the property, association or content field
+		 */
+		public QName field() {
+			return request.field();
+		}
 	}
+
+	private static final Pattern BARE_UUID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
 	private final BiFunction<NodeRef, QName, Serializable> valueReader;
 
 	private final BiFunction<QName, Serializable, String> labelResolver;
 
-	private final int maxValues;
-
 	/**
 	 * <p>Constructor for SearchFacetCounter.</p>
 	 *
-	 * @param valueReader reads the value of a property on a node
-	 * @param labelResolver gives the label of a value of a property
-	 * @param maxValues the most values kept per facet
+	 * @param valueReader reads the value of a field on a node: a property, or the mimetype or size of a content
+	 * @param labelResolver gives the label of a value of a field
 	 */
-	public SearchFacetCounter(BiFunction<NodeRef, QName, Serializable> valueReader, BiFunction<QName, Serializable, String> labelResolver,
-			int maxValues) {
+	public SearchFacetCounter(BiFunction<NodeRef, QName, Serializable> valueReader, BiFunction<QName, Serializable, String> labelResolver) {
 		this.valueReader = valueReader;
 		this.labelResolver = labelResolver;
-		this.maxValues = maxValues;
 	}
 
 	/**
-	 * Counts the values of the given properties over the nodes.
+	 * Counts the values, or the ranges, of a facet over the nodes.
 	 *
 	 * @param nodes the nodes found by the search
-	 * @param fields the properties to count
-	 * @return one facet per property having at least one value
+	 * @param request the facet to count
+	 * @return the facet, empty when no value reaches its hit threshold
 	 */
-	public List<Facet> count(List<NodeRef> nodes, List<QName> fields) {
-		List<Facet> facets = new ArrayList<>(fields.size());
-		for (QName field : fields) {
-			List<FacetValue> values = countField(nodes, field);
-			if (!values.isEmpty()) {
-				facets.add(new Facet(field, values));
-			}
-		}
-		return facets;
+	public Optional<Facet> count(List<NodeRef> nodes, SearchFacetRequest request) {
+		List<FacetValue> values = request.kind().isRange() ? countRanges(nodes, request) : countField(nodes, request);
+		return shownFacet(request, values);
 	}
 
-	private List<FacetValue> countField(List<NodeRef> nodes, QName field) {
+	/**
+	 * Builds a facet from the values, or the ranges, the index counted.
+	 *
+	 * @param request the facet asked
+	 * @param buckets the values or range keys and their counts, as returned by the index
+	 * @return the facet, empty when no value reaches its hit threshold
+	 */
+	public Optional<Facet> toFacet(SearchFacetRequest request, List<FacetBucket> buckets) {
+		if (request.kind().isRange()) {
+			Map<String, Integer> counts = new LinkedHashMap<>();
+			for (FacetBucket bucket : buckets) {
+				counts.put(bucket.value(), (int) bucket.count());
+			}
+			return shownFacet(request, toRangeValues(request, counts));
+		}
+		Map<String, Integer> counts = new LinkedHashMap<>();
+		Map<String, Serializable> rawValues = new LinkedHashMap<>();
+		for (FacetBucket bucket : buckets) {
+			if (!bucket.value().isBlank()) {
+				String value = toNodeRefIfUuid(bucket.value());
+				counts.put(value, (int) bucket.count());
+				rawValues.put(value, toValue(value));
+			}
+		}
+		return shownFacet(request, toFacetValues(request, counts, rawValues));
+	}
+
+	/**
+	 * The index stores the d:noderef and d:category properties as bare uuids, whereas the Java counting and the facet
+	 * filters of the UI use full node references.
+	 */
+	static String toNodeRefIfUuid(String indexValue) {
+		return BARE_UUID.matcher(indexValue).matches() ? new NodeRef(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE, indexValue).toString()
+				: indexValue;
+	}
+
+	private static Serializable toValue(String indexValue) {
+		return NodeRef.isNodeRef(indexValue) ? new NodeRef(indexValue) : indexValue;
+	}
+
+	private static Optional<Facet> shownFacet(SearchFacetRequest request, List<FacetValue> values) {
+		List<FacetValue> shown = new ArrayList<>(values.size());
+		for (FacetValue value : values) {
+			if ((value.count() >= request.hitThreshold()) && (shown.size() < request.maxValues())) {
+				shown.add(value);
+			}
+		}
+		return shown.isEmpty() ? Optional.empty() : Optional.of(new Facet(request, shown));
+	}
+
+	private List<FacetValue> countField(List<NodeRef> nodes, SearchFacetRequest request) {
 		Map<String, Integer> counts = new LinkedHashMap<>();
 		Map<String, Serializable> rawValues = new LinkedHashMap<>();
 		for (NodeRef node : nodes) {
-			for (Serializable value : valuesOf(valueReader.apply(node, field))) {
+			for (Serializable value : valuesOf(valueReader.apply(node, request.field()))) {
 				String key = value.toString();
 				counts.merge(key, 1, Integer::sum);
 				rawValues.putIfAbsent(key, value);
 			}
 		}
-		return toFacetValues(field, counts, rawValues);
+		return toFacetValues(request, counts, rawValues);
 	}
 
-	private List<FacetValue> toFacetValues(QName field, Map<String, Integer> counts, Map<String, Serializable> rawValues) {
+	private List<FacetValue> toFacetValues(SearchFacetRequest request, Map<String, Integer> counts, Map<String, Serializable> rawValues) {
 		List<FacetValue> values = new ArrayList<>(counts.size());
 		for (Map.Entry<String, Integer> entry : counts.entrySet()) {
-			values.add(new FacetValue(entry.getKey(), labelOf(field, rawValues.get(entry.getKey())), entry.getValue()));
+			Serializable rawValue = rawValues.get(entry.getKey());
+			String label = labelResolver.apply(request.field(), rawValue);
+			if (hasText(label)) {
+				values.add(new FacetValue(entry.getKey(), label, entry.getValue()));
+			} else if (!(rawValue instanceof NodeRef)) {
+				values.add(new FacetValue(entry.getKey(), rawValue.toString(), entry.getValue()));
+			}
 		}
 		values.sort(Comparator.comparingInt(FacetValue::count).reversed().thenComparing(FacetValue::label, String.CASE_INSENSITIVE_ORDER));
-		return values.size() > maxValues ? new ArrayList<>(values.subList(0, maxValues)) : values;
+		return values;
 	}
 
-	private String labelOf(QName field, Serializable value) {
-		String label = labelResolver.apply(field, value);
-		return label != null && !label.isBlank() ? label : value.toString();
+	/**
+	 * Counts the nodes having a value in each range, a node with several values once per range.
+	 */
+	private List<FacetValue> countRanges(List<NodeRef> nodes, SearchFacetRequest request) {
+		Map<String, Integer> counts = new LinkedHashMap<>();
+		for (NodeRef node : nodes) {
+			List<Long> values = rangeValuesOf(valueReader.apply(node, request.field()));
+			for (RangeBucket bucket : request.buckets()) {
+				if (containsAny(bucket, values)) {
+					counts.merge(bucket.value(), 1, Integer::sum);
+				}
+			}
+		}
+		return toRangeValues(request, counts);
+	}
+
+	private static boolean containsAny(RangeBucket bucket, List<Long> values) {
+		for (Long value : values) {
+			if (bucket.contains(value)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static List<FacetValue> toRangeValues(SearchFacetRequest request, Map<String, Integer> counts) {
+		List<FacetValue> values = new ArrayList<>(request.buckets().size());
+		for (RangeBucket bucket : request.buckets()) {
+			int count = counts.getOrDefault(bucket.value(), 0);
+			if (count > 0) {
+				values.add(new FacetValue(bucket.value(), bucket.label(), count));
+			}
+		}
+		return values;
+	}
+
+	private static boolean hasText(String label) {
+		return (label != null) && !label.isBlank();
+	}
+
+	/**
+	 * Flattens a date or number value into the values to place in ranges: epoch milliseconds for a date.
+	 */
+	private static List<Long> rangeValuesOf(Serializable value) {
+		List<Long> values = new ArrayList<>();
+		for (Object element : elementsOf(value)) {
+			if (element instanceof Date date) {
+				values.add(date.getTime());
+			} else if (element instanceof Number number) {
+				values.add(number.longValue());
+			}
+		}
+		return values;
 	}
 
 	/**
@@ -114,14 +230,17 @@ public final class SearchFacetCounter {
 	 */
 	private static List<Serializable> valuesOf(Serializable value) {
 		List<Serializable> values = new ArrayList<>();
-		if (value instanceof Collection<?> collection) {
-			for (Object element : collection) {
-				addCountable(values, element);
-			}
-		} else {
-			addCountable(values, value);
+		for (Object element : elementsOf(value)) {
+			addCountable(values, element);
 		}
 		return values;
+	}
+
+	private static Collection<?> elementsOf(Serializable value) {
+		if (value instanceof Collection<?> collection) {
+			return collection;
+		}
+		return value == null ? List.of() : List.of(value);
 	}
 
 	private static void addCountable(List<Serializable> values, Object value) {

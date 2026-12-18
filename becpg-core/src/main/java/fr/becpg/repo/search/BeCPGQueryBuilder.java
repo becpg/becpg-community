@@ -20,9 +20,11 @@ along with beCPG. If not, see <http://www.gnu.org/licenses/>.
 package fr.becpg.repo.search;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -62,6 +64,7 @@ import org.alfresco.util.Pair;
 import org.alfresco.util.registry.NamedObjectRegistry;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -74,6 +77,16 @@ import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.helper.SiteHelper;
 import fr.becpg.repo.search.impl.AbstractBeCPGQueryBuilder;
+import fr.becpg.repo.search.impl.SearchIndexerSettings;
+import fr.becpg.repo.search.index.FacetBucket;
+import fr.becpg.repo.search.index.IndexAggregation;
+import fr.becpg.repo.search.index.IndexClosure;
+import fr.becpg.repo.search.index.IndexCondition;
+import fr.becpg.repo.search.index.IndexContract;
+import fr.becpg.repo.search.index.IndexFacet;
+import fr.becpg.repo.search.index.IndexKnn;
+import fr.becpg.repo.search.index.IndexSearchRequest;
+import fr.becpg.repo.search.index.IndexSearchResults;
 import fr.becpg.repo.system.SystemConfigurationService;
 import jakarta.annotation.Nonnull;
 
@@ -94,11 +107,17 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	/** Constant <code>DEFAULT_FIELD_NAME="keywords"</code> */
 	private static final String DEFAULT_FIELD_NAME = "keywords";
 
+	private static final String DOUBLE_QUOTE = "\"";
+
+	private static final String ESCAPED_DOUBLE_QUOTE = "\\\"";
+
 	/** Constant <code>CANNED_QUERY_FILEFOLDER_LIST="fileFolderGetChildrenCannedQueryFactory"</code> */
 	private static final String CANNED_QUERY_FILEFOLDER_LIST = "fileFolderGetChildrenCannedQueryFactory";
 
 	/** Constant <code>ENABLE_INDEX_TYPES_KEY="beCPG.solr.enableIndexForTypes"</code> */
 	private static final String ENABLE_INDEX_TYPES_KEY = "beCPG.solr.enableIndexForTypes";
+
+	private static final String INDEX_QUERY_NOT_SUPPORTED = "Index conditions, facets and search_after need the Elasticsearch search subsystem";
 
 	/** Constant <code>INSTANCE</code> */
 	private static BeCPGQueryBuilder INSTANCE = null;
@@ -138,6 +157,9 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	@Autowired
 	private Repository repository;
 
+	@Autowired
+	private SearchIndexerSettings searchIndexerSettings;
+
 	private Integer maxResults = RepoConsts.MAX_RESULTS_256;
 	private Integer page = -1;
 	private NodeRef parentNodeRef;
@@ -176,6 +198,9 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	private Locale locale = Locale.getDefault();
 	private StoreRef store = RepoConsts.SPACES_STORE;
     private boolean isBulkFetchEnabled = false;
+	private IndexSearchRequest indexSearchRequest = new IndexSearchRequest();
+	private final IndexSearchResults indexSearchResults = new IndexSearchResults();
+	private final Set<SearchWarning> warnings = new LinkedHashSet<>();
 
 	/**
 	 * <p>defaultSearchTemplate.</p>
@@ -262,6 +287,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 			builder.tenantService = INSTANCE.tenantService;
 			builder.systemConfigurationService = INSTANCE.systemConfigurationService;
 			builder.repository = INSTANCE.repository;
+			builder.searchIndexerSettings = INSTANCE.searchIndexerSettings;
 		}
 		return builder;
 	}
@@ -802,6 +828,246 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	public BeCPGQueryBuilder clearFTSQuery() {
 		ftsQueries.clear();
 		return this;
+	}
+
+	/**
+	 * Tells whether the active search subsystem answers index conditions, facets and search_after, that is whether
+	 * {@link #andIndexCondition(IndexCondition)} and the methods built on it can be used.
+	 *
+	 * @return {@code true} when the Elasticsearch search subsystem is active
+	 */
+	public static boolean isIndexQuerySupported() {
+		return (INSTANCE != null) && (INSTANCE.searchIndexerSettings != null) && INSTANCE.searchIndexerSettings.isElasticsearchSubsystem();
+	}
+
+	/**
+	 * Requires every result to match a condition on the OpenSearch index. The query then always runs on the index.
+	 *
+	 * @param condition the condition, with encoded field names (see {@link IndexContract})
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andIndexCondition(IndexCondition condition) {
+		indexSearchRequest.addFilter(condition);
+		return this;
+	}
+
+	/**
+	 * Excludes the results matching a condition on the OpenSearch index. The query then always runs on the index.
+	 *
+	 * @param condition the condition, with encoded field names (see {@link IndexContract})
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andNotIndexCondition(IndexCondition condition) {
+		indexSearchRequest.addExclusion(condition);
+		return this;
+	}
+
+	/**
+	 * Requires one line of a data list of the entity to match every line condition at once.
+	 *
+	 * @param listItemType the type of the data list items, for instance {@code bcpg:ingList}
+	 * @param lineConditions the conditions on the line, with field names relative to the line
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andNested(QName listItemType, List<IndexCondition> lineConditions) {
+		return andIndexCondition(IndexCondition.nested(IndexContract.nestedPath(listItemType), lineConditions));
+	}
+
+	/**
+	 * Excludes the entities having a line of a data list matching every line condition at once.
+	 *
+	 * @param listItemType the type of the data list items, for instance {@code bcpg:ingList}
+	 * @param lineConditions the conditions on the line, with field names relative to the line
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andNotNested(QName listItemType, List<IndexCondition> lineConditions) {
+		return andNotIndexCondition(IndexCondition.nested(IndexContract.nestedPath(listItemType), lineConditions));
+	}
+
+	/**
+	 * Requires the closure of the entity to hold at least one of the nodes: a where-used (the entity uses one of the
+	 * nodes at any level), a collection or a specification.
+	 *
+	 * @param closure the closure computed by the indexer
+	 * @param nodeRefs the nodes, at least one
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andWhereUsed(IndexClosure closure, Collection<NodeRef> nodeRefs) {
+		return andIndexCondition(IndexCondition.terms(closure.field(), nodeRefs.stream().map(NodeRef::toString).toList()));
+	}
+
+	/**
+	 * Ranks the results by their similarity to a vector, among the entities matching the rest of the query and readable
+	 * by the user: the AFTS query, the permission, alive and tenant filters become the filter of the k-NN search. Needs
+	 * the entity vectors of the indexer ({@code becpg.embedding.enabled}) and the Elasticsearch subsystem.
+	 *
+	 * @param vector the L2-normalised query vector, of the dimension of the index field
+	 * @param k the number of nearest neighbours
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnn(float[] vector, int k) {
+		return andKnn(vector, k, List.of());
+	}
+
+	/**
+	 * Ranks the results by their similarity to a vector, among the entities matching the rest of the query, the given
+	 * conditions and readable by the user.
+	 *
+	 * @param vector the L2-normalised query vector, of the dimension of the index field
+	 * @param k the number of nearest neighbours
+	 * @param filters additional index conditions every candidate matches
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnn(float[] vector, int k, List<IndexCondition> filters) {
+		indexSearchRequest.setKnn(new IndexKnn(vector, k, filters));
+		return this;
+	}
+
+	/**
+	 * Ranks the results by the similarity of some of their embedding aspects to a vector ({@code emb_aspects}, written by
+	 * the beCPG search indexer from the aspects of the AI channel): each entity scores its best aspect among them.
+	 *
+	 * @param vector the L2-normalised query vector
+	 * @param k the number of nearest neighbours
+	 * @param aspects the aspect names, empty for the whole entity
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnnOnAspects(float[] vector, int k, List<String> aspects) {
+		indexSearchRequest.setKnn(new IndexKnn(vector, k, List.of(), aspects));
+		return this;
+	}
+
+	/**
+	 * Ranks the results by their similarity to an entity, by the vectors the beCPG search indexer stored for it: its
+	 * whole text, or its best aspect among the given ones. The seed entity itself is among the nearest.
+	 *
+	 * @param seed the entity the results must resemble
+	 * @param k the number of nearest neighbours
+	 * @param aspects the embedding aspects compared, empty for the whole entity
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder andKnnLike(NodeRef seed, int k, List<String> aspects) {
+		indexSearchRequest.setKnn(IndexKnn.like(seed.getId(), k, aspects));
+		return this;
+	}
+
+	/**
+	 * Drops the nearest neighbours of the k-NN ranking given before whose cosine similarity is below a threshold: with a
+	 * vague text, the k nearest entities are otherwise returned however far they are.
+	 *
+	 * @param similarity the threshold, 0 to keep the k nearest
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder knnMinSimilarity(float similarity) {
+		indexSearchRequest.setKnnMinSimilarity(similarity);
+		return this;
+	}
+
+	/**
+	 * Asks for the most frequent values of a keyword field (association, closure, noderef property) among the results.
+	 * They are read with {@link #getFacets()} once the query has run.
+	 *
+	 * @param name the facet name
+	 * @param field the property or association
+	 * @param size the maximum number of values
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder facet(String name, QName field, int size) {
+		indexSearchRequest.addFacet(new IndexFacet(name, IndexContract.field(field, namespaceService), size));
+		return this;
+	}
+
+	/**
+	 * Asks for the most frequent values of a field, or for the number of results in fixed ranges of a date or number
+	 * field, counted by the index in the same request; see {@code IndexFacetResolver} to get the index field of a
+	 * property or an association.
+	 * They are read with {@link #getFacets()} once the query has run.
+	 *
+	 * @param facet the facet, on a top level field or on a data list line field
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder facet(IndexAggregation facet) {
+		indexSearchRequest.addFacet(facet);
+		return this;
+	}
+
+	/**
+	 * Pages the results with search_after instead of an offset, which is not limited by the result window of the index.
+	 * The next position is read with {@link #getNextSearchAfter()} once the query has run.
+	 *
+	 * @param sortValues the sort values of the last hit of the previous page, empty for the first page
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder searchAfter(List<FieldValue> sortValues) {
+		indexSearchRequest.setSearchAfter(sortValues);
+		return this;
+	}
+
+	/**
+	 * Gives the facets of the last execution of the query.
+	 *
+	 * @return the buckets by facet name, empty when no facet was asked or the query has not run
+	 */
+	public Map<String, List<FacetBucket>> getFacets() {
+		return indexSearchResults.getFacets();
+	}
+
+	/**
+	 * Records a warning about the results of this query, for the caller to show; the same warning is kept once.
+	 *
+	 * @param warning the warning
+	 * @return this builder
+	 */
+	public BeCPGQueryBuilder addWarning(SearchWarning warning) {
+		warnings.add(warning);
+		return this;
+	}
+
+	/**
+	 * Gives the warnings recorded while the query was built or run.
+	 *
+	 * @return the warnings, in the order they were recorded, empty when the results are complete
+	 */
+	public List<SearchWarning> getWarnings() {
+		return List.copyOf(warnings);
+	}
+
+	/**
+	 * Gives the search_after position following the last page read.
+	 *
+	 * @return the sort values of the last hit, empty when there is no further page
+	 */
+	public List<FieldValue> getNextSearchAfter() {
+		return indexSearchResults.getNextSearchAfter();
+	}
+
+	/**
+	 * Creates the search parameters: plain ones, or {@link BeCPGSearchParameters} carrying the index conditions, facets
+	 * and search_after position.
+	 *
+	 * @return the search parameters
+	 * @throws IllegalStateException if index conditions are used while the Elasticsearch subsystem is not active
+	 */
+	private SearchParameters newSearchParameters() {
+		if (indexSearchRequest.isEmpty()) {
+			return new SearchParameters();
+		}
+		if (!isIndexQuerySupported()) {
+			throw new IllegalStateException(INDEX_QUERY_NOT_SUPPORTED);
+		}
+		BeCPGSearchParameters sp = new BeCPGSearchParameters();
+		indexSearchRequest.applyTo(sp);
+		sp.setResponseSink(indexSearchResults);
+		return sp;
+	}
+
+	/**
+	 * Gives the consistency of the query: index conditions are only known by the index, so they force it.
+	 *
+	 * @return the query consistency
+	 */
+	private QueryConsistency effectiveQueryConsistency() {
+		return indexSearchRequest.isEmpty() ? queryConsistancy : QueryConsistency.EVENTUAL;
 	}
 
 	/**
@@ -1350,7 +1616,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 
 		if (!propQueriesEqualMap.isEmpty()) {
 			for (Map.Entry<QName, String> propQueryEntry : propQueriesEqualMap.entrySet()) {
-				runnedQuery.append(equalsQuery(getCondContainsValue(propQueryEntry.getKey(), "\"" + propQueryEntry.getValue() + "\"")));
+				runnedQuery.append(equalsQuery(getCondContainsValue(propQueryEntry.getKey(), "\"" + escapeQuotes(propQueryEntry.getValue()) + "\"")));
 			}
 		}
 
@@ -1459,7 +1725,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	 */
 	private SearchParameters buildSearchParameters(String runnedQuery) {
 
-		SearchParameters sp = new SearchParameters();
+		SearchParameters sp = newSearchParameters();
 		sp.addStore(store);
 
 		sp.setQuery(runnedQuery);
@@ -1498,7 +1764,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		// Force the database use if possible
 		// execute queries transactionally, when possible, and fall back to
 		// eventual consistency; or
-		sp.setQueryConsistency(queryConsistancy);
+		sp.setQueryConsistency(effectiveQueryConsistency());
 
 		return sp;
 	}
@@ -1542,9 +1808,13 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 			sp.setLimitBy(LimitBy.FINAL_SIZE);
 		}
 
+		boolean searchAfterPaging = indexSearchRequest.isSearchAfterPaging();
 		if (page > 0 && maxResults != RepoConsts.MAX_RESULTS_UNLIMITED) {
 			skipCount = (page - 1) * maxResults;
-			sp.setSkipCount(skipCount);
+			if (!searchAfterPaging) {
+				// A search_after page always starts at offset 0: an offset would also make the subsystem scroll
+				sp.setSkipCount(skipCount);
+			}
 			sp.setMaxPermissionChecks(page * RepoConsts.MAX_RESULTS_1000);
 		}
 
@@ -1561,10 +1831,14 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		try {
 			result = searchService.query(sp);
 			if (result != null) {
-				hasMore = result.hasMore();
 				totalFirst = (int) result.getNumberFound();
-
-				totalSecond = isExactCount(totalFirst, hasMore, skipCount, maxResults) ? totalFirst : null;
+				if (searchAfterPaging) {
+					hasMore = totalFirst > (skipCount + result.length());
+					totalSecond = totalFirst;
+				} else {
+					hasMore = result.hasMore();
+					totalSecond = isExactCount(totalFirst, hasMore, skipCount, maxResults) ? totalFirst : null;
+				}
 
 				if (AuthenticationUtil.isMtEnabled()) {
 					for (NodeRef node : result.getNodeRefs()) {
@@ -1667,7 +1941,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 
 		Long ret = 0L;
 
-		SearchParameters sp = new SearchParameters();
+		SearchParameters sp = newSearchParameters();
 		sp.addStore(store);
 
 		sp.setQuery(runnedQuery);
@@ -1675,7 +1949,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		sp.excludeDataInTheCurrentTransaction(true);
 		sp.setExcludeTenantFilter(false);
 		sp.setLanguage(language);
-		sp.setQueryConsistency(queryConsistancy);
+		sp.setQueryConsistency(effectiveQueryConsistency());
 		sp.setLimitBy(LimitBy.UNLIMITED);
 		sp.setMaxPermissionChecks(Integer.MAX_VALUE);
 		sp.setMaxPermissionCheckTimeMillis(Integer.MAX_VALUE);
@@ -1916,6 +2190,7 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 			builder.entityDictionaryService = INSTANCE.entityDictionaryService;
 			builder.tenantService = INSTANCE.tenantService;
 			builder.systemConfigurationService = INSTANCE.systemConfigurationService;
+			builder.searchIndexerSettings = INSTANCE.searchIndexerSettings;
 		}
 
 		builder.maxResults = this.maxResults;
@@ -1950,10 +2225,22 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 		builder.excludedAspects.addAll(excludedAspects);
 		builder.excludedTypes.addAll(excludedTypes);
 		builder.excludedPropQueriesMap.putAll(excludedPropQueriesMap);
+		builder.indexSearchRequest = indexSearchRequest.copy();
+		builder.warnings.addAll(warnings);
 
 		return builder;
 
 	}
 
 
+	/**
+	 * Escapes the double quotes of a value searched as an exact phrase, so that a value such as
+	 * {@code "R-Cœur" reusable packaging} does not close the phrase early.
+	 *
+	 * @param value the searched value
+	 * @return the value with each double quote preceded by a backslash
+	 */
+	static String escapeQuotes(String value) {
+		return value.replace(DOUBLE_QUOTE, ESCAPED_DOUBLE_QUOTE);
+	}
 }

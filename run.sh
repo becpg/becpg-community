@@ -18,7 +18,7 @@ export MVN_EXEC="${PWD}/mvnw"
 # and an older line can no longer start on it.
 BECPG_LINE_VERSION=$(sed -n 's:.*<becpg.version>\(.*\)</becpg.version>.*:\1:p' pom.xml | head -1)
 export BECPG_VERSION_PROFILE="becpg_${BECPG_LINE_VERSION//./_}"
-export EXTRA_ENV="-T 8 -Dmaven.threads.useForkedJvm=false -Dmaven.yuicompressor.skip=true"
+export EXTRA_ENV="-T 8 -Dmaven.threads.useForkedJvm=false"
 
 
 if [ -f .env ]; then
@@ -148,6 +148,17 @@ deploy_dev(){
 	echo "Core ready in $(( $(date +%s) - START ))s"
 }
 
+# Share serves name-min.js before name.js: drop the minified copy of each script deployed raw,
+# otherwise the edited script would never reach the browser
+drop_stale_min_js(){
+	local dir
+	for dir in "$@"; do
+		if [ -d "$dir" ]; then
+			(cd "$dir" && find . -name '*.js' ! -name '*-min.js' | sed 's#^\./##; s#\.js$#-min.js#')
+		fi
+	done | docker exec -i $BECPG_VERSION_PROFILE-becpg-share-1 sh -c 'cd /usr/local/tomcat/webapps/share && xargs -r rm -f'
+}
+
 deploy_fast(){
 
 	#becpg-amp
@@ -174,6 +185,10 @@ deploy_fast(){
 		docker cp ../becpg-artworks/becpg-artworks-share/src/main/resources/alfresco/. $BECPG_VERSION_PROFILE-becpg-share-1:/usr/local/tomcat/webapps/share/WEB-INF/classes/alfresco/
 	fi
 	
+	drop_stale_min_js becpg-share/src/main/assembly/web becpg-designer/becpg-designer-share/src/main/assembly/web \
+		becpg-project/becpg-project-share/src/main/assembly/web becpg-plm/becpg-plm-share/src/main/assembly/web \
+		becpg-enterprise/becpg-enterprise-share/src/main/assembly/web ../becpg-artworks/becpg-artworks-share/src/main/assembly/web
+
 	wget --delete-after --http-user=admin --http-password=becpg --header=Accept-Charset:iso-8859-1,utf-8 --header=Accept-Language:en-us --post-data reset=on http://localhost:8180/share/page/index
 
 }
@@ -215,13 +230,13 @@ install() {
     $MVN_EXEC  clean install $EXTRA_ENV -DskipTests=true
     COMPOSE_FILE="./distribution/target/docker-compose-build.yml"
     
-    docker compose -f $COMPOSE_FILE build becpg-db becpg-solr becpg-mail becpg-ids becpg-http
+    docker compose -f $COMPOSE_FILE build becpg-db becpg-mail becpg-ids becpg-http
     cd ..
    else
     $MVN_EXEC  clean install $EXTRA_ENV -DskipTests=true
     COMPOSE_FILE="./becpg-integration-runner/target/docker-compose-build.yml"
     
-    docker compose -f $COMPOSE_FILE build becpg-db becpg-solr
+    docker compose -f $COMPOSE_FILE build becpg-db
   fi
   
 }
@@ -256,11 +271,10 @@ test() {
     $MVN_EXEC verify -B -ntp $EXTRA_ENV
 }
 
+# Full rewrite of the OpenSearch index by the one-shot reindexByIds job of the indexer
 reindex() {
-    docker compose -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml stop solr
-    docker compose  -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml rm -v solr
-    docker volume rm ${BECPG_VERSION_PROFILE}_solr_data
-    docker compose -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml up -d solr
+    docker compose -p $BECPG_VERSION_PROFILE -f $COMPOSE_FILE_PATH -f docker-compose.override.yml run --rm --no-deps \
+        -e ALFRESCO_REINDEX_JOBNAME=reindexByIds becpg-search-indexer
 }
 
 upload_test() {

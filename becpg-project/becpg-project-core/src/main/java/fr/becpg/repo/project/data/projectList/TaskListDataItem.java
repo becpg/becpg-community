@@ -1152,46 +1152,6 @@ public class TaskListDataItem extends BeCPGDataObject implements CompositeDataIt
 	}
 
 
-	/**
-	 * <p>Constructor for TaskListDataItem.</p>
-	 *
-	 * @param nodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @param taskName a {@link java.lang.String} object.
-	 * @param isMilestone a {@link java.lang.Boolean} object.
-	 * @param duration a {@link java.lang.Integer} object.
-	 * @param start a {@link java.util.Date} object.
-	 * @param end a {@link java.util.Date} object.
-	 * @param state a {@link fr.becpg.repo.project.data.projectList.TaskState} object.
-	 * @param completionPercent a {@link java.lang.Integer} object.
-	 * @param prevTasks a {@link java.util.List} object.
-	 * @param resources a {@link java.util.List} object.
-	 * @param taskLegend a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @param workflowName a {@link java.lang.String} object.
-	 * @param workflowInstance a {@link java.lang.String} object.
-	 * @param expense a {@link java.lang.Double} object.
-	 */
-	@Deprecated
-	public TaskListDataItem(NodeRef nodeRef, String taskName, Boolean isMilestone, Integer duration, Date start, Date end, TaskState state,
-			Integer completionPercent, List<NodeRef> prevTasks, List<NodeRef> resources, NodeRef taskLegend, String workflowName,
-			String workflowInstance , Double expense) {
-		super();
-		this.nodeRef = nodeRef;
-		this.taskName = taskName;
-		this.isMilestone = isMilestone;
-		this.duration = duration;
-		this.start = start;
-		this.end = end;
-		this.taskState = state != null ? state : TaskState.Planned;
-		this.completionPercent = completionPercent;
-		this.prevTasks = prevTasks;
-		this.resources = resources;
-		this.taskLegend = taskLegend;
-		this.workflowName = workflowName;
-		this.workflowInstance = workflowInstance;
-		this.expense = expense;
-		
-	}
-
 	/** {@inheritDoc} */
 	@Override
 	public int hashCode() {

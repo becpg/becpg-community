@@ -68,8 +68,13 @@ function main() {
 
     [
         "beCPG.defaultSearchTemplate",
-        "beCPG.product.searchTemplate",
-        "beCPG.autocomplete.searchTemplate.bcpg_geoOrigin",
+        "beCPG.searchTemplate.bcpg_product",
+        "beCPG.searchTemplate.bcpg_ing",
+        "beCPG.searchTemplate.bcpg_geoOrigin",
+        "beCPG.search.relevanceBoosts",
+        "beCPG.autocomplete.details.bcpg_product",
+        "beCPG.autocomplete.state.bcpg_product",
+        "beCPG.autocomplete.details.bcpg_ing",
         "beCPG.report.includeReportInSearch"
     ].forEach(function(p) {
         addAttribute(p, "search");

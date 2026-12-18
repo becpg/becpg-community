@@ -72,11 +72,11 @@
 					  </#if>
 				      <input id="${fieldHtmlId}" type="text" name="-" onfocus="this.hasFocus=true" onblur="this.hasFocus=false" tabindex="0"
 				             placeholder="${msg("form.control.autocomplete.placeholder")?html}"
-				             <#if field.description??>title="${field.description}"</#if>
+				             <#if field.description??>title="${field.description?html}"</#if>
 				             <#if field.control.params.maxLength??>maxlength="${field.control.params.maxLength}"</#if> 
 				             <#if field.control.params.size??>size="${field.control.params.size}"</#if> 
 				             <#if (field.disabled && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true"))>disabled="true"</#if> 
-				             class="yui-ac-input<#if multipleSelectMode> multi-assoc</#if>" <#if !multipleSelectMode>value="${field.value}" </#if> />
+				             class="yui-ac-input<#if multipleSelectMode> multi-assoc</#if>" <#if !multipleSelectMode>value="${field.value?html}" </#if> />
 				        <span class="clear" ></span>				      
 			      </div>			
 			      <div id="${fieldHtmlId}-container"></div>
@@ -92,7 +92,7 @@
 </div>
 <script type="text/javascript">//<![CDATA[
 	new beCPG.component.AutoCompletePicker('${controlId}', '${fieldHtmlId}', true).setOptions({
- 		currentValue: "${field.value}",
+ 		currentValue: "${field.value?js_string}",
  		mode: "${form.mode}",
  		formId: "${formId}",
  		readOnly : ${(field.disabled && !(field.control.params.forceEditable?? && field.control.params.forceEditable == "true"))?string},
@@ -101,7 +101,7 @@
       <#if pageLinkTemplate?? && pageLinkTemplate !="null">
  		targetLinkTemplate: "${pageLinkTemplate}" ,
  		</#if>
- 		dsStr:"${ds}"
+ 		dsStr:"${ds?js_string}"
 		<#if field.control.params.parent??>
 			<#assign parentFieldHtmlId=args.htmlid + "_prop_" + field.control.params.parent >
  		,parentFieldHtmlId:"${parentFieldHtmlId}"
@@ -134,7 +134,7 @@
 		</#list>
 		urlParamsToPass: {
  			toString() {
- 				return "${urlParamsToPass}<#if field.control.params.extraPaths??>&extra.paths=" + document.querySelector('[name="${field.control.params.extraPaths}"]').value?.split(',').map(str => str.split(':')[1] + "_Hierarchy")<#else>"</#if>;
+ 				return "${urlParamsToPass?js_string}<#if field.control.params.extraPaths??>&extra.paths=" + document.querySelector('[name="${field.control.params.extraPaths}"]').value?.split(',').map(str => str.split(':')[1] + "_Hierarchy")<#else>"</#if>;
  			}
  		}
  		<#elseif field.control.params.extraPaths??>

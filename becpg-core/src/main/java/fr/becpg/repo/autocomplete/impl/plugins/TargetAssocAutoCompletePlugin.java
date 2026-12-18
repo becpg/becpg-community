@@ -61,7 +61,8 @@ import fr.becpg.repo.helper.AttributeExtractorService;
 import fr.becpg.repo.helper.BeCPGQueryHelper;
 import fr.becpg.repo.helper.impl.EntitySourceAssoc;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
-import fr.becpg.repo.system.SystemConfigurationService;
+import fr.becpg.repo.search.FreeTextQueryBuilder;
+import fr.becpg.repo.search.SearchTemplateResolver;
 
 /**
  * <p>TargetAssocAutoCompletePlugin class.</p>
@@ -206,9 +207,6 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	/** Constant <code>personSearchTemplate="%(cm:userName cm:firstName cm:lastName "{trunked}</code> */
 	protected static final String PERSON_SEARH_TEMPLATE = "%(cm:userName cm:firstName cm:lastName cm:email)";
 
-	/** Prefix of the system configuration key holding the search template of a target type, eg. <code>beCPG.autocomplete.searchTemplate.bcpg_geoOrigin</code> */
-	protected static final String TYPE_SEARCH_TEMPLATE_CONF_PREFIX = "beCPG.autocomplete.searchTemplate.";
-
 	/** Constant <code>PARAM_VALUES_SEPARATOR=","</code> */
 	protected static final String PARAM_VALUES_SEPARATOR = ",";
 
@@ -231,7 +229,7 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	@Autowired
 	protected AssociationService associationService;
 	@Autowired
-	private SystemConfigurationService systemConfigurationService;
+	private SearchTemplateResolver searchTemplateResolver;
 	@Autowired
 	private PermissionService permissionService;
 
@@ -348,19 +346,54 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 
 		List<NodeRef> suggestions;
 		if (isAllQuery(query)) {
-			suggestions = filter(queryBuilder, path, arrClassNames, pageSize, props);
+			suggestions = suggestAll(queryBuilder, type, path, arrClassNames, pageSize, props);
 		} else {
-			StringBuilder ftsQuery = new StringBuilder();
-			if (query.length() > 2) {
-				ftsQuery.append("(" + prepareQuery(query.trim()) + ") OR ");
+			String suggestionQuery = FreeTextQueryBuilder.suggestionQuery(query, codeFields(template));
+			if (suggestionQuery.isEmpty()) {
+				suggestions = List.of();
+			} else {
+				queryBuilder.andFTSQuery(suggestionQuery);
+				suggestions = suggestByRelevance(queryBuilder, query, type, path, arrClassNames, pageSize, props);
 			}
-			ftsQuery.append("(" + query + ")");
-			queryBuilder.andFTSQuery(ftsQuery.toString());
-			suggestions = suggestByRelevance(queryBuilder, query, type, path, arrClassNames, pageSize, props);
 		}
 
 		return new AutoCompletePage(suggestions, pageNum, pageSize, getTargetAssocValueExtractor(), extras != null ? extras.get(PROP_CHARAC_NAME_FORMAT) : null);
 
+	}
+
+	/**
+	 * Lists every suggestion, sorted on its label without case nor accents: the search engine sorts on the label as
+	 * stored, which puts "abricot" after "Zeste". People keep the order of the search engine, sorted on their last
+	 * name.
+	 *
+	 * @param queryBuilder the suggestion query
+	 * @param type the type of the suggested items
+	 * @param path the path filter
+	 * @param arrClassNames the class filter
+	 * @param pageSize the page size
+	 * @param props the autocomplete parameters
+	 * @return the suggestions sorted on their label
+	 */
+	private List<NodeRef> suggestAll(BeCPGQueryBuilder queryBuilder, QName type, String path, String[] arrClassNames, Integer pageSize,
+			Map<String, Serializable> props) {
+		List<QName> labelProperties = resolveLabelProperties(type);
+		if (labelProperties.isEmpty() || isFilteredByAssoc(props)) {
+			return filter(queryBuilder, path, arrClassNames, pageSize, props);
+		}
+		queryBuilder.bulkFetchEnabled(true);
+		return activeFirst(BeCPGQueryHelper.sortByFoldedLabel(filter(queryBuilder, path, arrClassNames, pageSize, props),
+				nodeRef -> readLabel(nodeRef, labelProperties)));
+	}
+
+	/**
+	 * Lists the fields of a search template the index keeps as typed, such as the ERP code: the typed text is also
+	 * searched on them as a whole code, whatever its case and its leading zeros.
+	 *
+	 * @param searchTemplate the search template
+	 * @return the prefixed names of the untokenised fields of the template
+	 */
+	protected List<String> codeFields(String searchTemplate) {
+		return searchTemplateResolver.codeFields(searchTemplate);
 	}
 
 	/**
@@ -436,7 +469,28 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	 * @return the suggestions sorted by relevance
 	 */
 	List<NodeRef> sortByRelevance(String query, List<QName> labelProperties, List<NodeRef> suggestions) {
-		return BeCPGQueryHelper.sortByRelevance(query, suggestions, nodeRef -> readLabel(nodeRef, labelProperties));
+		return activeFirst(BeCPGQueryHelper.sortByRelevance(query, suggestions, nodeRef -> readLabel(nodeRef, labelProperties)));
+	}
+
+	/**
+	 * Moves the deleted suggestions after the active ones, keeping the order within each group: a search still offers
+	 * a deleted characteristic, to find the entities using it, but never ahead of the one in use.
+	 *
+	 * @param suggestions the ranked suggestions
+	 * @return the active suggestions, then the deleted ones
+	 */
+	List<NodeRef> activeFirst(List<NodeRef> suggestions) {
+		List<NodeRef> active = new ArrayList<>(suggestions.size());
+		List<NodeRef> deleted = new ArrayList<>();
+		for (NodeRef nodeRef : suggestions) {
+			if (Boolean.TRUE.equals(nodeService.getProperty(nodeRef, BeCPGModel.PROP_IS_DELETED))) {
+				deleted.add(nodeRef);
+			} else {
+				active.add(nodeRef);
+			}
+		}
+		active.addAll(deleted);
+		return active;
 	}
 
 	/**
@@ -446,7 +500,7 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	 * @param labelProperties the properties holding the label, read in this order until one is set
 	 * @return the label, empty when the node has none
 	 */
-	private String readLabel(NodeRef nodeRef, List<QName> labelProperties) {
+	protected String readLabel(NodeRef nodeRef, List<QName> labelProperties) {
 		for (QName labelProperty : labelProperties) {
 			Serializable label = nodeService.getProperty(nodeRef, labelProperty);
 			if (label instanceof String text) {
@@ -460,21 +514,16 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	}
 
 	/**
-	 * Returns the search template the system configuration sets for a target type, so that a type
-	 * searched on its own codes (eg. the ISO codes of a geographic origin) needs no control
-	 * parameter on every form field pointing at it.
+	 * Returns the search template the system configuration sets for a target type or its parent types
+	 * (<code>beCPG.searchTemplate.&lt;type&gt;</code>), so that a type searched on its own codes (eg. the ISO codes
+	 * of a geographic origin) needs no control parameter on every form field pointing at it.
 	 *
 	 * @param type the type of the suggested items
 	 * @param defaultTemplate the template used when the configuration sets none for the type
 	 * @return the configured template, or <code>defaultTemplate</code>
 	 */
-	String resolveTypeSearchTemplate(QName type, String defaultTemplate) {
-		String confKey = TYPE_SEARCH_TEMPLATE_CONF_PREFIX + type.toPrefixString(namespaceService).replace(':', '_');
-		String configuredTemplate = systemConfigurationService.confValue(confKey);
-		if ((configuredTemplate == null) || configuredTemplate.isBlank()) {
-			return defaultTemplate;
-		}
-		return configuredTemplate;
+	protected String resolveTypeSearchTemplate(QName type, String defaultTemplate) {
+		return searchTemplateResolver.templateOf(type).orElse(defaultTemplate);
 	}
 
 	/**
@@ -734,9 +783,10 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	private void filterByPath(BeCPGQueryBuilder queryBuilder, String path, NodeRef entityNodeRef) {
 
 		if ((path != null) && !path.isEmpty()) {
-			if (!path.contains("/")) {
+			if (!path.contains("/") || path.startsWith(String.valueOf(QName.NAMESPACE_BEGIN))) {
 				try {
-					QName assocQname = QName.createQName(path, namespaceService);
+					// an association name, prefixed or in its {uri}localName form: the latter holds slashes and is not a path
+					QName assocQname = QName.resolveToQName(namespaceService, path);
 
 					if (entityNodeRef != null) {
 						NodeRef targetAssocNodeRef = associationService.getTargetAssoc(entityNodeRef, assocQname);

@@ -23,6 +23,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -359,13 +360,7 @@ public class AssociationServiceImplV2 extends AbstractBeCPGPolicy implements Ass
 					assocsCache.put(new AssociationCacheRegion(nodeRef, qName), assocNodeRefs);
 				}
 
-				QName indexQName = entityDictionaryService.getAssocIndexQName(qName);
-				if (indexQName != null) {
-					QName typeQName = nodeService.getType(nodeRef);
-					if (!policyBehaviourFilter.isEnabled(nodeRef) || !policyBehaviourFilter.isEnabled(nodeRef, typeQName)) {
-						nodeService.setProperty(nodeRef, indexQName, new ArrayList<>(assocNodeRefs));
-					}
-				}
+				updateAssocIndex(nodeRef, qName, assocNodeRefs);
 			}
 		} finally {
 			TransactionalResourceHelper.decrementCount(UPDATE_ASSOC_COUNT, false);
@@ -1199,7 +1194,6 @@ public class AssociationServiceImplV2 extends AbstractBeCPGPolicy implements Ass
 	}
 
 	/** {@inheritDoc} */
-	@SuppressWarnings("unchecked")
 	@Override
 	public void onDeleteAssociation(AssociationRef associationRef) {
 		if (TransactionalResourceHelper.getCount(UPDATE_ASSOC_COUNT) == 0) {
@@ -1208,6 +1202,46 @@ public class AssociationServiceImplV2 extends AbstractBeCPGPolicy implements Ass
 				removeCachedAssoc(associationRef.getSourceRef(), associationRef.getTypeQName());
 			}
 		}
+		removeFromAssocIndex(associationRef);
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void onCreateAssociation(AssociationRef associationRef) {
+		if (TransactionalResourceHelper.getCount(UPDATE_ASSOC_COUNT) == 0) {
+			if (!ignoredAssocs.contains(associationRef.getTypeQName())
+					&& !ignoredStoreRefs.contains(tenantService.getBaseName(associationRef.getSourceRef().getStoreRef()))) {
+				removeCachedAssoc(associationRef.getSourceRef(), associationRef.getTypeQName());
+			}
+		}
+		addToAssocIndex(associationRef);
+	}
+
+	/**
+	 * Writes the targets of an association into its mirror property, when behaviours are disabled on the node (the
+	 * association policies do it otherwise).
+	 *
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
+	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
+	private void updateAssocIndex(NodeRef nodeRef, QName qName, Collection<NodeRef> assocNodeRefs) {
+		QName indexQName = entityDictionaryService.getAssocIndexQName(qName);
+		if (indexQName != null) {
+			QName typeQName = nodeService.getType(nodeRef);
+			if (!policyBehaviourFilter.isEnabled(nodeRef) || !policyBehaviourFilter.isEnabled(nodeRef, typeQName)) {
+				nodeService.setProperty(nodeRef, indexQName, new ArrayList<>(assocNodeRefs));
+			}
+		}
+	}
+
+	/**
+	 * Removes the target of a deleted association from its mirror property.
+	 *
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
+	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
+	@SuppressWarnings("unchecked")
+	private void removeFromAssocIndex(AssociationRef associationRef) {
 		QName indexQName = entityDictionaryService.getAssocIndexQName(associationRef.getTypeQName());
 		if (indexQName != null) {
 			ArrayList<NodeRef> values = (ArrayList<NodeRef>) nodeService.getProperty(associationRef.getSourceRef(), indexQName);
@@ -1218,16 +1252,14 @@ public class AssociationServiceImplV2 extends AbstractBeCPGPolicy implements Ass
 		}
 	}
 
-	/** {@inheritDoc} */
+	/**
+	 * Adds the target of a created association to its mirror property.
+	 *
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
+	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
 	@SuppressWarnings("unchecked")
-	@Override
-	public void onCreateAssociation(AssociationRef associationRef) {
-		if (TransactionalResourceHelper.getCount(UPDATE_ASSOC_COUNT) == 0) {
-			if (!ignoredAssocs.contains(associationRef.getTypeQName())
-					&& !ignoredStoreRefs.contains(tenantService.getBaseName(associationRef.getSourceRef().getStoreRef()))) {
-				removeCachedAssoc(associationRef.getSourceRef(), associationRef.getTypeQName());
-			}
-		}
+	private void addToAssocIndex(AssociationRef associationRef) {
 		QName indexQName = entityDictionaryService.getAssocIndexQName(associationRef.getTypeQName());
 		if (indexQName != null) {
 			ArrayList<NodeRef> values = (ArrayList<NodeRef>) nodeService.getProperty(associationRef.getSourceRef(), indexQName);

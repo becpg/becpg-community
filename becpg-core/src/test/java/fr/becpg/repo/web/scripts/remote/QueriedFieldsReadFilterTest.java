@@ -75,6 +75,13 @@ public class QueriedFieldsReadFilterTest {
 	}
 
 	@Test
+	public void remoteDataListItemFieldsAreFound() {
+		Map<String, String> criteria = Map.of("datalist_0_bcpg_ingList__prop_bcpg_erpCode", "X");
+
+		assertEquals(Set.of(ERP_CODE), QueriedFieldsReadFilter.queriedFields(null, criteria, namespaceResolver));
+	}
+
+	@Test
 	public void entityMatchedThroughAHiddenFieldIsLeftOut() {
 		QueriedFieldsReadFilter filter = new QueriedFieldsReadFilter(Set.of(ERP_CODE), (node, field) -> !HIDDEN.equals(node));
 

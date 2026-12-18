@@ -13,8 +13,8 @@
          ],
          
          "claim3" : [ 
-           {"attribute": "bcpg:lclLabelClaim" , "htmlId":"assoc_bcpg_advLclClaimNot_added", "operator": "AND",  "listType": "bcpg:labelClaimList"  },
-           {"attribute": "bcpg:lclClaimValue" , "value":"false" }
+           {"attribute": "bcpg:lclLabelClaim" , "htmlId":"assoc_bcpg_advLclClaimNot_added", "operator": "NOT",  "listType": "bcpg:labelClaimList"  },
+           {"attribute": "bcpg:lclClaimValue" , "value":"true,certified" }
          ], 
 		"ing1" : [ 
            {"attribute": "bcpg:ingListIng" , "htmlId":"assoc_bcpg_ingListIng_added",  "listType": "bcpg:ingList"  },
@@ -44,8 +44,8 @@
          
          
           "al3":  [ 
-           {"attribute": "bcpg:allergenListAllergen" , "htmlId":"assoc_bcpg_advAlVolNot_added",  "listType": "bcpg:allergenList" },
-           {"attribute": "bcpg:allergenListVoluntary" , "value":"false" }
+           {"attribute": "bcpg:allergenListAllergen" , "htmlId":"assoc_bcpg_advAlVolNot_added",  "listType": "bcpg:allergenList", "operator": "NOT" },
+           {"attribute": "bcpg:allergenListVoluntary" , "value":"true" }
          ], 
          
           "al4":  [ 
@@ -54,8 +54,8 @@
          ], 
          
         "al5":    [ 
-           {"attribute": "bcpg:allergenListAllergen" ,  "listType": "bcpg:allergenList", "htmlId":"assoc_bcpg_advAlInVolNot_added" },
-           {"attribute": "bcpg:allergenListInVoluntary" , "value":"false" }
+           {"attribute": "bcpg:allergenListAllergen" ,  "listType": "bcpg:allergenList", "htmlId":"assoc_bcpg_advAlInVolNot_added", "operator": "NOT" },
+           {"attribute": "bcpg:allergenListInVoluntary" , "value":"true" }
          ], 
          
           "cost1":  [ 

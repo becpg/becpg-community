@@ -53,7 +53,7 @@ This repository is its open source Community Edition.
 | Publisher | beCPG, Montrouge, France. Founded in 2010, open source since 2014; publisher and integrator of its own PLM |
 | Current release | 26.1. One major and three minor releases a year; three major versions maintained in parallel |
 | Languages | Interface translated into English, French, German, Italian, Spanish, Portuguese, Russian, Swedish, Finnish, Turkish and Japanese, and new languages can be added; product data, labels and documents in any language and regional variant (en_US, zh_CN, ar...) |
-| Technology | Java 21, Spring, Alfresco, Solr, Activiti, REST API, MCP server, Docker and Kubernetes |
+| Technology | Java 21, Spring, Alfresco, OpenSearch, Activiti, REST API, MCP server, Docker and Kubernetes |
 
 ## Why beCPG
 
@@ -127,6 +127,13 @@ The [documentation](https://www.becpg.net/docs/en/) covers use, configuration an
 ```bash
 ./run.sh build_start
 ```
+
+### Search
+
+From 26.3, beCPG searches on [OpenSearch](https://opensearch.org/), kept up to date by the
+[beCPG search indexer](https://github.com/becpg/becpg-search-indexer). `./run.sh build_start` starts both next to
+the repository, from public images: nothing to build or sign in for. The first start indexes the repository in the
+background; `./run.sh reindex` rewrites the whole index.
 
 ### Tests
 

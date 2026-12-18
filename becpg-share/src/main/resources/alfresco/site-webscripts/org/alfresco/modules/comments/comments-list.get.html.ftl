@@ -83,6 +83,8 @@
 				         </#if>
 				         editorConfig : {
 				            menu: {},
+				            menubar: false,
+				            height: 200,
           					toolbar: "bold italic underline | bullist numlist | forecolor backcolor | undo redo removeformat",
            					statusbar: false,
 				            language: "${localeString!""?string}"

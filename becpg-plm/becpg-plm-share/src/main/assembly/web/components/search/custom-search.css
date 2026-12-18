@@ -5,53 +5,13 @@
    padding-left: 22px;
 }
 
-
-.search .search-bar span.wused-button
-{
-   background: transparent url("../../components/images/wused-16.png") no-repeat 12px 4px;
-   padding-left: 22px; 
-}
-
 .search .selected-form-button span.yui-button {
-    background: none repeat scroll 0 0 white;
+    background: none repeat scroll 0 0 transparent;
     border-width: 1px;
-}
-
-div.selected-items, div.item-select {
-	float:left;
-}
-
-.search .search-box-adv
-{
-   margin: 1.25em;
-   height: 2.1em;
-}
-
-.search .search-box-adv input
-{
-    padding: 3.666px;
-}
-
-.search .search-box-adv .terms
-{
-   width: 42em;
-}
-.search .search-box-adv > div {
-	float: left;
-}
-
-.search .search-box-adv .forms-container {
-    margin-right: 1.5em;
 }
 
 .search .results .itemname {
 	background-image: none !important;
-	float: left;
-    display:block;
-}
-
-.search .search-sites {
-	margin-bottom: 0;
 }
 
 .search .search-box-adv .form-container .form-fields {
@@ -77,6 +37,18 @@ div.selected-items, div.item-select {
 	text-align: center;
 }
 
+/* Text only screen readers hear */
+.search .visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
 
 /* Messages */
 
@@ -106,16 +78,6 @@ div.selected-items, div.item-select {
 {
    background-image: url("../../components/documentlibrary/images/generic-16.png");
 }
-.search div.nutriscore {
-	margin-left: 60%;
-	position: absolute;
-}
-
-.search span.title {
-   display: block;
-   font-size:90%;
-   padding-left:5px;
-}
 
 /* redefine  beCPG*/
 
@@ -123,114 +85,361 @@ div.selected-items, div.item-select {
    vertical-align: top;
 }
 
-.search .results div.details{
-	max-width: 900px;
+/* --- Scope: a segmented control above the field -------------------------------------------------- */
+.search .search-scope {
+	display: inline-flex;
+	flex-wrap: wrap;
+	margin: 12px 18px 0;
 }
 
-/* the absolute Nutri-Score scale sits at 60% of the summary cell */
-.search .results td:has(div.nutriscore) div.details {
-	max-width: 58%;
+.search .search-scope-option {
+	min-height: 28px;
+	margin: 0 0 0 -1px;
+	padding: 2px 12px;
+	border: 1px solid currentColor;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
 }
 
-/* a result date never breaks between day and month */
-.search .results div.details span.meta {
+.search .search-scope-option:first-child,
+.search .search-scope-option.hidden + .search-scope-option {
+	margin-left: 0;
+	border-radius: 5px 0 0 5px;
+}
+
+.search .search-scope-option:last-child {
+	border-radius: 0 5px 5px 0;
+}
+
+.search .search-scope-option.is-active {
+	font-weight: 600;
+	cursor: default;
+}
+
+.search .search-scope-option[aria-disabled="true"] {
+	cursor: progress;
+}
+
+/* --- Search row: the field grows, the type, the semantic toggle, the filters, the search and the saved
+   searches follow, 8px apart, every control 32px high ------------------------------------------------ */
+.search .search-box-adv {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	height: auto;
+	margin: 12px 18px;
+}
+
+.search .search-box-adv > div {
+	float: none;
+}
+
+.search .search-field {
+	display: flex;
+	flex: 1 1 360px;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	max-width: 640px;
+}
+
+.search .search-box-adv .search-field input.terms {
+	flex: 1 1 auto;
+	box-sizing: border-box;
+	width: auto;
+	min-width: 0;
+	padding: 4px 10px;
+}
+
+.search .search-help-button {
+	flex: 0 0 auto;
+	width: 32px;
+	height: 32px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	cursor: pointer;
+}
+
+/* Buttons drawn by the page: the same box as the YUI buttons of the row */
+.search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button) {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	height: 32px;
+	margin: 0;
+	padding: 0 12px;
+	border: 1px solid currentColor;
+	border-radius: 6px;
+	background: transparent;
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.search .search-semantic-toggle.hidden {
+	display: none;
+}
+
+.search :is(.search-semantic-icon, .search-facets-toggle-icon, .search-criteria-icon) {
+	flex: 0 0 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: var(--search-button-icon) center / 16px 16px no-repeat;
+	mask: var(--search-button-icon) center / 16px 16px no-repeat;
+}
+
+.search .search-semantic-icon {
+	--search-button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3Cpath d='M4 17v2'/%3E%3Cpath d='M5 18H3'/%3E%3C/svg%3E");
+}
+
+.search .search-facets-toggle-icon {
+	--search-button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 4h-7'/%3E%3Cpath d='M10 4H3'/%3E%3Cpath d='M21 12h-9'/%3E%3Cpath d='M8 12H3'/%3E%3Cpath d='M21 20h-5'/%3E%3Cpath d='M12 20H3'/%3E%3Cpath d='M14 2v4'/%3E%3Cpath d='M8 10v4'/%3E%3Cpath d='M16 18v4'/%3E%3C/svg%3E");
+}
+
+.search .search-criteria-icon {
+	--search-button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M7 12h10'/%3E%3Cpath d='M10 18h4'/%3E%3C/svg%3E");
+}
+
+.search .search-box-adv .savedSearchPicker {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.search .savedSearchPicker .yui-push-button button {
+	width: 30px;
+	min-width: 30px;
+}
+
+.search .savedSearchPicker .create-saved-search span.first-child {
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v6'/%3E%3Cpath d='M15 10H9'/%3E%3Cpath d='M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z'/%3E%3C/svg%3E") no-repeat center / 16px 16px;
+}
+
+.search .savedSearchPicker .edit-saved-search span.first-child {
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/%3E%3Cpath d='M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z'/%3E%3C/svg%3E") no-repeat center / 16px 16px;
+}
+
+.search .savedSearchPicker .delete-saved-search span.first-child {
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E") no-repeat center / 16px 16px;
+}
+
+/* --- Search tips: a popover under the field ------------------------------------------------------- */
+.search .search-help {
+	position: absolute;
+	z-index: 30;
+	box-sizing: border-box;
+	width: min(560px, calc(100vw - 36px));
+	margin: -4px 18px 0;
+	padding: 16px;
+	border: 1px solid currentColor;
+	border-radius: 6px;
+	background: Canvas;
+}
+
+.search .search-help.hidden {
+	display: none;
+}
+
+.search .search-help-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+
+.search .search-help-title {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.search .search-help-close {
+	width: 28px;
+	height: 28px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	cursor: pointer;
+}
+
+.search .search-help-intro,
+.search .search-help-more {
+	margin: 0 0 8px;
+	line-height: 1.45;
+}
+
+.search .search-help-more.hidden {
+	display: none;
+}
+
+.search .search-help-examples {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 6px 16px;
+	margin: 0 0 12px;
+}
+
+.search .search-help-examples dt,
+.search .search-help-examples dd {
+	margin: 0;
+}
+
+.search .search-help-examples code {
+	padding: 1px 6px;
+	border-radius: 3px;
+	font-family: inherit;
+	font-weight: 600;
+}
+
+/* --- Applied filters: one chip per criterion, in the results card under its header ------------------ */
+.search .search-applied {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	margin: 0;
+	padding: 10px 0 0;
+}
+
+.search .search-applied.hidden {
+	display: none;
+}
+
+.search .search-applied-label {
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.search .search-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.search .search-chip {
+	display: inline-flex;
+	align-items: stretch;
+	max-width: 100%;
+	border: 1px solid currentColor;
+	border-radius: 10px;
+	font-size: 12px;
+	line-height: 1.3;
+}
+
+.search .search-chip-text {
+	overflow: hidden;
+	padding: 3px 4px 3px 10px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.search .results div.details {
-	clear:both;
+.search button.search-chip-edit {
+	border-radius: 10px 0 0 10px;
+	cursor: pointer;
 }
 
-.yui-skin-becpg .search .itemname {
-    color: #333 !important;
-    font-family: Roboto Condensed, Arial, sans-serif;
-    font-size: 120%;
-    font-weight: normal;
-    padding: 5px;
-    background-image: none !important;
+.search .search-chip-field {
+	font-weight: 600;
 }
 
-.yui-skin-becpg .search .results div.details span, .yui-skin-becpg .search .results div.details a {
-    color: rgba(0, 0, 0, 0.7);
-    word-wrap: break-word;
-    font-weight: bold;
-    font-family: Roboto, sans-serif;
-    max-width: 65%;
+.search .search-chip-remove {
+	flex: 0 0 auto;
+	width: 24px;
+	min-height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 0 10px 10px 0;
+	background: transparent;
+	cursor: pointer;
 }
 
-.yui-skin-becpg .search .results div.details{
-    color: #5f6368;
-    margin-right: 0;
-    word-wrap: break-word;
-    font-family: Roboto, sans-serif;
-    padding-left: 5px;
+.search .search-chips-clear {
+	padding: 3px 4px;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
 }
 
-.search .product-state.entity-Simulation,
-.search .product-state.entity-ToValidate,
-.search .product-state.entity-Valid,
-.search .product-state.entity-Refused,
-.search .product-state.entity-Stopped,
-.search .product-state.entity-Archived,
-.search .product-state.entity-Planned,
-.search .product-state.entity-InProgress,
-.search .product-state.entity-OnHold,
-.search .product-state.entity-Cancelled,
-.search .product-state.entity-Completed,
-.search .product-state.entity-new,
-.search .product-state.entity-analysis,
-.search .product-state.entity-treatment,
-.search .product-state.entity-response,
-.search .product-state.entity-classification,
-.search .product-state.entity-closing,
-.search .product-state.entity-closed,
-.search .product-state.entity-Compliant,
-.search .product-state.entity-Automatic,
-.search .product-state.entity-ToCalculateWUsed,
-.search .product-state.entity-WUsedCalculated,
-.search .product-state.entity-Simulated,
-.search .product-state.entity-Applied,
-.search .product-state.entity-InError,
-.search .product-state.entity-NonCompliant {
-    display: inline-block;
-    padding: 0 6px;
-    border-radius: 3px;
-    font-weight: bold;
+/* --- Notices: one quiet line of information, closed for the current search by its own button -------- */
+.search .search-notices:empty {
+	display: none;
 }
 
-.search .product-state.entity-Simulation { color: #546e7a; background-color: #eceff1; }
-.search .product-state.entity-ToValidate { color: #e65100; background-color: #fff3e0; }
-.search .product-state.entity-Valid { color: #2e7d32; background-color: #e8f5e9; }
-.search .product-state.entity-Refused { color: #c62828; background-color: #ffebee; }
-.search .product-state.entity-Stopped { color: #ffffff; background-color: #90a4ae; }
-.search .product-state.entity-Archived { color: #607d8b; background-color: #eceff1; }
-.search .product-state.entity-Planned { color: #1565c0; background-color: #e3f2fd; }
-.search .product-state.entity-InProgress { color: #e65100; background-color: #fff3e0; }
-.search .product-state.entity-OnHold { color: #546e7a; background-color: #eceff1; }
-.search .product-state.entity-Cancelled { color: #c62828; background-color: #ffebee; }
-.search .product-state.entity-Completed { color: #2e7d32; background-color: #e8f5e9; }
-.search .product-state.entity-new { color: #1565c0; background-color: #e3f2fd; }
-.search .product-state.entity-analysis { color: #e65100; background-color: #fff3e0; }
-.search .product-state.entity-treatment { color: #e65100; background-color: #fff3e0; }
-.search .product-state.entity-response { color: #546e7a; background-color: #eceff1; }
-.search .product-state.entity-classification { color: #546e7a; background-color: #eceff1; }
-.search .product-state.entity-closing { color: #607d8b; background-color: #eceff1; }
-.search .product-state.entity-closed { color: #2e7d32; background-color: #e8f5e9; }
-.search .product-state.entity-Compliant { color: #2e7d32; background-color: #e8f5e9; }
-.search .product-state.entity-NonCompliant { color: #c62828; background-color: #ffebee; }
-.search .product-state.entity-Automatic { color: #546e7a; background-color: #eceff1; }
-.search .product-state.entity-ToCalculateWUsed { color: #e65100; background-color: #fff3e0; }
-.search .product-state.entity-WUsedCalculated { color: #1565c0; background-color: #e3f2fd; }
-.search .product-state.entity-Simulated { color: #546e7a; background-color: #eceff1; }
-.search .product-state.entity-Applied { color: #2e7d32; background-color: #e8f5e9; }
-.search .product-state.entity-InError { color: #c62828; background-color: #ffebee; }
+.search .search-notices {
+	padding: 10px 0 0;
+}
 
+.search .search-notice {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	padding: 4px 4px 4px 10px;
+	border: 1px solid currentColor;
+	border-radius: 5px;
+	line-height: 1.4;
+}
 
-/* Facets on the left of the results, the results taking the rest of the width */
+.search .search-notice-icon {
+	flex: 0 0 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+}
+
+.search .search-notice-text {
+	flex: 1 1 240px;
+	margin: 0;
+}
+
+.search .search-notice-more {
+	padding: 2px 4px;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.search .search-notice-dismiss {
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	cursor: pointer;
+}
+
+/* --- Facets on the left of the results card, which takes the whole width when they are closed ------- */
+/* One page gutter (18px): the search row, the facets, the results card and the empty state line up on it */
 .search .search-body {
 	display: flex;
 	align-items: flex-start;
 	gap: 16px;
+	padding: 0 18px;
 }
 
 .search .search-main {
@@ -238,93 +447,586 @@ div.selected-items, div.item-select {
 	min-width: 0;
 }
 
+/* the theme gives both columns a gutter of their own: the body's is the only one */
+body.yui-skin-ember-light .search .search-body > .search-facets,
+.search .search-body > .search-facets {
+	margin-left: 0;
+}
+
+body.yui-skin-ember-light .search .search-body > .search-main {
+	margin-right: 0;
+}
+
 .search .search-facets {
 	position: sticky;
 	top: 8px;
-	flex: 0 0 220px;
+	flex: 0 0 256px;
+	box-sizing: border-box;
 	max-height: calc(100vh - 16px);
 	overflow-y: auto;
 }
 
-.search .search-facets.hidden {
+/* A folded column keeps a narrow rail with its title, which unfolds it */
+.search .search-facets.is-closed {
+	flex: 0 0 auto;
+	max-height: none;
+	padding: 8px 4px;
+}
+
+.search .search-facets.is-closed :is(.search-facets-body, .search-facets-reset, .search-facets-config) {
 	display: none;
 }
 
+.search .search-facets.is-closed .search-facets-header {
+	margin-bottom: 0;
+}
+
+.search .search-facets.is-closed .search-facets-fold {
+	flex-direction: column;
+	padding: 6px 4px;
+	writing-mode: vertical-rl;
+}
+
+.search .search-facets-fold {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 4px 2px 0;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+/* The chevron points down when the column is open, to the right when it is folded */
+.search .search-facets-fold-icon {
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	transition: transform 0.15s ease-out;
+}
+
+.search .search-facets.is-closed .search-facets-fold-icon {
+	transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.search .search-facets-fold-icon {
+		transition: none;
+	}
+}
+
+.yui-skin-ember-light .search .search-facets-fold:hover {
+	background: var(--bc-hover);
+}
+
+.search .search-facets-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 24px;
+	margin-bottom: 8px;
+}
+
+.search .search-facets-heading {
+	flex: 1 1 auto;
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.search .search-facets-reset {
+	padding: 2px 4px;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 12px;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+
+.search .search-facets-reset.hidden {
+	display: none;
+}
+
+.search a.search-facets-config {
+	display: inline-block;
+	width: 24px;
+	height: 24px;
+	border-radius: 5px;
+}
+
+.search .search-criteria-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The field narrowing the facets, its magnifier drawn by a mask */
+.search .search-facets-filter {
+	position: relative;
+	margin-bottom: 4px;
+}
+
+.search .search-facets-filter.hidden,
+.search .search-facets-empty.hidden {
+	display: none;
+}
+
+.search .search-facets-filter::before {
+	content: "";
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	width: 14px;
+	height: 14px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+	pointer-events: none;
+}
+
+.search input.search-facets-filter-input {
+	box-sizing: border-box;
+	width: 100%;
+	height: 30px;
+	margin: 0;
+	padding: 0 8px 0 28px;
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	font: inherit;
+}
+
+.search .search-facets-empty {
+	margin: 8px 0 0;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+/* Narrowed by the field: the matching groups open with their matching values, the others hide */
+.search .search-facet.is-filter-hidden,
+.search .search-facet.is-filter-open li.is-filter-miss,
+.search .search-facet.is-filter-open .search-facet-more {
+	display: none;
+}
+
+.search .search-facet.is-filter-open .search-facet-body,
+.search .search-facet.is-filter-open li.hidden:not(.is-filter-miss) {
+	display: block;
+}
+
+.search .search-facet.is-filter-open .search-facet-toggle::before {
+	transform: none;
+}
+
 .search .search-facet {
-	margin-bottom: 14px;
+	padding: 6px 0;
+}
+
+.search .search-facet + .search-facet {
+	border-top: 1px solid transparent;
+}
+
+.search .search-facet-heading {
+	margin: 0;
+	font-size: inherit;
+}
+
+.search .search-facet-toggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 28px;
+	padding: 2px 4px 2px 0;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	text-align: left;
+	cursor: pointer;
+}
+
+.search .search-facet-toggle::before {
+	content: "";
+	flex: 0 0 12px;
+	height: 12px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	transition: transform 0.15s ease-out;
+}
+
+.search .search-facet.is-collapsed .search-facet-toggle::before {
+	transform: rotate(-90deg);
 }
 
 .search .search-facet-title {
-	margin-bottom: 4px;
-	font-weight: bold;
+	flex: 1 1 auto;
 }
 
-.search .search-facet ul {
-	margin: 0;
+.search .search-facet.is-collapsed .search-facet-body {
+	display: none;
+}
+
+.search .search-facet-values {
+	margin: 2px 0 0;
 	padding: 0;
 	list-style: none;
 }
 
-.search a.search-facet-value {
+.search .search-facet-values li.hidden {
+	display: none;
+}
+
+.search .search-facet-value {
 	display: flex;
-	justify-content: space-between;
+	align-items: center;
 	gap: 8px;
-	padding: 3px 6px;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 26px;
+	padding: 2px 6px;
+	border: 0;
 	border-radius: 4px;
+	background: transparent;
 	color: inherit;
-	text-decoration: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
 }
 
-.search a.search-facet-value:hover {
-	background-color: rgba(0, 0, 0, 0.05);
+/* a square box for a multi-value facet, a round one for a single value */
+.search .search-facet-check {
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	width: 14px;
+	height: 14px;
+	border: 1px solid currentColor;
+	border-radius: 50%;
+	background-position: center;
+	background-repeat: no-repeat;
+	background-size: 10px 10px;
 }
 
-.search a.search-facet-value.selected {
-	background-color: rgba(0, 0, 0, 0.08);
-	font-weight: bold;
+.search .search-facet-value.is-multiple .search-facet-check {
+	border-radius: 3px;
 }
 
 .search .search-facet-label {
+	flex: 1 1 auto;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.search .search-facet-count {
-	flex: 0 0 auto;
-	opacity: 0.6;
+.search .search-facet-parent {
+	display: block;
+	overflow: hidden;
+	font-size: 11px;
+	text-overflow: ellipsis;
 }
 
-/* List or grid switch */
+.search .search-facet-value.selected .search-facet-label {
+	font-weight: 600;
+}
+
+.search .search-facet-count {
+	flex: 0 0 auto;
+	min-width: 18px;
+	padding: 0 6px;
+	border-radius: 9px;
+	font-size: 12px;
+	text-align: center;
+}
+
+.search .search-facet-more {
+	margin: 2px 0 0 26px;
+	padding: 2px 0;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+
+/* --- Result rows: name, then code, type and family, the description, the key properties and the
+   last change; the Nutri-Score and the row menu on the right ------------------------------------------ */
+.search .results .search-row-head {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	min-height: 28px;
+	padding: 0 36px 2px 0;
+}
+
+.search .results .search-row-head .itemname {
+	float: none;
+	display: inline;
+	padding: 0;
+}
+
+.search .results .search-row-title {
+	font-size: 12px;
+}
+
+.search .results .search-row-head div.nutriscore {
+	position: static;
+	margin: 0 0 0 auto;
+}
+
+.search .results div.details {
+	clear: both;
+	max-width: 900px;
+	padding: 2px 0 0;
+	line-height: 1.45;
+	word-wrap: break-word;
+}
+
+.search .results div.details span.meta {
+	white-space: nowrap;
+}
+
+.search .results .search-row-code {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+/* one line of description: a clamp, which, unlike "nowrap", does not widen the table */
+.search .results div.search-row-description {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 1;
+	line-clamp: 1;
+}
+
+.search .results .search-row-props {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 16px;
+}
+
+/* "modifié le ..." opens the last line: its first letter takes a capital */
+.search .results .search-row-meta {
+	font-size: 12px;
+}
+
+.search .results .search-row-modified {
+	display: inline-block;
+}
+
+.search .results .search-row-modified::first-letter {
+	text-transform: uppercase;
+}
+
+/* The row menu button: a 28px target, its three dots drawn by a mask */
+.search .results .search-row-menu-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 28px;
+	height: 28px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	cursor: pointer;
+}
+
+.search .results .search-row-menu-button::before {
+	content: "";
+	display: block;
+	width: 100%;
+	height: 100%;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='12' cy='5' r='1'/%3E%3Ccircle cx='12' cy='19' r='1'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='12' cy='5' r='1'/%3E%3Ccircle cx='12' cy='19' r='1'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+}
+
+/* The row menu: a floating list under its button */
+.search .search-row-menu {
+	position: absolute;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-width: 240px;
+	max-width: calc(100vw - 16px);
+	padding: 4px;
+	border: 1px solid currentColor;
+	border-radius: 6px;
+}
+
+.search .search-row-menu.hidden {
+	display: none;
+}
+
+.search .search-row-menu-item {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	font: inherit;
+	line-height: 1.4;
+	text-align: left;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.search .search-row-menu-heading {
+	display: block;
+	padding: 6px 10px 2px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.search .search-row-menu-heading ~ .search-row-menu-item {
+	padding-left: 20px;
+}
+
+.search .search-row-menu-separator {
+	height: 1px;
+	margin: 4px 0;
+}
+
+.search .product-state {
+	display: inline-block;
+	padding: 0 8px;
+	border-radius: 10px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 20px;
+}
+
+/* the state colours of the other themes; Ember Light gives its own below */
+body:not(.yui-skin-ember-light) .search .product-state:is(.entity-ToValidate, .entity-InProgress, .entity-analysis, .entity-treatment, .entity-ToCalculateWUsed) { color: #e65100; background-color: #fff3e0; }
+body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Valid, .entity-Completed, .entity-closed, .entity-Compliant, .entity-Applied) { color: #2e7d32; background-color: #e8f5e9; }
+body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Refused, .entity-Cancelled, .entity-NonCompliant, .entity-InError) { color: #c62828; background-color: #ffebee; }
+body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Planned, .entity-new, .entity-WUsedCalculated) { color: #1565c0; background-color: #e3f2fd; }
+body:not(.yui-skin-ember-light) .search .product-state:is(.entity-Simulation, .entity-OnHold, .entity-response, .entity-classification, .entity-Automatic, .entity-Simulated, .entity-Stopped, .entity-Archived, .entity-closing) { color: #546e7a; background-color: #eceff1; }
+
+/* --- Loading, empty and error states -------------------------------------------------------------- */
+.search .search-loading.hidden,
+.search .search-empty.hidden,
+.search .results.is-empty,
+.search .results[aria-busy="true"] {
+	display: none;
+}
+
+.search .search-skeleton-row {
+	height: 72px;
+	margin-bottom: 8px;
+	border-radius: 5px;
+	animation: search-skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes search-skeleton-pulse {
+	from { opacity: 1; }
+	to { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.search .search-skeleton-row {
+		animation: none;
+	}
+}
+
+.search .search-empty-card {
+	max-width: 720px;
+	padding: 24px;
+	border: 1px solid currentColor;
+	border-radius: 5px;
+}
+
+.search .search-empty-title {
+	margin: 0 0 8px;
+	font-size: 18px;
+	font-weight: 600;
+}
+
+.search .search-empty-card p {
+	margin: 0 0 12px;
+	line-height: 1.45;
+}
+
+.search .search-empty-card .search-chips {
+	margin-bottom: 16px;
+}
+
+.search .search-empty-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.search .search-empty-action {
+	min-height: 32px;
+	padding: 4px 14px;
+	border: 1px solid currentColor;
+	border-radius: 5px;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+}
+
+.search .search-error-detail {
+	margin-top: 16px;
+	font-size: 12px;
+}
+
+/* --- List, sheet or grid switch ------------------------------------------------------------------- */
 .search .search-view-toggle {
 	display: inline-flex;
 	margin-right: 12px;
 	vertical-align: middle;
 }
 
-.search a.search-view {
+.search .search-view {
 	display: inline-block;
-	width: 28px;
-	height: 26px;
-	border: 1px solid #d0d0d0;
+	box-sizing: border-box;
+	width: 32px;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid currentColor;
+	background-color: transparent;
 	background-position: center;
 	background-repeat: no-repeat;
 	background-size: 16px 16px;
+	vertical-align: middle;
+	cursor: pointer;
 }
 
-.search a.search-view-list {
-	border-radius: 4px 0 0 4px;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E");
-}
-
-.search a.search-view-grid {
+.search .search-view-toggle .search-view + .search-view {
 	margin-left: -1px;
-	border-radius: 0 4px 4px 0;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-width='2'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
 }
 
-.search a.search-view.selected {
-	background-color: rgba(0, 0, 0, 0.08);
+.search .search-view-toggle .search-view-list {
+	border-radius: 4px 0 0 4px;
+}
+
+.search .search-view-toggle .search-view-grid {
+	border-radius: 0 4px 4px 0;
 }
 
 /* Grid of cards: each result row becomes a card, its picture on top and its main details under it */
@@ -340,7 +1042,7 @@ div.selected-items, div.item-select {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 	gap: 12px;
-	padding: 8px 0;
+	padding: 16px;
 }
 
 .search .results.search-grid-view tbody.yui-dt-data > tr {
@@ -348,9 +1050,8 @@ div.selected-items, div.item-select {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	border: 1px solid #e0e0e0;
+	border: 1px solid currentColor;
 	border-radius: 6px;
-	background: #fff;
 }
 
 .search .results.search-grid-view tbody.yui-dt-data > tr > td {
@@ -381,16 +1082,15 @@ div.selected-items, div.item-select {
 	max-width: none;
 }
 
-/* A card is too narrow for the scale hung at 60% of the list row: it covered the name, it goes under it */
-.search .results.search-grid-view td.yui-dt-col-summary div.nutriscore {
-	position: static;
-	margin: 4px 0 0;
+/* A card keeps the name, the state, the codes and the Nutri-Score: the description, the other
+   properties, the tags and the folder belong to the list */
+.search .results.search-grid-view :is(.search-row-description, .search-row-props, .search-row-meta) {
+	display: none;
 }
 
-/* A card keeps the name and the codes: the site, path and author lines belong to the list view */
-.search .results.search-grid-view td.yui-dt-col-summary .details:nth-of-type(-n+2),
-.search .results.search-grid-view td.yui-dt-col-summary .details:nth-of-type(n+5) {
-	display: none;
+.search .results.search-grid-view .search-row-head div.nutriscore {
+	flex-basis: 100%;
+	margin: 4px 0 0;
 }
 
 .search .results.search-grid-view td.yui-dt-col-image img {
@@ -399,10 +1099,10 @@ div.selected-items, div.item-select {
 	object-fit: contain;
 }
 
-/* Sheet view: one column per field, the row height of a sheet */
-.search a.search-view-sheet {
-	margin-left: -1px;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18'/%3E%3C/svg%3E");
+/* Sheet view: one column per field, in a frame of its own whose header and name column stay in view */
+.search .results.search-sheet-view {
+	max-height: calc(100vh - 120px);
+	overflow: auto;
 }
 
 .search .results.search-sheet-view thead {
@@ -412,52 +1112,117 @@ div.selected-items, div.item-select {
 .search .results.search-sheet-view table {
 	width: max-content;
 	min-width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
 }
 
-.search .results.search-sheet-view {
-	overflow-x: auto;
+.search .results.search-sheet-view th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+}
+
+.search .results.search-sheet-view :is(th, td).search-select-cell-adv {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	box-sizing: border-box;
+	width: 40px;
+	min-width: 40px;
+}
+
+.search .results.search-sheet-view :is(th, td).yui-dt-col-image {
+	position: sticky;
+	left: 40px;
+	z-index: 1;
+}
+
+.search .results.search-sheet-view :is(th, td).yui-dt-col-sheetname {
+	position: sticky;
+	left: var(--search-sheet-name-left, 40px);
+	z-index: 1;
+}
+
+.search .results.search-sheet-view th:is(.search-select-cell-adv, .yui-dt-col-image, .yui-dt-col-sheetname) {
+	z-index: 3;
 }
 
 .search .results.search-sheet-view td .yui-dt-liner {
+	max-width: 280px;
+	overflow: hidden;
 	padding: 6px 8px;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .search .results.search-sheet-view th .yui-dt-liner {
+	max-width: 280px;
 	padding: 6px 8px;
 	white-space: normal;
 }
 
-/* Saved searches, after the search button */
-.search .search-box-adv .savedSearchPicker {
-	display: inline-flex;
-	align-items: center;
+.search .results.search-sheet-view td.yui-dt-col-image .yui-dt-liner {
+	padding: 2px 4px;
+}
+
+.search .results.search-sheet-view td.yui-dt-col-image img {
+	width: 32px;
+	height: 32px;
+	object-fit: contain;
+}
+
+.search .search-sheet-columns {
+	position: relative;
+	display: none;
+	margin-right: 12px;
+	vertical-align: middle;
+}
+
+.search .search-sheet-columns.visible {
+	display: inline-block;
+}
+
+.search .search-sheet-columns .search-sheet-columns-button {
+	border-radius: 4px;
+}
+
+.search .search-sheet-columns-menu {
+	position: absolute;
+	top: 36px;
+	right: 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
 	gap: 2px;
-	margin-left: 8px;
+	min-width: 220px;
+	max-height: 360px;
+	overflow-y: auto;
+	padding: 8px 12px;
+	border: 1px solid currentColor;
+	border-radius: 6px;
+	text-align: left;
 }
 
-.search .savedSearchPicker .yui-push-button button {
-	width: 28px;
-	min-width: 28px;
+.search .search-sheet-columns-menu.hidden {
+	display: none;
 }
 
-.search .savedSearchPicker .create-saved-search span.first-child {
-	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v6'/%3E%3Cpath d='M15 10H9'/%3E%3Cpath d='M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z'/%3E%3C/svg%3E") no-repeat center / 16px 16px;
+.search .search-sheet-columns-menu label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 0;
+	white-space: nowrap;
+	cursor: pointer;
 }
 
-.search .savedSearchPicker .edit-saved-search span.first-child {
-	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/%3E%3Cpath d='M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z'/%3E%3C/svg%3E") no-repeat center / 16px 16px;
-}
-
-.search .savedSearchPicker .delete-saved-search span.first-child {
-	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E") no-repeat center / 16px 16px;
-}
-
-/* Criteria panel: a bounded card, its sets behind tabs */
-/* the search button of the panel stays inside it, on the right */
+/* --- Criteria panel: a bounded card, its sets behind tabs ---------------------------------------- */
+/* "Reset" and "Close" on the left of the search button, all inside the panel */
 .search .yuimenu[id$="-adv-search-panel"] .form-row {
 	display: flex;
+	align-items: center;
 	justify-content: flex-end;
+	gap: 8px;
 	box-sizing: border-box;
 	width: auto;
 	margin: 8px 0 0;
@@ -469,11 +1234,47 @@ div.selected-items, div.item-select {
 	margin: 0;
 }
 
+.search .adv-search-secondary {
+	min-height: 32px;
+	padding: 4px 14px;
+	border: 1px solid currentColor;
+	border-radius: 5px;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+}
+
+.search .adv-search-hint {
+	margin: 16px 0 8px;
+}
+
+.search .adv-search-hint.hidden,
+.search .adv-search-types.hidden,
+.search .adv-search-secondary.hidden {
+	display: none;
+}
+
+.search .adv-search-types {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+.search .adv-search-type {
+	padding: 4px 12px;
+	border: 1px solid currentColor;
+	border-radius: 5px;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+}
+
 /* The panel grows with its form and the page scrolls: a scrolling panel clipped the date pickers,
    which open inside it */
 .search .yuimenu[id$="-adv-search-panel"] .bd {
 	box-sizing: border-box;
-	width: min(820px, calc(100vw - 48px));
+	width: min(960px, calc(100vw - 48px));
 	padding: 0 16px 12px;
 }
 
@@ -503,12 +1304,6 @@ div.selected-items, div.item-select {
 	background-color: transparent;
 }
 
-/* the facet column lines up with the search field instead of touching the window edge; no box-sizing,
-   which would shrink the Ember facet card */
-.search .search-facets {
-	padding-left: 16px;
-}
-
 .search .adv-search-tabs {
 	position: sticky;
 	top: 0;
@@ -518,12 +1313,14 @@ div.selected-items, div.item-select {
 	gap: 2px;
 	margin: 0 -16px 12px;
 	padding: 8px 16px 0;
-	border-bottom: 1px solid #e0e0e0;
-	background: #fff;
+	border-bottom: 1px solid currentColor;
 	list-style: none;
 }
 
 .search .adv-search-tabs li {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
 	padding: 6px 12px;
 	border-bottom: 2px solid transparent;
 	cursor: pointer;
@@ -533,6 +1330,76 @@ div.selected-items, div.item-select {
 .search .adv-search-tabs li.selected {
 	border-bottom-color: currentColor;
 	font-weight: bold;
+}
+
+.search .adv-search-tab-count {
+	min-width: 18px;
+	padding: 0 5px;
+	border-radius: 9px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 18px;
+	text-align: center;
+}
+
+.search .adv-search-tab-count.hidden {
+	display: none;
+}
+
+/* Many groups of criteria: the tabs become a vertical list beside the visible group */
+.search .adv-search-tabbed-body {
+	display: grid;
+	grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+	column-gap: 20px;
+	align-items: start;
+}
+
+.search .adv-search-tabbed-body > * {
+	grid-column: 2;
+}
+
+.search .adv-search-tabbed-body > ul.adv-search-tabs {
+	grid-column: 1;
+	grid-row: 1 / span 99;
+	flex-direction: column;
+	flex-wrap: nowrap;
+	gap: 2px;
+	margin: 0;
+	padding: 12px 12px 12px 0;
+	border-right: 1px solid currentColor;
+	border-bottom: 0;
+}
+
+.search .adv-search-tabbed-body > ul.adv-search-tabs li {
+	justify-content: space-between;
+	padding: 7px 10px;
+	border-bottom: 0;
+	border-radius: 5px;
+	white-space: normal;
+}
+
+.search .adv-search-tabbed-body > ul.adv-search-tabs li.selected {
+	font-weight: 600;
+}
+
+.search .adv-search-tabbed-body > .set {
+	padding-top: 12px;
+}
+
+@media (max-width: 700px) {
+	.search .adv-search-tabbed-body {
+		display: block;
+	}
+
+	/* above the criteria, a sticky transparent list would cover the fields once the panel scrolls */
+	.search .adv-search-tabbed-body > ul.adv-search-tabs {
+		position: static;
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding: 8px 0 0;
+		border-right: 0;
+		border-bottom: 1px solid currentColor;
+	}
 }
 
 .search .adv-search-tabbed .set-bordered-panel-heading,
@@ -553,76 +1420,623 @@ div.selected-items, div.item-select {
 	max-width: 100%;
 }
 
-/* Ember Light: the page as cards on the page colour */
-.yui-skin-ember-light .search .search-facets {
-	padding: 12px;
-	border: 1px solid var(--bc-line);
-	border-radius: var(--bc-radius);
+/* --- Narrow screens: the facets go above the results, the header of the results wraps ------------------- */
+@media (max-width: 900px) {
+	.search .search-body {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 12px;
+	}
+
+	.search .search-facets {
+		position: static;
+		flex-basis: auto;
+		max-height: none;
+	}
+
+	/* Above the results, a folded column stays a plain horizontal title */
+	.search .search-facets.is-closed .search-facets-fold {
+		flex-direction: row;
+		writing-mode: horizontal-tb;
+	}
+
+	.search .results .search-row-head div.nutriscore {
+		order: 5;
+		flex-basis: 100%;
+		margin: 2px 0 0;
+	}
+}
+
+@media (max-width: 600px) {
+	.search .search-scope,
+	.search .search-box-adv {
+		margin-right: 16px;
+		margin-left: 16px;
+	}
+
+	.search .search-body {
+		padding: 0 16px;
+	}
+
+	.search .search-field {
+		flex-basis: 100%;
+		max-width: none;
+	}
+
+	.search .search-bar-display {
+		flex-basis: 100%;
+	}
+
+	.search .search-bar-display .search-info {
+		flex-basis: 100%;
+		margin-right: 0;
+	}
+
+	.search .results .yui-dt-col-image {
+		display: none;
+	}
+
+	.search .search-help-examples {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* --- Ember Light ---------------------------------------------------------------------------------- */
+.yui-skin-ember-light .search .search-scope-option {
+	border-color: var(--bc-field-border);
 	background: var(--bc-card);
-	box-shadow: var(--bc-shadow);
-}
-
-.yui-skin-ember-light .search .search-facet-title {
-	color: var(--bc-teal);
+	color: var(--bc-ink-soft);
 	font-size: var(--bc-font-xs);
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
 }
 
-.yui-skin-ember-light .search a.search-facet-value {
+.yui-skin-ember-light .search .search-scope-option:hover:not(.is-active) {
+	background: var(--bc-hover);
 	color: var(--bc-ink);
 }
 
-.yui-skin-ember-light .search a.search-facet-value:hover {
-	background-color: var(--bc-hover);
+.yui-skin-ember-light .search .search-scope-option.is-active {
+	position: relative;
+	z-index: 1;
+	border-color: var(--bc-teal);
+	background: var(--bc-teal);
+	color: var(--bc-card);
 }
 
-.yui-skin-ember-light .search a.search-facet-value.selected {
-	background-color: var(--bc-mint-pale);
-	box-shadow: inset 2px 0 0 var(--bc-mint);
+/* The search row: every control 32px high, the field included */
+html body.yui-skin-ember-light .search .search-box-adv .search-field input.terms {
+	height: 32px !important;
+}
+
+html body.yui-skin-ember-light .search .search-box-adv .yui-button > .first-child > button {
+	height: 30px !important;
+	line-height: 30px;
+}
+
+/* the actions of the results header are borderless: their button takes the whole 32px */
+html body.yui-skin-ember-light .search .search-bar .yui-button button {
+	height: 32px !important;
+	line-height: 32px;
+}
+
+/* Semantic search, Filters and the advanced criteria: secondary buttons; the semantic toggle when on
+   takes the pale teal of a pressed control */
+.yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button) {
+	border-color: var(--bc-check-border);
+	background: var(--bc-card);
 	color: var(--bc-teal);
+	font-size: var(--bc-font-sm);
 }
 
-.yui-skin-ember-light .search .search-facet-count {
-	min-width: 18px;
-	padding: 0 6px;
-	border-radius: 9px;
-	background: var(--bc-row-even);
-	color: var(--bc-ink-soft);
-	font-size: var(--bc-font-xs);
-	text-align: center;
-	opacity: 1;
+/* the theme pushes every button 6px from its neighbour: the row's 8px gap is the only spacing */
+html body.yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button, .search-help-button) {
+	margin: 0;
 }
 
-.yui-skin-ember-light .search a.search-view {
-	border-color: var(--bc-line);
+.yui-skin-ember-light .search :is(.search-semantic-toggle, .search-facets-toggle, .search-criteria-button):hover {
+	border-color: var(--bc-teal);
+	background: var(--bc-hover);
+}
+
+.yui-skin-ember-light .search .search-semantic-toggle[aria-pressed="true"],
+.yui-skin-ember-light .search .search-facets-toggle[aria-expanded="true"],
+.yui-skin-ember-light .search .search-criteria-button[aria-expanded="true"] {
+	border-color: var(--bc-teal);
+	background: var(--bc-teal-pale);
+	color: var(--bc-teal);
+	font-weight: 600;
+}
+
+/* Search: the primary action of the row, filled teal */
+html body.yui-skin-ember-light .search .search-submit .yui-button > .first-child {
+	border-color: var(--bc-teal);
+	background: var(--bc-teal);
+}
+
+html body.yui-skin-ember-light .search .search-submit .yui-button {
+	background: var(--bc-teal);
+}
+
+/* the span already keeps 24px for the magnifier: the label follows it closely */
+html body.yui-skin-ember-light .search .search-submit .yui-button > .first-child > button {
+	padding: 0 16px 0 6px;
+	color: var(--bc-card) !important;
+	font-weight: 600;
+}
+
+/* its magnifier, teal elsewhere, turns white on the teal fill */
+html body.yui-skin-ember-light .search .search-submit .yui-button > .first-child::before {
 	background-color: var(--bc-card);
 }
 
-.yui-skin-ember-light .search a.search-view-list {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h.01'/%3E%3Cpath d='M3 12h.01'/%3E%3Cpath d='M3 19h.01'/%3E%3Cpath d='M8 5h13'/%3E%3Cpath d='M8 12h13'/%3E%3Cpath d='M8 19h13'/%3E%3C/svg%3E");
+html body.yui-skin-ember-light .search .search-submit .yui-button:is(:hover, .yui-button-hover) > .first-child,
+html body.yui-skin-ember-light .search .search-submit .yui-button:is(:hover, .yui-button-hover) {
+	border-color: var(--bc-ink);
+	background: var(--bc-ink);
 }
 
-.yui-skin-ember-light .search a.search-view-grid {
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='7' x='3' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='14' rx='1'/%3E%3Crect width='7' height='7' x='3' y='14' rx='1'/%3E%3C/svg%3E");
+.search .search-help-button,
+.search .search-view {
+	position: relative;
 }
 
-.yui-skin-ember-light .search a.search-view.selected {
+.yui-skin-ember-light .search .search-help-button {
+	color: var(--bc-teal);
+}
+
+.search .search-help-button::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+}
+
+.yui-skin-ember-light .search .search-help-button:hover,
+.yui-skin-ember-light .search .search-help-button[aria-expanded="true"] {
+	border-color: var(--bc-line);
+	background: var(--bc-hover);
+}
+
+.yui-skin-ember-light .search .search-help {
+	border-color: var(--bc-line);
+	background: var(--bc-card);
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--bc-teal) 16%, transparent);
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-help-title {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-help-examples code {
+	background: var(--bc-teal-pale);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-help-examples dd,
+.yui-skin-ember-light .search .search-help-more {
+	color: var(--bc-ink-soft);
+}
+
+.search :is(.search-help-close, .search-chip-remove, .search-notice-dismiss)::before {
+	content: "";
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: inherit;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+
+.yui-skin-ember-light .search .search-help-close {
+	color: var(--bc-ink-soft);
+}
+
+.yui-skin-ember-light .search .search-help-close:hover {
+	background: var(--bc-hover);
+}
+
+.yui-skin-ember-light .search .search-chip {
+	border-color: var(--bc-mint-edge);
+	background: var(--bc-mint-pale);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search button.search-chip-edit:hover,
+.yui-skin-ember-light .search .search-chip-remove:hover {
+	background: var(--bc-mint-track);
+}
+
+.yui-skin-ember-light .search .search-chip-remove {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-chip-similar {
+	border-color: var(--bc-teal-muted);
+	background: var(--bc-teal-pale);
+}
+
+.yui-skin-ember-light .search :is(.search-chips-clear, .search-facets-reset, .search-facet-more, .search-notice-more) {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-applied-label {
+	color: var(--bc-ink-soft);
+}
+
+/* The notice: neutral information on the pale teal, its icon and actions in teal */
+.yui-skin-ember-light .search .search-notice {
+	border-color: var(--bc-teal-pale);
+	background: var(--bc-teal-pale);
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search :is(.search-notice-icon, .search-notice-dismiss) {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-notice-dismiss:hover {
+	background: var(--bc-card);
+}
+
+/* Facet column and results: flat cards */
+.yui-skin-ember-light .search .search-facets,
+.yui-skin-ember-light .search .search-main {
+	border: 1px solid var(--bc-line);
+	border-radius: var(--bc-radius);
+	background: var(--bc-card);
+	color: var(--bc-ink);
+}
+
+.yui-skin-ember-light .search .search-facets {
+	padding: 12px;
+}
+
+.yui-skin-ember-light .search .search-facets-empty {
+	color: var(--bc-ink-soft);
+}
+
+.yui-skin-ember-light .search input.search-facets-filter-input {
+	border-color: var(--bc-field-border);
+	background: var(--bc-card);
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search input.search-facets-filter-input::placeholder {
+	color: var(--bc-ink-muted);
+}
+
+.yui-skin-ember-light .search input.search-facets-filter-input:focus {
+	border-color: var(--bc-teal);
+	outline: 2px solid var(--bc-teal);
+	outline-offset: 1px;
+}
+
+.yui-skin-ember-light .search .search-facets-filter::before {
+	color: var(--bc-ink-muted);
+}
+
+.yui-skin-ember-light .search .search-facets-heading {
+	color: var(--bc-teal);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-facet + .search-facet {
+	border-top-color: var(--bc-line);
+}
+
+.yui-skin-ember-light .search a.search-facets-config {
+	background-color: var(--bc-teal);
+	-webkit-mask: var(--bc-menu-icon-settings) center / 18px 18px no-repeat;
+	mask: var(--bc-menu-icon-settings) center / 18px 18px no-repeat;
+}
+
+.yui-skin-ember-light .search a.search-facets-config:hover {
+	background-color: var(--bc-ink);
+}
+
+.yui-skin-ember-light .search .search-facet-toggle {
+	color: var(--bc-teal);
+	font-size: var(--bc-font-xs);
+}
+
+.yui-skin-ember-light .search .search-facet-value {
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-facet-value:hover {
+	background-color: var(--bc-hover);
+}
+
+.yui-skin-ember-light .search .search-facet-check {
+	border-color: var(--bc-check-border);
+	background-color: var(--bc-card);
+}
+
+/* a picked value: mint tint on the whole row and a checked box, never a side stripe */
+.yui-skin-ember-light .search .search-facet-value.selected {
 	background-color: var(--bc-mint-pale);
-	box-shadow: inset 0 -2px 0 var(--bc-mint);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-facet-value.selected .search-facet-check {
+	border-color: var(--bc-teal);
+	background-color: var(--bc-teal);
+	background-image: var(--bc-check-mark);
+}
+
+.yui-skin-ember-light .search .search-facet-parent {
+	color: var(--bc-ink-muted);
+	font-weight: normal;
+}
+
+.yui-skin-ember-light .search .search-facet-count {
+	background: var(--bc-row-even);
+	color: var(--bc-ink-soft);
+	font-size: var(--bc-font-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.yui-skin-ember-light .search .search-facet-value.selected .search-facet-count {
+	background: var(--bc-card);
+	color: var(--bc-teal);
+}
+
+/* Result rows: the name leads, in teal; the path closes the row, muted */
+.yui-skin-ember-light .search .results .itemname a {
+	color: var(--bc-teal) !important;
+	font-size: var(--bc-font-md) !important;
+	font-weight: 600 !important;
+	line-height: 1.35;
+}
+
+.yui-skin-ember-light .search .results .search-row-title {
+	color: var(--bc-ink-soft);
+}
+
+.yui-skin-ember-light .search .results .search-row-facts {
+	color: var(--bc-ink-soft);
+	font-size: var(--bc-font-xs);
+}
+
+.yui-skin-ember-light .search .results .search-row-code {
+	color: var(--bc-ink);
+}
+
+.yui-skin-ember-light .search .results .search-row-description {
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .results :is(.search-row-prop-label, .search-row-sep) {
+	color: var(--bc-ink-soft);
+}
+
+.yui-skin-ember-light .search .results .search-row-meta {
+	color: var(--bc-ink-soft);
+	font-size: var(--bc-font-xs);
+}
+
+.yui-skin-ember-light .search .results .search-row-menu-button {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .results .search-row-menu-button:is(:hover, [aria-expanded="true"]) {
+	border-color: var(--bc-line);
+	background: var(--bc-mint-pale);
+}
+
+.yui-skin-ember-light .search .search-row-menu {
+	border-color: var(--bc-line);
+	background: var(--bc-card);
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--bc-teal) 16%, transparent);
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-row-menu-item {
+	color: var(--bc-ink);
+}
+
+.yui-skin-ember-light .search .search-row-menu-item:is(:hover, :focus) {
+	background: var(--bc-mint-pale);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-row-menu-heading {
+	color: var(--bc-ink-soft);
+}
+
+.yui-skin-ember-light .search .search-row-menu-separator {
+	background: var(--bc-line);
+}
+
+/* outweighs "body.yui-skin-ember-light .search .results:not(.search-grid-view) div.nutriscore" of the theme */
+body.yui-skin-ember-light .search .results:not(.search-grid-view) .search-row-head div.nutriscore {
+	margin-left: auto;
+}
+
+.yui-skin-ember-light .search .product-state {
+	background-color: var(--bc-mint-pale);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .product-state:is(.entity-ToValidate, .entity-InProgress, .entity-analysis, .entity-treatment, .entity-ToCalculateWUsed) {
+	background-color: var(--bc-warn-pale);
+	color: var(--bc-warn);
+}
+
+.yui-skin-ember-light .search .product-state:is(.entity-Valid, .entity-Completed, .entity-closed, .entity-Compliant, .entity-Applied) {
+	background-color: var(--bc-success-pale);
+	color: var(--bc-success);
+}
+
+.yui-skin-ember-light .search .product-state:is(.entity-Refused, .entity-Cancelled, .entity-NonCompliant, .entity-InError) {
+	background-color: var(--bc-danger-pale);
+	color: var(--bc-danger);
+}
+
+.yui-skin-ember-light .search .product-state:is(.entity-Simulation, .entity-OnHold, .entity-response, .entity-classification, .entity-Automatic, .entity-Simulated, .entity-Stopped, .entity-Archived, .entity-closing) {
+	background-color: var(--bc-teal-pale);
+	color: var(--bc-ink-soft);
+}
+
+/* States */
+.yui-skin-ember-light .search .search-skeleton-row {
+	border: 1px solid var(--bc-line);
+	background: linear-gradient(90deg, var(--bc-card) 0 96px, var(--bc-row-even) 96px);
+}
+
+.yui-skin-ember-light .search .search-empty-card {
+	border-color: var(--bc-line);
+	background: var(--bc-card);
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-empty-title {
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-empty-label {
+	color: var(--bc-ink-soft);
+	font-weight: 600;
+}
+
+.yui-skin-ember-light .search :is(.search-empty-action, .adv-search-secondary, .adv-search-type) {
+	border-color: var(--bc-field-border);
+	background: var(--bc-card);
+	color: var(--bc-teal);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search :is(.search-empty-action, .adv-search-secondary, .adv-search-type):hover {
+	border-color: var(--bc-teal);
+	background: var(--bc-hover);
+}
+
+.yui-skin-ember-light .search .search-empty-action.is-primary {
+	border-color: var(--bc-teal);
+	background: var(--bc-teal);
+	color: var(--bc-card);
+}
+
+.yui-skin-ember-light .search .search-error-card .search-empty-title {
+	color: var(--bc-danger);
+}
+
+.yui-skin-ember-light .search .search-error-detail {
+	color: var(--bc-ink-soft);
+}
+
+/* View switch */
+.yui-skin-ember-light .search .search-view {
+	border-color: var(--bc-line);
+	background-color: var(--bc-card);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .search-view:hover {
+	background-color: var(--bc-hover);
+}
+
+.search .search-view::before {
+	content: "";
+	display: block;
+	width: 100%;
+	height: 100%;
+	background-color: currentColor;
+	-webkit-mask: var(--search-view-icon) center / 16px 16px no-repeat;
+	mask: var(--search-view-icon) center / 16px 16px no-repeat;
+}
+
+.search .search-view-list {
+	--search-view-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h.01'/%3E%3Cpath d='M3 12h.01'/%3E%3Cpath d='M3 19h.01'/%3E%3Cpath d='M8 5h13'/%3E%3Cpath d='M8 12h13'/%3E%3Cpath d='M8 19h13'/%3E%3C/svg%3E");
+}
+
+.search .search-view-sheet {
+	--search-view-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18'/%3E%3C/svg%3E");
+}
+
+.search .search-view-grid {
+	--search-view-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='7' x='3' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='14' rx='1'/%3E%3Crect width='7' height='7' x='3' y='14' rx='1'/%3E%3C/svg%3E");
+}
+
+.search .search-sheet-columns-button {
+	--search-view-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='M15 3v18'/%3E%3C/svg%3E");
+}
+
+/* the current view: full mint tint and a teal frame, no stripe */
+.yui-skin-ember-light .search .search-view.selected {
+	position: relative;
+	z-index: 1;
+	border-color: var(--bc-teal);
+	background-color: var(--bc-mint-pale);
+}
+
+.yui-skin-ember-light .search .search-sheet-columns-menu {
+	border-color: var(--bc-line);
+	background: var(--bc-card);
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--bc-teal) 16%, transparent);
+	color: var(--bc-ink);
 }
 
 .yui-skin-ember-light .search .results.search-grid-view tbody.yui-dt-data > tr {
 	border-color: var(--bc-line);
 	border-radius: var(--bc-radius);
-	box-shadow: var(--bc-shadow);
+	background: var(--bc-card);
 }
 
+/* sheet: the sticky header and columns keep an opaque background under the scrolled cells */
+.yui-skin-ember-light .search .results.search-sheet-view {
+	border: 1px solid var(--bc-line);
+	border-radius: var(--bc-radius);
+	background: var(--bc-card);
+	scrollbar-color: var(--bc-ink-faint) var(--bc-row-even);
+}
+
+/* embre-review.css clips the result frame and pads every cell 16px with "!important": the sheet scrolls
+   in its frame and keeps the row height of a sheet */
+html body.yui-skin-ember-light .search .search-main .results.yui-dt.search-sheet-view {
+	overflow: auto;
+}
+
+html body.yui-skin-ember-light .search .search-main .results.search-sheet-view tbody.yui-dt-data > tr > td > .yui-dt-liner {
+	padding: 6px 8px !important;
+}
+
+.yui-skin-ember-light .search .results.search-sheet-view th {
+	border-bottom: 1px solid var(--bc-line);
+	background: var(--bc-row-even);
+	color: var(--bc-teal);
+}
+
+.yui-skin-ember-light .search .results.search-sheet-view td:is(.search-select-cell-adv, .yui-dt-col-image, .yui-dt-col-sheetname) {
+	background: var(--bc-card);
+}
+
+/* the name column closes the pinned part of the sheet */
+.yui-skin-ember-light .search .results.search-sheet-view :is(th, td).yui-dt-col-sheetname {
+	border-right: 1px solid var(--bc-line);
+}
+
+/* Criteria panel */
 .yui-skin-ember-light .search .yuimenu[id$="-adv-search-panel"] {
 	border: 1px solid var(--bc-line);
 	border-radius: var(--bc-radius);
 	background: var(--bc-card);
 	box-shadow: 0 8px 24px color-mix(in srgb, var(--bc-teal) 16%, transparent);
+}
+
+.yui-skin-ember-light .search .adv-search-hint {
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
 }
 
 .yui-skin-ember-light .search .adv-search-tabs {
@@ -639,61 +2053,245 @@ div.selected-items, div.item-select {
 	color: var(--bc-teal);
 }
 
-/* Sheet view: thumbnail at the size of a row, and the column picker shown with the sheet only */
-.search .results.search-sheet-view td.yui-dt-col-image .yui-dt-liner {
-	padding: 2px 4px;
+
+.yui-skin-ember-light .search .adv-search-tab-count {
+	background: var(--bc-mint-count);
+	color: var(--bc-teal);
 }
 
-.search .results.search-sheet-view td.yui-dt-col-image img {
-	width: 32px;
-	height: 32px;
-	object-fit: contain;
+.yui-skin-ember-light .search ul.adv-search-tabs li.selected .adv-search-tab-count {
+	background: var(--bc-card);
+	color: var(--bc-teal);
 }
 
-.search .search-sheet-columns {
-	position: relative;
-	display: none;
-	margin-right: 12px;
-	vertical-align: middle;
+/* Keyboard focus: a 2px teal ring set 2px off the control, legible on white and on the mint tints
+   (the mint ring of the theme stays below 3:1 there) */
+body.yui-skin-ember-light .search :is(a, button, [tabindex]:not(input)):focus-visible,
+body.yui-skin-ember-light .search input[type="checkbox"]:focus-visible {
+	outline: 2px solid var(--bc-teal);
+	outline-offset: 2px;
+	box-shadow: none;
 }
 
-.search .search-sheet-columns.visible {
-	display: inline-block;
+body.yui-skin-ember-light .search .search-chip :focus-visible {
+	outline-offset: -2px;
 }
 
-.search a.search-sheet-columns-button {
-	border-radius: 4px;
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M9 3v18'/%3E%3Cpath d='M15 3v18'/%3E%3C/svg%3E");
-}
-
-.search .search-sheet-columns-menu {
-	position: absolute;
-	top: 30px;
-	right: 0;
-	z-index: 20;
+/* --- Results card: its header (selection and actions on the left, count, view and sort on the right),
+   the applied filters and the notice, then the results ---------------------------------------------- */
+.search .search-main > .search-bar {
 	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 220px;
-	max-height: 360px;
-	overflow-y: auto;
-	padding: 8px 12px;
-	border: 1px solid #e0e0e0;
-	border-radius: 6px;
-	background: #fff;
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-	text-align: left;
-}
-
-.search .search-sheet-columns-menu.hidden {
-	display: none;
-}
-
-.search .search-sheet-columns-menu label {
-	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
-	padding: 3px 0;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin: 0;
+	padding: 12px 16px;
+}
+
+.search .search-bar-actions,
+.search .search-bar-display {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.search .search-bar > :is(.search-applied, .search-notices) {
+	flex: 1 0 100%;
+}
+
+.search .search-bar .yui-button {
+	margin: 0;
+}
+
+.search .search-select-all-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 32px;
+	margin-right: 4px;
+	padding: 0 2px;
 	white-space: nowrap;
 	cursor: pointer;
+}
+
+.search .search-select-all-label input {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+.search .search-bar-display .search-info {
+	margin-right: 8px;
+	padding: 0;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.search .search-view-toggle {
+	align-items: center;
+}
+
+.search .search-view-label {
+	margin-right: 6px;
+	font-size: 12px;
+}
+
+/* The results sit in the card: no second frame around the list, the sheet or the state cards */
+html body.yui-skin-ember-light .search .search-body .search-main .results.yui-dt {
+	border: 0 !important;
+	border-top: 1px solid var(--bc-line) !important;
+	border-radius: 0 0 var(--bc-radius) var(--bc-radius) !important;
+}
+
+.search .search-main > :is(.search-loading, .search-empty) {
+	padding: 16px;
+}
+
+.search .search-main > .search-empty .search-empty-card {
+	max-width: 720px;
+	padding: 8px 0;
+	border: 0;
+}
+
+.search .search-bar-bottom {
+	padding: 12px 16px;
+}
+
+.search .search-bar-bottom.hidden {
+	display: none;
+}
+
+/* Grid of cards: the row menu sits in the top right corner of its card */
+.search .results.search-grid-view .search-row-head {
+	position: static;
+	padding-right: 0;
+}
+
+.search .results.search-grid-view .search-row-menu-button {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	z-index: 1;
+}
+
+body.yui-skin-ember-light .search .search-bar-display .search-info {
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+	font-weight: 600;
+}
+
+body.yui-skin-ember-light .search :is(.search-view-label, .search-select-all-label) {
+	color: var(--bc-ink-soft);
+}
+
+body.yui-skin-ember-light .search .search-select-all-label {
+	color: var(--bc-ink);
+	font-size: var(--bc-font-sm);
+}
+
+body.yui-skin-ember-light .search .search-select-all-label input {
+	accent-color: var(--bc-teal);
+}
+
+/* Icons of the actions of the results, in front of their label */
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button {
+	padding-left: 22px;
+	background-repeat: no-repeat;
+	background-position: 12px center;
+}
+
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button[id$="-actions-button"] {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 17 2 2 4-4'/%3E%3Cpath d='m3 7 2 2 4-4'/%3E%3Cpath d='M13 6h8'/%3E%3Cpath d='M13 12h8'/%3E%3Cpath d='M13 18h8'/%3E%3C/svg%3E");
+}
+
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button[id$="-export-menubutton"] {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M12 15V3'/%3E%3C/svg%3E");
+}
+
+body.yui-skin-ember-light .search .search-bar-actions > .yui-button.bulk-edit-button {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23004254' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/%3E%3Cpath d='M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z'/%3E%3C/svg%3E");
+}
+
+/* An entry that cannot run now (no selection, no permission) reads muted */
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-disabled,
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-disabled span {
+	color: var(--bc-ink-muted);
+	cursor: default;
+}
+
+/* An entry opening a sub-menu ends with its chevron */
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-hassubmenu {
+	position: relative;
+	padding-right: 32px;
+}
+
+body.yui-skin-ember-light .search .search-actions-menu a.yuimenuitemlabel-hassubmenu::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 10px;
+	width: 12px;
+	height: 12px;
+	margin-top: -6px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Deleting the selection comes last, set apart, in red with the bin, as in the Actions menu of an entity */
+/* the group already draws the separator: the theme's own line on this entry would double it */
+body.yui-skin-ember-light .search .search-actions-menu .bd ul li.yuimenuitem.document-delete {
+	margin-top: 0;
+	padding-top: 0;
+	border-top: 0;
+}
+
+body.yui-skin-ember-light .search .search-actions-menu li.document-delete > a.yuimenuitemlabel {
+	background-image: none !important;
+	color: var(--bc-danger);
+}
+
+body.yui-skin-ember-light .search .search-actions-menu li.document-delete > a.yuimenuitemlabel::before {
+	content: "";
+	display: inline-block;
+	margin-right: 8px;
+	vertical-align: -3px;
+	width: 16px;
+	height: 16px;
+	background-color: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3Cpath d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+body.yui-skin-ember-light .search .search-actions-menu li.document-delete > a.yuimenuitemlabel-disabled,
+body.yui-skin-ember-light .search .search-actions-menu li.document-delete > a.yuimenuitemlabel-disabled span {
+	color: var(--bc-ink-muted);
+}
+
+/* The groups of the actions menu: a quiet title over each */
+body.yui-skin-ember-light .search .search-actions-menu h6 {
+	margin: 0;
+	padding: 8px 12px 2px;
+	border: 0;
+	color: var(--bc-ink-soft);
+	font-size: var(--bc-font-xs);
+	font-weight: 600;
+	text-transform: none;
+}
+
+/* --- Loading: the message sits with the placeholder rows, the count line only greys out ----------- */
+.search .search-loading-label {
+	margin: 0 0 8px;
+	font-weight: 600;
+}
+
+.yui-skin-ember-light .search .search-loading-label {
+	color: var(--bc-teal);
+	font-size: var(--bc-font-sm);
+}
+
+.yui-skin-ember-light .search .search-info.is-stale {
+	color: var(--bc-ink-soft);
 }

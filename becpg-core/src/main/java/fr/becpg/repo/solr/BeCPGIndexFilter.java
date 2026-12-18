@@ -8,10 +8,15 @@ import org.apache.commons.logging.LogFactory;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
- * <p>BeCPGIndexFilter class.</p>
+ * Type filter of the Solr tracking: indexes again the types listed in {@code beCPG.solr.enableIndexForTypes} among
+ * those the filter ignores.
  *
  * @author matthieu
+ * @deprecated since 26.3.0: only the Solr tracking reads it. OpenSearch is the default search engine, fed by
+ *             becpg-search-indexer, whose excluded types come from {@code becpg-excluded-types.txt}; Solr is kept only
+ *             for the migration and the zero-downtime reindex of the SaaS, and this filter goes away with it.
  */
+@Deprecated(since = "26.3.0", forRemoval = true)
 public class BeCPGIndexFilter extends TypeIndexFilter {
 
 	/** Constant <code>CONF_KEY="beCPG.solr.enableIndexForTypes"</code> */

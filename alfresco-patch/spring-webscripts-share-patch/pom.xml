@@ -3,7 +3,7 @@
 	<parent>
 		<groupId>fr.becpg</groupId>
 		<artifactId>alfresco-patch</artifactId>
-		<version>26.2.0.17-SNAPSHOT</version>
+		<version>26.3.0.1-SNAPSHOT</version>
 		<relativePath>../</relativePath>
 	</parent>
 	<modelVersion>4.0.0</modelVersion>
@@ -55,7 +55,6 @@
 									<artifact>org.alfresco.surf:spring-webscripts</artifact>
 									<excludes>
 										<exclude>org/springframework/extensions/webscripts/AbstractMessageHelper**</exclude>
-										<exclude>org/springframework/extensions/webscripts/servlet/mvc/WebScriptView**</exclude>
 										<exclude>org/springframework/extensions/webscripts/servlet/mvc/EndPointProxyController**</exclude>
 									</excludes>
 								</filter>

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 
@@ -42,6 +43,8 @@ public class BeCPGQueryHelperTest {
 	private static final String WATER = "Eau";
 	private static final String TAP_WATER = "Eau du r\u00e9seau";
 	private static final String FILTERED_WATER = "eau filtr\u00e9e";
+	private static final String RAIN_WATER = "Eau de pluie";
+	private static final String MINERAL_WATER = "Eau min\u00e9rale";
 	private static final String WATER_CHESTNUT = "Ch\u00e2taigne d'eau";
 	private static final String EGG_AND_WATER = "\u0152uf + eau";
 	private static final String CAKE = "G\u00e2teau";
@@ -235,9 +238,15 @@ public class BeCPGQueryHelperTest {
 	}
 
 	@Test
-	public void sameRankKeepsTheSearchEngineOrder() {
-		assertEquals(List.of(TAP_WATER, FILTERED_WATER), sortByRelevance("eau", List.of(TAP_WATER, FILTERED_WATER)));
+	public void sameRankPutsTheShorterLabelFirst() {
+		assertEquals(List.of(FILTERED_WATER, TAP_WATER), sortByRelevance("eau", List.of(TAP_WATER, FILTERED_WATER)));
 		assertEquals(List.of(FILTERED_WATER, TAP_WATER), sortByRelevance("eau", List.of(FILTERED_WATER, TAP_WATER)));
+	}
+
+	@Test
+	public void sameRankAndLengthKeepsTheSearchEngineOrder() {
+		assertEquals(List.of(RAIN_WATER, MINERAL_WATER), sortByRelevance("eau", List.of(RAIN_WATER, MINERAL_WATER)));
+		assertEquals(List.of(MINERAL_WATER, RAIN_WATER), sortByRelevance("eau", List.of(MINERAL_WATER, RAIN_WATER)));
 	}
 
 	@Test
@@ -299,6 +308,60 @@ public class BeCPGQueryHelperTest {
 		assertFalse(BeCPGQueryHelper.isValidFTSQuery("@cm\\:name:[ TO AND"));
 		assertFalse(BeCPGQueryHelper.isValidFTSQuery("@cm\\:name:(farine"));
 		assertFalse(BeCPGQueryHelper.isValidFTSQuery("farine AND"));
+	}
+
+	@Test
+	public void ranksExactThenFirstWordThenWordThenPrefixes() {
+		List<String> engineOrder = List.of("Chlorure de sodium", "Beurre demi-s\u00e9lection", "S\u00e9lection", "Beurre demi-sel", "Sel fin",
+				"Sel");
+
+		assertEquals(List.of("Sel", "Sel fin", "Beurre demi-sel", "S\u00e9lection", "Beurre demi-s\u00e9lection", "Chlorure de sodium"),
+				sortByRelevance("sel", engineOrder));
+	}
+
+	@Test
+	public void wordBoundariesAreBlanksAndPunctuation() {
+		assertEquals(0, BeCPGQueryHelper.rankLabel("demi sel", "Demi-sel"));
+		assertEquals(2, BeCPGQueryHelper.rankLabel("sel", "Beurre (sel)"));
+	}
+
+	@Test
+	public void pluralEndingIsTolerated() {
+		assertEquals(0, BeCPGQueryHelper.rankLabel("sels", "Sel"));
+		assertEquals(0, BeCPGQueryHelper.rankLabel("noix", "Noix"));
+		assertEquals(List.of("Sel", "Selenium"), sortByRelevance("sels", List.of("Selenium", "Sel")));
+	}
+
+	@Test
+	public void wholeWordComesBeforeAWordItStarts() {
+		assertEquals(List.of("Farine de bl\u00e9", "BLETILLA STRIATA ROOT WATER"),
+				sortByRelevance("bl\u00e9", List.of("BLETILLA STRIATA ROOT WATER", "Farine de bl\u00e9")));
+	}
+
+	@Test
+	public void severalWordsRankAsAnExpression() {
+		assertEquals(List.of("Farine de bl\u00e9", "Farine de bl\u00e9 malt\u00e9", "Prot\u00e9ine de farine de bl\u00e9"),
+				sortByRelevance("farine de ble", List.of("Prot\u00e9ine de farine de bl\u00e9", "Farine de bl\u00e9 malt\u00e9", "Farine de bl\u00e9")));
+		assertEquals(4, BeCPGQueryHelper.rankLabel("farine ble", "Farine de bl\u00e9"));
+		assertEquals(5, BeCPGQueryHelper.rankLabel("farine ble", "Farine de f\u00e8ve"));
+	}
+
+	@Test
+	public void tieBreakerOrdersSuggestionsOfTheSameRank() {
+		List<String> engineOrder = List.of("Sel fin B", "Sel fin A", "Sel");
+
+		assertEquals(List.of("Sel", "Sel fin A", "Sel fin B"),
+				BeCPGQueryHelper.sortByRelevance("sel", engineOrder, Function.identity(), Comparator.naturalOrder()));
+	}
+
+	@Test
+	public void sortsOnTheFoldedLabelWithMissingLabelsLast() {
+		List<String> labels = new ArrayList<>(List.of("sel", "Ail", "\u00c9lan", "abricot"));
+		labels.add(1, null);
+
+		List<String> expected = new ArrayList<>(List.of("abricot", "Ail", "\u00c9lan", "sel"));
+		expected.add(null);
+		assertEquals(expected, BeCPGQueryHelper.sortByFoldedLabel(labels, Function.identity()));
 	}
 
 	private static List<String> sortByRelevance(String query, List<String> labels) {

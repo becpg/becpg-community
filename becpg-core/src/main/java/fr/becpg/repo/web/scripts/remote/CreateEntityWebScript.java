@@ -27,6 +27,7 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.entity.remote.RemoteEntityFormat;
 import fr.becpg.repo.entity.remote.RemoteParams;
+import fr.becpg.repo.search.IndexedWrite;
 
 /**
  * Create entity with POST xml
@@ -53,9 +54,9 @@ public class CreateEntityWebScript extends AbstractEntityWebScript {
 
 		RemoteEntityFormat format = getFormat(req);
 
-		NodeRef entityNodeRef = remoteEntityService.createOrUpdateEntity(null, req.getContent().getInputStream(), new RemoteParams(format));
+		IndexedWrite<NodeRef> written = writeEntity(req, body -> remoteEntityService.createOrUpdateEntity(null, body.open(), new RemoteParams(format)));
 
-		sendOKStatus(entityNodeRef, resp, format);
+		sendOKStatus(written, resp, format);
 
 	}
 

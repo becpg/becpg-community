@@ -19,6 +19,7 @@ package fr.becpg.repo.project;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.alfresco.service.cmr.repository.NodeRef;
@@ -66,6 +67,16 @@ public interface ProjectService {
 	 * @return a {@link java.lang.Long} object
 	 */
 	Long getNbProjectsByLegend(NodeRef legendNodeRef, String siteId);
+
+	/**
+	 * Gives the number of in progress projects of each legend, counted by one facet of the index when it can, one
+	 * count per legend otherwise.
+	 *
+	 * @param legends the legends
+	 * @param siteId the site of the projects, null for every site
+	 * @return the number of projects of each legend, zero for a legend without project
+	 */
+	Map<NodeRef, Long> getNbProjectsByLegends(List<NodeRef> legends, String siteId);
 
 	/**
 	 * Get the projects container

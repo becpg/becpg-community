@@ -90,13 +90,6 @@
 		<property name="associationIndexerService" ref="associationIndexerService"/>
 	</bean>
 
-	<bean id="webscript.fr.becpg.admin.adminTenant.get" class="fr.becpg.repo.web.scripts.admin.AdminTenantWebScript" parent="webscript">
-		<property name="tenantService" ref="tenantService" />
-		<property name="tenantAdminService" ref="tenantAdminService" />
-		<property name="authenticationService" ref="authenticationService" />
-		<property name="authorityService" ref="authorityService" />
-	</bean>
-	
 	<bean id="webscript.fr.becpg.admin.purgeNodes.get" class="fr.becpg.repo.web.scripts.admin.PurgeNodesWebscript" parent="webscript">
 		<property name="nodeService" ref="nodeService" />
 		<property name="ruleService" ref="ruleService" />
@@ -288,6 +281,7 @@
 		<property name="systemConfigurationService" ref="systemConfigurationService" />
 		<property name="advSearchService" ref="advSearchService" />
 		<property name="securityService" ref="securityService" />
+		<property name="indexedWriteRunner" ref="indexedWriteRunner" />
 	</bean>
 
 
@@ -371,9 +365,15 @@
 	</bean>
 
 	<bean id="webscript.fr.becpg.remote.ai.search.get" class="fr.becpg.repo.web.scripts.remote.ai.AiSearchWebScript" parent="abstractEntityWebScript">
+		<property name="hybridEntitySearchService" ref="hybridEntitySearchService" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.remote.ai.search.post" class="fr.becpg.repo.web.scripts.remote.ai.AiSearchWebScript" parent="abstractEntityWebScript">
+		<property name="hybridEntitySearchService" ref="hybridEntitySearchService" />
+	</bean>
+
+	<bean id="webscript.fr.becpg.remote.ai.similar.get" class="fr.becpg.repo.web.scripts.remote.ai.AiSimilarWebScript" parent="abstractEntityWebScript">
+		<property name="similarEntitySearchService" ref="similarEntitySearchService" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.remote.activities.get" class="fr.becpg.repo.web.scripts.remote.GetActivitiesWebScript"  parent="abstractEntityWebScript" >

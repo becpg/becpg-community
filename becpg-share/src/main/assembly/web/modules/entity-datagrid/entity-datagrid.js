@@ -171,6 +171,11 @@
      */
     var CREATE_DIALOG_PREFILL_TIMEOUT = 10000;
 
+    /**
+     * Warnings of the repository about incomplete results, one message per warning code
+     */
+    var SEARCH_WARNING_MSG_PREFIX = "message.search-warning.", SEARCH_WARNING_SEPARATOR = " ", SEARCH_WARNING_DISPLAY_TIME = 8;
+
     var toggleClass = function(el, className, enabled) {
         Dom[enabled ? "addClass" : "removeClass"](el, className);
     };
@@ -3340,7 +3345,8 @@
                                 {
                                     startIndex: "startIndex",
                                     totalRecords: "totalRecords",
-                                    queryExecutionId: "queryExecutionId"
+                                    queryExecutionId: "queryExecutionId",
+                                    warnings: "warnings"
                                 }
                             }
                         });
@@ -3403,6 +3409,28 @@
                         this.datalistMeta.nodeRef) : null;
                     return this.options.dataUrl + (listNodeRef != null ? listNodeRef.uri : "") + ((this.options.entityNodeRef != null && this.options.entityNodeRef.length > 0) ? "?entityNodeRef=" + this.options.entityNodeRef + "&"
                         : "?") + "itemType=" + encodeURIComponent(this._getItemType()) + "&dataListName=" + encodeURIComponent(this._getDataListName()) + "&pageSize=" + encodeURIComponent(this._getPageSize()) + "&site=" + this.options.siteId + this._buildSortParam() + this.options.extraDataParams + "&readOnly=" + this.options.readOnly;
+                },
+
+                /**
+                 * Tells the user that the rows are incomplete, for instance when a filter on a linked entity
+                 * matched more entities than the repository looks for. The repository only sends the warnings
+                 * when it runs the search, not when the next rows are read from the same results.
+                 *
+                 * @param warnings {Array} code, fieldTitle, criteria and limit of each warning, may be undefined
+                 */
+                _showSearchWarnings: function(warnings) {
+                    if (!YAHOO.lang.isArray(warnings) || warnings.length === 0) {
+                        return;
+                    }
+                    var texts = [];
+                    for (var i = 0; i < warnings.length; i++) {
+                        texts.push(this.msg(SEARCH_WARNING_MSG_PREFIX + warnings[i].code, warnings[i].limit, warnings[i].fieldTitle,
+                            warnings[i].criteria));
+                    }
+                    Alfresco.util.PopupManager.displayMessage({
+                        text: texts.join(SEARCH_WARNING_SEPARATOR),
+                        displayTime: SEARCH_WARNING_DISPLAY_TIME
+                    });
                 },
 
                 /**
@@ -3612,6 +3640,7 @@
                         }
                         me.totalRecords = oResponse.meta.totalRecords;
                         me.queryExecutionId = oResponse.meta.queryExecutionId;
+                        me._showSearchWarnings(oResponse.meta.warnings);
                         return oResponse.meta;
                     };
 

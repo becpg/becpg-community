@@ -436,7 +436,12 @@ public class EntityDictionaryServiceImpl extends DictionaryComponent
 		return attributeDefinition.getDescription(this);
 	}
 
-	/** {@inheritDoc} */
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @deprecated since 26.3.0: the mirror properties {@code <association>AssocIndex} only let Solr search an association as a property. On OpenSearch, becpg-search-indexer indexes the associations themselves as keyword fields, searched through {@code AssociationAwareDictionaryServiceFactory}; the mechanism stays active as long as Solr is supported and goes away with it.
+	 */
+	@Deprecated(since = "26.3.0", forRemoval = true)
 	@Override
 	public QName getAssocIndexQName(QName assocQName) {
 		QName indexPropertyQName = QName.createQName(assocQName.getNamespaceURI(), assocQName.getLocalName() + "AssocIndex");

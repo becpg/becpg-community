@@ -23,9 +23,12 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
 import fr.becpg.repo.entity.EntityService;
+import fr.becpg.repo.product.data.RawMaterialData;
+import fr.becpg.repo.product.data.SupplierData;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.test.RepoBaseTestCase;
 import fr.becpg.test.utils.TestWebscriptExecuters;
+import fr.becpg.test.utils.TestWebscriptExecuters.GetRequest;
 import fr.becpg.test.utils.TestWebscriptExecuters.PostRequest;
 import fr.becpg.test.utils.TestWebscriptExecuters.PutRequest;
 import fr.becpg.test.utils.TestWebscriptExecuters.Response;
@@ -38,6 +41,12 @@ import fr.becpg.test.utils.TestWebscriptExecuters.Response;
 public class RemoteEntityWebScriptIT extends RepoBaseTestCase {
 
 	private static final Log logger = LogFactory.getLog(RemoteEntityWebScriptIT.class);
+
+	private static final String AI_SEARCH_TOKEN = "Quokka35261";
+	private static final String AI_SEARCH_RAW_MATERIAL = AI_SEARCH_TOKEN + " raw material";
+	private static final String AI_SEARCH_SUPPLIER = AI_SEARCH_TOKEN + " supplier";
+	private static final String AI_SEARCH_URL = "/becpg/remote/ai/search?mode=lexical&query=" + AI_SEARCH_TOKEN;
+	private static final String RAW_MATERIAL_TYPE_PARAM = "&type=bcpg:rawMaterial";
 
 	@Autowired
 	private EntityService entityService;
@@ -105,6 +114,35 @@ public class RemoteEntityWebScriptIT extends RepoBaseTestCase {
 			return null;
 		}, false, true);
 
+	}
+
+	/**
+	 * The type parameter of the AI search restricts the lexical ranking: the advanced search used to replace it with
+	 * the default entity type, so a supplier came back in a search of raw materials (#35261).
+	 */
+	@Test
+	public void testAiSearchKeepsTheRequestedType() throws IOException {
+		inWriteTx(() -> {
+			RawMaterialData rawMaterial = new RawMaterialData();
+			rawMaterial.setName(AI_SEARCH_RAW_MATERIAL);
+			alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial);
+			SupplierData supplier = new SupplierData();
+			supplier.setName(AI_SEARCH_SUPPLIER);
+			alfrescoRepository.create(getTestFolderNodeRef(), supplier);
+			return null;
+		});
+		waitForSolr();
+
+		String anyType = searchForAi(AI_SEARCH_URL);
+		String rawMaterialsOnly = searchForAi(AI_SEARCH_URL + RAW_MATERIAL_TYPE_PARAM);
+
+		Assert.assertTrue(anyType.contains(AI_SEARCH_SUPPLIER));
+		Assert.assertTrue(rawMaterialsOnly.contains(AI_SEARCH_RAW_MATERIAL));
+		Assert.assertFalse(rawMaterialsOnly.contains(AI_SEARCH_SUPPLIER));
+	}
+
+	private String searchForAi(String url) throws IOException {
+		return TestWebscriptExecuters.sendRequest(new GetRequest(url), 200, "admin").getContentAsString();
 	}
 
 	private NodeRef parseNodeRef(String contentAsString) {

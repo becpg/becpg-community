@@ -17,13 +17,17 @@
  ******************************************************************************/
 package fr.becpg.repo.web.scripts.remote;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
@@ -60,6 +64,12 @@ import fr.becpg.repo.entity.remote.RemoteRateLimiter;
 import fr.becpg.repo.entity.remote.extractor.RemoteFieldReadAccess;
 import fr.becpg.repo.search.AdvSearchService;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.SearchWarning;
+import fr.becpg.repo.search.WarnedPagingResults;
+import fr.becpg.repo.search.IndexWaitStatus;
+import fr.becpg.repo.search.IndexedWrite;
+import fr.becpg.repo.search.impl.IndexedWriteRunner;
+import fr.becpg.repo.search.index.IndexPageRequest;
 import fr.becpg.repo.system.SystemConfigurationService;
 import net.sf.acegisecurity.AccessDeniedException;
 
@@ -107,6 +117,12 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	/** Constant <code>PARAM_PAGE="page"</code> */
 	protected static final String PARAM_PAGE = "page";
 
+	/**
+	 * Cursor of the next page of an advanced search on the Elasticsearch subsystem, as returned in
+	 * {@code pagination.pageCursor}: the page it names is read with search_after.
+	 */
+	protected static final String PARAM_PAGE_CURSOR = "pageCursor";
+
 	/** Services **/
 
 	protected NodeService nodeService;
@@ -119,6 +135,12 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	
 	protected NamespaceService namespaceService;
 	
+	private static final String STATUS = "status";
+
+	private static final String STATUS_SUCCESS = "SUCCESS";
+
+	private static final String JSON_CONTENT_TYPE = "application/json";
+
 	/** HTTP 429: absent from Surf's Status, which stops before it. */
 	private static final int STATUS_TOO_MANY_REQUESTS = 429;
 
@@ -129,6 +151,57 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	protected AdvSearchService advSearchService;
 
 	protected SecurityService securityService;
+
+	private IndexedWriteRunner indexedWriteRunner;
+
+	/**
+	 * Asks a write to answer only once it is searchable: {@code true} to wait for the beCPG search indexer on the
+	 * Elasticsearch subsystem; accepted and ignored on Solr.
+	 */
+	protected static final String PARAM_WAIT_FOR_INDEX = "waitForIndex";
+
+	/** How long a write waits for the index at most, in seconds; 30 by default, 120 at most. */
+	protected static final String PARAM_WAIT_FOR_INDEX_TIMEOUT = "waitForIndexTimeout";
+
+	/** Response header, and field of the JSON response, giving the index status of a write that waited for the index. */
+	protected static final String INDEX_STATUS_HEADER = "X-BeCPG-Index-Status";
+
+	private static final String INDEX_STATUS_FIELD = "indexStatus";
+
+	private static final int DEFAULT_WAIT_FOR_INDEX_SECONDS = 30;
+
+	private static final int MAX_WAIT_FOR_INDEX_SECONDS = 120;
+
+	/**
+	 * Gives the body of a write request, as many times as its transaction is retried.
+	 */
+	@FunctionalInterface
+	protected interface RequestBody {
+
+		/**
+		 * Opens the body.
+		 *
+		 * @return the body stream
+		 * @throws IOException when the body cannot be read
+		 */
+		InputStream open() throws IOException;
+	}
+
+	/**
+	 * A write of the remote API reading the request body.
+	 */
+	@FunctionalInterface
+	protected interface EntityWrite {
+
+		/**
+		 * Writes.
+		 *
+		 * @param body the request body
+		 * @return the entity written
+		 * @throws IOException when the body cannot be read
+		 */
+		NodeRef write(RequestBody body) throws IOException;
+	}
 
 	/**
 	 * <p>Setter for the field <code>securityService</code>.</p>
@@ -211,6 +284,78 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		this.remoteRateLimiter = remoteRateLimiter;
 	}
 
+	/**
+	 * Sets the runner of the writes that may wait for the search index.
+	 *
+	 * @param indexedWriteRunner the runner
+	 */
+	public void setIndexedWriteRunner(IndexedWriteRunner indexedWriteRunner) {
+		this.indexedWriteRunner = indexedWriteRunner;
+	}
+
+	/**
+	 * Runs a write of the remote API. With {@code waitForIndex=true} the write runs in a transaction of its own and the
+	 * call returns once the search index holds it (Elasticsearch subsystem with the beCPG search indexer), the request
+	 * body being read in memory so that a retry reads it again; otherwise it runs in the transaction of the request.
+	 *
+	 * @param req the request
+	 * @param write the write
+	 * @return the entity written, with its index status when the caller asked to wait
+	 * @throws IOException when the body cannot be read
+	 */
+	protected IndexedWrite<NodeRef> writeEntity(WebScriptRequest req, EntityWrite write) throws IOException {
+		boolean waitForIndex = booleanParam(req, null, PARAM_WAIT_FOR_INDEX, false);
+		RequestBody body = waitForIndex ? bufferedBody(req) : () -> req.getContent().getInputStream();
+		return indexedWriteRunner.write(() -> write.write(body), waitForIndex, waitForIndexTimeout(req));
+	}
+
+	private static RequestBody bufferedBody(WebScriptRequest req) throws IOException {
+		byte[] content = req.getContent() != null ? req.getContent().getInputStream().readAllBytes() : new byte[0];
+		return () -> new ByteArrayInputStream(content);
+	}
+
+	private Duration waitForIndexTimeout(WebScriptRequest req) {
+		Integer seconds = intParam(req, PARAM_WAIT_FOR_INDEX_TIMEOUT);
+		if ((seconds == null) || (seconds <= 0)) {
+			return Duration.ofSeconds(DEFAULT_WAIT_FOR_INDEX_SECONDS);
+		}
+		return Duration.ofSeconds(Math.min(seconds, MAX_WAIT_FOR_INDEX_SECONDS));
+	}
+
+	/**
+	 * Answers a write: as {@link #sendOKStatus(NodeRef, WebScriptResponse, RemoteEntityFormat)}, plus the index status
+	 * of a write that waited for the index, in the {@value #INDEX_STATUS_HEADER} header and the {@code indexStatus}
+	 * field of a JSON answer.
+	 *
+	 * @param written the write result
+	 * @param resp the response
+	 * @param format the response format
+	 * @throws IOException when the response cannot be written
+	 */
+	protected void sendOKStatus(IndexedWrite<NodeRef> written, WebScriptResponse resp, RemoteEntityFormat format) throws IOException {
+		Optional<IndexWaitStatus> indexStatus = written.indexStatus();
+		if (indexStatus.isEmpty()) {
+			sendOKStatus(written.result(), resp, format);
+			return;
+		}
+		resp.setHeader(INDEX_STATUS_HEADER, indexStatus.get().name());
+		if (RemoteEntityFormat.json.equals(format) && (written.result() != null)) {
+			writeJsonStatus(written.result(), indexStatus.get(), resp);
+		} else {
+			sendOKStatus(written.result(), resp, format);
+		}
+	}
+
+	private void writeJsonStatus(NodeRef entityNodeRef, IndexWaitStatus indexStatus, WebScriptResponse resp) throws IOException {
+		JSONObject ret = new JSONObject();
+		ret.put(PARAM_NODEREF, entityNodeRef);
+		ret.put(STATUS, STATUS_SUCCESS);
+		ret.put(INDEX_STATUS_FIELD, indexStatus.name());
+		resp.setContentType(JSON_CONTENT_TYPE);
+		resp.setContentEncoding(StandardCharsets.UTF_8.name());
+		ret.write(resp.getWriter());
+	}
+
 	
 
 	/**
@@ -289,6 +434,20 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	 * @param allowAdvancedSearch a {@link java.lang.Boolean} object
 	 */
 	protected PagingResults<NodeRef> findEntities(WebScriptRequest req, Integer maxResults, boolean allowAdvancedSearch) {
+		return findEntities(req, maxResults, allowAdvancedSearch, null);
+	}
+
+	/**
+	 * Finds entities, restricted to a type.
+	 *
+	 * @param req the request
+	 * @param maxResults the maximum number of results
+	 * @param allowAdvancedSearch whether a JSON body is read as advanced criteria
+	 * @param entityType the type of the entities, {@code null} for no restriction (an advanced body still names its own)
+	 * @return the entities found
+	 */
+	protected PagingResults<NodeRef> findEntities(WebScriptRequest req, Integer maxResults, boolean allowAdvancedSearch,
+			QName entityType) {
 
 		String path = decodeParam(req.getParameter(PARAM_PATH));
 		String query = decodeParam(req.getParameter(PARAM_QUERY));
@@ -329,7 +488,7 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		if (entityQuery != null && !entityQuery.isBlank()) {
 			JSONObject jsonEntity = new JSONObject(entityQuery);
 			Map<String, String> criteria = remoteEntityService.toSearchCriterion(jsonEntity);
-			QName type = BeCPGModel.TYPE_ENTITY_V2;
+			QName type = entityType != null ? entityType : BeCPGModel.TYPE_ENTITY_V2;
 			if (jsonEntity.has("type")) {
 				type = QName.createQName(jsonEntity.getString("type"), namespaceService);
 			}
@@ -339,6 +498,12 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 			
 			Integer pageSize = maxResults;
 			boolean isMaxResultsQuery = RepoConsts.MAX_RESULTS_UNLIMITED.equals(maxResults);
+			if (BeCPGQueryBuilder.isIndexQuerySupported() && !isMaxResultsQuery) {
+				IndexPageRequest pageRequest = IndexPageRequest.of(page, pageSize != null ? pageSize : RepoConsts.MAX_RESULTS_256,
+						stringParam(req, jsonParams, PARAM_PAGE_CURSOR));
+				PagingResults<NodeRef> indexPage = advSearchService.queryAdvSearchPage(type, queryBuilder, criteria, pageRequest);
+				return withWarnings(queriedFieldsReadFilter(query, criteria).readable(indexPage), queryBuilder);
+			}
 			if (page == null || page <= 0 || isMaxResultsQuery) {
 				page = 1;
 			}
@@ -364,7 +529,7 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 			    pagingNodes = advSearchResults.subList(startIndex, endIndex);
 			}
 			boolean advSearchCapped = !isMaxResultsQuery && (advSearchResultsSize == advSearchMaxResults);
-			return new PagingResults<NodeRef>() {
+			return withWarnings(new PagingResults<NodeRef>() {
 				@Override
 				public boolean hasMoreItems() {
 					return endIndex < advSearchResultsSize;
@@ -381,12 +546,14 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 				public List<NodeRef> getPage() {
 					return pagingNodes;
 				}
-			};
+			}, queryBuilder);
 		} else {
 			if (page != null ) {
 				queryBuilder.page(page);
 			}
-			if ((query != null) && !query.toUpperCase().contains("TYPE")) {
+			if (entityType != null) {
+				queryBuilder.ofType(entityType);
+			} else if ((query != null) && !query.toUpperCase().contains("TYPE")) {
 				queryBuilder.ofType(BeCPGModel.TYPE_ENTITY_V2);
 			}
 			if (maxResults == null ) {
@@ -408,6 +575,19 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 		}
 		return new EmptyPagingResults<>();
 
+	}
+
+	/**
+	 * Adds the warnings of the search to the page, for the JSON pagination block to tell the caller that the results
+	 * are incomplete.
+	 *
+	 * @param results the page found
+	 * @param queryBuilder the builder that ran the search
+	 * @return the page, with the warnings when there are some
+	 */
+	static PagingResults<NodeRef> withWarnings(PagingResults<NodeRef> results, BeCPGQueryBuilder queryBuilder) {
+		List<SearchWarning> warnings = queryBuilder.getWarnings();
+		return warnings.isEmpty() ? results : new WarnedPagingResults(results, warnings);
 	}
 
 	/**
@@ -524,6 +704,22 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 	}
 
 	/**
+	 * Reads a text parameter from the URL, or from the JSON params when the URL does not carry it.
+	 *
+	 * @param req the request
+	 * @param jsonParams the JSON params, may be {@code null}
+	 * @param paramName the parameter name
+	 * @return the value, {@code null} when absent
+	 */
+	protected String stringParam(WebScriptRequest req, JSONObject jsonParams, String paramName) {
+		String paramString = req.getParameter(paramName);
+		if ((paramString == null) && (jsonParams != null) && jsonParams.has(paramName)) {
+			return jsonParams.optString(paramName);
+		}
+		return paramString;
+	}
+
+	/**
 	 * <p>booleanParam.</p>
 	 *
 	 * @param req a {@link org.springframework.extensions.webscripts.WebScriptRequest} object
@@ -594,9 +790,9 @@ public abstract class AbstractEntityWebScript extends AbstractWebScript {
 				JSONObject ret = new JSONObject();
 				try {
 					ret.put(PARAM_NODEREF, entityNodeRef);
-					ret.put("status", "SUCCESS");
+					ret.put(STATUS, STATUS_SUCCESS);
 	
-					resp.setContentType("application/json");
+					resp.setContentType(JSON_CONTENT_TYPE);
 					resp.setContentEncoding("UTF-8");
 					ret.write(resp.getWriter());
 				} catch (JSONException e) {

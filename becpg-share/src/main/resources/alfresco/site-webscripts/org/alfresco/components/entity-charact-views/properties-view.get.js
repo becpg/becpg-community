@@ -78,6 +78,8 @@ function main()
             isFavourite : (model.item.isFavourite || false),
             editorConfig : {
                menu: {},
+               menubar: false,
+               height: 200,
                toolbar: "bold italic underline | bullist numlist | forecolor backcolor | undo redo removeformat",
                language: locale,
                statusbar: false

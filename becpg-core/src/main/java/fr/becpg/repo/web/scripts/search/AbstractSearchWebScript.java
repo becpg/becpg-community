@@ -48,6 +48,8 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 	/** Constant <code>PARAM_QUERY="query"</code> */
 	protected static final String PARAM_QUERY = "query";
 
+	private static final String QUERY_DATATYPE = "datatype";
+
 	/** Constant <code>PARAM_SORT="sort"</code> */
 	protected static final String PARAM_SORT = "sort";
 
@@ -147,11 +149,65 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 	 * @throws org.json.JSONException if any.
 	 */
 	protected List<NodeRef> doSearch(WebScriptRequest req, Integer maxResults) throws JSONException {
+		SearchQuery searchQuery = prepareSearch(req);
+		return advSearchService.queryAdvSearch(searchQuery.datatype(), searchQuery.queryBuilder(), searchQuery.criteria(),
+				maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
+	}
+
+	/**
+	 * The query of a search request, before the advanced search criteria are added to it.
+	 *
+	 * @param datatype the searched type, may be {@code null}
+	 * @param queryBuilder the query
+	 * @param criteria the advanced search criteria, may be {@code null}
+	 */
+	protected record SearchQuery(QName datatype, BeCPGQueryBuilder queryBuilder, Map<String, String> criteria) {
+	}
+
+	/**
+	 * Reads the type searched by a request, from the datatype of its query parameter.
+	 *
+	 * @param req the search request
+	 * @return the searched type, {@code null} for a search across types
+	 * @throws JSONException when the query parameter is not a JSON object
+	 */
+	protected QName searchedType(WebScriptRequest req) throws JSONException {
+		String query = req.getParameter(PARAM_QUERY);
+		return (query != null) && !query.isEmpty() ? datatypeOf(new JSONObject(query)) : null;
+	}
+
+	private QName datatypeOf(JSONObject query) throws JSONException {
+		if (query.has(QUERY_DATATYPE) && !query.getString(QUERY_DATATYPE).isEmpty()) {
+			return QName.createQName(query.getString(QUERY_DATATYPE), namespaceService);
+		}
+		return null;
+	}
+
+	/**
+	 * Builds the query of a search request: terms, tag, site, path, data list filter and sort.
+	 *
+	 * @param req the search request
+	 * @return the query and the advanced search criteria
+	 * @throws JSONException when the query or filter data parameter is not a JSON object
+	 */
+	protected SearchQuery prepareSearch(WebScriptRequest req) throws JSONException {
+		return prepareSearch(req, true);
+	}
+
+	/**
+	 * Builds the query of a search request, with or without its search text.
+	 *
+	 * @param req the search request
+	 * @param withTerm false to leave the search text out, to check the other criteria only
+	 * @return the query and the advanced search criteria
+	 * @throws JSONException when the query or filter data parameter is not a JSON object
+	 */
+	protected SearchQuery prepareSearch(WebScriptRequest req, boolean withTerm) throws JSONException {
 
 		String query = req.getParameter(PARAM_QUERY);
 		String sort = req.getParameter(PARAM_SORT);
 		Map<String, Boolean> sortMap = WebscriptHelper.extractSortMap(sort, namespaceService);
-		String term = req.getParameter(PARAM_TERM);
+		String term = withTerm ? req.getParameter(PARAM_TERM) : null;
 		String tag = req.getParameter(PARAM_TAG);
 		String siteId = req.getParameter(PARAM_SITE);
 		String containerId = req.getParameter(PARAM_CONTAINER);
@@ -171,9 +227,7 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 
 			JSONObject jsonObject = new JSONObject(query);
 			criteriaMap = JsonHelper.extractCriteria(jsonObject);
-			if (jsonObject.has("datatype") && !jsonObject.getString("datatype").isEmpty()) {
-				datatype = QName.createQName(jsonObject.getString("datatype"), namespaceService);
-			}
+			datatype = datatypeOf(jsonObject);
 
 		}
 
@@ -222,9 +276,23 @@ public abstract class AbstractSearchWebScript extends AbstractWebScript {
 		}
 
 		queryBuilder.andOperator().addSort(sortMap).bulkFetchEnabled(readsEveryResult(req));
+		if (sortMap.isEmpty() && (term != null) && !term.isBlank() && ranksByRelevanceOnIndex(req)) {
+			advSearchService.addRelevanceBoosts(queryBuilder);
+		}
 
-		return advSearchService.queryAdvSearch(datatype, queryBuilder, criteriaMap, maxResults != null ? maxResults : RepoConsts.MAX_RESULTS_256);
+		return new SearchQuery(datatype, queryBuilder, criteriaMap);
 
+	}
+
+	/**
+	 * Tells whether a search sorted by relevance is ranked on the index, the valid entities and the finished products
+	 * first. A search ranked otherwise, such as by meaning, keeps the plain relevance of its text.
+	 *
+	 * @param req the search request
+	 * @return true when the relevance boosts apply
+	 */
+	protected boolean ranksByRelevanceOnIndex(WebScriptRequest req) {
+		return false;
 	}
 
 	/**

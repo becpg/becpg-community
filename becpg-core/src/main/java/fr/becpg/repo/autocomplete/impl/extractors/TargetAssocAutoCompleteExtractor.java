@@ -58,6 +58,9 @@ public class TargetAssocAutoCompleteExtractor implements AutoCompleteExtractor<N
 	@Autowired
 	protected AttributeExtractorService attributeExtractorService;
 
+	@Autowired
+	private SuggestionDetailsReader suggestionDetailsReader;
+
 	/** {@inheritDoc} */
 	@Override
 	public List<AutoCompleteEntry> extract(List<NodeRef> nodeRefs, String characNameFormat) {
@@ -83,6 +86,7 @@ public class TargetAssocAutoCompleteExtractor implements AutoCompleteExtractor<N
 					props.put("title", (String) nodeService.getProperty(nodeRef, ContentModel.PROP_TITLE));
 					props.put("description", (String) nodeService.getProperty(nodeRef, ContentModel.PROP_DESCRIPTION));
 				}
+				suggestionDetailsReader.addDetails(nodeRef, type, props);
 
 				AutoCompleteEntry entry = new AutoCompleteEntry(nodeRef.toString(), name, cssClass, props);
 

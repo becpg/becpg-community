@@ -3,10 +3,10 @@
 	<parent>
 		<artifactId>becpg-parent</artifactId>
 		<groupId>fr.becpg</groupId>
-	    <version>26.2.0</version>
+	    <version>26.3.0</version>
 		<relativePath>../../</relativePath>
 	</parent>
-    <version>26.2.0.17-SNAPSHOT</version>
+    <version>26.3.0.1-SNAPSHOT</version>
     <modelVersion>4.0.0</modelVersion>    
 	<artifactId>becpg-plm-core</artifactId>
 	<packaging>jar</packaging>

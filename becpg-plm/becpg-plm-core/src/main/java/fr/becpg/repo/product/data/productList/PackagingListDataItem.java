@@ -306,39 +306,6 @@ public class PackagingListDataItem extends AbstractEffectiveVariantListDataItem 
 	 * Constructor for PackagingListDataItem.
 	 * </p>
 	 *
-	 * @param nodeRef
-	 *            a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 * @param qty
-	 *            a {@link java.lang.Double} object.
-	 * @param packagingListUnit
-	 *            a {@link fr.becpg.repo.product.data.constraints.ProductUnit}
-	 *            object.
-	 * @param pkgLevel
-	 *            a
-	 *            {@link fr.becpg.repo.product.data.constraints.PackagingLevel}
-	 *            object.
-	 * @param isMaster
-	 *            a {@link java.lang.Boolean} object.
-	 * @param product
-	 *            a {@link org.alfresco.service.cmr.repository.NodeRef} object.
-	 */
-	@Deprecated
-	public PackagingListDataItem(NodeRef nodeRef, Double qty, ProductUnit packagingListUnit, PackagingLevel pkgLevel, Boolean isMaster,
-			NodeRef product) {
-
-		setNodeRef(nodeRef);
-		setQty(qty);
-		setPackagingListUnit(packagingListUnit);
-		setPkgLevel(pkgLevel);
-		setIsMaster(isMaster);
-		setProduct(product);
-	}
-
-	/**
-	 * <p>
-	 * Constructor for PackagingListDataItem.
-	 * </p>
-	 *
 	 * @param c
 	 *            a
 	 *            {@link fr.becpg.repo.product.data.productList.PackagingListDataItem}

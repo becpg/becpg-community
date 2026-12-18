@@ -179,6 +179,8 @@
 		<property name="serviceRegistry" ref="ServiceRegistry" />
 		<property name="attributeExtractorService" ref="attributeExtractorService" />
 		<property name="paginatedSearchCache" ref="paginatedSearchCache" />
+		<property name="solrFacetService" ref="solrFacetService" />
+		<property name="hybridEntitySearchService" ref="hybridEntitySearchService" />
 	</bean>
   
 	<!-- Migration -->
@@ -208,6 +210,11 @@
 		<property name="beCPGCacheService" ref="beCPGCacheService"/>
 	</bean>
 	
+	<bean id="webscript.fr.becpg.search.embeddingTexts.post" class="fr.becpg.repo.web.scripts.search.EmbeddingTextsWebScript" parent="webscript">
+		<property name="embeddingAspectConfigService" ref="embeddingAspectConfigService" />
+		<property name="embeddingTextService" ref="embeddingTextService" />
+	</bean>
+
 	<bean id="webscript.fr.becpg.publication.channelList.get" class="fr.becpg.repo.web.scripts.publication.ListEntitiesByChannelWebScript" parent="webscript.fr.becpg.remote.entities.get">
 		<property name="publicationChannelService" ref="publicationChannelService" />
 	</bean>

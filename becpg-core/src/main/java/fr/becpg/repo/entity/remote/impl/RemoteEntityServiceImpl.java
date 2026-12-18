@@ -67,6 +67,8 @@ import fr.becpg.repo.entity.remote.extractor.JsonSchemaEntityVisitor;
 import fr.becpg.repo.entity.remote.extractor.RemoteEntityVisitor;
 import fr.becpg.repo.entity.remote.extractor.XmlEntityVisitor;
 import fr.becpg.repo.repository.L2CacheSupport;
+import fr.becpg.repo.search.impl.AdvSearchIndexCompiler;
+import fr.becpg.repo.search.impl.SearchIndexerSettings;
 
 /**
  * <p>RemoteEntityServiceImpl class.</p>
@@ -109,6 +111,9 @@ public class RemoteEntityServiceImpl implements RemoteEntityService {
 	
 	@Autowired
 	private DictionaryService dictionaryService;
+
+	@Autowired
+	private SearchIndexerSettings searchIndexerSettings;
 
 	
 	/** {@inheritDoc} */
@@ -385,7 +390,9 @@ public class RemoteEntityServiceImpl implements RemoteEntityService {
 				}
 			}
 		}
-		if (entityJson.has("datalists")) {
+		if (entityJson.has("datalists") && searchIndexerSettings.isElasticsearchSubsystem()) {
+			criterionMap.putAll(toDataListItemCriteria(entityJson.getJSONObject("datalists")));
+		} else if (entityJson.has("datalists")) {
 			JSONObject datalists = entityJson.getJSONObject("datalists");
 			for (String datalistType : datalists.keySet()) {
 				JSONArray listItems = datalists.getJSONArray(datalistType);
@@ -397,5 +404,28 @@ public class RemoteEntityServiceImpl implements RemoteEntityService {
 		}
 		return criterionMap;
 	}
-	
+
+	/**
+	 * Turns the data list items of a remote query into one group of criteria per item, so that the index matches all
+	 * the attributes of an item on the same line (see {@link AdvSearchIndexCompiler#compileDataListItems(Map)}).
+	 *
+	 * @param datalists the data list items by list type
+	 * @return the criteria, keyed by {@link AdvSearchIndexCompiler#dataListItemKey(int, QName, String, NamespaceService)}
+	 */
+	private Map<String, String> toDataListItemCriteria(JSONObject datalists) {
+		Map<String, String> criterionMap = new HashMap<>();
+		int itemIndex = 0;
+		for (String datalistType : datalists.keySet()) {
+			QName listType = QName.createQName(datalistType, namespaceService);
+			JSONArray listItems = datalists.getJSONArray(datalistType);
+			for (int i = 0; i < listItems.length(); i++) {
+				for (Map.Entry<String, String> attribute : toSearchCriterion(listItems.getJSONObject(i)).entrySet()) {
+					criterionMap.put(AdvSearchIndexCompiler.dataListItemKey(itemIndex, listType, attribute.getKey(), namespaceService), attribute.getValue());
+				}
+				itemIndex++;
+			}
+		}
+		return criterionMap;
+	}
+
 }

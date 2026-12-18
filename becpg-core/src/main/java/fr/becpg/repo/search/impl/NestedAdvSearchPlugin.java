@@ -21,6 +21,7 @@ import org.springframework.util.StopWatch;
 import fr.becpg.repo.entity.datalist.data.DataListFilter;
 import fr.becpg.repo.helper.AttributeExtractorService;
 import fr.becpg.repo.search.AdvSearchPlugin;
+import fr.becpg.repo.search.BeCPGQueryBuilder;
 
 /**
  * <p>NestedAdvSearchPlugin class.</p>
@@ -39,6 +40,12 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 
 	@Autowired
 	private AttributeExtractorService attributeExtractorService;
+
+	@Autowired
+	private NestedTargetFinder nestedTargetFinder;
+
+	@Autowired
+	private AdvSearchIndexCompiler advSearchIndexCompiler;
 
 	/** Constant <code>NESTED_PROP="nested_"</code> */
 	private static final String NESTED_PROP = "nested_";
@@ -189,6 +196,32 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 	 */
 	public boolean match(NodeRef nodeRef, Map<String, String> criteriaMap) {
 		return attributeExtractorService.matchCriteria(nodeRef, criteriaMap);
+	}
+
+	/**
+	 * Compiles the {@code nested_*} criteria into index conditions: for each association, a first query finds the
+	 * targets matching the criteria on their properties ({@link NestedTargetFinder}), then the entity, or one line of
+	 * its data list for an association of a data list line, must point at one of them. When the lookup kept only the
+	 * first targets, its warnings are added to the query for the caller to show that the results are incomplete.
+	 *
+	 * @param datatype the searched type
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @param queryBuilder the query receiving the index conditions
+	 * @return always <code>true</code>: the nested criteria are no longer filtered in Java
+	 */
+	@Override
+	public boolean addIndexQuery(QName datatype, Map<String, String> criteria, SearchConfig searchConfig, BeCPGQueryBuilder queryBuilder) {
+		for (Map.Entry<String, Map<String, String>> nestedEntry : extractNested(criteria).entrySet()) {
+			Map<String, String> targetCriteria = cleanCriteria(nestedEntry.getValue());
+			if (!targetCriteria.isEmpty()) {
+				QName association = QName.createQName(nestedEntry.getKey(), namespaceService);
+				NestedTargets targets = nestedTargetFinder.findTargets(association, targetCriteria);
+				targets.warnings().forEach(queryBuilder::addWarning);
+				queryBuilder.andIndexCondition(advSearchIndexCompiler.compileAssociationTargets(datatype, association, targets.targets()));
+			}
+		}
+		return true;
 	}
 
 	/** {@inheritDoc} */

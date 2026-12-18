@@ -224,6 +224,7 @@ public class SimpleExtractor extends AbstractDataListExtractor {
 
 				results = advSearchService.queryAdvSearch(dataListFilter.getDataType(), queryBuilder, dataListFilter.getCriteriaMap(),
 						pagination.getMaxResults());
+				pagination.addWarnings(queryBuilder.getWarnings());
 
 				if (dataListFilter.getSortId() != null) {
 					DataListSortPlugin plugin = dataListSortRegistry.getPluginById(dataListFilter.getSortId());

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.ProjectModel;
+import fr.becpg.repo.project.TaskResourcesSearchField;
 import fr.becpg.repo.project.data.projectList.TaskState;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.security.SecurityService;
@@ -74,7 +75,7 @@ public class CurrentTaskNameServiceImpl implements CurrentTaskNameService {
 				.excludeProp(ProjectModel.PROP_TL_IS_GROUP, Boolean.TRUE.toString()).inIndex().bulkFetchEnabled(true).maxResults(maxTasks);
 		if (mine) {
 			NodeRef currentUser = personService.getPerson(AuthenticationUtil.getFullyAuthenticatedUser());
-			queryBuilder.andPropEquals(ProjectModel.PROP_TL_RESOURCES_ASSOC_INDEX, currentUser.toString());
+			queryBuilder.andPropEquals(TaskResourcesSearchField.get(), currentUser.toString());
 		}
 		if ((siteId != null) && !siteId.isBlank()) {
 			queryBuilder.inSite(siteId, null);

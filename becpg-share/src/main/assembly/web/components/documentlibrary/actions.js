@@ -306,7 +306,16 @@
 				);
 
 				// Edit metadata link button
-				this.widgets.editMetadata = Alfresco.util.createYUIButton(p_dialog, "editMetadata", null,
+				// MNT-25791 Close this dialog before leaving for the full metadata page.
+				var onEditMetadataClick = function dlA_onActionDetails_onEditMetadataClick(e, p_obj) {
+					// Leave the dialog alone when the link is being opened in a new tab or window
+					if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0)) {
+						return;
+					}
+					p_dialog.hide();
+				};
+
+				this.widgets.editMetadata = Alfresco.util.createYUIButton(p_dialog, "editMetadata", onEditMetadataClick,
 					{
 						type: "link",
 						label: scope.msg("edit-details.label.edit-metadata"),

@@ -18,8 +18,19 @@
 package fr.becpg.test.repo.web.scripts.search;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
+import org.alfresco.service.cmr.repository.NodeRef;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
+
+import fr.becpg.model.SystemState;
+import fr.becpg.repo.product.data.FinishedProductData;
 
 import fr.becpg.test.utils.TestWebscriptExecuters;
 import fr.becpg.test.utils.TestWebscriptExecuters.GetRequest;
@@ -44,6 +55,62 @@ public class SearchWebScriptIT extends fr.becpg.test.PLMBaseTestCase {
 		
 		assertEquals(response.getStatus(),200);
 
+	}
+
+	/**
+	 * Several values ticked in one facet are OR-ed: a product of either state is found, a product of another state is
+	 * not.
+	 */
+	@Test
+	public void testSeveralValuesOfOneFacetAreOred() throws IOException {
+		String name = "Facet-" + UUID.randomUUID().toString().substring(0, 8);
+		NodeRef simulation = createProduct(name + " A", SystemState.Simulation);
+		NodeRef valid = createProduct(name + " B", SystemState.Valid);
+		createProduct(name + " C", SystemState.Refused);
+		waitForSolr();
+
+		String query = "{\"datatype\":\"bcpg:finishedProduct\",\"prop_bcpg_productState\":[\"Simulation\",\"Valid\"]}";
+
+		assertEquals(Set.of(simulation, valid), searchedNodeRefs(name, query));
+	}
+
+	/**
+	 * The similar products are listed by searching their identifiers: every identifier asked comes back.
+	 */
+	@Test
+	public void testSearchByIdentifiers() throws IOException {
+		String name = "Similar-" + UUID.randomUUID().toString().substring(0, 8);
+		NodeRef first = createProduct(name + " A", SystemState.Simulation);
+		NodeRef second = createProduct(name + " B", SystemState.Valid);
+		waitForSolr();
+
+		String term = "ID:\"" + first + "\" OR ID:\"" + second + "\"";
+
+		assertEquals(Set.of(first, second), searchedNodeRefs(term, ""));
+	}
+
+	private NodeRef createProduct(String name, SystemState state) {
+		return inWriteTx(() -> {
+			FinishedProductData product = new FinishedProductData();
+			product.setName(name);
+			product.setState(state);
+			return alfrescoRepository.create(getTestFolderNodeRef(), product).getNodeRef();
+		});
+	}
+
+	private Set<NodeRef> searchedNodeRefs(String term, String query) throws IOException {
+		String url = "/becpg/search?site=&tag=&maxResults=50&sort=&repo=true&metadataFields=&term=" + encode(term) + "&query=" + encode(query);
+		JSONArray items = new JSONObject(TestWebscriptExecuters.sendRequest(new GetRequest(url), 200, "admin").getContentAsString())
+				.getJSONArray("items");
+		Set<NodeRef> nodeRefs = new HashSet<>();
+		for (int i = 0; i < items.length(); i++) {
+			nodeRefs.add(new NodeRef(items.getJSONObject(i).getString("nodeRef")));
+		}
+		return nodeRefs;
+	}
+
+	private static String encode(String value) {
+		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
 	@Test

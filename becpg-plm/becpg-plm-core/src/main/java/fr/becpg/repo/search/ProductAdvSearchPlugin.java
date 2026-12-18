@@ -3,6 +3,7 @@ package fr.becpg.repo.search;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,9 +41,13 @@ import fr.becpg.repo.product.data.ProductSpecificationData;
 import fr.becpg.repo.product.data.productList.SpecCompatibilityDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.RepositoryEntity;
+import fr.becpg.repo.search.impl.AdvSearchIndexCompiler;
+import fr.becpg.repo.search.impl.AdvSearchIndexCompiler.ClosureMode;
 import fr.becpg.repo.search.impl.DataListSearchFilter;
 import fr.becpg.repo.search.impl.DataListSearchFilterField;
 import fr.becpg.repo.search.impl.SearchConfig;
+import fr.becpg.repo.search.index.IndexClauses;
+import fr.becpg.repo.search.index.IndexClosure;
 
 /**
  * <p>ProductAdvSearchPlugin class.</p>
@@ -74,6 +79,9 @@ public class ProductAdvSearchPlugin implements AdvSearchPlugin {
 	@Autowired
 	private AlfrescoRepository<RepositoryEntity> alfrescoRepository;
 
+	@Autowired
+	private AdvSearchIndexCompiler advSearchIndexCompiler;
+
 	/** Constant <code>CRITERIA_PACKAGING_LIST_PRODUCT="assoc_bcpg_packagingListProduct_added"</code> */
 	private static final String CRITERIA_PACKAGING_LIST_PRODUCT = "assoc_bcpg_packagingListProduct_added";
 	/** Constant <code>CRITERIA_PROCESS_LIST_RESSOURCE="assoc_mpm_plResource_added"</code> */
@@ -85,6 +93,9 @@ public class ProductAdvSearchPlugin implements AdvSearchPlugin {
 
 	/** Constant <code>CRITERIA_NOTRESPECTED_SPECIFICATIONS="assoc_bcpg_advNotRespectedProductSpecs_"{trunked}</code> */
 	private static final String CRITERIA_NOTRESPECTED_SPECIFICATIONS = "assoc_bcpg_advNotRespectedProductSpecs_added";
+
+	/** The property searched on the lines leaving a filter property empty: the formulated value of a nutrient. */
+	private static final Map<QName, QName> EMPTY_VALUE_FALLBACKS = Map.of(PLMModel.PROP_NUTLIST_VALUE, PLMModel.PROP_NUTLIST_FORMULATED_VALUE);
 	/** Constant <code>CRITERIA_RESPECTED_SPECIFICATIONS="assoc_bcpg_advRespectedProductSpecs_add"{trunked}</code> */
 	private static final String CRITERIA_RESPECTED_SPECIFICATIONS = "assoc_bcpg_advRespectedProductSpecs_added";
 
@@ -142,6 +153,134 @@ public class ProductAdvSearchPlugin implements AdvSearchPlugin {
 			queryFilter.merge(buildSpecificationQueryFilter(criteria));
 		}
 		return queryFilter;
+	}
+
+	/**
+	 * Compiles the association, data list, where-used, collection and specification criteria into index conditions,
+	 * under the same conditions on the searched type as {@link #filter(List, QName, Map, SearchConfig)}.
+	 *
+	 * @param datatype the searched type
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @param queryBuilder the query receiving the index conditions
+	 * @return always <code>true</code>: every criterion of this plugin is answered by the index
+	 */
+	@Override
+	public boolean addIndexQuery(QName datatype, Map<String, String> criteria, SearchConfig searchConfig, BeCPGQueryBuilder queryBuilder) {
+		if (isSearchFiltered(criteria)) {
+			IndexClauses clauses = advSearchIndexCompiler.compileAssociations(criteria, getIgnoredFields(datatype, searchConfig));
+			if (datatype != null) {
+				clauses.addAll(dataListIndexClauses(datatype, criteria, searchConfig)).addAll(productIndexClauses(datatype, criteria))
+						.addAll(specificationIndexClauses(criteria));
+			}
+			clauses.addTo(queryBuilder);
+		}
+		return true;
+	}
+
+	/**
+	 * Compiles the data list filters of the search configuration, for an entity type.
+	 *
+	 * @param datatype the searched type
+	 * @param criteria the advanced search criteria
+	 * @param searchConfig the search configuration
+	 * @return the clauses
+	 */
+	private IndexClauses dataListIndexClauses(QName datatype, Map<String, String> criteria, SearchConfig searchConfig) {
+		IndexClauses clauses = new IndexClauses();
+		if (entityDictionaryService.isSubClass(datatype, BeCPGModel.TYPE_ENTITY_V2) && (searchConfig.getDataListSearchFilters() != null)) {
+			for (DataListSearchFilter filter : searchConfig.getDataListSearchFilters()) {
+				clauses.addAll(advSearchIndexCompiler.compileDataListFilter(filter, criteria, EMPTY_VALUE_FALLBACKS));
+			}
+		}
+		return clauses;
+	}
+
+	/**
+	 * Compiles the where-used and collection criteria, for a product type.
+	 *
+	 * @param datatype the searched type
+	 * @param criteria the advanced search criteria
+	 * @return the clauses
+	 */
+	private IndexClauses productIndexClauses(QName datatype, Map<String, String> criteria) {
+		IndexClauses clauses = new IndexClauses();
+		if (entityDictionaryService.isSubClass(datatype, PLMModel.TYPE_PRODUCT)) {
+			clauses.addAll(closureIndexClauses(criteria, CRITERIA_PACKAGING_LIST_PRODUCT, IndexClosure.WUSED_PACKAGING, ClosureMode.ANY));
+			clauses.addAll(closureIndexClauses(criteria, CRITERIA_COMPO_LIST_PRODUCT, IndexClosure.WUSED_COMPO, ClosureMode.ANY));
+			clauses.addAll(closureIndexClauses(criteria, CRITERIA_PROCESS_LIST_RESSOURCE, IndexClosure.WUSED_RESOURCE, ClosureMode.ANY));
+			clauses.addAll(closureIndexClauses(criteria, CRITERIA_PRODUCT_COLLECTIONS, IndexClosure.COLLECTIONS, ClosureMode.ANY));
+		}
+		return clauses;
+	}
+
+	/**
+	 * Compiles the specification criteria: a product does not respect every specification of the first criterion, and
+	 * is absent from the non-compliance of every specification of the second one, as on the database path.
+	 *
+	 * @param criteria the advanced search criteria
+	 * @return the clauses
+	 */
+	private IndexClauses specificationIndexClauses(Map<String, String> criteria) {
+		return closureIndexClauses(criteria, CRITERIA_NOTRESPECTED_SPECIFICATIONS, IndexClosure.SPECS_NOT_RESPECTED, ClosureMode.EACH)
+				.addAll(closureIndexClauses(criteria, CRITERIA_RESPECTED_SPECIFICATIONS, IndexClosure.SPECS_NOT_RESPECTED, ClosureMode.NONE));
+	}
+
+	private IndexClauses closureIndexClauses(Map<String, String> criteria, String criterionKey, IndexClosure closure, ClosureMode mode) {
+		String value = criteria.get(criterionKey);
+		if ((value == null) || value.isBlank()) {
+			return new IndexClauses();
+		}
+		return advSearchIndexCompiler.compileClosure(closure, value, mode);
+	}
+
+	/**
+	 * Finds the data list lines matching an association filter and the property filters of its data list. A nutrient
+	 * line is matched on its entered value or, when it has none, on its formulated value: the value the user sees.
+	 *
+	 * @param lineQuery the association values, attribute and line type searched
+	 * @param criteria the advanced search criteria
+	 * @param filter the data list filter
+	 * @return the matching lines
+	 */
+	private List<EntitySourceAssoc> findSourceAssocs(LineQuery lineQuery, Map<String, String> criteria, DataListSearchFilter filter) {
+		List<EntitySourceAssoc> found = getEntitySourceAssocs(lineQuery, buildCriteriaFilters(criteria, filter, Map.of()));
+		QName emptyAttribute = emptyFallbackAttribute(criteria, filter);
+		if (emptyAttribute != null) {
+			Set<EntitySourceAssoc> merged = new LinkedHashSet<>(found);
+			for (EntitySourceAssoc line : getEntitySourceAssocs(lineQuery, buildCriteriaFilters(criteria, filter, EMPTY_VALUE_FALLBACKS))) {
+				if (nodeService.getProperty(line.getDataListItemNodeRef(), emptyAttribute) == null) {
+					merged.add(line);
+				}
+			}
+			return new ArrayList<>(merged);
+		}
+		return found;
+	}
+
+	private List<EntitySourceAssoc> getEntitySourceAssocs(LineQuery lineQuery, List<AssociationCriteriaFilter> criteriaFilters) {
+		List<EntitySourceAssoc> found = associationService.getEntitySourceAssocs(lineQuery.nodeRefs(), lineQuery.attribute(), lineQuery.sourceType(),
+				lineQuery.isOrOperator(), criteriaFilters);
+		return found != null ? found : new ArrayList<>();
+	}
+
+	/**
+	 * Gives the property of the filter searched with a value that also has a fallback, or null.
+	 */
+	private QName emptyFallbackAttribute(Map<String, String> criteria, DataListSearchFilter filter) {
+		for (DataListSearchFilterField propFilter : filter.getPropFilters()) {
+			String value = propFilter.getValue() != null ? propFilter.getValue() : criteria.get(propFilter.getHtmlId());
+			if ((value != null) && !value.isBlank() && EMPTY_VALUE_FALLBACKS.containsKey(propFilter.getAttributeQname())) {
+				return propFilter.getAttributeQname();
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The association values, attribute and line type of a data list filter search.
+	 */
+	private record LineQuery(List<NodeRef> nodeRefs, QName attribute, QName sourceType, boolean isOrOperator) {
 	}
 
 	/**
@@ -235,13 +374,8 @@ public class ProductAdvSearchPlugin implements AdvSearchPlugin {
 			String propValue = assocFilter.getValue() != null ? assocFilter.getValue() : criteria.get(assocFilter.getHtmlId());
 			if ((propValue != null) && !propValue.isBlank()) {
 				boolean isOrOperator = "or".equals(assocFilter.getOperator()) || "not".equals(assocFilter.getOperator());
-				List<AssociationCriteriaFilter> criteriaFilters = buildCriteriaFilters(criteria, filter);
-				List<EntitySourceAssoc> tmp = associationService.getEntitySourceAssocs(extractNodeRefs(propValue, isOrOperator),
-						assocFilter.getAttributeQname(), assocFilter.getSourceTypeQname(), isOrOperator, criteriaFilters);
-
-				if (tmp == null) {
-					tmp = new ArrayList<>();
-				}
+				List<EntitySourceAssoc> tmp = findSourceAssocs(new LineQuery(extractNodeRefs(propValue, isOrOperator), assocFilter.getAttributeQname(),
+						assocFilter.getSourceTypeQname(), isOrOperator), criteria, filter);
 
 				if ("not".equals(assocFilter.getOperator())) {
 					if (notEntitySourceAssocs == null) {
@@ -436,14 +570,8 @@ public class ProductAdvSearchPlugin implements AdvSearchPlugin {
 
 				boolean isOrOperator = "or".equals(assocFilter.getOperator()) || "not".equals(assocFilter.getOperator());
 
-				List<AssociationCriteriaFilter> criteriaFilters = buildCriteriaFilters(criteria, filter);
-
-				List<EntitySourceAssoc> tmp = associationService.getEntitySourceAssocs(extractNodeRefs(propValue, isOrOperator),
-						assocFilter.getAttributeQname(), assocFilter.getSourceTypeQname(), isOrOperator, criteriaFilters);
-
-				if (tmp == null) {
-					tmp = new ArrayList<>();
-				}
+				List<EntitySourceAssoc> tmp = findSourceAssocs(new LineQuery(extractNodeRefs(propValue, isOrOperator), assocFilter.getAttributeQname(),
+						assocFilter.getSourceTypeQname(), isOrOperator), criteria, filter);
 
 				if ("not".equals(assocFilter.getOperator())) {
 
@@ -499,13 +627,14 @@ public class ProductAdvSearchPlugin implements AdvSearchPlugin {
 	}
 
 	/**
-	 * <p>buildCriteriaFilters.</p>
+	 * Builds the line property conditions of a data list filter.
 	 *
-	 * @param criteria a {@link java.util.Map} object
-	 * @param filter a {@link fr.becpg.repo.search.impl.DataListSearchFilter} object
-	 * @return a {@link java.util.List} object
+	 * @param criteria the advanced search criteria
+	 * @param filter the data list filter
+	 * @param attributeReplacements the properties searched instead of the filter ones, none for the filter properties
+	 * @return the line conditions
 	 */
-	private List<AssociationCriteriaFilter> buildCriteriaFilters(Map<String, String> criteria, DataListSearchFilter filter) {
+	private List<AssociationCriteriaFilter> buildCriteriaFilters(Map<String, String> criteria, DataListSearchFilter filter, Map<QName, QName> attributeReplacements) {
 		List<AssociationCriteriaFilter> criteriaFilters = new ArrayList<>();
 
 		for (DataListSearchFilterField propFilter : filter.getPropFilters()) {
@@ -519,15 +648,7 @@ public class ProductAdvSearchPlugin implements AdvSearchPlugin {
 			}
 
 			if ((criteriaValue != null) && !criteriaValue.isBlank()) {
-				QName attributeQName = propFilter.getAttributeQname();
-
-				// Warning : this will be a problem with generic raw materials
-				if (!PLMModel.TYPE_RAWMATERIAL.getPrefixedQName(namespaceService).getPrefixString().equals(criteria.get("datatype"))
-						&& PLMModel.PROP_NUTLIST_VALUE.equals(attributeQName)) {
-
-					attributeQName = PLMModel.PROP_NUTLIST_FORMULATED_VALUE;
-
-				}
+				QName attributeQName = attributeReplacements.getOrDefault(propFilter.getAttributeQname(), propFilter.getAttributeQname());
 
 				PropertyDefinition propertyDef = entityDictionaryService.getProperty(attributeQName);
 				if (propertyDef != null) {

@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.alfresco.model.ContentModel;
@@ -31,8 +33,10 @@ import org.alfresco.service.namespace.NamespaceService;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.Answers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 
 import fr.becpg.model.BeCPGModel;
@@ -47,6 +51,8 @@ import fr.becpg.repo.project.data.projectList.TaskManualDate;
 import fr.becpg.repo.project.data.projectList.TaskState;
 import fr.becpg.repo.repository.AlfrescoRepository;
 import fr.becpg.repo.repository.RepositoryEntity;
+import fr.becpg.repo.search.BeCPGQueryBuilder;
+import fr.becpg.repo.search.index.FacetBucket;
 
 public class ProjectServiceImplTest {
 
@@ -314,5 +320,36 @@ public class ProjectServiceImplTest {
         Path path = mock(Path.class);
         when(path.toPrefixString(namespaceService)).thenReturn(prefixPath);
         when(nodeService.getPath(scriptNodeRef)).thenReturn(path);
+    }
+
+    @Test
+    public void theLegendsAreCountedByOneFacetOfTheIndex() {
+        NodeRef design = new NodeRef("workspace://SpacesStore/design");
+        NodeRef quality = new NodeRef("workspace://SpacesStore/quality");
+        BeCPGQueryBuilder queryBuilder = mock(BeCPGQueryBuilder.class, Answers.RETURNS_SELF);
+        when(queryBuilder.getFacets()).thenReturn(Map.of("legends", List.of(new FacetBucket("design", 21))));
+        try (MockedStatic<BeCPGQueryBuilder> builder = mockStatic(BeCPGQueryBuilder.class)) {
+            builder.when(BeCPGQueryBuilder::isIndexQuerySupported).thenReturn(true);
+            builder.when(BeCPGQueryBuilder::createQuery).thenReturn(queryBuilder);
+
+            Map<NodeRef, Long> counts = projectService.getNbProjectsByLegends(List.of(design, quality), null);
+
+            assertEquals(Map.of(design, 21L, quality, 0L), counts);
+            verify(queryBuilder).facet("legends", ProjectModel.PROP_PROJECT_LEGENDS, 2);
+            verify(queryBuilder, never()).indexedCount();
+        }
+    }
+
+    @Test
+    public void withoutIndexEachLegendIsCounted() {
+        NodeRef design = new NodeRef("workspace://SpacesStore/design");
+        BeCPGQueryBuilder queryBuilder = mock(BeCPGQueryBuilder.class, Answers.RETURNS_SELF);
+        when(queryBuilder.indexedCount()).thenReturn(4L);
+        try (MockedStatic<BeCPGQueryBuilder> builder = mockStatic(BeCPGQueryBuilder.class)) {
+            builder.when(BeCPGQueryBuilder::isIndexQuerySupported).thenReturn(false);
+            builder.when(BeCPGQueryBuilder::createQuery).thenReturn(queryBuilder);
+
+            assertEquals(Map.of(design, 4L), projectService.getNbProjectsByLegends(List.of(design), null));
+        }
     }
 }

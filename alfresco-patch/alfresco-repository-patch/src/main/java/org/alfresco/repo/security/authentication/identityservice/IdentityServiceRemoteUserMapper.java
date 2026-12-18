@@ -64,6 +64,9 @@ public class IdentityServiceRemoteUserMapper implements RemoteUserMapper, Activa
 
 	private IdentityServiceJITProvisioningHandler jitProvisioningHandler;
 
+	/** beCPG: is the user named by the proxy header trusted? Only a Share SSO proxy that strips it from client requests may enable it. */
+	private boolean remoteUserHeaderEnabled;
+
 	/**
 	 * Sets the active flag
 	 *
@@ -98,6 +101,16 @@ public class IdentityServiceRemoteUserMapper implements RemoteUserMapper, Activa
 	 */
 	public void setJitProvisioningHandler(IdentityServiceJITProvisioningHandler jitProvisioningHandler) {
 		this.jitProvisioningHandler = jitProvisioningHandler;
+	}
+
+	/**
+	 * beCPG: trusts the user named by the {@value #PROXY_HEADER} header, set by a Share SSO proxy. Disabled by default:
+	 * any client able to reach the repository could otherwise authenticate as any user.
+	 *
+	 * @param remoteUserHeaderEnabled true when the repository is only reachable through a proxy that removes the header from client requests
+	 */
+	public void setRemoteUserHeaderEnabled(boolean remoteUserHeaderEnabled) {
+		this.remoteUserHeaderEnabled = remoteUserHeaderEnabled;
 	}
 
 	/*
@@ -163,6 +176,10 @@ public class IdentityServiceRemoteUserMapper implements RemoteUserMapper, Activa
 		//beCPG (To use Share SSO with IDS we need to active remote user support)
 
 		String userId = request.getHeader(PROXY_HEADER);
+		if (userId != null && !remoteUserHeaderEnabled) {
+			LOGGER.debug("Ignoring the " + PROXY_HEADER + " header: identity-service.authentication.remote-user-header.enabled is false");
+			userId = null;
+		}
 		if (userId != null) {
 			// MNT-11041 Share SSOAuthenticationFilter and non-ascii username strings
 			boolean isEncode = Boolean.parseBoolean(request.getHeader("Remote-User-Encode"));

@@ -40,14 +40,14 @@
 		</metadata>
 		<!-- Most results the search page lists; above 1000 the repository stops bounding the query -->
 		<max-results>1000</max-results>
-		<!-- Properties counted in the facets of the search page, in display order. "types" lists the
-			searched types an entry serves (comma separated); the entry without it serves every other
-			type. A property absent from the results shows no facet. -->
+		<!-- The facets of the search page are the filters of the Alfresco Search Manager
+			(/share/page/dp/ws/faceted-search-config), each restricted to some searched types: beCPG ships
+			defaults per type (alfresco/module/*/solr-facets-config.properties in the repository).
+			Legacy overrides, kept for installations that still configure facets here: properties counted
+			before the Search Manager filters, in display order. "types" lists the searched types an entry
+			serves (comma separated); the entry without it serves every other type. Example:
+			<facet types="bcpg:client">bcpg:clientState</facet> -->
 		<facets>
-			<facet>bcpg:productState,bcpg:productHierarchy1,bcpg:productHierarchy2,cm:creator</facet>
-			<facet types="bcpg:client">bcpg:clientState,cm:creator</facet>
-			<facet types="bcpg:supplier">bcpg:supplierState,cm:creator</facet>
-			<facet types="qa:nc">qa:ncState,cm:creator</facet>
 		</facets>
 	</config>
 	
