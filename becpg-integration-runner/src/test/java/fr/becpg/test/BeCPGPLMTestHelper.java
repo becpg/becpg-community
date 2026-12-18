@@ -108,22 +108,19 @@ public class BeCPGPLMTestHelper {
 
 		if (!PLMBaseTestCase.INSTANCE2.authenticationService.authenticationExists(userName)) {
 			PLMBaseTestCase.INSTANCE2.authenticationService.createAuthentication(userName, "PWD".toCharArray());
-
-			NodeRef userOne = PLMBaseTestCase.INSTANCE2.personService.getPerson(userName);
-			if (userOne == null) {
-				PropertyMap ppOne = new PropertyMap(4);
-				ppOne.put(ContentModel.PROP_USERNAME, userName);
-				ppOne.put(ContentModel.PROP_FIRSTNAME, "firstName");
-				ppOne.put(ContentModel.PROP_LASTNAME, "lastName");
-				ppOne.put(ContentModel.PROP_EMAIL, "email@email.com");
-				ppOne.put(ContentModel.PROP_JOBTITLE, "jobTitle");
-				return PLMBaseTestCase.INSTANCE2.personService.createPerson(ppOne);
-			} else {
-				return userOne;
-			}
-		} else {
-			return PLMBaseTestCase.INSTANCE2.personService.getPerson(userName);
 		}
+
+		// getPerson would auto-create the person with the user name as first name and no last name
+		if (!PLMBaseTestCase.INSTANCE2.personService.personExists(userName)) {
+			PropertyMap ppOne = new PropertyMap(4);
+			ppOne.put(ContentModel.PROP_USERNAME, userName);
+			ppOne.put(ContentModel.PROP_FIRSTNAME, "firstName");
+			ppOne.put(ContentModel.PROP_LASTNAME, "lastName");
+			ppOne.put(ContentModel.PROP_EMAIL, "email@email.com");
+			ppOne.put(ContentModel.PROP_JOBTITLE, "jobTitle");
+			return PLMBaseTestCase.INSTANCE2.personService.createPerson(ppOne);
+		}
+		return PLMBaseTestCase.INSTANCE2.personService.getPerson(userName);
 
 	}
 
