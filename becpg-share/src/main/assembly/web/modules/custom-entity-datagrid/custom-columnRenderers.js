@@ -24,7 +24,8 @@ if (beCPG.module.EntityDataGridRenderers) {
 		propertyName : "mltext_bcpg:lkvValue",
 		renderer : function(oRecord, data, label, scope) {
 			if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-				var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 15;
+				// an empty depth level gives no indent rather than a negative one
+				var padding = Math.max(0, (parseInt(oRecord.getData("itemData")["prop_bcpg_depthLevel"].value, 10) - 1) * 15) || 0;
 				return '<span class="' + data.metadata + '" style="margin-left:' + padding + 'px;">' + Alfresco.util
 				.encodeHTML(data.displayValue) + '</span>';
 			}

@@ -33,3 +33,13 @@
     padding: 0px !important;
 }
 
+
+/* Suggestions tab of a user who cannot use AI */
+.yui-navset .yui-nav li.ai-locked {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.yui-navset .yui-nav li.ai-locked a {
+	cursor: not-allowed;
+}

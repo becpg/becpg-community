@@ -192,6 +192,17 @@ public class NutritionFactsDataBuilderTest {
 	}
 
 	@Test
+	public void testServingWordingStatingTheExactWeightIsNotGivenTheRoundedOne() {
+
+		mockMlProperty(PLMModel.PROP_PRODUCT_SERVING_SIZE_TEXT, "37.5g");
+		ProductData product = standardProduct();
+		product.setServingSize(37.5d);
+		product.setServingSizeUnit(ProductUnit.g);
+
+		Assert.assertEquals("37.5g", build(product).serving().servingSize());
+	}
+
+	@Test
 	public void testAddedSugarsIsShortenedWhereTheAmountHasItsOwnColumn() {
 
 		NutritionFactsLine addedSugars = lineOf(build(standardProduct()), "Includes 10g Added Sugars");
@@ -507,10 +518,10 @@ public class NutritionFactsDataBuilderTest {
 	public void testFrenchCanadianServingWeightTakesADecimalComma() {
 
 		ProductData product = canadianProduct();
-		product.setServingSize(27.5d);
+		product.setServingSize(0.4d);
 		product.setServingSizeUnit(ProductUnit.g);
 
-		Assert.assertEquals("27,5" + NBSP + "g", builder.build(product, Locale.CANADA_FRENCH, CANADA_FORMAT,
+		Assert.assertEquals("0,4" + NBSP + "g", builder.build(product, Locale.CANADA_FRENCH, CANADA_FORMAT,
 				NutritionFactsOptions.forRegulation(CA_REGULATION_KEY)).serving().servingSize());
 	}
 
@@ -523,7 +534,7 @@ public class NutritionFactsDataBuilderTest {
 
 		NutritionFactsData data = buildBilingualCanadian(product);
 
-		Assert.assertEquals("27.5" + NBSP + "g", data.serving().servingSize());
+		Assert.assertEquals("28" + NBSP + "g", data.serving().servingSize());
 		Assert.assertFalse("The French line repeats the same weight, so it is not written twice", data.secondary().hasServingSize());
 	}
 
@@ -573,6 +584,16 @@ public class NutritionFactsDataBuilderTest {
 		product.setServingSizeUnit(ProductUnit.g);
 
 		Assert.assertEquals("55g", builder.build(product, Locale.US, VERTICAL_FORMAT).serving().servingSize());
+	}
+
+	@Test
+	public void testDecimalServingWeightIsPrintedInWholeGrams() {
+
+		ProductData product = standardProduct();
+		product.setServingSize(37.5d);
+		product.setServingSizeUnit(ProductUnit.g);
+
+		Assert.assertEquals("38g", builder.build(product, Locale.US, VERTICAL_FORMAT).serving().servingSize());
 	}
 
 	private NutListDataItem nutListItemWithCharactName(String nutCode, String nodeName, String charactName, Double value, Double gdaPerc) {

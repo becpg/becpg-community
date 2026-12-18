@@ -19,6 +19,9 @@ import fr.becpg.repo.repository.model.BeCPGDataObject;
  */
 public class CurrentLevelQuantities {
 
+	/** Guards against a corrupted parent chain looping on itself. */
+	private static final int MAX_LOCAL_PARENT_LEVELS = 20;
+
 	private Double qtyForProduct;
 	private Double qtyForCost;
 	private Double netQtyForCost;
@@ -144,13 +147,36 @@ public class CurrentLevelQuantities {
 			this.componentProductData.setDefaultVariantPackagingData(packagingHelper.getDefaultVariantPackagingData(this.componentProductData));
 		}
 
-		this.lossRatio = FormulationHelper.calculateLossPerc(productData.getProductLossPerc() != null ? productData.getProductLossPerc() : 0d,
-				FormulationHelper.getComponentLossPerc(componentProductData, compoListItem));
+		Double parentLossPerc = FormulationHelper.calculateLossPerc(productData.getProductLossPerc() != null ? productData.getProductLossPerc() : 0d,
+				localParentsLossPerc(alfrescoRepository, compoListItem));
+		this.lossRatio = FormulationHelper.calculateLossPerc(parentLossPerc, FormulationHelper.getComponentLossPerc(componentProductData, compoListItem));
 		this.qtyForProduct = compoListItem.getQty() != null ? compoListItem.getQty() : 0d;
 		this.netQtyForCost = FormulationHelper.getNetQtyForCost(productData);
-		this.qtyForCost = FormulationHelper.getQtyForCost(compoListItem, productData.getProductLossPerc(), componentProductData,
+		this.qtyForCost = FormulationHelper.getQtyForCost(compoListItem, parentLossPerc, componentProductData,
 				CostsCalculatingFormulationHandler.keepProductUnit());
 
+	}
+
+	/**
+	 * The loss of the local semi-finished products holding a composition line, as formulation applies it
+	 * to the line (#38241).
+	 *
+	 * @param alfrescoRepository the repository to load the parents' products
+	 * @param compoListItem the composition line
+	 * @return the cumulated loss percentage of its parents in the same list, 0 at first level
+	 */
+	private static Double localParentsLossPerc(AlfrescoRepository<BeCPGDataObject> alfrescoRepository, CompoListDataItem compoListItem) {
+		Double lossPerc = 0d;
+		CompoListDataItem parent = compoListItem.getParent();
+		int level = 0;
+		while ((parent != null) && (parent.getProduct() != null) && (level++ < MAX_LOCAL_PARENT_LEVELS)) {
+			if (!(alfrescoRepository.findOne(parent.getProduct()) instanceof ProductData parentProduct)) {
+				break;
+			}
+			lossPerc = FormulationHelper.calculateLossPerc(lossPerc, FormulationHelper.getComponentLossPerc(parentProduct, parent));
+			parent = parent.getParent();
+		}
+		return lossPerc;
 	}
 
 	/**

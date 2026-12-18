@@ -10,6 +10,11 @@
 	color: green;
 }
 
+/* The declared nutrient value, its tolerances and its flag stay on one line */
+.datagrid :is(td.yui-dt-col-prop_bcpg_nutListRoundedValue, td.yui-dt-col-prop_bcpg_nutListRoundedValuePrepared) .yui-dt-liner {
+	white-space: nowrap;
+}
+
 .datagrid .ing-list-flags-cell ul {
 	margin: 0;
 	padding: 0;

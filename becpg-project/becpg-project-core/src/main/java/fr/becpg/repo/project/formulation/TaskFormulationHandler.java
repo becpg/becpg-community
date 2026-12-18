@@ -416,10 +416,11 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 						startDate = ProjectHelper.removeTime(projectData.getStartDate());
 					}
 				}
+				targetStartDate = calculateTargetStartDate(projectData, startDate, tasks, provider);
 			} else {
 				startDate = ProjectHelper.calculateNextStartDate(today, provider);
+				targetStartDate = startDate;
 			}
-			targetStartDate = startDate;
 
 			projectData.setStartDate(startDate);
 			projectData.setTargetStartDate(targetStartDate);
@@ -447,6 +448,26 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 				projectData.setTargetStartDate(projectData.getStartDate());
 			}
 		}
+	}
+
+	/**
+	 * Computes the target start date of a project in Planning mode. Without due date, the target start is the
+	 * real start. With a due date, the target start is the due date minus the longest task path, in working
+	 * days of the project calendar, so the planned dates show the schedule needed to meet the due date and can
+	 * be compared with the real dates calculated from the start date.
+	 *
+	 * @param projectData the project being formulated
+	 * @param startDate the real start date of the project
+	 * @param tasks the tasks of the project
+	 * @param provider the working day provider of the project calendar
+	 * @return the target start date of the project
+	 */
+	private Date calculateTargetStartDate(ProjectData projectData, Date startDate, Set<TaskWrapper> tasks, WorkingDayProvider provider) {
+		Date dueDate = ProjectHelper.removeTime(projectData.getDueDate());
+		if (dueDate == null) {
+			return startDate;
+		}
+		return ProjectHelper.calculateStartDate(dueDate, TaskWrapper.calculateMaxDuration(tasks), provider);
 	}
 
 	/**
@@ -812,12 +833,12 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 					taskListDataItem.getNotificationAuthorities(), false);
 			taskListDataItem.setNotificationAuthorities(reassignedNotficationAuthorities);
 
-			taskListDataItem.setObservers(projectService.extractResources(projectData.getNodeRef(), taskListDataItem.getObservers()));
+			taskListDataItem.setObservers(projectService.extractResources(projectData.getNodeRef(), taskListDataItem.getObservers(), true));
 		}
 
 		projectWorkflowService.checkWorkflowInstance(projectData, taskListDataItem, deliverables);
 
-		if (((taskListDataItem.getResources() != null) && !taskListDataItem.getResources().isEmpty())
+		if (!ProjectHelper.filterAssignableResources(nodeService, taskListDataItem.getResources()).isEmpty()
 				&& (((taskListDataItem.getWorkflowInstance() == null) || taskListDataItem.getWorkflowInstance().isEmpty())
 						&& (taskListDataItem.getWorkflowName() != null) && !taskListDataItem.getWorkflowName().isEmpty())) {
 			projectWorkflowService.startWorkflow(projectData, taskListDataItem, deliverables);
@@ -838,7 +859,11 @@ public class TaskFormulationHandler extends FormulationBaseHandler<ProjectData> 
 
 		List<NodeRef> resources = new ArrayList<>();
 
-		for (NodeRef resource : projectService.extractResources(projectData.getNodeRef(), originalResources)) {
+		for (NodeRef resource : projectService.extractResources(projectData.getNodeRef(), originalResources, true)) {
+			if (ProjectHelper.isRoleAuthority(nodeService, resource)) {
+				resources.add(resource);
+				continue;
+			}
 			NodeRef reassignResource = projectService.getReassignedResource(resource, new HashSet<>());
 
 			NodeRef toAdd = resource;

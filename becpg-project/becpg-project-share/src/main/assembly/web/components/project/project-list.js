@@ -10,7 +10,7 @@ var g; // gantt var
     /**
      * YUI Library aliases
      */
-    var Dom = YAHOO.util.Dom, Selector = YAHOO.util.Selector;
+    var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Selector = YAHOO.util.Selector;
 
     /**
      * Alfresco Slingshot aliases
@@ -18,10 +18,16 @@ var g; // gantt var
     var $html = Alfresco.util.encodeHTML;
 
     var VIEW_DATATABLE = "dataTable";
+    var VIEW_RESOURCES = "resources";
+    var VIEW_KANBAN = "kanban";
+    var VIEW_BURN = "burn";
+    var FORM_SIMPLE = "datagrid-simple";
     var FILTER_FORM_ID = "filterform";
     // Colour of the Gantt bars that follow no legend
     var DEFAULT_COLOR = "FFBC00";
     var LEGEND_ACTIVE_CLASS = "legend-pill-active";
+    var LEGEND_PILL_CLASS = "legend-pill";
+    var PROP_PROJECT_LEGENDS = "prop_pjt_projectLegends";
     var TOOLBAR_LEFT_SELECTOR = "div.project-list-toolbar div.header-bar div.left";
     var FILTERS_IN_TOOLBAR_CLASS = "filters-in-toolbar";
     var ACTION_SHOW_COMMENTS = "onActionShowComments";
@@ -108,7 +114,7 @@ var g; // gantt var
                         columnPrefsScope : "projectList",
                         itemType : "pjt:project",
                         list : "projectList",
-                        columnFormId : view == "gantt" ? "datagrid-gantt" : null,
+                        columnFormId : view == "gantt" ? "datagrid-gantt" : (view == VIEW_BURN ? FORM_SIMPLE : null),
                         groupBy : "prop_pjt_projectHierarchy2",
                         sortId : "ProjectList",
                         saveFieldUrl : Alfresco.constants.PROXY_URI + "becpg/bulkedit/save",
@@ -254,9 +260,21 @@ var g; // gantt var
                                                     this.initGantt();
                                                 }
 
-                                                if (this.view == "resources")
+                                                if (this.view == VIEW_RESOURCES)
                                                 {
                                                     this.initResources();
+                                                    this.initWorkload();
+                                                }
+
+                                                if (this.view == VIEW_BURN)
+                                                {
+                                                    this.initBurnChart();
+                                                }
+
+                                                if (this.view == VIEW_KANBAN)
+                                                {
+                                                    this.initKanban();
+                                                    return;
                                                 }
                                                 
                                                 if(this.view == "dataTable"){
@@ -600,6 +618,131 @@ var g; // gantt var
                             this.cache = [];
                             this.extraAfterDataGridUpdate.push(fnDrawGantt);
 
+                        },
+
+                        /**
+                         * Weekly workload of the resources, above their Gantt.
+                         *
+                         * @method initWorkload
+                         */
+                        initWorkload : function PL_initWorkload()
+                        {
+                            this.widgets.workload = new beCPG.component.ProjectWorkload(this.id, this);
+                            this.widgets.workload.init();
+                        },
+
+                        /**
+                         * Burn chart of the projects of the list, reloaded each time the list changes.
+                         *
+                         * @method initBurnChart
+                         */
+                        initBurnChart : function PL_initBurnChart()
+                        {
+                            var burnChart = new beCPG.component.ProjectBurnChart(this.id, this);
+                            burnChart.init();
+                            this.widgets.burnChart = burnChart;
+                            this.extraAfterDataGridUpdate.push(function PL_fnLoadBurnChart()
+                            {
+                                burnChart.load();
+                            });
+                        },
+
+                        /**
+                         * Kanban board: the cards replace the grid, which is never loaded.
+                         *
+                         * @method initKanban
+                         */
+                        initKanban : function PL_initKanban()
+                        {
+                            // the grid, which normally reveals the component once ready, is not started in this view
+                            Dom.setStyle(this.id + "-body", "visibility", "visible");
+                            this.widgets.kanban = new beCPG.component.ProjectKanban(this.id, this);
+                            this.widgets.kanban.legend = this._getLegendOfUrl();
+                            this._selectKanbanLegend(this.widgets.kanban.legend);
+                            this.widgets.kanban.init();
+                            Event.on(this.id + "-legend", "click", this.onKanbanLegendClick, this, true);
+                        },
+
+                        /**
+                         * A legend pill links to the list filtered on that legend: the board, which has
+                         * no grid to filter, reads the legend from that link.
+                         *
+                         * @method _getLegendOfUrl
+                         * @return {String} node reference of the legend, null when the URL has none
+                         */
+                        _getLegendOfUrl : function PL__getLegendOfUrl()
+                        {
+                            var match = /filter=filterform(?:\||%7C)([^&]*)/.exec(window.location.hash);
+                            try
+                            {
+                                return match ? YAHOO.lang.JSON.parse(decodeURIComponent(match[1]))[PROP_PROJECT_LEGENDS] || null : null;
+                            }
+                            catch (e)
+                            {
+                                return null;
+                            }
+                        },
+
+                        _selectKanbanLegend : function PL__selectKanbanLegend(legend)
+                        {
+                            this.options.filter =
+                            {
+                                filterId : FILTER_FORM_ID,
+                                filterData : legend || ""
+                            };
+                            this._updateLegendSelection(this.options.filter);
+                        },
+
+                        /**
+                         * Restricts the board to the legend of the pill, or shows every legend again
+                         * when the pill was already the selected one.
+                         *
+                         * @method onKanbanLegendClick
+                         */
+                        onKanbanLegendClick : function PL_onKanbanLegendClick(e)
+                        {
+                            var target = Event.getTarget(e), pill = Dom.hasClass(target, LEGEND_PILL_CLASS) ? target
+                                    : Dom.getAncestorByClassName(target, LEGEND_PILL_CLASS);
+                            if (!pill)
+                            {
+                                return;
+                            }
+                            Event.stopEvent(e);
+                            var legend = this.taskLegends[parseInt(pill.id.split("-legend-").pop(), 10)].id;
+                            legend = this.widgets.kanban.legend == legend ? null : legend;
+                            this._selectKanbanLegend(legend);
+                            this.widgets.kanban.setLegend(legend);
+                        },
+
+                        /**
+                         * Restricts the burn chart to the project of the row.
+                         *
+                         * @method onActionShowBurnChart
+                         * @param item {object} record data of the row
+                         */
+                        onActionShowBurnChart : function PL_onActionShowBurnChart(item)
+                        {
+                            if (this.widgets.burnChart && item && item.nodeRef)
+                            {
+                                this.widgets.burnChart.showProject(item);
+                            }
+                        },
+
+                        /**
+                         * The Kanban board has no grid to refresh: it reloads its own columns.
+                         *
+                         * @method onDataItemUpdated
+                         */
+                        onDataItemUpdated : function PL_onDataItemUpdated(layer, args)
+                        {
+                            if (this.view == VIEW_KANBAN)
+                            {
+                                this.widgets.kanban.load();
+                            }
+                            else
+                            {
+                                beCPG.component.ProjectList.superclass.onDataItemUpdated.call(this, layer, args);
+                            }
                         },
 
                         /**

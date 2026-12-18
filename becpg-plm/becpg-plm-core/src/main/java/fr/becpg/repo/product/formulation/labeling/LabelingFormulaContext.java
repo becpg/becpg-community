@@ -82,6 +82,7 @@ import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsDataBuilde
 import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsOptions;
 import fr.becpg.repo.product.formulation.nutrient.facts.NutritionFactsPanelFormats;
 import fr.becpg.repo.product.helper.AllergenHelper;
+import fr.becpg.repo.product.helper.ReportLocaleHelper;
 import fr.becpg.repo.regulatory.RequirementDataType;
 import fr.becpg.repo.regulatory.RequirementListDataItem;
 import fr.becpg.repo.repository.AlfrescoRepository;
@@ -115,6 +116,11 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	/** Constant <code>ALLERGEN_DETECTION_PATTERN</code> */
 	public static final Pattern ALLERGEN_DETECTION_PATTERN = Pattern.compile(
 			"(<\\s*up[^>]*>.*?<\\s*/\\s*up>|<\\s*b[^>]*>.*?<\\s*/\\s*b>|<\\s*u[^>]*>.*?<\\s*/\\s*u>|<\\s*i[^>]*>.*?<\\s*/\\s*i>|[A-Z]{4,}|\\p{Lu}{4,})");
+
+	/** Argument index of the quantity in a labeling table row format: {@code {1}} */
+	private static final int QTY_ARGUMENT_INDEX = 1;
+	/** Argument index of the quantity after yield in a labeling table row format: {@code {4}} */
+	private static final int QTY_WITH_YIELD_ARGUMENT_INDEX = 4;
 
 	/** Constant <code>UNSUPPORTED_ING_TYPE="Unsupported ing type. Name: %s"</code> */
 	private static final String UNSUPPORTED_ING_TYPE = "Unsupported ing type. Name: %s";
@@ -2034,7 +2040,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		if (mlNodeService.hasAspect(allergen, ReportModel.ASPECT_REPORT_LOCALES)) {
 			List<String> langs = (List<String>) mlNodeService.getProperty(allergen, ReportModel.PROP_REPORT_LOCALES);
 			if ((langs != null) && !langs.isEmpty()) {
-				return !MLTextHelper.extractLocales(langs).contains(I18NUtil.getLocale());
+				return !ReportLocaleHelper.isLocaleListed(langs, I18NUtil.getLocale());
 			}
 		}
 		return false;
@@ -2705,6 +2711,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		String firstOtherGeo = "";
 		String firstBio = "";
 		String firstAdditionalInformation = "";
+		QtyColumn withYieldColumn = new QtyColumn(htmlTableRowFormat, true);
+		BigDecimal displayedTotalWithYield = BigDecimal.valueOf(0d);
 		for (Map.Entry<IngTypeItem, List<LabelingComponent>> kv : getSortedIngListByType(lblCompositeContext).entrySet()) {
 
 			if ((kv.getKey() != null) && (getLegalIngName(kv.getKey(), null, false, false) != null)) {
@@ -2742,6 +2750,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 						qtyPercWithYield = roundedDouble(
 								BigDecimal.valueOf(qtyPercWithYield).divide(totalWithYield, PRECISION).multiply(BigDecimal.valueOf(1d), PRECISION));
 					}
+					displayedTotalWithYield = addDisplayedQty(displayedTotalWithYield, kv.getKey(), qtyPercWithYield, withYieldColumn);
 
 					if (first) {
 						first = false;
@@ -2816,6 +2825,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 								qtyPercWithYield = roundedDouble(BigDecimal.valueOf(qtyPercWithYield).divide(totalWithYield, PRECISION)
 										.multiply(BigDecimal.valueOf(1d), PRECISION));
 							}
+							displayedTotalWithYield = addDisplayedQty(displayedTotalWithYield, component,
+									shouldSkipWithYield ? null : qtyPercWithYield, withYieldColumn);
 
 							if (first) {
 								firstLabelingComponent = component;
@@ -2856,6 +2867,13 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			firstQtyPerc = roundeedValue(firstLabelingComponent, firstQtyPerc, new QtyColumn(htmlTableRowFormat, false))
 					+ roundedDouble(diffValue);
 
+		}
+
+		if (force100Perc && (totalWithYield != null) && (firstQtyPercWithYield != null) && (firstQtyPercWithYield > 0d)) {
+			// The rows after yield are divided by their total: the footer shows 100 % and the first row takes the rounding gap
+			BigDecimal withYieldGap = BigDecimal.valueOf(1d).subtract(displayedTotalWithYield);
+			firstQtyPercWithYield = roundeedValue(firstLabelingComponent, firstQtyPercWithYield, withYieldColumn) + roundedDouble(withYieldGap);
+			totalWithYield = BigDecimal.valueOf(1d);
 		}
 
 		ret.append(
@@ -2908,6 +2926,22 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	}
 
 	/**
+	 * <p>Adds a row of a labeling table to the total of a column, rounded as the row displays it.</p>
+	 *
+	 * @param total the total of the rows already displayed
+	 * @param component the component of the row
+	 * @param qty the quantity of the row in the column, null or 0 when the row shows none
+	 * @param column the column summed
+	 * @return the total including the row
+	 */
+	private BigDecimal addDisplayedQty(BigDecimal total, LabelingComponent component, Double qty, QtyColumn column) {
+		if ((qty == null) || (qty <= 0d)) {
+			return total;
+		}
+		return total.add(BigDecimal.valueOf(roundeedValue(component, qty, column)));
+	}
+
+	/**
 	 * <p>The decimal format a table column displays its percentages with.</p>
 	 *
 	 * A fresh format is built on each call: applying an automatic precision only ever raises the number of decimals
@@ -2921,62 +2955,98 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			return null;
 		}
 
-		List<DecimalFormat> decimalFormats = new ArrayList<>();
-
-		for (Format format : new MessageFormat(column.rowFormat(), getContentLocale()).getFormats()) {
-			if (format instanceof DecimalFormat decimalFormat) {
-				decimalFormats.add(decimalFormat);
-			}
-		}
-
-		if (decimalFormats.isEmpty()) {
-			return null;
-		}
-
-		return decimalFormats.get(column.withYield() && (decimalFormats.size() > 1) ? 1 : 0);
+		return getColumnDecimalFormat(new MessageFormat(column.rowFormat(), getContentLocale()),
+				column.withYield() ? QTY_WITH_YIELD_ARGUMENT_INDEX : QTY_ARGUMENT_INDEX);
 	}
 
 	/**
-	 * <p>Getter for the field <code>htmlTableRowFormat</code>.</p>
+	 * <p>The decimal format of one argument of a row format, found by its argument index and not by its rank in the
+	 * pattern: a row format may show the quantity after yield {@code {4}} without the quantity {@code {1}}.</p>
 	 *
-	 * @param rowFormat a {@link java.lang.String} object
-	 * @param component a {@link fr.becpg.repo.product.data.ing.LabelingComponent} object
-	 * @param qtyPerc a {@link java.lang.Double} object
-	 * @param qtyPercWithYield a {@link java.lang.Double} object
-	 * @param isForce100Perc a boolean
-	 * @return a {@link java.text.MessageFormat} object
+	 * @param messageFormat the row format
+	 * @param argumentIndex {@link #QTY_ARGUMENT_INDEX} or {@link #QTY_WITH_YIELD_ARGUMENT_INDEX}
+	 * @return the decimal format of the argument, shared with the message format, or null when the argument is not
+	 *         formatted as a number
 	 */
-	private MessageFormat getHtmlTableRowFormat(String rowFormat, LabelingComponent component, Double qtyPerc, Double qtyPercWithYield,
+	private static DecimalFormat getColumnDecimalFormat(MessageFormat messageFormat, int argumentIndex) {
+		Format[] formatsByArgument = messageFormat.getFormatsByArgumentIndex();
+		if ((argumentIndex < formatsByArgument.length) && (formatsByArgument[argumentIndex] instanceof DecimalFormat decimalFormat)) {
+			return decimalFormat;
+		}
+		return null;
+	}
+
+	/**
+	 * <p>The row format of a labeling table, with the precision of its quantity columns set for this row.</p>
+	 *
+	 * @param rowFormat the row format, {@code {1}} being the quantity and {@code {4}} the quantity after yield
+	 * @param component the component of the row
+	 * @param qtyPerc the quantity of the row
+	 * @param qtyPercWithYield the quantity after yield of the row
+	 * @param isForce100Perc true for the row that takes the rounding gap of a table forced to 100 %
+	 * @return the row format to apply to the row
+	 */
+	MessageFormat getHtmlTableRowFormat(String rowFormat, LabelingComponent component, Double qtyPerc, Double qtyPercWithYield,
 			boolean isForce100Perc) {
 
 		MessageFormat messageFormat = new MessageFormat(rowFormat, getContentLocale());
 
-		if (messageFormat.getFormats() != null) {
-			boolean isFirst = true;
-			for (Format format : messageFormat.getFormats()) {
-				if (format instanceof DecimalFormat decimalFormat) {
-					Double qty = qtyPerc;
-					if (!isFirst) {
-						qty = qtyPercWithYield;
-					}
-
-					QtyFormater qtyFormater = getQtyFormater(component, qty, false);
-
-					if ((qtyFormater != null) && !(isFirst && isForce100Perc)) {
-						((DecimalFormat) format).applyPattern(qtyFormater.getDecimalFormat().toPattern());
-						applyAutomaticPrecicion(decimalFormat, qtyPerc, qtyFormater.getRoundingMode(), false);
-					} else if ((isFirst && isForce100Perc)) {
-						applyAutomaticPrecicion(decimalFormat, qtyPrecisionThreshold, defaultRoundingMode, true);
-					} else {
-						applyAutomaticPrecicion(decimalFormat, qty, defaultRoundingMode, false);
-					}
-
-					isFirst = false;
-				}
+		DecimalFormat qtyFormat = getColumnDecimalFormat(messageFormat, QTY_ARGUMENT_INDEX);
+		if (qtyFormat != null) {
+			if (isForce100Perc) {
+				applyRoundingGapPrecision(qtyFormat, qtyPerc);
+			} else {
+				applyColumnPrecision(qtyFormat, component, qtyPerc);
 			}
 		}
 
+		DecimalFormat withYieldFormat = getColumnDecimalFormat(messageFormat, QTY_WITH_YIELD_ARGUMENT_INDEX);
+		if (withYieldFormat != null) {
+			applyColumnPrecision(withYieldFormat, component, qtyPercWithYield);
+		}
+
 		return messageFormat;
+	}
+
+	/**
+	 * <p>Sets the precision of a quantity column from the formatter of the component, or from the quantity itself.</p>
+	 *
+	 * @param decimalFormat the format of the column
+	 * @param component the component of the row
+	 * @param qty the quantity displayed in the column
+	 */
+	private void applyColumnPrecision(DecimalFormat decimalFormat, LabelingComponent component, Double qty) {
+		QtyFormater qtyFormater = getQtyFormater(component, qty, false);
+
+		if (qtyFormater != null) {
+			decimalFormat.applyPattern(qtyFormater.getDecimalFormat().toPattern());
+			applyAutomaticPrecicion(decimalFormat, qty, qtyFormater.getRoundingMode(), false);
+		} else {
+			applyAutomaticPrecicion(decimalFormat, qty, defaultRoundingMode, false);
+		}
+	}
+
+	/**
+	 * <p>Sets the precision of the row that takes the rounding gap of a table forced to 100 %.</p>
+	 *
+	 * The row keeps the decimals of the row format, and shows more only when the gap holds more, as when it comes
+	 * from a small row displayed with an automatic precision: the rows then still add up to the total. The binary
+	 * noise of the sum is dropped at {@code maxPrecision} decimals.
+	 *
+	 * @param decimalFormat the format of the quantity column
+	 * @param qty the quantity of the row, including the rounding gap
+	 */
+	private void applyRoundingGapPrecision(DecimalFormat decimalFormat, Double qty) {
+		decimalFormat.setRoundingMode(RoundingMode.HALF_UP);
+		decimalFormat.setMinimumIntegerDigits(1);
+		if (qty == null) {
+			return;
+		}
+
+		int multiplierDigits = (int) Math.round(Math.log10(decimalFormat.getMultiplier()));
+		int qtyDecimals = BigDecimal.valueOf(qty).setScale(maxPrecision + multiplierDigits, RoundingMode.HALF_UP).stripTrailingZeros().scale()
+				- multiplierDigits;
+		decimalFormat.setMaximumFractionDigits(Math.max(decimalFormat.getMaximumFractionDigits(), Math.min(qtyDecimals, maxPrecision)));
 	}
 
 	/**
@@ -3559,11 +3629,13 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			Boolean useTotalPrecision = first && (total != null);
 
 			qtyPerc = (useVolume ? volumePerc : qtyPerc);
+			Double scaledQtyPerc = null;
 			if (ingsLabelingWithYield && (total != null) && (qtyPerc != null)) {
-				qtyPerc = roundeedValue(component,
-						roundedDouble(BigDecimal.valueOf(qtyPerc).divide(total, PRECISION).multiply(BigDecimal.valueOf(1d), PRECISION)),
-						new QtyColumn(null, false));
-			} else if (first && (total != null)) {
+				scaledQtyPerc = roundedDouble(BigDecimal.valueOf(qtyPerc).divide(total, PRECISION).multiply(BigDecimal.valueOf(1d), PRECISION));
+				qtyPerc = roundeedValue(component, scaledQtyPerc, new QtyColumn(null, false));
+			} else if (!ingsLabelingWithYield && first && (total != null)) {
+				// The rounding remainder belongs to the first ingredient of a label that is not scaled after yield:
+				// after yield the total only rescales quantities, a sub ingredient without quantity keeps none (#38839)
 				BigDecimal diffValue = BigDecimal.valueOf(1d).subtract(total);
 				qtyPerc = roundeedValue(component, qtyPerc, new QtyColumn(null, false)) + roundedDouble(diffValue);
 			}
@@ -3584,7 +3656,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 						+ "), ratio: " + ratio);
 			}
 
-			if (!shouldSkip(component, qtyPerc)) {
+			// A tiny quantity rescaled after yield and rounded to 0 must stay displayed, as it is without the rescale (#38839)
+			if (!shouldSkip(component, scaledQtyPerc != null ? scaledQtyPerc : qtyPerc)) {
 
 				String toAppend = "";
 

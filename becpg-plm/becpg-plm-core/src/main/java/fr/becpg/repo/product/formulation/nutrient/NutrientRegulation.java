@@ -25,6 +25,20 @@ public interface NutrientRegulation {
 	Double round(Double value, String nutrientTypeCode, String nutUnit);
 
 	/**
+	 * <p>Rounds a value knowing what the product says about the nutrient line. A regulation whose rounding
+	 * depends on the product (Canadian cholesterol) overrides it; the others round the value alone.</p>
+	 *
+	 * @param value the value, in the unit of the nutrient list
+	 * @param nutrientTypeCode the nutrient code
+	 * @param nutUnit the unit of the nutrient list
+	 * @param criteria what is known about the line and the product
+	 * @return the rounded value, in the unit of the regulation
+	 */
+	default Double round(Double value, String nutrientTypeCode, String nutUnit, NutrientToleranceCriteria criteria) {
+		return round(value, nutrientTypeCode, nutUnit);
+	}
+
+	/**
 	 * <p>roundGDA.</p>
 	 *
 	 * @param value a {@link java.lang.Double} object.

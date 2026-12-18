@@ -60,6 +60,22 @@ define(["dojo/_base/declare",
       
       warningType : null,
 
+      /**
+       * The groups of the modules whose license quota is exceeded.
+       *
+       * @instance
+       * @type {string[]}
+       */
+      modulesOverQuota : null,
+
+      /**
+       * The nodes of the change order message, removed when the recording stops.
+       *
+       * @instance
+       * @type {object[]}
+       */
+      ecmBarNodes : null,
+
       constructor : function alfresco_header_WarningBar__constructor(args)
       {
           lang.mixin(this, args);
@@ -81,6 +97,7 @@ define(["dojo/_base/declare",
     	  this.messageBox.innerHTML = this.message("nolicense.warning.bar.message");
     	  this.stopRecording.style.display = "none";
     	  domStyle.set(this.domNode, "display", "block");
+    	  domClass.add(this.warningsNode, "no-licence-warning");
       },
       
       createUnauthorizedWarningBar : function alfresco_header_UnauthorizedWarningBar__createBar()
@@ -100,6 +117,26 @@ define(["dojo/_base/declare",
       	  domStyle.set(this.domNode, "display", "block");
       	  domClass.add(this.warningsNode, "licence-warning");
 		  this.scheduleLogout();
+      },
+
+      /**
+       * Tells the administrator which modules have more members than the license allows. Nobody is logged out,
+       * and the change order bar, when there is one, is added after this message.
+       *
+       * @instance
+       */
+      addModuleQuotaExceededHtml : function alfresco_header_WarningBar__addModuleQuotaExceededHtml()
+      {
+          var moduleNames = [];
+          for (var i = 0; i < this.modulesOverQuota.length; i++) {
+              moduleNames.push(this.message("moduleQuotaExceeded.module." + this.modulesOverQuota[i]));
+          }
+          domConstruct.create("span", {
+              innerHTML: this.message("moduleQuotaExceeded.warning.bar.message") + " " + moduleNames.join(", "),
+              style: "margin-right: 2em"
+          }, this.messageBox);
+          this.stopRecording.style.display = "none";
+          domStyle.set(this.domNode, "display", "block");
       },
 
 		scheduleLogout : function alfresco_header_WarningBar__scheduleLogout()
@@ -142,6 +179,10 @@ define(["dojo/_base/declare",
     	  		this.createFloatingLicensesExceededWarningBar();
     	  		return;
     	  	}
+
+			if(this.modulesOverQuota != null && this.modulesOverQuota.length > 0){
+    	  		this.addModuleQuotaExceededHtml();
+    	  	}
         
               this.alfPublish("ALF_PREFERENCE_GET", {
                   preference: "fr.becpg.ecm.currentEcmNodeRef",
@@ -165,7 +206,7 @@ define(["dojo/_base/declare",
                               },
                               failureCallback : function (response, originalRequestConfig)
                               {
-                                  domStyle.set(this.domNode, "display", "none");
+                                  this.removeEcmBarHtml();
                               },
                               callbackScope : this
                           });
@@ -185,8 +226,7 @@ define(["dojo/_base/declare",
                           value: null
                        });
                   }
-                  me.changeOrderData = null;
-                  domStyle.set(me.domNode, "display", "none");
+                  me.removeEcmBarHtml();
                 });
               
       },
@@ -201,18 +241,37 @@ define(["dojo/_base/declare",
        * @param {number} level The severity of the message
        */
       addEcmBarHtml: function alfresco_header_WarningBar__addMessage(changeOrderData) {
+         this.removeEcmBarHtml();
          this.changeOrderData = changeOrderData;
+         this.stopRecording.style.display = "";
           
-         domConstruct.create("span", {
+         this.ecmBarNodes = [ domConstruct.create("span", {
              innerHTML: this.message("ecm.warning.bar.message")
-          }, this.messageBox);
+          }, this.messageBox),
          
          domConstruct.create("a", {
             href : Alfresco.constants.URL_PAGECONTEXT+"entity-data-lists?list=View-properties&nodeRef="+changeOrderData.nodeRef,
             innerHTML: changeOrderData.name
-         }, this.messageBox);
+         }, this.messageBox) ];
          
          domStyle.set(this.domNode, "display", "block");
+      },
+
+      /**
+       * Removes the change order message and hides the bar unless it still shows the module quota message.
+       *
+       * @instance
+       */
+      removeEcmBarHtml: function alfresco_header_WarningBar__removeEcmBarHtml() {
+         var hasQuotaMessage = this.modulesOverQuota != null && this.modulesOverQuota.length > 0;
+
+         array.forEach(this.ecmBarNodes || [], function(node) {
+            domConstruct.destroy(node);
+         });
+         this.ecmBarNodes = null;
+         this.changeOrderData = null;
+         this.stopRecording.style.display = "none";
+         domStyle.set(this.domNode, "display", hasQuotaMessage ? "block" : "none");
       }
       
       

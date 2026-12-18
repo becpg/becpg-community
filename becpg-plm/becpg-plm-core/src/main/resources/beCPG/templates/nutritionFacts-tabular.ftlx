@@ -192,12 +192,12 @@
 	</#if>
 	<#assign leftBottom = y>
 
-	<#-- The footnote stands centred against the height of the bands, in its own narrow column. -->
+	<#-- The footnote stands centred against the height of the bands, in its own narrow column, its lines aligned on the left. -->
 	<#assign footW = FOOT_W - 10>
 	<#assign footH = nf.wrap(nf_data.footNote(), nf.charsPerWidth(footW, nf.CAPTION_SIZE))?size * nf.lineHeight(nf.CAPTION_SIZE)>
 	<#assign bodyBottom = [leftBottom, columnsBottom]?max>
 	<#assign footTop = [top + 1, top + (bodyBottom - top - footH) / 2]?max>
-	<@nf.footNote text=nf_data.footNote() y=footTop x=FOOT_X + FOOT_W / 2 width=footW anchor="middle" size=nf.CAPTION_SIZE/>
+	<@nf.footNote text=nf_data.footNote() y=footTop x=FOOT_X + (FOOT_W - footW) / 2 width=footW size=nf.CAPTION_SIZE/>
 
 	<#assign panelH = [bodyBottom, nf.cursorY]?max + nf.BORDER + 2>
 </#assign>

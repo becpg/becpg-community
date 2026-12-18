@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.PLMModel;
-import fr.becpg.model.PackModel;
 import fr.becpg.repo.autocomplete.AutoCompleteEntry;
 import fr.becpg.repo.autocomplete.AutoCompletePage;
 import fr.becpg.repo.autocomplete.AutoCompletePlugin;
@@ -25,8 +24,6 @@ import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ScorableEntity;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.data.productList.LabelClaimListDataItem;
-import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
-import fr.becpg.repo.product.formulation.CompositePackMaterials;
 import fr.becpg.repo.product.formulation.ecoscore.EcoScoreContext;
 import fr.becpg.repo.product.formulation.ecoscore.EcoScoreService;
 import fr.becpg.repo.product.formulation.ecoscore.EcoScoreService.EnvironmentalFootprintValue;
@@ -49,17 +46,21 @@ public class FrenchEcoScore implements AutoCompletePlugin, ScoreCalculatingPlugi
 	
 	private final EcoScoreService ecoScoreService;
 
-	@Autowired
+	private final GreenScorePackagingMalus greenScorePackagingMalus;
+
 	/**
 	 * <p>Constructor for FrenchEcoScore.</p>
 	 *
 	 * @param nodeService a {@link org.alfresco.service.cmr.repository.NodeService} object
 	 * @param ecoScoreService a {@link fr.becpg.repo.product.formulation.ecoscore.EcoScoreService} object
+	 * @param greenScorePackagingMalus computes the packaging malus of a product
 	 */
+	@Autowired
 	public FrenchEcoScore(@Qualifier("nodeService") NodeService nodeService,
-			@Qualifier("ecoScoreService") EcoScoreService ecoScoreService) {
+			@Qualifier("ecoScoreService") EcoScoreService ecoScoreService, GreenScorePackagingMalus greenScorePackagingMalus) {
 		this.nodeService = nodeService;
 		this.ecoScoreService = ecoScoreService;
+		this.greenScorePackagingMalus = greenScorePackagingMalus;
 	}
 
 	/** Constant <code>ECO_SCORE_SOURCE_TYPE="ecoscore"</code> */
@@ -212,9 +213,7 @@ public class FrenchEcoScore implements AutoCompletePlugin, ScoreCalculatingPlugi
 				ecoScore = 19;
 			} else {
 
-				List<PackMaterialListDataItem> packMaterialList = CompositePackMaterials.materialsOf(productData.getPackMaterialList());
-
-				packagingMalus = computePackagingMalus(packMaterialList);
+				packagingMalus = greenScorePackagingMalus.malusOf(productData, SCORE_VERSION);
 
 				// since September 2024 a non recyclable packaging weighs through its malus only, it no longer caps the score
 				ecoScore = MAX_SCORE;
@@ -338,50 +337,6 @@ public class FrenchEcoScore implements AutoCompletePlugin, ScoreCalculatingPlugi
 		}
 
 		return claimBonus;
-	}
-
-	/**
-	 * <p>computePackagingMalus.</p>
-	 *
-	 * @param packMaterialList a {@link java.util.List} object
-	 * @return a int
-	 */
-	private int computePackagingMalus(List<PackMaterialListDataItem> packMaterialList) {
-
-		int packagingMalus = 0;
-
-		if (packMaterialList != null) {
-
-			Double totalWeight = 0d;
-
-			for (PackMaterialListDataItem material : packMaterialList) {
-				totalWeight += material.getPmlWeight();
-			}
-
-			if (totalWeight == 0d) {
-				totalWeight = 1d;
-			}
-
-			Double score = 100d;
-			for (PackMaterialListDataItem material : packMaterialList) {
-
-				Integer materialScore = (Integer) nodeService.getProperty(material.getPmlMaterial(), PackModel.PROP_PM_ECOSCORE);
-				if (materialScore == null) {
-					materialScore = 0;
-				}
-
-				/**
-				 * Pas de prise en compte du ratio par type d'emballage car nous travaillons
-				 * en qté exacte de matériaux
-				 */
-				score -= (100 - materialScore) * material.getPmlWeight() / totalWeight;
-
-			}
-
-			packagingMalus = (int) Math.round((score / 10) - 10);
-		}
-
-		return packagingMalus;
 	}
 
 	/**

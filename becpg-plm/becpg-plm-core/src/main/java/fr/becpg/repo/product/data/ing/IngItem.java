@@ -48,6 +48,8 @@ public class IngItem extends CompositeLabeling {
 
 	private IngTypeItem ingType;
 
+	private List<NodeRef> ingTypes = new ArrayList<>();
+
 	private Boolean isSubstanceOfVeryHighConcern;
 
 	private Set<NodeRef> pluralParents = new HashSet<>();
@@ -70,6 +72,7 @@ public class IngItem extends CompositeLabeling {
 		super(ingItem);
 		this.ingCEECode = ingItem.ingCEECode;
 		this.ingType = ingItem.ingType;
+		this.ingTypes = ingItem.ingTypes != null ? new ArrayList<>(ingItem.ingTypes) : new ArrayList<>();
 		this.charactName = ingItem.charactName;
 		this.ingAllergensQtyPerc = ingItem.ingAllergensQtyPerc;
 		this.isSubstanceOfVeryHighConcern = ingItem.isSubstanceOfVeryHighConcern;
@@ -233,6 +236,46 @@ public class IngItem extends CompositeLabeling {
 	}
 
 	/**
+	 * Returns the allowed ingredient types configured for this ingredient.
+	 *
+	 * @return list of ingredient type nodeRefs
+	 */
+	@AlfProp
+	@AlfQname(qname = "bcpg:ingTypes")
+	public List<NodeRef> getIngTypes() {
+		return ingTypes;
+	}
+
+	/**
+	 * Sets the allowed ingredient types configured for this ingredient.
+	 *
+	 * @param ingTypes list of ingredient type nodeRefs
+	 */
+	public void setIngTypes(List<NodeRef> ingTypes) {
+		this.ingTypes = ingTypes;
+	}
+
+	/**
+	 * Returns the distinct ordered union of the primary {@link #getIngType()} and {@link #getIngTypes()}.
+	 *
+	 * @return ordered list of all configured ingredient type nodeRefs
+	 */
+	public List<NodeRef> getAllIngTypes() {
+		List<NodeRef> allTypes = new ArrayList<>();
+		if (ingType != null && ingType.getNodeRef() != null) {
+			allTypes.add(ingType.getNodeRef());
+		}
+		if (ingTypes != null) {
+			for (NodeRef typeRef : ingTypes) {
+				if (typeRef != null && !allTypes.contains(typeRef)) {
+					allTypes.add(typeRef);
+				}
+			}
+		}
+		return allTypes;
+	}
+
+	/**
 	 * <p>Getter for the field <code>isSubstanceOfVeryHighConcern</code>.</p>
 	 *
 	 * @return a {@link java.lang.String} object.
@@ -297,6 +340,7 @@ public class IngItem extends CompositeLabeling {
 		result = prime * result + ((ingCEECode == null) ? 0 : ingCEECode.hashCode());
 		result = prime * result + ((regulatoryCode == null) ? 0 : regulatoryCode.hashCode());
 		result = prime * result + ((ingType == null) ? 0 : ingType.hashCode());
+		result = prime * result + ((ingTypes == null) ? 0 : ingTypes.hashCode());
 		result = prime * result + ((isSubstanceOfVeryHighConcern == null) ? 0 : isSubstanceOfVeryHighConcern.hashCode());
 		result = prime * result + ((ingAllergensQtyPerc == null) ? 0 : ingAllergensQtyPerc.hashCode());
 
@@ -342,6 +386,11 @@ public class IngItem extends CompositeLabeling {
 			if (other.ingType != null)
 				return false;
 		} else if (!ingType.equals(other.ingType))
+			return false;
+		if (ingTypes == null) {
+			if (other.ingTypes != null)
+				return false;
+		} else if (!ingTypes.equals(other.ingTypes))
 			return false;
 		if (isSubstanceOfVeryHighConcern == null) {
 			if (other.isSubstanceOfVeryHighConcern != null)

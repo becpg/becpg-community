@@ -52,7 +52,6 @@ define(["dojo/_base/declare",
         "alfresco/core/Core",
         "alfresco/core/CoreXhr",
         "alfresco/enums/urlTypes",
-        "alfresco/header/AlfMenuBar",
         "alfresco/util/urlUtils",
         "service/constants/Default",
         "dojo/json",
@@ -64,7 +63,7 @@ define(["dojo/_base/declare",
         "dojo/on",
         "alfresco/core/FileIconUtils"], 
         function(declare, lang, array, _Widget, _Templated, TemporalUtils, FileSizeMixin, _PublishPayloadMixin,
-                 SearchBoxTemplate, LiveSearchTemplate, LiveSearchItemTemplate, AlfCore, CoreXhr, urlTypes, AlfMenuBar, 
+                 SearchBoxTemplate, LiveSearchTemplate, LiveSearchItemTemplate, AlfCore, CoreXhr, urlTypes,
                  urlUtils, AlfConstants, JSON, domAttr, domStyle, domClass, domConstruct, Stamp, on, FileIconUtils) {
 
    /**
@@ -162,6 +161,10 @@ define(["dojo/_base/declare",
          this.label.contextSite = this.message(this.searchBox.contextSiteLabel, site);
          this.label.repositoryTooltip = this.message(this.searchBox.repositoryTitle);
          this.label.siteTooltip = this.message(this.searchBox.siteTitle);
+         this.label.enterKey = this.message("search.query.key");
+         this.label.recent = this.message("search.recent.title");
+         this.label.advanced = this.message("search.advanced.label");
+         this.advancedSearchUrl = AlfConstants.URL_PAGECONTEXT + this.searchBox.generateAdvancedSearchPath();
       },
       
       
@@ -199,8 +202,25 @@ define(["dojo/_base/declare",
       onSearchEntitiesMoreClick: function alfresco_header_LiveSearch__onSearchEntitiesMoreClick(evt) {
          this.searchBox.liveSearchEntities(this.searchBox.lastSearchText, this.searchBox.resultsCounts.entities);
          evt.preventDefault();
+      },
+
+      /**
+       * Runs the search on the typed text, as the Enter key does.
+       *
+       * @instance
+       * @param {object} evt The click event
+       */
+      onQueryClick: function alfresco_header_LiveSearch__onQueryClick(evt) {
+         this.searchBox.openSearchPage(lang.trim(this.searchBox._searchTextNode.value));
+         evt.preventDefault();
       }
    });
+
+   /**
+    * Key of the search history that the up and down arrows already replay, and the number of its latest
+    * distinct searches offered in the live search panel.
+    */
+   var SEARCH_HISTORY_KEY = "ALF_SEARCHBOX_HISTORY", RECENT_SEARCH_COUNT = 3, ADVANCED_SEARCH_PAGE = "search";
    
    /**
     * A document without doclib rendition (no "lastThumbnailModification" in the live search data) shows the file type
@@ -440,13 +460,6 @@ define(["dojo/_base/declare",
        */
       _resultPageSize: 5,
       
-      /**
-       * @instance
-       * @type {object}
-       * @default
-       */
-      _searchMenu: null,
-
       /**
        * The text to use for the accessibility instruction on the input field.
        *
@@ -980,47 +993,17 @@ define(["dojo/_base/declare",
             }), 0);
          }));
          
-         // construct the optional advanced search menu
-         if (this.advancedSearch)
-         {
-            this._searchMenu = new AlfMenuBar({
-               widgets: [
-                  {
-                     name: "alfresco/header/AlfMenuBarPopup",
-                     config: {
-                        id: this.id + "_DROPDOWN_MENU",
-                        showArrow: false,
-                        label: "",
-                        title: this.message("search.menu.label"),
-                        iconAltText: this.message("search.menu.label"),
-                        iconSrc: require.toUrl("alfresco/header/css/images/search-16-gray.png"),
-                        iconClass: "alf-search-icon",
-                        widgets: [
-                           {
-                              name: "alfresco/menus/AlfMenuItem",
-                              config: {
-                                 id: this.id + "_ADVANCED_SEARCH",
-                                 i18nScope: "org.alfresco.SearchBox",
-                                 label: "header.becpg.search.label",
-                                 targetUrl: (this.site ? "site/" + this.site + "/" : "") + "search"
-                              }
-                           }
-                        ]
-                     }
-                  }
-               ]
-            });
-            this._searchMenu.placeAt(this._searchMenuNode);
-            this._searchMenu.startup();
-         }
-         else
-         {
-            // When not including the advanced search menu, we'll just include an element that indicates
-            // that indicates the control is still related to search. It's purely for decoration though.
-            domConstruct.create("span", {
-               "class": "alfresco-header-SearchBox-menu--hideAdvancedSearch"
-            }, this._searchMenuNode);
-         }
+         // The advanced search now sits at the bottom of the live search panel: the loupe is a plain icon that
+         // focuses the field, instead of a menu whose single entry looked unfinished
+         var loupe = domConstruct.create("span", {
+            "class": "alf-search-icon",
+            title: this.message("search.label")
+         }, this._searchMenuNode);
+         on(loupe, "click", lang.hitch(this, function(evt) {
+            this._searchTextNode.focus();
+            this.updateResults();
+            evt.stopPropagation();
+         }));
 
          if (this.liveSearch)
          {
@@ -1039,25 +1022,29 @@ define(["dojo/_base/declare",
 
             this._LiveSearch.placeAt(this._searchLiveNode);
             
-            // event handlers to change the search context
-            on(this._LiveSearch.contextRepositoryNode, "click", lang.hitch(this, function(evt) {
-               // change context to repository
-               domClass.add(this._LiveSearch.contextRepositoryNode, "alf-livesearch-context--active");
-               domClass.remove(this._LiveSearch.contextSiteNode, "alf-livesearch-context--active");
-               this.siteContext = false;
-               this.lastSearchText = "";
-               this.onSearchBoxKeyUp(evt);
-               evt.preventDefault();
-            }));
-            on(this._LiveSearch.contextSiteNode, "click", lang.hitch(this, function(evt) {
-               // change context to site
-               domClass.add(this._LiveSearch.contextSiteNode, "alf-livesearch-context--active");
-               domClass.remove(this._LiveSearch.contextRepositoryNode, "alf-livesearch-context--active");
-               this.siteContext = true;
-               this.lastSearchText = "";
-               this.onSearchBoxKeyUp(evt);
-               evt.preventDefault();
-            }));
+            // The beCPG panel has no site / repository switch: without this guard the call threw and left the
+            // panel without its show and hide handlers
+            if (this._LiveSearch.contextRepositoryNode && this._LiveSearch.contextSiteNode)
+            {
+               on(this._LiveSearch.contextRepositoryNode, "click", lang.hitch(this, function(evt) {
+                  // change context to repository
+                  domClass.add(this._LiveSearch.contextRepositoryNode, "alf-livesearch-context--active");
+                  domClass.remove(this._LiveSearch.contextSiteNode, "alf-livesearch-context--active");
+                  this.siteContext = false;
+                  this.lastSearchText = "";
+                  this.onSearchBoxKeyUp(evt);
+                  evt.preventDefault();
+               }));
+               on(this._LiveSearch.contextSiteNode, "click", lang.hitch(this, function(evt) {
+                  // change context to site
+                  domClass.add(this._LiveSearch.contextSiteNode, "alf-livesearch-context--active");
+                  domClass.remove(this._LiveSearch.contextRepositoryNode, "alf-livesearch-context--active");
+                  this.siteContext = true;
+                  this.lastSearchText = "";
+                  this.onSearchBoxKeyUp(evt);
+                  evt.preventDefault();
+               }));
+            }
 
             // event handlers to hide/show the panel
             on(window, "click", lang.hitch(this, function() {
@@ -1066,6 +1053,9 @@ define(["dojo/_base/declare",
             on(this._searchTextNode, "click", lang.hitch(this, function(evt) {
                this.updateResults();
                evt.stopPropagation();
+            }));
+            on(this._searchTextNode, "focus", lang.hitch(this, function() {
+               this.updateResults();
             }));
             on(this._LiveSearch, "click", function(evt) {
                evt.stopPropagation();
@@ -1168,6 +1158,112 @@ define(["dojo/_base/declare",
       },
       
       /**
+       * Opens the search page on the given terms, as the Enter key does, after saving them in the search history.
+       *
+       * @instance
+       * @param {string} terms The search terms
+       */
+      openSearchPage: function alfresco_header_SearchBox__openSearchPage(terms) {
+         if (terms.length === 0 || this.suppressRedirect === true)
+         {
+            return;
+         }
+         this._searchTextNode.value = terms;
+         this.onSaveLastUserSearch();
+         // ACE-1798 - always close the live search drop-down on enter keypress..
+         this.clearResults();
+         if (this.liveSearch)
+         {
+            domStyle.set(this._LiveSearch.containerNode, "display", "none");
+         }
+         this.alfLog("log", "Search request for: ", terms);
+         this.alfPublish("ALF_NAVIGATE_TO_PAGE", {
+            url: this.generateSearchPageLink(terms),
+            type: urlTypes.PAGE_RELATIVE,
+            target: "CURRENT"
+         });
+      },
+
+      /**
+       * Builds the page path of the advanced search, in the current site when there is one.
+       *
+       * @instance
+       * @return {string} The path relative to the page context
+       */
+      generateAdvancedSearchPath: function alfresco_header_SearchBox__generateAdvancedSearchPath() {
+         return (this.site ? "site/" + this.site + "/" : "") + ADVANCED_SEARCH_PAGE;
+      },
+
+      /**
+       * Reads the latest distinct searches of the history, most recent first, leaving out the typed text.
+       *
+       * @instance
+       * @param {string} terms The typed text
+       * @return {string[]} At most RECENT_SEARCH_COUNT searches
+       */
+      getRecentSearches: function alfresco_header_SearchBox__getRecentSearches(terms) {
+         var searches = [], history = [];
+         if (this._supportsLocalStorage())
+         {
+            try
+            {
+               history = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY)) || [];
+            }
+            catch (e)
+            {
+               history = [];
+            }
+         }
+         for (var i = history.length - 1; i >= 0 && searches.length < RECENT_SEARCH_COUNT; i--)
+         {
+            if (typeof history[i] === "string" && history[i] !== terms && array.indexOf(searches, history[i]) === -1)
+            {
+               searches.push(history[i]);
+            }
+         }
+         return searches;
+      },
+
+      /**
+       * Shows the first row of the panel, which runs the search on the typed text, while some text is typed.
+       *
+       * @instance
+       * @param {string} terms The typed text
+       */
+      updateQueryRow: function alfresco_header_SearchBox__updateQueryRow(terms) {
+         this._LiveSearch.queryLabelNode.textContent = this.message("search.query.label", terms);
+         domStyle.set(this._LiveSearch.queryNode, "display", terms.length !== 0 ? "flex" : "none");
+      },
+
+      /**
+       * Lists the recent searches of the history; a click runs the search again.
+       *
+       * @instance
+       * @param {string} terms The typed text
+       * @return {boolean} True when at least one recent search is listed
+       */
+      updateRecentSearches: function alfresco_header_SearchBox__updateRecentSearches(terms) {
+         var searches = this.getRecentSearches(terms), container = this._LiveSearch.containerNodeRecent;
+         container.innerHTML = "";
+         array.forEach(searches, lang.hitch(this, function(search) {
+            var row = domConstruct.create("a", {
+               "class": "alf-livesearch-recent-item",
+               href: "#",
+               title: search
+            }, container);
+            row.textContent = search;
+            on(row, "click", lang.hitch(this, function(evt) {
+               this.openSearchPage(search);
+               evt.preventDefault();
+            }));
+         }));
+         var display = searches.length !== 0 ? "block" : "none";
+         domStyle.set(this._LiveSearch.titleNodeRecent, "display", display);
+         domStyle.set(container, "display", display);
+         return searches.length !== 0;
+      },
+
+      /**
        * Handles keydown events that occur on the <input> element. Used to page through last user searches
        * and ensure no other components handle the cursor key events.
        * 
@@ -1242,25 +1338,14 @@ define(["dojo/_base/declare",
          {
             // Enter key press
             case 13:
-               if (terms.length !== 0 && this.suppressRedirect !== true)
-               {
-                  this.onSaveLastUserSearch();
-                  // ACE-1798 - always close the live search drop-down on enter keypress..
-                  this.clearResults();
-                  this.alfLog("log", "Search request for: ", terms);
-                  var url = this.generateSearchPageLink(terms);
-                  this.alfPublish("ALF_NAVIGATE_TO_PAGE", { 
-                     url: url,
-                     type: urlTypes.PAGE_RELATIVE,
-                     target: "CURRENT"
-                  });
-               }
+               this.openSearchPage(terms);
                break;
             
             // Other key press
             default:
                if (this.liveSearch)
                {
+                  this.updateQueryRow(terms);
                   if (terms.length >= this._minimumSearchLength && terms !== this.lastSearchText)
                   {
                      this.lastSearchText = terms;
@@ -1768,6 +1853,15 @@ define(["dojo/_base/declare",
          // the user can select the 'Repository' option even if no results are present from the local site search
          var terms = lang.trim(this._searchTextNode.value);
          if (this.enableContextLiveSearch === true && this.siteContext === true && terms.length >= this._minimumSearchLength)
+         {
+            anyResults = true;
+         }
+
+         // The search row, the recent searches and the advanced search keep the panel open while the field has the focus
+         this.updateQueryRow(terms);
+         var anyRecent = this.updateRecentSearches(terms);
+         domStyle.set(this._LiveSearch.advancedNode, "display", this.advancedSearch ? "block" : "none");
+         if (document.activeElement === this._searchTextNode && (terms.length !== 0 || anyRecent || this.advancedSearch))
          {
             anyResults = true;
          }

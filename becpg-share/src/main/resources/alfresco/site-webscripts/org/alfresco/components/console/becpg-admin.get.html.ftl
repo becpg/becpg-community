@@ -40,6 +40,19 @@
    </div>
 </#macro>
 
+<#-- A module licence line: a quota of 0 means the module is not activated, a negative one that it is unlimited -->
+<#macro moduleLicence label used allowed>
+   <#if allowed &gt; 0>
+      <@licence label=label used=used allowed=allowed />
+   <#else>
+      <div class="licence<#if allowed == 0> licence-disabled</#if>">
+         <span class="licence-label">${label?replace(":", "")}</span>
+         <span class="licence-bar"><span style="width: 0%;"></span></span>
+         <span class="licence-count"><#if allowed == 0>${msg("label.licence.disabled")}<#else>${used} / ${msg("label.licence.unlimited")}</#if></span>
+      </div>
+   </#if>
+</#macro>
+
 <@markup id="css" >
    <#-- CSS Dependencies -->
  <@link rel="stylesheet" type="text/css" href="${url.context}/res/components/console/becpg-admin.css" group="becpg-admin" />
@@ -79,6 +92,9 @@
 				            <@licence label=msg("label.concurrentReadUsers") used=systemInfo.concurrentReadUsers allowed=systemInfo.license.allowedConcurrentRead />
 				            <@licence label=msg("label.concurrentWriteUsers") used=systemInfo.concurrentWriteUsers allowed=systemInfo.license.allowedConcurrentWrite />
 				            <@licence label=msg("label.concurrentSupplierUsers") used=systemInfo.concurrentSupplierUsers allowed=systemInfo.license.allowedConcurrentSupplier />
+				            <@moduleLicence label=msg("label.olapUsers") used=systemInfo.olapUsers allowed=systemInfo.license.allowedOlapNamed />
+				            <@moduleLicence label=msg("label.aiUsers") used=systemInfo.aiUsers allowed=systemInfo.license.allowedAiNamed />
+				            <@moduleLicence label=msg("label.regulatoryUsers") used=systemInfo.regulatoryUsers allowed=systemInfo.license.allowedRegulatoryNamed />
 				         </div>
 				         <div class="infos">
 				            <label>${msg("label.becpgSchema")}</label>

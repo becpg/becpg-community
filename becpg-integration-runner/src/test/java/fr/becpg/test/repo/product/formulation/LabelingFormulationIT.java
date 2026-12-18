@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -859,6 +860,157 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 				qtyPercWithYieldByIng.get(ing1).doubleValue(), subPercs.get(0), 0.2d);
 		Assert.assertEquals("Second sub ingredient differs from the ingredient list:" + context,
 				qtyPercWithYieldByIng.get(ing2).doubleValue(), subPercs.get(1), 0.2d);
+	}
+
+	private static final String HTML_TABLE_ROW_FORMAT = "<tr><td>{0}</td><td>{1,number,0.#%}</td><td>{4,number,0.#%}</td></tr>";
+	private static final String HTML_TABLE_FOOTER_FORMAT = "<tfoot><tr><td>{0}</td><td>{1,number,0.#%}</td><td>{4,number,0.#%}</td></tr></tfoot>";
+	private static final Pattern HTML_TABLE_CELLS = Pattern.compile("<tr><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td></tr>");
+
+	/**
+	 * #38839 : a two-column HTML table (quantity / quantity after yield) with force100Perc, in a product losing more
+	 * than its evaporating water, so that the column after yield adds up to 112,5 % (89,5 % at the customer's). The
+	 * rows were divided by that total but the footer kept it; every sub ingredient without a quantity was given the
+	 * "1 - total" remainder of the flat label, a negative one here, which dropped them; and the sub ingredients of a
+	 * trace ingredient, rounded to 0 once divided, were dropped too.
+	 */
+	@Test
+	public void testRenderHtmlTableWithYieldForcedTo100Perc() {
+
+		NodeRef finishedProductNodeRef = createHtmlTableYieldingProduct();
+
+		ProductData formulatedProduct = formulateWithLabelingRules(finishedProductNodeRef, createHtmlTableForce100PercRules());
+		String rendered = formulatedProduct.getLabelingListView().getIngLabelingList().get(0).getValue().getValue(Locale.FRENCH);
+		logger.info("Rendered HTML table forced to 100%: " + rendered);
+
+		List<String[]> rows = extractHtmlTableRows(rendered);
+		String[] footer = rows.remove(rows.size() - 1);
+
+		Assert.assertEquals("The footer after yield must be forced to 100%: " + rendered, 100d, parseHtmlTablePerc(footer[2]), 0.001d);
+		Assert.assertEquals("The rows after yield must add up to the footer: " + rendered, 100d, sumHtmlTableColumn(rows, 2), 0.05d);
+
+		String compositeLabel = findHtmlTableRowLabel(rows, "ing3", rendered);
+		Assert.assertTrue("Sub ingredients without quantity must not be dropped: " + rendered,
+				compositeLabel.contains("ing1 french") && compositeLabel.contains("ing2 french"));
+		Assert.assertFalse("Sub ingredients without quantity must not be given a percentage: " + rendered, compositeLabel.contains("%"));
+
+		String traceLabel = findHtmlTableRowLabel(rows, "ing5", rendered);
+		Assert.assertTrue("Sub ingredients of a trace ingredient must not be dropped: " + rendered,
+				traceLabel.contains("ing5 french (") && traceLabel.contains("ing2 french"));
+	}
+
+	/**
+	 * 30 kg of a composite whose sub ingredients carry no quantity, 60 kg of ing4, a trace of a detailed ingredient and
+	 * 10 kg of water evaporating entirely, for 80 kg net : the column after yield adds up to 90 / 80 = 112,5 %.
+	 */
+	private NodeRef createHtmlTableYieldingProduct() {
+		NodeRef compositeRawMaterialNodeRef = createRawMaterialWithIngList("Composite without sub quantities 38839", () -> {
+			List<IngListDataItem> ingList = new ArrayList<>();
+			ingList.add(IngListDataItem.build().withQtyPerc(100d).withIngredient(ing3).withIsManual(false));
+			ingList.add(IngListDataItem.build().withParent(ingList.get(0)).withIngredient(ing1).withIsManual(false));
+			ingList.add(IngListDataItem.build().withParent(ingList.get(0)).withIngredient(ing2).withIsManual(false));
+			return ingList;
+		});
+		NodeRef traceRawMaterialNodeRef = createRawMaterialWithIngList("Trace composite 38839", () -> {
+			List<IngListDataItem> ingList = new ArrayList<>();
+			ingList.add(IngListDataItem.build().withQtyPerc(100d).withIngredient(ing5).withIsManual(false));
+			ingList.add(IngListDataItem.build().withParent(ingList.get(0)).withQtyPerc(60d).withIngredient(ing6).withIsManual(false));
+			ingList.add(IngListDataItem.build().withParent(ingList.get(0)).withQtyPerc(40d).withIngredient(ing2).withIsManual(false));
+			return ingList;
+		});
+		NodeRef otherRawMaterialNodeRef = createRawMaterialWithIngList("Other raw material 38839",
+				() -> List.of(IngListDataItem.build().withQtyPerc(100d).withIngredient(ing4).withIsManual(false)));
+		NodeRef waterRawMaterialNodeRef = createRawMaterialWithIngList("Water raw material 38839", () -> {
+			NodeRef water = CharactTestHelper.getOrCreateIng(nodeService, "ING Water 38839");
+			nodeService.setProperty(water, PLMModel.PROP_EVAPORATED_RATE, 100d);
+			return List.of(IngListDataItem.build().withQtyPerc(100d).withIngredient(water).withIsManual(false));
+		});
+
+		return inWriteTx(() -> {
+			FinishedProductData finishedProduct = new FinishedProductData();
+			finishedProduct.setName("Finished product HTML table forced 38839 " + Calendar.getInstance().getTimeInMillis());
+			finishedProduct.setLegalName("legal Finished product HTML table forced");
+			finishedProduct.setQty(80d);
+			finishedProduct.setUnit(ProductUnit.kg);
+
+			List<CompoListDataItem> compoList = new ArrayList<>();
+			compoList.add(CompoListDataItem.build().withQtyUsed(30d).withUnit(ProductUnit.kg).withLossPerc(0d)
+					.withDeclarationType(DeclarationType.Declare).withProduct(compositeRawMaterialNodeRef));
+			compoList.add(CompoListDataItem.build().withQtyUsed(59.99999d).withUnit(ProductUnit.kg).withLossPerc(0d)
+					.withDeclarationType(DeclarationType.Declare).withProduct(otherRawMaterialNodeRef));
+			compoList.add(CompoListDataItem.build().withQtyUsed(0.00001d).withUnit(ProductUnit.kg).withLossPerc(0d)
+					.withDeclarationType(DeclarationType.Declare).withProduct(traceRawMaterialNodeRef));
+			compoList.add(CompoListDataItem.build().withQtyUsed(10d).withUnit(ProductUnit.kg).withLossPerc(0d)
+					.withDeclarationType(DeclarationType.Declare).withProduct(waterRawMaterialNodeRef));
+			finishedProduct.getCompoListView().setCompoList(compoList);
+
+			return alfrescoRepository.create(getTestFolderNodeRef(), finishedProduct).getNodeRef();
+		});
+	}
+
+	private NodeRef createRawMaterialWithIngList(String name, Supplier<List<IngListDataItem>> ingListSupplier) {
+		return inWriteTx(() -> {
+			RawMaterialData rawMaterial = new RawMaterialData();
+			rawMaterial.setName(name + " " + Calendar.getInstance().getTimeInMillis());
+			MLText legalName = new MLText("Legal " + name);
+			legalName.addValue(Locale.FRENCH, "Legal " + name);
+			legalName.addValue(Locale.ENGLISH, "Legal " + name);
+			rawMaterial.setLegalName(legalName);
+			rawMaterial.setDensity(1d);
+			rawMaterial.setIngList(ingListSupplier.get());
+			return alfrescoRepository.create(getTestFolderNodeRef(), rawMaterial).getNodeRef();
+		});
+	}
+
+	private List<LabelingRuleListDataItem> createHtmlTableForce100PercRules() {
+		List<LabelingRuleListDataItem> labelingRuleList = new ArrayList<>();
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Rendu").withFormula("renderAsHtmlTable(\"border-collapse:collapse\", true, false)")
+				.withLabelingRuleType(LabelingRuleType.Render));
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param1").withFormula("ingsLabelingWithYield=true")
+				.withLabelingRuleType(LabelingRuleType.Prefs));
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param2").withFormula("force100Perc=true")
+				.withLabelingRuleType(LabelingRuleType.Prefs));
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param3").withFormula("htmlTableRowFormat=\"" + HTML_TABLE_ROW_FORMAT + "\"")
+				.withLabelingRuleType(LabelingRuleType.Prefs));
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param4").withFormula("htmlTableFooterFormat=\"" + HTML_TABLE_FOOTER_FORMAT + "\"")
+				.withLabelingRuleType(LabelingRuleType.Prefs));
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param5").withFormula("htmlTableHeaderFormat=\"\"")
+				.withLabelingRuleType(LabelingRuleType.Prefs));
+		return labelingRuleList;
+	}
+
+	/** The cells of every row of the table, the footer last. */
+	private List<String[]> extractHtmlTableRows(String rendered) {
+		List<String[]> rows = new ArrayList<>();
+		Matcher matcher = HTML_TABLE_CELLS.matcher(rendered);
+		while (matcher.find()) {
+			rows.add(new String[] { matcher.group(1), matcher.group(2), matcher.group(3) });
+		}
+		Assert.assertTrue("Expecting rows and a footer in: " + rendered, rows.size() > 1);
+		return rows;
+	}
+
+	private double sumHtmlTableColumn(List<String[]> rows, int column) {
+		double sum = 0d;
+		for (String[] row : rows) {
+			sum += parseHtmlTablePerc(row[column]);
+		}
+		return sum;
+	}
+
+	/** A percentage cell rendered in French ("36,1 %"), 0 when the cell is empty. */
+	private double parseHtmlTablePerc(String cell) {
+		String number = cell.replaceAll("[^0-9,.]", "").replace(',', '.');
+		return number.isEmpty() ? 0d : Double.parseDouble(number);
+	}
+
+	private String findHtmlTableRowLabel(List<String[]> rows, String ingName, String rendered) {
+		for (String[] row : rows) {
+			if (row[0].contains(ingName)) {
+				return row[0];
+			}
+		}
+		Assert.fail("No row for " + ingName + " in: " + rendered);
+		return "";
 	}
 
 	/**

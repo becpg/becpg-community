@@ -1,5 +1,7 @@
 package fr.becpg.repo.designer.service;
 
+import java.util.Locale;
+
 /**
  * Base name and locale of a published messages file such as <code>name_en_US.properties</code>.
  * Everything after the first underscore is the locale, so a country variant is kept whole.
@@ -40,13 +42,13 @@ record MessagesFileName(String baseName, String locale) {
 	}
 
 	/**
-	 * Tells whether the file feeds every UI language: the root bundle, or the bundle of the default country.
+	 * Tells whether the file holds the messages of the language of a locale, without country variant.
 	 *
-	 * @param defaultCountry the country of the JVM default locale
-	 * @return true for the root bundle or the default country bundle
+	 * @param languageLocale the locale giving the language
+	 * @return true when the locale suffix is exactly this language
 	 */
-	boolean appliesToAllUiLocales(String defaultCountry) {
-		return locale.isEmpty() || locale.equalsIgnoreCase(defaultCountry);
+	boolean isLanguage(Locale languageLocale) {
+		return locale.equalsIgnoreCase(languageLocale.getLanguage());
 	}
 
 	/**

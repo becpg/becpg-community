@@ -303,25 +303,25 @@ public class PackMaterialListExtractor extends SimpleExtractor {
 			row.put(PROP_NODEDATA, itemData);
 			return row;
 		}
+
+		private Map<String, Boolean> noUserAccess() {
+			Map<String, Boolean> userAccess = HashMap.newHashMap(USER_ACTIONS.size());
+			for (String action : USER_ACTIONS) {
+				userAccess.put(action, false);
+			}
+			return userAccess;
+		}
+
+		private Map<String, Object> column(String metadata, String displayValue, Object value) {
+			Map<String, Object> column = HashMap.newHashMap(3);
+			column.put(COLUMN_METADATA, metadata);
+			column.put(COLUMN_DISPLAY_VALUE, displayValue);
+			column.put(COLUMN_VALUE, value);
+			return column;
+		}
 	}
 
 	private boolean isExport(DataListFilter dataListFilter) {
 		return RepoConsts.FORMAT_CSV.equals(dataListFilter.getFormat()) || RepoConsts.FORMAT_XLSX.equals(dataListFilter.getFormat());
-	}
-
-	private Map<String, Boolean> noUserAccess() {
-		Map<String, Boolean> userAccess = HashMap.newHashMap(USER_ACTIONS.size());
-		for (String action : USER_ACTIONS) {
-			userAccess.put(action, false);
-		}
-		return userAccess;
-	}
-
-	private Map<String, Object> column(String metadata, String displayValue, Object value) {
-		Map<String, Object> column = HashMap.newHashMap(3);
-		column.put(COLUMN_METADATA, metadata);
-		column.put(COLUMN_DISPLAY_VALUE, displayValue);
-		column.put(COLUMN_VALUE, value);
-		return column;
 	}
 }

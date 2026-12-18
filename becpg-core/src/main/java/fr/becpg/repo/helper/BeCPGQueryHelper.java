@@ -10,6 +10,12 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import org.alfresco.repo.search.impl.parsers.FTSLexer;
+import org.alfresco.repo.search.impl.parsers.FTSParser;
+import org.alfresco.repo.search.impl.parsers.FTSQueryException;
+import org.antlr.runtime.ANTLRStringStream;
+import org.antlr.runtime.CommonTokenStream;
+import org.antlr.runtime.RecognitionException;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
@@ -406,6 +412,29 @@ public class BeCPGQueryHelper {
 			index = foldedLabel.indexOf(foldedQuery, index + 1);
 		}
 		return false;
+	}
+
+	/**
+	 * Tells whether the Alfresco full-text grammar can parse a query. The query builder logs a malformed
+	 * query and answers no result: a caller that must tell "malformed" from "nothing found" checks it first.
+	 *
+	 * @param query the full-text query
+	 * @return false when the query is malformed, true otherwise (a blank query included)
+	 */
+	public static boolean isValidFTSQuery(String query) {
+		if ((query == null) || query.isBlank()) {
+			return true;
+		}
+		FTSLexer lexer = new FTSLexer(new ANTLRStringStream(query));
+		FTSParser parser = new FTSParser(new CommonTokenStream(lexer));
+		parser.setMode(FTSParser.Mode.DEFAULT_CONJUNCTION);
+		parser.setDefaultFieldConjunction(true);
+		try {
+			parser.ftsQuery();
+			return true;
+		} catch (RecognitionException | FTSQueryException e) {
+			return false;
+		}
 	}
 
 }

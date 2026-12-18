@@ -76,6 +76,7 @@
         };
         
         YAHOO.Bubbling.addDefaultAction("labeling-action", fnActionHandler);
+        YAHOO.Bubbling.addDefaultAction("labeling-rework", fnActionHandler);
 
 		return this;
 	};
@@ -214,32 +215,12 @@
 					text : this.msg("message.copy-to-illManualValue.confirm.body"),
 					buttons : [ {
 						text : this.msg("button.ok"),
-						handler : function () {	
+						handler : function () {
 							this.destroy();
-							var nodeRef = fieldId.split("#")[1];
-							
-							Alfresco.util.Ajax.jsonPost({
-								url : Alfresco.constants.PROXY_URI + "becpg/form/multilingual/field/bcpg_illValue?nodeRef=" + nodeRef + "&copy=true&destField=bcpg_illManualValue",
-								requestContentType: "text/plain",
-								successCallback : {
-									fn : function (response){
-										
-										YAHOO.Bubbling.fire("scopedActiveDataListChanged");
-										
-										Alfresco.util.PopupManager.displayMessage({
-											text : me.msg("message.copy-to-illManualValue.success")
-										});
-									},
-									scope : me
-								},
-								failureCallback : {
-									fn : function (){
-										Alfresco.util.PopupManager.displayMessage({
-											text : me.msg("message.copy-to-illManualValue.failure")
-										});
-									},
-									scope : me
-								}
+							me.copyIllValue(fieldId.split("#")[1], function() {
+								Alfresco.util.PopupManager.displayMessage({
+									text : me.msg("message.copy-to-illManualValue.success")
+								});
 							});
 						}
 					}, {
@@ -250,8 +231,50 @@
 						isDefault : true
 					} ]
 				});
-			
-	    }
+
+	    },
+
+		/**
+		 * Starts an empty reworked label from the generated one, then opens it in the editor (#38976).
+		 * The reworked label is empty, so nothing is overwritten and no confirmation is asked.
+		 *
+		 * @param fieldId {String} html id, node and field of the reworked label, separated by "#"
+		 */
+		reworkIllManualValue : function(fieldId) {
+			var me = this;
+			this.copyIllValue(fieldId.split("#")[1], function() {
+				me.onShowTranslation(fieldId + "#false");
+			});
+		},
+
+		/**
+		 * Copies the generated label of a line to its reworked label, in every language.
+		 *
+		 * @param nodeRef {String} the labeling line
+		 * @param onCopied {function} called once the copy is saved
+		 */
+		copyIllValue : function(nodeRef, onCopied) {
+			var me = this;
+			Alfresco.util.Ajax.jsonPost({
+				url : Alfresco.constants.PROXY_URI + "becpg/form/multilingual/field/bcpg_illValue?nodeRef=" + nodeRef + "&copy=true&destField=bcpg_illManualValue",
+				requestContentType: "text/plain",
+				successCallback : {
+					fn : function (){
+						YAHOO.Bubbling.fire("scopedActiveDataListChanged");
+						onCopied();
+					},
+					scope : me
+				},
+				failureCallback : {
+					fn : function (){
+						Alfresco.util.PopupManager.displayMessage({
+							text : me.msg("message.copy-to-illManualValue.failure")
+						});
+					},
+					scope : me
+				}
+			});
+		}
 
 	});
 

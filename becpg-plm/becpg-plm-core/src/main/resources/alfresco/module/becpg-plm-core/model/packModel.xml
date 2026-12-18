@@ -160,6 +160,18 @@
 				<value>true</value>
 			</parameter>
 		</constraint>
+		<constraint name="pack:recycledOrigins" type="LIST">
+			<parameter name="allowedValues">
+				<list>
+					<value>Household</value>
+					<value>OtherStreams</value>
+					<value>NotEligible</value>
+				</list>
+			</parameter>
+			<parameter name="caseSensitive">
+				<value>true</value>
+			</parameter>
+		</constraint>
 	</constraints>
 
 	<types>
@@ -352,6 +364,25 @@
 				<property name="pack:pclRecycledPerc">
 					<type>d:double</type>
 					<index enabled="false" />
+				</property>
+				<property name="pack:pclRecycledOrigin">
+					<type>d:text</type>
+					<index enabled="false" />
+					<constraints>
+						<constraint ref="pack:recycledOrigins" />
+					</constraints>
+				</property>
+				<property name="pack:pclPerc">
+					<type>d:double</type>
+					<index enabled="false" />
+				</property>
+				<property name="pack:pclFoodContact">
+					<type>d:boolean</type>
+					<mandatory>false</mandatory>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>true</facetable>
+					</index>
 				</property>
 				<property name="pack:pclDeclType">
 					<type>d:text</type>

@@ -251,7 +251,9 @@ public final class SupplierPortalHelper extends BaseScopableProcessorExtension {
 
 						if ((resources != null) && !resources.isEmpty()) {
 
-							NodeRef dest = supplierPortalService.getOrCreateSupplierDestFolder(supplierNodeRef, resources);
+							List<NodeRef> supplierAccounts = collectSupplierAccounts(resources, accountNodeRefs);
+
+							NodeRef dest = supplierPortalService.getOrCreateSupplierDestFolder(supplierNodeRef, supplierAccounts);
 
 							if ((entityNodeRef != null) && !entityNodeRef.equals(supplierNodeRef)) {
 								repoService.moveNode(entityNodeRef, dest);
@@ -261,7 +263,7 @@ public final class SupplierPortalHelper extends BaseScopableProcessorExtension {
 								permissionService.setInheritParentPermissions(entityNodeRef, true);
 							}
 
-							String supplierGroup = supplierPortalService.getOrCreateSupplierGroup(supplierNodeRef, resources);
+							String supplierGroup = supplierPortalService.getOrCreateSupplierGroup(supplierNodeRef, supplierAccounts);
 
 							if (supplierGroup != null) {
 								permissionService.setPermission(entityNodeRef, PermissionService.GROUP_PREFIX + supplierGroup,
@@ -319,6 +321,23 @@ public final class SupplierPortalHelper extends BaseScopableProcessorExtension {
 		}
 
 		return new ScriptNode[0];
+	}
+
+	/**
+	 * Gathers the accounts that act for the supplier: the task resources and the project supplier
+	 * accounts, without internal accounts, so the supplier gets access from the first task of the
+	 * project even when that task is assigned to internal users.
+	 *
+	 * @param resources the people assigned to the task
+	 * @param projectSupplierAccounts the supplier accounts of the project, possibly null
+	 * @return the supplier accounts, without duplicates
+	 */
+	private List<NodeRef> collectSupplierAccounts(List<NodeRef> resources, List<NodeRef> projectSupplierAccounts) {
+		List<NodeRef> candidates = new ArrayList<>(resources);
+		if (projectSupplierAccounts != null) {
+			candidates.addAll(projectSupplierAccounts);
+		}
+		return supplierPortalService.selectSupplierAccounts(candidates);
 	}
 
 	/**

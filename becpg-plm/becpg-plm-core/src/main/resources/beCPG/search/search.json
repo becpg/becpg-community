@@ -111,6 +111,12 @@
            {"attribute": "pack:llPosition" , "htmlId":"prop_pack_llPosition" }
          
          ],
+
+         "packagingComponent1": [
+           {"attribute": "pack:pclMaterial" , "listType": "pack:packagingComponentList", "htmlId":"assoc_pack_pclMaterial_added" },
+           {"attribute": "pack:pclComponent" , "listType": "pack:packagingComponentList", "htmlId":"prop_pack_pclComponent" },
+           {"attribute": "pack:pclFoodContact" , "listType": "pack:packagingComponentList", "htmlId":"prop_pack_pclFoodContact" }
+         ],
          
          "lca1": [
            {"attribute": "bcpg:lcaListLca" , "htmlId":"assoc_bcpg_advLca_added", "listType": "bcpg:lcaList" },

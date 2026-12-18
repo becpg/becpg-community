@@ -70,6 +70,7 @@ public class ForbiddenIngListDataItem extends BeCPGDataObject implements Regulat
 	private String isGMO;
 	private String isIonized;
 	private List<NodeRef> ings = new ArrayList<>();
+	private List<NodeRef> ingTypes = new ArrayList<>();
 	private List<NodeRef> geoOrigins = new ArrayList<>();
 	private List<NodeRef> requiredGeoOrigins = new ArrayList<>();
 	private List<NodeRef> geoTransfo = new ArrayList<>();
@@ -518,6 +519,37 @@ public class ForbiddenIngListDataItem extends BeCPGDataObject implements Regulat
 		this.ings = ings;
 		return this;
 	}
+
+	/**
+	 * Returns the ingredient types filtered by this specification rule.
+	 *
+	 * @return list of ingredient type nodeRefs
+	 */
+	@AlfProp
+	@AlfQname(qname = "bcpg:filIngTypes")
+	public List<NodeRef> getIngTypes() {
+		return ingTypes;
+	}
+
+	/**
+	 * Sets the ingredient types filtered by this specification rule.
+	 *
+	 * @param ingTypes list of ingredient type nodeRefs
+	 */
+	public void setIngTypes(List<NodeRef> ingTypes) {
+		this.ingTypes = ingTypes;
+	}
+
+	/**
+	 * Fluent setter for {@link #ingTypes}.
+	 *
+	 * @param ingTypes list of ingredient type nodeRefs
+	 * @return this item
+	 */
+	public ForbiddenIngListDataItem withIngTypes(List<NodeRef> ingTypes) {
+		this.ingTypes = ingTypes;
+		return this;
+	}
 	
 	
 	/**
@@ -537,7 +569,7 @@ public class ForbiddenIngListDataItem extends BeCPGDataObject implements Regulat
 	public int hashCode() {
 		final int prime = 31;
 		int result = super.hashCode();
-		result = prime * result + Objects.hash(bioOrigins, geoOrigins, geoTransfo, ingLevel, ings, isGMO, isIonized, qtyPercMaxi, qtyPercMaxiUnit,
+		result = prime * result + Objects.hash(bioOrigins, geoOrigins, geoTransfo, ingLevel, ingTypes, ings, isGMO, isIonized, qtyPercMaxi, qtyPercMaxiUnit,
 				qtyPercMini, qtyPercType, regulatoryCountriesRef, regulatoryUsagesRef, reqMessage, reqType, requiredGeoOrigins);
 		return result;
 	}
@@ -553,7 +585,8 @@ public class ForbiddenIngListDataItem extends BeCPGDataObject implements Regulat
 			return false;
 		ForbiddenIngListDataItem other = (ForbiddenIngListDataItem) obj;
 		return Objects.equals(bioOrigins, other.bioOrigins) && Objects.equals(geoOrigins, other.geoOrigins)
-				&& Objects.equals(geoTransfo, other.geoTransfo) && Objects.equals(ingLevel, other.ingLevel) && Objects.equals(ings, other.ings)
+				&& Objects.equals(geoTransfo, other.geoTransfo) && Objects.equals(ingLevel, other.ingLevel)
+				&& Objects.equals(ingTypes, other.ingTypes) && Objects.equals(ings, other.ings)
 				&& Objects.equals(isGMO, other.isGMO) && Objects.equals(isIonized, other.isIonized) && Objects.equals(qtyPercMaxi, other.qtyPercMaxi)
 				&& Objects.equals(qtyPercMaxiUnit, other.qtyPercMaxiUnit) && Objects.equals(qtyPercMini, other.qtyPercMini)
 				&& qtyPercType == other.qtyPercType && Objects.equals(regulatoryCountriesRef, other.regulatoryCountriesRef)

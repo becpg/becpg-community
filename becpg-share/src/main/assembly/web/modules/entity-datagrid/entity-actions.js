@@ -631,12 +631,8 @@
             var ddGroup = "group-" + me.id;
 
             if (me.options.sortable) {
-                // ////////////////////////////////////////////////////////////////////////////
-                // Create DDTarget instances when DataTable is
-                // initialized
-                // ////////////////////////////////////////////////////////////////////////////
-                YAHOO.util.DragDropMgr.refreshCache();
-
+                // No refreshCache() here: a drag refreshes the positions of its group when it starts,
+                // and measuring every row of a long list after each render took seconds
                 var i, id, allRows = me.widgets.dataTable.getTbodyEl().rows;
 
                 for (i = 0; i < allRows.length; i++) {

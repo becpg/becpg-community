@@ -48,10 +48,32 @@ function isNutPresent(ruleTab, targetStr) {
 }
 
 function getSingularOrPluralWord (word, myNumber) {
+	if (String(reportContext.getLocale().getLanguage()) == "ar") {
+		return reportContext.getMessage(word + getArabicPluralSuffix(Number(myNumber)), reportContext.getLocale());
+	}
 	if (myNumber == 1) {
 		return  reportContext.getMessage(word, reportContext.getLocale())
 	}
 	return  reportContext.getMessage(word+"s", reportContext.getLocale());
+}
+
+// Arabic has one form for 2 (dual), one for 3 to 10 and one for 11 to 99 (CLDR plural rules);
+// 1, 0 and the hundreds take the singular.
+function getArabicPluralSuffix (myNumber) {
+	if (myNumber != Math.floor(myNumber)) {
+		return "";
+	}
+	var lastTwoDigits = myNumber % 100;
+	if (myNumber == 2) {
+		return "Dual";
+	}
+	if (lastTwoDigits >= 3 && lastTwoDigits <= 10) {
+		return "s";
+	}
+	if (lastTwoDigits >= 11) {
+		return "Many";
+	}
+	return "";
 }
 
 function indent_docx (coef, depthLevel, object, whichSide) {

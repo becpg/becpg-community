@@ -2,15 +2,19 @@ package fr.becpg.repo.product.data.productList;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 
+import org.alfresco.service.cmr.repository.NodeRef;
 import org.junit.Test;
 
 import fr.becpg.repo.product.data.constraints.IngListFlag;
 
 public class IngListDataItemTest {
+
+    private static final String STORE_REF_PREFIX = "workspace://SpacesStore/";
 
     @Test
     public void aNewLineCarriesNoFlag() {
@@ -75,5 +79,55 @@ public class IngListDataItemTest {
         copy.setIsGMO(false);
 
         assertTrue(line.getIsGMO());
+    }
+
+    @Test
+    public void savedLinesParentOfEachOtherStillHashAndCompare() {
+        IngListDataItem first = savedLine("first");
+        IngListDataItem second = savedLine("second");
+        first.setParent(second);
+        second.setParent(first);
+
+        assertEquals(first.hashCode(), first.hashCode());
+        assertNotEquals(first, second);
+        assertTrue(first.toString().contains(second.getNodeRef().toString()));
+    }
+
+    @Test
+    public void aSavedLineParentOfItselfStillHashesAndCompares() {
+        IngListDataItem line = savedLine("self");
+        line.setParent(line);
+        IngListDataItem sameLine = savedLine("self");
+        sameLine.setParent(line);
+
+        assertEquals(line.hashCode(), sameLine.hashCode());
+        assertEquals(line, sameLine);
+    }
+
+    @Test
+    public void linesUnderDifferentSavedParentsDiffer() {
+        IngListDataItem first = new IngListDataItem();
+        first.setParent(savedLine("parent-a"));
+        IngListDataItem second = new IngListDataItem();
+        second.setParent(savedLine("parent-b"));
+
+        assertNotEquals(first, second);
+    }
+
+    @Test
+    public void linesUnderEqualUnsavedParentsStayEqual() {
+        IngListDataItem first = new IngListDataItem();
+        first.setParent(new IngListDataItem());
+        IngListDataItem second = new IngListDataItem();
+        second.setParent(new IngListDataItem());
+
+        assertEquals(first, second);
+        assertEquals(first.hashCode(), second.hashCode());
+    }
+
+    private static IngListDataItem savedLine(String id) {
+        IngListDataItem line = new IngListDataItem();
+        line.setNodeRef(new NodeRef(STORE_REF_PREFIX + id));
+        return line;
     }
 }

@@ -27,6 +27,7 @@ import java.util.Set;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
@@ -644,6 +645,40 @@ public class ProjectHelper {
 	 */
 	public static boolean isRoleAuhtority(String authorityName) {
 		return (authorityName != null) && authorityName.startsWith(PermissionService.GROUP_PREFIX + ProjectRepoConsts.PROJECT_GROUP_PREFIX);
+	}
+
+	/**
+	 * Checks whether the given authority node is a project role group.
+	 *
+	 * @param nodeService the node service used to read the authority name
+	 * @param resource the authority node reference
+	 * @return {@code true} if the node is a project role authority
+	 */
+	public static boolean isRoleAuthority(NodeService nodeService, NodeRef resource) {
+		if (resource == null) {
+			return false;
+		}
+		Serializable authorityName = nodeService.getProperty(resource, ContentModel.PROP_AUTHORITY_NAME);
+		return (authorityName instanceof String name) && isRoleAuhtority(name);
+	}
+
+	/**
+	 * Filters out unresolved project role authorities from a task resource list.
+	 *
+	 * @param nodeService the node service used to inspect authority names
+	 * @param resources the task resources
+	 * @return a list containing only concrete users and groups
+	 */
+	public static List<NodeRef> filterAssignableResources(NodeService nodeService, List<NodeRef> resources) {
+		List<NodeRef> assignable = new ArrayList<>();
+		if (resources != null) {
+			for (NodeRef resource : resources) {
+				if (!isRoleAuthority(nodeService, resource)) {
+					assignable.add(resource);
+				}
+			}
+		}
+		return assignable;
 	}
 
 	/**

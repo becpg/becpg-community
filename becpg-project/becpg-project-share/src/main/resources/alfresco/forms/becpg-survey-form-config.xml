@@ -220,6 +220,7 @@
 					<show id="survey:fsSurveyListName" force="true" />
 					<show id="survey:generationEnabled" force="true" />
 					<show id="survey:fsLinkedCharactRefs" force="true" />
+					<show id="survey:fsLinkedPackagingComponents" force="true" />
 					<show id="survey:fsLinkedTypes" force="true" />
 					<show id="survey:fsLinkedHierarchy" force="true" />
 					<show id="bcpg:subsidiaryRef" force="true" />
@@ -284,6 +285,7 @@
 							<control-param name="saveTitle">false</control-param>
 						</control>
 					</field>
+					<field id="survey:fsLinkedPackagingComponents" set="surveyAutogeneration" />
 					<field id="survey:fsLinkedTypes" set="surveyAutogeneration">
 						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
 							<control-param name="ds">becpg/autocomplete/aclType</control-param>
@@ -346,6 +348,7 @@
 					<show id="survey:fsSurveyListName" force="true" />
 					<show id="survey:generationEnabled" force="true" />
 					<show id="survey:fsLinkedCharactRefs" force="true" />
+					<show id="survey:fsLinkedPackagingComponents" force="true" />
 					<show id="survey:fsLinkedTypes" force="true" />
 					<show id="survey:fsLinkedHierarchy" force="true" />
 					<show id="bcpg:subsidiaryRef" force="true" />
@@ -407,6 +410,7 @@
 							<control-param name="saveTitle">false</control-param>
 						</control>
 					</field>
+					<field id="survey:fsLinkedPackagingComponents" set="surveyAutogeneration" />
 					<field id="survey:fsLinkedTypes" set="surveyAutogeneration">
 						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
 							<control-param name="ds">becpg/autocomplete/aclType</control-param>
@@ -464,6 +468,7 @@
 					<show id="survey:fsSurveyListName" force="true" />
 					<show id="survey:generationEnabled" force="true" />
 					<show id="survey:fsLinkedCharactRefs" force="true" />
+					<show id="survey:fsLinkedPackagingComponents" force="true" />
 					<show id="survey:fsLinkedTypes" force="true" />
 					<show id="survey:fsLinkedHierarchy" force="true" />
 					<show id="bcpg:subsidiaryRef" force="true" />
@@ -525,6 +530,7 @@
 							<control-param name="saveTitle">false</control-param>
 						</control>
 					</field>
+					<field id="survey:fsLinkedPackagingComponents" set="surveyAutogeneration" />
 					<field id="survey:fsLinkedTypes" set="surveyAutogeneration">
 						<control template="/org/alfresco/components/form/controls/autocomplete.ftl">
 							<control-param name="ds">becpg/autocomplete/aclType</control-param>

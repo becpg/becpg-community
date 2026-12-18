@@ -1,0 +1,8 @@
+<webscript>
+	<shortname>Project burn chart</shortname>
+	<description>Burn chart of one project (nodeRef) or of the projects of a displayed list (queryExecutionId): scope, work done and ideal line over time</description>
+	<url>/becpg/project/burnchart?nodeRef={nodeRef?}&amp;queryExecutionId={queryExecutionId?}&amp;unit={unit?}</url>
+	<format default="json">argument</format>
+	<authentication>user</authentication>
+	<transaction allow="readonly">required</transaction>
+</webscript>

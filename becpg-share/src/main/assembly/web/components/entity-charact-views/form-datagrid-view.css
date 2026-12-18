@@ -23,3 +23,35 @@
 {
 	border:none;	
 }
+
+/* The panel collapses to a strip that keeps only its toggle (form-datagrid-view.js remembers the choice) */
+.form-datagrid-view .form-datagrid-view-toggle {
+	position: relative;
+	float: right;
+	width: 24px;
+	height: 24px;
+	color: #555;
+}
+
+.form-datagrid-view .form-datagrid-view-toggle::before {
+	content: "";
+	position: absolute;
+	top: 8px;
+	left: 6px;
+	width: 7px;
+	height: 7px;
+	border-top: 2px solid currentColor;
+	border-right: 2px solid currentColor;
+	transform: rotate(45deg);
+}
+
+.form-datagrid-view.collapsed .form-datagrid-view-toggle::before {
+	left: 9px;
+	transform: rotate(-135deg);
+}
+
+.form-datagrid-view.collapsed .form-datagrid-view-title,
+.form-datagrid-view.collapsed .edit-datagrid-form > span,
+.form-datagrid-view.collapsed [id$="-formContainer"] {
+	display: none;
+}

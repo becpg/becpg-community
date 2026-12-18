@@ -29,6 +29,65 @@
      */
     var Dom = YAHOO.util.Dom, Event = YAHOO.util.Event, Lang = YAHOO.util.Lang, Element = YAHOO.util.Element;
 
+    /**
+     * Class of the field while its choices are being fetched, so that the click on the field shows at
+     * once that the list is coming
+     */
+    var LOADING_CLASS = "ac-loading";
+
+    /**
+     * Class of the choices of a dialog field while they float over the page
+     */
+    var FLOATING_CHOICES_CLASS = "ac-floating";
+
+    /**
+     * Gap in pixels kept between the floating choices, their field and the window edges
+     */
+    var FLOATING_CHOICES_GAP = 8;
+
+    /**
+     * Containers whose fields get floating choices: the dialogs, and the filter panels that clip a list
+     * opened from their last row.
+     */
+    var FLOATING_CHOICES_HOSTS = ["yui-panel", "filterform-panel"];
+
+    /**
+     * Tells whether a field lies in a dialog or a filter panel.
+     *
+     * @param fieldBody {HTMLElement} the element holding the input and its toggle
+     * @return {boolean} true when the choices of the field should float over the page
+     */
+    function AutoCompletePicker_isInFloatingHost(fieldBody) {
+        for (var i = 0; i < FLOATING_CHOICES_HOSTS.length; i++) {
+            if (Dom.getAncestorByClassName(fieldBody, FLOATING_CHOICES_HOSTS[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Places the floating choices under their field, or above it when the room below is too short, within
+     * the window width.
+     *
+     * @param container {HTMLElement} the container of the choices
+     * @param fieldBody {HTMLElement} the element holding the input and its toggle
+     */
+    function AutoCompletePicker_placeFloatingChoices(container, fieldBody) {
+        var field = fieldBody.getBoundingClientRect(),
+            roomBelow = window.innerHeight - field.bottom - FLOATING_CHOICES_GAP,
+            roomAbove = field.top - FLOATING_CHOICES_GAP;
+        container.style.setProperty("--ac-width", field.width + "px");
+        container.style.setProperty("--ac-room", Math.max(roomBelow, roomAbove) + "px");
+        var choices = container.firstChild,
+            height = choices ? choices.offsetHeight : 0,
+            width = choices ? choices.offsetWidth : field.width,
+            top = height > roomBelow && roomAbove > roomBelow ? field.top - height - FLOATING_CHOICES_GAP : field.bottom,
+            left = Math.max(FLOATING_CHOICES_GAP, Math.min(field.left, window.innerWidth - width - FLOATING_CHOICES_GAP));
+        container.style.setProperty("--ac-top", top + "px");
+        container.style.setProperty("--ac-left", left + "px");
+    }
+
     beCPG.component.AutoCompletePicker = function AutoCompletePicker_constructor(controlId, fieldHtmlId, isAssoc) {
         beCPG.component.AutoCompletePicker.superclass.constructor.call(this, "beCPG.component.AutoCompletePicker",
             controlId, ["button", "menu", "container"]);
@@ -373,6 +432,10 @@
                             Event.stopPropagation(e);
                         });
 
+                        me._showLoadingWhileQuerying(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
+                        me._keepChoicesInView(me.widgets.oAC);
+                        me._floatChoicesOverDialog(me.widgets.oAC, Dom.get(me.fieldHtmlId + "-autocomplete"));
+
                         me.widgets.oAC.containerExpandEvent.subscribe(function() {
                             Dom.addClass(bToggler, "openToggle");
                         });
@@ -405,9 +468,7 @@
                                         totalRecords: me.widgets.oAC.fullListSize,
                                         containers: me.fieldHtmlId + '-container-paging',
                                         initialPage: parseInt(me.widgets.oAC.page),
-                                        template: "<div>{CurrentPageReport}</div> {PreviousPageLink} {PageLinks} {NextPageLink}",
-                                        pageReportTemplate: me
-                                            .msg("autocomplete.pagination.template.page-report"),
+                                        template: "{PreviousPageLink} {PageLinks} {NextPageLink}",
                                         previousPageLinkLabel: me
                                             .msg("autocomplete.pagination.previousPageLinkLabel"),
                                         nextPageLinkLabel: me
@@ -839,6 +900,76 @@
                 refreshContent: function(layer, args) {
                     this.options.currentValue = args[1];
                     this.loadItems();
+                },
+
+                /**
+                 * Marks the field as loading from the moment a query is sent until its results, or an error, come back.
+                 *
+                 * @method _showLoadingWhileQuerying
+                 * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
+                 * @param fieldBody {HTMLElement} the element holding the input and its toggle
+                 * @private
+                 */
+                _showLoadingWhileQuerying: function AutoCompletePicker__showLoadingWhileQuerying(autoComplete, fieldBody) {
+                    var stopLoading = function() {
+                        Dom.removeClass(fieldBody, LOADING_CLASS);
+                    };
+                    autoComplete.dataRequestEvent.subscribe(function() {
+                        Dom.addClass(fieldBody, LOADING_CLASS);
+                    });
+                    autoComplete.dataReturnEvent.subscribe(stopLoading);
+                    autoComplete.dataErrorEvent.subscribe(stopLoading);
+                },
+
+                /**
+                 * The themes cap the height of the choices so that the pager stays under them: each new page
+                 * starts at its first choice, and the choice reached with the arrow keys is scrolled into view.
+                 *
+                 * @method _keepChoicesInView
+                 * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
+                 * @private
+                 */
+                _keepChoicesInView: function AutoCompletePicker__keepChoicesInView(autoComplete) {
+                    autoComplete.dataReturnEvent.subscribe(function() {
+                        autoComplete._elBody.scrollTop = 0;
+                    });
+                    autoComplete.itemArrowToEvent.subscribe(function(type, args) {
+                        args[1].scrollIntoView({ block: "nearest" });
+                    });
+                },
+
+                /**
+                 * In a dialog or a filter panel, the choices float over the page instead of lengthening the
+                 * scrolling body of the dialog or being clipped by the panel: they open under the field, or
+                 * above it when the room below is too short, and follow the field while the page scrolls.
+                 *
+                 * @method _floatChoicesOverDialog
+                 * @param autoComplete {YAHOO.widget.AutoComplete} the autocomplete of the field
+                 * @param fieldBody {HTMLElement} the element holding the input and its toggle
+                 * @private
+                 */
+                _floatChoicesOverDialog: function AutoCompletePicker__floatChoicesOverDialog(autoComplete, fieldBody) {
+                    if (!fieldBody || !AutoCompletePicker_isInFloatingHost(fieldBody)) {
+                        return;
+                    }
+                    var container = autoComplete._elContainer,
+                        place = function() {
+                            AutoCompletePicker_placeFloatingChoices(container, fieldBody);
+                        };
+                    autoComplete.containerExpandEvent.subscribe(function() {
+                        Dom.addClass(container, FLOATING_CHOICES_CLASS);
+                        place();
+                        window.addEventListener("scroll", place, true);
+                        window.addEventListener("resize", place);
+                    });
+                    autoComplete.dataReturnEvent.subscribe(function() {
+                        setTimeout(place, 0);
+                    });
+                    autoComplete.containerCollapseEvent.subscribe(function() {
+                        window.removeEventListener("scroll", place, true);
+                        window.removeEventListener("resize", place);
+                        Dom.removeClass(container, FLOATING_CHOICES_CLASS);
+                    });
                 },
 
                 beforeFormRuntimeInit: function(layer, args) {

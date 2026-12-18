@@ -10,14 +10,15 @@
       <action type="action-link" id="onActionDelete" permission="delete" label="actions.delete-row"  list="dataTable"/>
       <action type="action-link" id="onActionShowComments" permission="edit" label="actions.comment" />
       <action type="action-link" id="onActionShowProjectDetails"  label="link.title.project-details" list="dataTable"/>
+      <action type="action-link" id="onActionShowBurnChart" label="actions.show-burn-chart" list="burn"/>
       <action type="action-link" id="onActionShowProjectFolder" label="link.title.open-folder"  list="dataTable"/>
    </actionSetDataGrid>
    	 <filters>
-      <filtermenu id="projects" data="Planned" view="dataTable,gantt" />
-      <filtermenu id="projects" data="InProgress" view="dataTable,gantt"/>
-      <filtermenu id="projects" data="OnHold"     view="dataTable,gantt"/>
-      <filtermenu id="projects" data="Cancelled"  view="dataTable,gantt"/>
-      <filtermenu id="projects" data="Completed"  view="dataTable,gantt"/>
+      <filtermenu id="projects" data="Planned" view="dataTable,gantt,burn" />
+      <filtermenu id="projects" data="InProgress" view="dataTable,gantt,burn"/>
+      <filtermenu id="projects" data="OnHold"     view="dataTable,gantt,burn"/>
+      <filtermenu id="projects" data="Cancelled"  view="dataTable,gantt,burn"/>
+      <filtermenu id="projects" data="Completed"  view="dataTable,gantt,burn"/>
       <filtermenu id="tasks" data="Planned" view="tasks,resources"/>
       <filtermenu id="tasks" data="InProgress" view="tasks,resources"/>
       <filtermenu id="tasks" data="OnHold" view="tasks,resources"/>
@@ -25,15 +26,15 @@
       <filtermenu id="tasks" data="Completed" view="tasks,resources"/>
       <filtermenu id="my-projects" data="" view="" />
       <filtermenu id="my-tasks" data="" view="tasks" />
-      <filtermenu id="all"  data="" view="dataTable,gantt"/>
-      <filtermenu id="due" data="today" view="dataTable,gantt"/>
-      <filtermenu id="due" data="tomorrow" view="dataTable,gantt"/>
-      <filtermenu id="due" data="next7Days"  view="dataTable,gantt"/>
-      <filtermenu id="due" data="overdue" view="dataTable,gantt"/>
-      <filtermenu id="due" data="noDate" view="dataTable,gantt"/>
-      <filtermenu id="started" data="last7Days" view="dataTable,gantt"/>
-      <filtermenu id="started" data="last14Days"  view="dataTable,gantt"/>
-      <filtermenu id="started" data="last28Days" view="dataTable,gantt"/>
+      <filtermenu id="all"  data="" view="dataTable,gantt,burn"/>
+      <filtermenu id="due" data="today" view="dataTable,gantt,burn"/>
+      <filtermenu id="due" data="tomorrow" view="dataTable,gantt,burn"/>
+      <filtermenu id="due" data="next7Days"  view="dataTable,gantt,burn"/>
+      <filtermenu id="due" data="overdue" view="dataTable,gantt,burn"/>
+      <filtermenu id="due" data="noDate" view="dataTable,gantt,burn"/>
+      <filtermenu id="started" data="last7Days" view="dataTable,gantt,burn"/>
+      <filtermenu id="started" data="last14Days"  view="dataTable,gantt,burn"/>
+      <filtermenu id="started" data="last28Days" view="dataTable,gantt,burn"/>
       
       <filtermenu id="tasks-due" data="today" view="tasks,resources"/>
       <filtermenu id="tasks-due" data="tomorrow" view="tasks,resources"/>
@@ -43,12 +44,12 @@
       <filtermenu id="tasks-started" data="last14Days"  view="tasks,resources"/>
       <filtermenu id="tasks-started" data="last28Days" view="tasks,resources"/>
       
-      <filtermenu id="cancelled" data="last7Days" view="dataTable,gantt"/>
-      <filtermenu id="cancelled" data="last14Days"  view="dataTable,gantt"/>
-      <filtermenu id="cancelled" data="last28Days" view="dataTable,gantt"/>
-      <filtermenu id="priority" data="1" view="dataTable,gantt"/>
-      <filtermenu id="priority" data="2" view="dataTable,gantt"/>
-      <filtermenu id="priority" data="3"  view="dataTable,gantt"/>	
+      <filtermenu id="cancelled" data="last7Days" view="dataTable,gantt,burn"/>
+      <filtermenu id="cancelled" data="last14Days"  view="dataTable,gantt,burn"/>
+      <filtermenu id="cancelled" data="last28Days" view="dataTable,gantt,burn"/>
+      <filtermenu id="priority" data="1" view="dataTable,gantt,burn"/>
+      <filtermenu id="priority" data="2" view="dataTable,gantt,burn"/>
+      <filtermenu id="priority" data="3"  view="dataTable,gantt,burn"/>	
    </filters>
     <filters-parameters>
       <!--

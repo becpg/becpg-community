@@ -1,14 +1,10 @@
 package fr.becpg.repo.activity;
 
-import java.io.IOException;
 import java.io.Serializable;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.alfresco.model.ContentModel;
 import org.alfresco.repo.policy.BehaviourFilter;
@@ -31,18 +27,17 @@ import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.apache.commons.text.StringEscapeUtils;
-import org.htmlcleaner.ContentToken;
-import org.htmlcleaner.HtmlCleaner;
-import org.htmlcleaner.TagNode;
 import org.json.JSONObject;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
+import fr.becpg.model.BeCPGModel;
+import fr.becpg.repo.activity.CommentMentionParser.CommentMentions;
 import fr.becpg.repo.activity.data.ActivityListDataItem;
 import fr.becpg.repo.activity.data.ActivityType;
+import fr.becpg.repo.helper.AuthorityHelper;
 
 /**
  * <p>CommentActivityListener class.</p>
@@ -73,8 +68,11 @@ public class CommentActivityListener implements InitializingBean, EntityActivity
 
 	private PackageManager packageMgr;
 
-	/** Constant <code>commentNotificationPattern</code> */
-	private static final Pattern commentNotificationPattern = Pattern.compile("@[a-zA-Z0-9]([^\\s]+)");
+	private static final String ADHOC_WORKFLOW_DEFINITION = "activiti$activitiAdhoc";
+
+	private static final String ADHOC_TASK_NAME = "wf:adhocTask";
+
+	private final CommentMentionParser mentionParser = new CommentMentionParser();
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(CommentActivityListener.class);
@@ -118,126 +116,135 @@ public class CommentActivityListener implements InitializingBean, EntityActivity
 	}
 
 	/**
-	 * <p>sendCommentNotification.</p>
+	 * Notifies the users mentioned in a comment through an ad hoc task, or copies an edited comment into the task it
+	 * already started. A user is notified only when the comment is visible to them: an external user mentioned in a
+	 * restricted comment is ignored.
 	 *
-	 * @param comment a {@link java.lang.String} object
-	 * @param entityNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param commentNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
+	 * @param comment the comment content, in HTML
+	 * @param entityNodeRef the commented entity
+	 * @param commentNodeRef the comment, null for a version description
 	 */
 	private void sendCommentNotification(String comment, NodeRef entityNodeRef, NodeRef commentNodeRef) {
+		if (commentNodeRef == null) {
+			return;
+		}
+		CommentMentions mentions = mentionParser.parse(comment);
+		if (mentions.userNames().isEmpty()) {
+			return;
+		}
+		MentionedComment mentionedComment = new MentionedComment(mentions.text(), entityNodeRef, commentNodeRef);
+		String workflowInstanceId = (String) nodeService.getProperty(commentNodeRef, ContentModel.PROP_DESCRIPTION);
+		if ((workflowInstanceId == null) || workflowInstanceId.isBlank()) {
+			startMentionWorkflow(mentions.userNames(), mentionedComment);
+		} else {
+			updateMentionTask(workflowInstanceId, mentionedComment);
+		}
+	}
 
-		if (comment != null && !comment.isBlank()) {
+	/**
+	 * A comment that mentions users, as its mention task needs it.
+	 *
+	 * @param text the comment text without its mentions
+	 * @param entityNodeRef the commented entity
+	 * @param commentNodeRef the comment
+	 */
+	private record MentionedComment(String text, NodeRef entityNodeRef, NodeRef commentNodeRef) {
+	}
 
-			comment = escapeHtml(comment);
-
-			String itemName = (String) nodeService.getProperty(entityNodeRef, ContentModel.PROP_NAME);
-
-			Matcher matcher = commentNotificationPattern.matcher(comment);
-
-			ArrayList<String> usernames = new ArrayList<>();
-
-			String commentText = comment;
-
-			while (matcher.find()) {
-				String match = matcher.group();
-				String username = match.substring(1);
-
-				usernames.add(username.trim().replace("\u00A0", ""));
-
-				commentText = commentText.replace(match + " ", "");
+	/**
+	 * Tells whether a user may receive the mention task of a comment.
+	 *
+	 * @param commentNodeRef the comment
+	 * @param userName the mentioned or assigned user, may be null
+	 * @return false for an unknown user, or for an external user when the comment is restricted
+	 */
+	private boolean canBeNotified(NodeRef commentNodeRef, String userName) {
+		if ((userName == null) || !personService.personExists(userName)) {
+			return false;
+		}
+		boolean restricted = Boolean.TRUE.equals(nodeService.getProperty(commentNodeRef, BeCPGModel.PROP_RESTRICTED_ACCESS));
+		if (restricted && AuthorityHelper.isExternalUser(userName)) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("External user " + userName + " is not notified of the restricted comment " + commentNodeRef);
 			}
+			return false;
+		}
+		return true;
+	}
 
-			for (String username : usernames) {
+	/**
+	 * Starts the mention task of a comment, assigned to the first mentioned user who may receive it, and keeps the
+	 * workflow id on the comment so that an edit updates the same task.
+	 *
+	 * @param userNames the mentioned users, in the order they appear
+	 * @param mentionedComment the comment
+	 */
+	private void startMentionWorkflow(List<String> userNames, MentionedComment mentionedComment) {
+		for (String userName : userNames) {
+			if (canBeNotified(mentionedComment.commentNodeRef(), userName)) {
+				startMentionWorkflow(userName, mentionedComment);
+				return;
+			}
+		}
+	}
 
-				if (commentNodeRef != null && personService.personExists(username)) {
+	/**
+	 * Starts an ad hoc task assigned to a user, carrying the comment text and the commented entity.
+	 *
+	 * @param userName the assignee
+	 * @param mentionedComment the comment
+	 */
+	private void startMentionWorkflow(String userName, MentionedComment mentionedComment) {
+		NodeRef entityNodeRef = mentionedComment.entityNodeRef();
+		String itemName = (String) nodeService.getProperty(entityNodeRef, ContentModel.PROP_NAME);
+		NodeRef packageRef = packageMgr.create(null);
 
-					String workflowInstanceId = (String) nodeService.getProperty(commentNodeRef, ContentModel.PROP_DESCRIPTION);
-					if (workflowInstanceId == null || workflowInstanceId.isBlank()) {
-						NodeRef packageRef = packageMgr.create(null);
+		Map<QName, Serializable> params = new HashMap<>();
+		params.put(WorkflowModel.ASSOC_PACKAGE, packageRef);
+		params.put(WorkflowModel.PROP_WORKFLOW_DESCRIPTION, mentionedComment.text());
+		params.put(WorkflowModel.ASSOC_ASSIGNEE, (Serializable) Arrays.asList(personService.getPerson(userName)));
+		params.put(WorkflowModel.PROP_WORKFLOW_PRIORITY, 2);
+		params.put(WorkflowModel.PROP_SEND_EMAIL_NOTIFICATIONS, true);
 
-						Map<QName, Serializable> params = new HashMap<>();
+		nodeService.addChild(packageRef, entityNodeRef, WorkflowModel.ASSOC_PACKAGE_CONTAINS,
+				QName.createQName(NamespaceService.CONTENT_MODEL_1_0_URI, QName.createValidLocalName(itemName)));
 
-						params.put(WorkflowModel.ASSOC_PACKAGE, packageRef);
-						params.put(WorkflowModel.PROP_WORKFLOW_DESCRIPTION, commentText);
-						params.put(WorkflowModel.ASSOC_ASSIGNEE, (Serializable) Arrays.asList(personService.getPerson(username)));
-						params.put(WorkflowModel.PROP_WORKFLOW_PRIORITY, 2);
-						params.put(WorkflowModel.PROP_SEND_EMAIL_NOTIFICATIONS, true);
+		WorkflowDefinition workflowDefinition = workflowService.getDefinitionByName(ADHOC_WORKFLOW_DEFINITION);
+		WorkflowPath workflowPath = workflowService.startWorkflow(workflowDefinition.getId(), params);
 
-						nodeService.addChild(packageRef, entityNodeRef, WorkflowModel.ASSOC_PACKAGE_CONTAINS,
-								QName.createQName(NamespaceService.CONTENT_MODEL_1_0_URI, QName.createValidLocalName(itemName)));
+		if ((workflowPath != null) && (workflowPath.getInstance() != null)) {
+			nodeService.setProperty(mentionedComment.commentNodeRef(), ContentModel.PROP_DESCRIPTION, workflowPath.getInstance().getId());
+		} else {
+			logger.warn("Workflow started for comment " + mentionedComment.commentNodeRef() + " but returned a null workflowPath or instance.");
+		}
+	}
 
-						WorkflowDefinition workflowDefinition = workflowService.getDefinitionByName("activiti$activitiAdhoc");
-						WorkflowPath workflowPath = workflowService.startWorkflow(workflowDefinition.getId(), params);
+	/**
+	 * Copies the edited comment into its mention task, unless the task is assigned to a user the comment is no longer
+	 * visible to: a comment restricted after it was posted must not reach the external user it first mentioned.
+	 *
+	 * @param workflowInstanceId the mention workflow kept on the comment
+	 * @param mentionedComment the edited comment
+	 */
+	private void updateMentionTask(String workflowInstanceId, MentionedComment mentionedComment) {
+		WorkflowTaskQuery tasksQuery = new WorkflowTaskQuery();
+		tasksQuery.setTaskState(null);
+		tasksQuery.setActive(null);
+		tasksQuery.setProcessId(workflowInstanceId);
+		List<WorkflowTask> tasks = workflowService.queryTasks(tasksQuery, true);
 
-						if (workflowPath != null && workflowPath.getInstance() != null) {
-							nodeService.setProperty(commentNodeRef, ContentModel.PROP_DESCRIPTION, workflowPath.getInstance().getId());
-						} else {
-							logger.warn("Workflow started for comment " + commentNodeRef + " but returned a null workflowPath or instance.");
-						}
-					} else {
-						WorkflowTaskQuery tasksQuery = new WorkflowTaskQuery();
-						tasksQuery.setTaskState(null);
-						tasksQuery.setActive(null);
-						tasksQuery.setProcessId(workflowInstanceId);
-						List<WorkflowTask> tasks = workflowService.queryTasks(tasksQuery, true);
-
-						if (tasks != null) {
-							for (WorkflowTask task : tasks) {
-								if ("wf:adhocTask".equals(task.getName())) {
-									Map<QName, Serializable> taskProperties = task.getProperties();
-									taskProperties.put(WorkflowModel.PROP_DESCRIPTION, commentText);
-									workflowService.updateTask(task.getId(), taskProperties, null, null);
-									break;
-								}
-							}
-						}
+		if (tasks != null) {
+			for (WorkflowTask task : tasks) {
+				if (ADHOC_TASK_NAME.equals(task.getName())) {
+					Map<QName, Serializable> taskProperties = task.getProperties();
+					if (canBeNotified(mentionedComment.commentNodeRef(), (String) taskProperties.get(ContentModel.PROP_OWNER))) {
+						taskProperties.put(WorkflowModel.PROP_DESCRIPTION, mentionedComment.text());
+						workflowService.updateTask(task.getId(), taskProperties, null, null);
 					}
+					return;
 				}
-
 			}
 		}
-	}
-
-	/**
-	 * <p>escapeHtml.</p>
-	 *
-	 * @param htmlContent a {@link java.lang.String} object
-	 * @return a {@link java.lang.String} object
-	 */
-	private String escapeHtml(String htmlContent) {
-		HtmlCleaner cleaner = new HtmlCleaner(htmlContent);
-
-		try {
-			cleaner.clean();
-		} catch (IOException e) {
-			logger.error("Could not parse HTML comment", e);
-		}
-
-		return escapeHtml(cleaner.getBodyNode(), null);
-	}
-
-	/**
-	 * <p>escapeHtml.</p>
-	 *
-	 * @param node a {@link org.htmlcleaner.TagNode} object
-	 * @param contentBuilder a {@link java.lang.StringBuilder} object
-	 * @return a {@link java.lang.String} object
-	 */
-	private String escapeHtml(TagNode node, StringBuilder contentBuilder) {
-
-		if (contentBuilder == null) {
-			contentBuilder = new StringBuilder();
-		}
-
-		for (Object child : node.getChildren()) {
-			if (child instanceof ContentToken) {
-				contentBuilder.append(StringEscapeUtils.unescapeHtml4(((ContentToken) child).getContent()));
-			} else if (child instanceof TagNode) {
-				escapeHtml((TagNode) child, contentBuilder);
-			}
-		}
-
-		return contentBuilder.toString();
 	}
 
 }

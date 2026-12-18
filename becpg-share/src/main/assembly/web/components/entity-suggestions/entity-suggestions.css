@@ -58,22 +58,25 @@
 	bottom: 0;
 	z-index: 1000;
 	background: #fff;
+	display: flex;
+	flex-direction: column;
 }
 
+/* A bar of its own above the suggestions page, so that the button never covers "Apply all" */
 .suggestions-tab.fullscreen .suggestions-exit-fullscreen {
 	display: block;
-	position: fixed;
-	top: 10px;
-	right: 10px;
-	z-index: 1001;
+	flex: none;
+	text-align: right;
+	padding: 0.5em 30px 0.5em 0;
 }
 
 .suggestions-tab.fullscreen .suggestions-panel {
-	height: 100%;
+	flex: 1;
+	min-height: 0;
 }
 
 .suggestions-tab.fullscreen .suggestions-panel iframe {
-	min-height: 100%;
+	height: 100%;
 }
 
 
@@ -181,11 +184,11 @@
 /* Docked side panel (document details page): full height on the right of the page, width set inline */
 .suggestion-overlay.docked {
 	position: fixed !important;
-	top: 0 !important;
+	top: var(--suggestion-panel-top, 0px) !important;
 	right: 0 !important;
 	bottom: 0 !important;
 	left: auto !important;
-	height: 100vh !important;
+	height: calc(100vh - var(--suggestion-panel-top, 0px)) !important;
 	max-width: 100vw;
 	box-sizing: border-box;
 	border-left: 1px solid #e5e5e5 !important;
@@ -195,7 +198,7 @@
 }
 
 .suggestion-overlay.docked .suggestion-container {
-	height: calc(100vh - 36px);
+	height: calc(100vh - var(--suggestion-panel-top, 0px) - 36px);
 	padding: 0;
 }
 
@@ -242,17 +245,17 @@ body.suggestion-panel-docked #bd > .yui-gc > .yui-u.first {
 /* Fullscreen Overlay mode */
 .suggestion-overlay.fullscreen {
 	position: fixed !important;
-	top: 0 !important;
+	top: var(--suggestion-panel-top, 0px) !important;
 	left: 0 !important;
 	right: 0 !important;
 	bottom: 0 !important;
 	width: 100vw !important;
-	height: 100vh !important;
+	height: calc(100vh - var(--suggestion-panel-top, 0px)) !important;
 	z-index: 10000 !important;
 }
 
 .suggestion-overlay.fullscreen .suggestion-container {
-	height: calc(100vh - 36px) !important;
+	height: calc(100vh - var(--suggestion-panel-top, 0px) - 36px) !important;
 }
 
 .suggestion-overlay.fullscreen .suggestion-container iframe {
@@ -325,4 +328,14 @@ body.suggestion-panel-docked #bd > .yui-gc > .yui-u.first {
 	to {
 		transform: rotate(360deg);
 	}
+}
+
+/* AI action of a user who cannot use AI */
+.datalist-toolbar .left .ai-suggestion a.ai-suggestion-action.ai-locked {
+	cursor: not-allowed;
+	opacity: 0.45;
+}
+
+.datalist-toolbar .left .ai-suggestion a.ai-suggestion-action.ai-locked:hover {
+    background-color: #FFFFFF;
 }

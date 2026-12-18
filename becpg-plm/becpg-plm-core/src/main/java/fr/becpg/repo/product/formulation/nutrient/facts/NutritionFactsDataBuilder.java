@@ -17,8 +17,6 @@
  ******************************************************************************/
 package fr.becpg.repo.product.formulation.nutrient.facts;
 
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -61,9 +59,6 @@ import fr.becpg.repo.repository.RepositoryEntity;
 public class NutritionFactsDataBuilder {
 
 	private static final double ZERO_THRESHOLD = 0.0001d;
-
-	/** Serving size shown without trailing zeros: "55g" and not "55.0g". */
-	private static final String SERVING_SIZE_PATTERN = "#.##";
 
 	private static final String PERCENT_SIGN = "%";
 
@@ -538,12 +533,12 @@ public class NutritionFactsDataBuilder {
 	private String servingSize(ProductData product, Locale locale, String weight) {
 		String servingSizeText = closestValue(product, PLMModel.PROP_PRODUCT_SERVING_SIZE_TEXT, locale);
 		if ((servingSizeText != null) && !servingSizeText.isBlank()) {
-			return withWeight(servingSizeText, weight);
+			return withWeight(servingSizeText, weight, product);
 		}
 
 		String byCountry = MLTextHelper.getClosestValue(product.getServingSizeByCountry(), locale);
 		if ((byCountry != null) && !byCountry.isBlank()) {
-			return withWeight(byCountry, weight);
+			return withWeight(byCountry, weight, product);
 		}
 
 		return weight;
@@ -551,10 +546,11 @@ public class NutritionFactsDataBuilder {
 
 	/**
 	 * The regulation states the household measure and its metric weight together, "2/3 cup (55g)",
-	 * so the weight is appended to a wording that does not carry it already.
+	 * so the weight is appended to a wording that does not carry it already, rounded or as typed.
 	 */
-	private String withWeight(String wording, String weight) {
-		if ((weight == null) || wording.contains(weight) || wording.contains("(")) {
+	private String withWeight(String wording, String weight, ProductData product) {
+		if ((weight == null) || wording.contains(weight) || wording.contains("(")
+				|| ServingSizeFigure.isStatedIn(wording, product.getServingSize(), product.getServingSizeUnit())) {
 			return wording;
 		}
 		return wording + " (" + weight + ")";
@@ -576,7 +572,7 @@ public class NutritionFactsDataBuilder {
 		if (product.getServingSize() == null) {
 			return null;
 		}
-		String figure = new DecimalFormat(SERVING_SIZE_PATTERN, DecimalFormatSymbols.getInstance(numberLocale)).format(product.getServingSize());
+		String figure = ServingSizeFigure.format(product.getServingSize(), product.getServingSizeUnit(), numberLocale);
 		return product.getServingSizeUnit() != null ? figure + separator + product.getServingSizeUnit() : figure;
 	}
 

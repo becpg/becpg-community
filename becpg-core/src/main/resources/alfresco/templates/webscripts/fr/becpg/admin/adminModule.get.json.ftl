@@ -13,6 +13,9 @@
 		"concurrentWriteUsers": ${concurrentWriteUsers?c},
 	    "namedReadUsers": ${namedReadUsers?c},
 		"namedWriteUsers": ${namedWriteUsers?c},
+		"olapUsers": ${olapUsers?c},
+		"aiUsers": ${aiUsers?c},
+		"regulatoryUsers": ${regulatoryUsers?c},
 		"withoutLicenseUsers": ${withoutLicenseUsers?c},
 		"license" : {
 		    "name":"${licenseName}",
@@ -20,7 +23,10 @@
 			"allowedConcurrentWrite": ${allowedConcurrentWrite?c},
 			"allowedConcurrentSupplier": ${allowedConcurrentSupplier?c},
 			"allowedNamedWrite": ${allowedNamedWrite?c},
-			"allowedNamedRead": ${allowedNamedRead?c}
+			"allowedNamedRead": ${allowedNamedRead?c},
+			"allowedOlapNamed": ${allowedOlapNamed?c},
+			"allowedAiNamed": ${allowedAiNamed?c},
+			"allowedRegulatoryNamed": ${allowedRegulatoryNamed?c}
 		},
 		"nonHeapMemoryUsage": ${nonHeapMemoryUsage?c},
 		"becpgSchema": "${becpgSchema?js_string}",

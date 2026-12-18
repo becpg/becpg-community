@@ -3,22 +3,29 @@
  */
 package fr.becpg.repo.score;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
+import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.extensions.surf.util.I18NUtil;
 import org.springframework.stereotype.Service;
 
+import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
+import fr.becpg.repo.helper.MLTextHelper;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.productList.LCAListDataItem;
+import fr.becpg.repo.product.formulation.ecobalyse.EcobalyseComplementsCalculator;
 import fr.becpg.repo.project.formulation.ScoreRangeConverter;
 import fr.becpg.repo.score.data.ScoreDefCoeffListDataItem;
 import fr.becpg.repo.score.data.ScoreDefinitionItem;
@@ -39,6 +46,12 @@ public class LcaScoreEngine {
 
 	/** Constant <code>logger</code> */
 	private static final Log logger = LogFactory.getLog(LcaScoreEngine.class);
+
+	/** Code of the step summing the life cycle impacts, translated by {@code score.part.LCA_IMPACTS} */
+	public static final String IMPACTS_STEP = "LCA_IMPACTS";
+
+	/** Code of the step summing the non-LCA complements, translated by {@code score.part.LCA_COMPLEMENTS} */
+	public static final String COMPLEMENTS_STEP = "LCA_COMPLEMENTS";
 
 	private final ScoreDefinitionService scoreDefinitionService;
 
@@ -70,23 +83,9 @@ public class LcaScoreEngine {
 			return context;
 		}
 
-		// a definition declaring its own coefficients states which indicators it aggregates;
-		// only the historical single score falls back on the ones carried by the indicators
-		boolean declared = !scoreDefinitionService.getCoefficients(definition).isEmpty();
-
-		Set<String> seen = new HashSet<>();
 		double total = 0d;
 
-		for (LCAListDataItem line : product.getLcaList()) {
-			if ((line.getLca() == null) || (declared && scoreDefinitionService.findCoefficient(definition, line.getLca()).isEmpty())) {
-				continue;
-			}
-
-			// the referential may hold several indicators sharing a code, they must not count twice
-			if (!seen.add(code(line.getLca()))) {
-				continue;
-			}
-
+		for (LCAListDataItem line : selectLines(product.getLcaList(), definition)) {
 			Optional<ScorePart> part = toPart(line, definition);
 			if (part.isPresent()) {
 				context.getParts().add(part.get());
@@ -99,6 +98,7 @@ public class LcaScoreEngine {
 		}
 
 		context.setValue(total);
+		addSteps(context, definition);
 
 		if ((definition.getRange() != null) && !definition.getRange().isBlank()) {
 			context.setScoreClass(new ScoreRangeConverter(definition.getRange()).getScoreLetter(total));
@@ -109,6 +109,114 @@ public class LcaScoreEngine {
 		}
 
 		return context;
+	}
+
+	/**
+	 * <p>Lines of the LCA list the definition aggregates, one per indicator code.</p>
+	 *
+	 * <p>The referential may hold several indicators sharing a code, they must not count
+	 * twice. Among the lines of a code, the first one carrying a non-zero value is kept, so a
+	 * duplicated empty line cannot hide the value of the other one.</p>
+	 *
+	 * @param lcaList the LCA list of the product
+	 * @param definition a {@link fr.becpg.repo.score.data.ScoreDefinitionItem} object
+	 * @return the selected lines, in the order of the list
+	 */
+	private Collection<LCAListDataItem> selectLines(List<LCAListDataItem> lcaList, ScoreDefinitionItem definition) {
+		// a definition declaring its own coefficients states which indicators it aggregates;
+		// only the historical single score falls back on the ones carried by the indicators
+		boolean declared = !scoreDefinitionService.getCoefficients(definition).isEmpty();
+
+		Map<String, LCAListDataItem> linesByCode = new LinkedHashMap<>();
+
+		for (LCAListDataItem line : lcaList) {
+			if ((line.getLca() == null) || (declared && scoreDefinitionService.findCoefficient(definition, line.getLca()).isEmpty())) {
+				continue;
+			}
+
+			String code = code(line.getLca());
+			LCAListDataItem kept = linesByCode.get(code);
+			if ((kept == null) || (!hasValue(kept) && hasValue(line))) {
+				linesByCode.put(code, line);
+			}
+		}
+
+		return linesByCode.values();
+	}
+
+	/**
+	 * <p>hasValue.</p>
+	 *
+	 * @param line a {@link fr.becpg.repo.product.data.productList.LCAListDataItem} object
+	 * @return whether the line carries a non-zero value
+	 */
+	private boolean hasValue(LCAListDataItem line) {
+		return (line.getValue() != null) && (line.getValue() != 0d);
+	}
+
+	/**
+	 * <p>States the score as the life cycle impacts plus the non-LCA complements, when the
+	 * definition aggregates complements.</p>
+	 *
+	 * @param context a {@link fr.becpg.repo.score.ScoreContext} object
+	 * @param definition a {@link fr.becpg.repo.score.data.ScoreDefinitionItem} object
+	 */
+	private void addSteps(ScoreContext context, ScoreDefinitionItem definition) {
+		List<ScorePart> complements = complementParts(context.getParts());
+
+		if (complements.isEmpty() && !declaresComplements(definition)) {
+			return;
+		}
+
+		double complementsTotal = sumContributions(complements);
+
+		context.getSteps().add(new ScorePart(IMPACTS_STEP).withContribution(context.getValue() - complementsTotal));
+		context.getSteps().add(new ScorePart(COMPLEMENTS_STEP).withContribution(complementsTotal));
+	}
+
+	/**
+	 * <p>complementParts.</p>
+	 *
+	 * @param parts the parts of the score
+	 * @return the parts holding the non-LCA complements
+	 */
+	private List<ScorePart> complementParts(List<ScorePart> parts) {
+		List<ScorePart> complements = new ArrayList<>();
+		for (ScorePart part : parts) {
+			if (EcobalyseComplementsCalculator.COMPLEMENTS_LCA_CODE.equals(part.getCode())) {
+				complements.add(part);
+			}
+		}
+		return complements;
+	}
+
+	/**
+	 * <p>sumContributions.</p>
+	 *
+	 * @param parts a {@link java.util.List} object
+	 * @return the sum of their contributions
+	 */
+	private double sumContributions(List<ScorePart> parts) {
+		double total = 0d;
+		for (ScorePart part : parts) {
+			total += part.getContribution();
+		}
+		return total;
+	}
+
+	/**
+	 * <p>declaresComplements.</p>
+	 *
+	 * @param definition a {@link fr.becpg.repo.score.data.ScoreDefinitionItem} object
+	 * @return whether the definition declares a coefficient for the non-LCA complements
+	 */
+	private boolean declaresComplements(ScoreDefinitionItem definition) {
+		for (ScoreDefCoeffListDataItem coefficient : scoreDefinitionService.getCoefficients(definition)) {
+			if ((coefficient.getLca() != null) && EcobalyseComplementsCalculator.COMPLEMENTS_LCA_CODE.equals(code(coefficient.getLca()))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -154,8 +262,23 @@ public class LcaScoreEngine {
 		// scaled here rather than on the total, so the details read in the unit of the score
 		double contribution = (line.getValue() / normalization) * weight * scaleFactor(definition);
 
-		return Optional.of(new ScorePart(code(line.getLca())).withValue(line.getValue(), line.getUnit())
+		return Optional.of(new ScorePart(code(line.getLca())).withLabel(charactName(line.getLca())).withValue(line.getValue(), line.getUnit())
 				.withCoefficients(normalization, weight).withContribution(contribution));
+	}
+
+	/**
+	 * <p>Name of an indicator in the language of the user, so the breakdown does not show
+	 * the technical code.</p>
+	 *
+	 * @param lcaNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
+	 * @return the name, null when the indicator has none, the code being shown then
+	 */
+	private String charactName(NodeRef lcaNodeRef) {
+		Object name = nodeService.getProperty(lcaNodeRef, BeCPGModel.PROP_CHARACT_NAME);
+		if (name instanceof MLText mlName) {
+			return MLTextHelper.getClosestValue(mlName, I18NUtil.getLocale());
+		}
+		return name instanceof String text ? text : null;
 	}
 
 	/**

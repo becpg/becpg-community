@@ -1,0 +1,12 @@
+/* Appearance tab of the user profile (#39520): the form of the other profile tabs lays the fields out;
+   only the notes under the fields are added here */
+.user-display-mgr {
+	max-width: 50em;
+	margin: 1em 0;
+}
+
+.user-display-mgr .user-display-note {
+	margin: 0.3em 0 1.2em;
+	color: var(--bc-ink-faint, #666);
+	font-size: 0.9em;
+}

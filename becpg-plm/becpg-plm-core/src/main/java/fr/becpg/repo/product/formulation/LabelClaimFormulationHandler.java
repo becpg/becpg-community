@@ -60,6 +60,10 @@ public class LabelClaimFormulationHandler extends FormulationBaseHandler<Product
 	
 	/** Constant <code>MESSAGE_NULL_PERC="message.formulate.allergen.error.nullQt"{trunked}</code> */
 	public static final String MESSAGE_CERTIFIED_ERROR = "message.formulate.labelClaim.certifiedError";
+
+	private static final int BASE_SORT_EXPONENT = 2;
+
+	private static final int MAX_SORT_EXPONENT = 6;
 	
 	private NodeService mlNodeService;
 
@@ -102,9 +106,9 @@ public class LabelClaimFormulationHandler extends FormulationBaseHandler<Product
 			return true;
 		}
 
-		int sort = 2;
+		int sort = BASE_SORT_EXPONENT;
 		if (((productData.getEntityTpl() != null) && !productData.getEntityTpl().equals(productData))) {
-			synchronizeTemplate(productData.getEntityTpl().getLabelClaimList(), productData.getLabelClaimList(), sort);
+			synchronizeTemplate(productData.getEntityTpl().getLabelClaimList(), productData.getLabelClaimList(), sort, false);
 		}
 
 		List<ProductSpecificationData> specDatas = new ArrayList<>(extractSpecifications(productData.getProductSpecifications()));
@@ -112,7 +116,10 @@ public class LabelClaimFormulationHandler extends FormulationBaseHandler<Product
 			specDatas.sort((o1, o2) -> o1.getName().compareTo(o2.getName()));
 
 			for (ProductSpecificationData specData : specDatas) {
-				synchronizeTemplate(specData.getLabelClaimList(), productData.getLabelClaimList(), ++sort);
+				List<LabelClaimListDataItem> specLabelClaims = specData.getLabelClaimList();
+				if ((specLabelClaims != null) && !specLabelClaims.isEmpty()) {
+					synchronizeTemplate(specLabelClaims, productData.getLabelClaimList(), ++sort, true);
+				}
 			}
 		}
 
@@ -281,61 +288,68 @@ public class LabelClaimFormulationHandler extends FormulationBaseHandler<Product
 	}
 
 	/**
-	 * <p>synchronizeTemplate.</p>
+	 * Synchronizes a product's label claim list against a template or specification list and updates sort order.
 	 *
-	 * @param templateSimpleListDataList a {@link java.util.List} object
-	 * @param simpleListDataList a {@link java.util.List} object
-	 * @param sort a int
+	 * @param templateSimpleListDataList template or specification label claims
+	 * @param simpleListDataList product label claims to synchronize
+	 * @param sortExponent power-of-ten exponent used to space sort values
+	 * @param preserveUnmatchedSort when {@code true}, items absent from {@code templateSimpleListDataList} keep their existing sort
 	 */
-	private void synchronizeTemplate(List<LabelClaimListDataItem> templateSimpleListDataList, List<LabelClaimListDataItem> simpleListDataList,
-			int sort) {
+	void synchronizeTemplate(List<LabelClaimListDataItem> templateSimpleListDataList, List<LabelClaimListDataItem> simpleListDataList,
+			int sortExponent, boolean preserveUnmatchedSort) {
 
-		if ((templateSimpleListDataList != null) && (simpleListDataList != null)) {
+		if ((templateSimpleListDataList == null) || templateSimpleListDataList.isEmpty() || (simpleListDataList == null)) {
+			return;
+		}
 
-			for (LabelClaimListDataItem tsl : templateSimpleListDataList) {
-				if (tsl.getLabelClaim() != null) {
-					boolean isFound = false;
-					for (LabelClaimListDataItem sl : simpleListDataList) {
-						if (tsl.getLabelClaim().equals(sl.getLabelClaim())) {
-							isFound = true;
-							break;
-						}
-					}
-					if (!isFound) {
-						LabelClaimListDataItem toAdd = tsl.copy();
-						toAdd.setName(null);
-						toAdd.setNodeRef(null);
-						toAdd.setParentNodeRef(null);
-						toAdd.setLabelClaimValue(null);
-						toAdd.setSort(null);
-						simpleListDataList.add(toAdd);
-					}
+		addMissingLabelClaims(templateSimpleListDataList, simpleListDataList);
+		updateLabelClaimSorting(templateSimpleListDataList, simpleListDataList, sortExponent, preserveUnmatchedSort);
+	}
 
-				}
+	private void addMissingLabelClaims(List<LabelClaimListDataItem> templateList, List<LabelClaimListDataItem> targetList) {
+		for (LabelClaimListDataItem tsl : templateList) {
+			if ((tsl.getLabelClaim() != null) && (findLabelClaimItem(targetList, tsl.getLabelClaim()) == null)) {
+				LabelClaimListDataItem toAdd = tsl.copy();
+				toAdd.setName(null);
+				toAdd.setNodeRef(null);
+				toAdd.setParentNodeRef(null);
+				toAdd.setLabelClaimValue(null);
+				toAdd.setSort(null);
+				targetList.add(toAdd);
 			}
+		}
+	}
 
-			// check sorting
-			int lastSort = 0;
-			for (LabelClaimListDataItem sl : simpleListDataList) {
-				if (sl.getLabelClaim() != null) {
-					boolean isFound = false;
-
-					for (LabelClaimListDataItem tsl : templateSimpleListDataList) {
-						if (sl.getLabelClaim().equals(tsl.getLabelClaim())) {
-							isFound = true;
-							Integer tplSort = tsl.getSort();
-
-							lastSort = (tplSort != null ? tplSort : 0) * (10 ^ sort);
-							sl.setSort(lastSort);
-						}
-					}
-
-					if (!isFound) {
-						sl.setSort(++lastSort);
-					}
+	private void updateLabelClaimSorting(List<LabelClaimListDataItem> templateList, List<LabelClaimListDataItem> targetList,
+			int sortExponent, boolean preserveUnmatchedSort) {
+		int sortFactor = computeSortFactor(sortExponent);
+		int lastSort = 0;
+		for (LabelClaimListDataItem sl : targetList) {
+			if (sl.getLabelClaim() != null) {
+				LabelClaimListDataItem tsl = findLabelClaimItem(templateList, sl.getLabelClaim());
+				if (tsl != null) {
+					Integer tplSort = tsl.getSort();
+					lastSort = (tplSort != null ? tplSort : 0) * sortFactor;
+					sl.setSort(lastSort);
+				} else if (!preserveUnmatchedSort) {
+					sl.setSort(++lastSort);
 				}
 			}
 		}
+	}
+
+	private LabelClaimListDataItem findLabelClaimItem(List<LabelClaimListDataItem> items, NodeRef labelClaim) {
+		for (LabelClaimListDataItem item : items) {
+			if (labelClaim.equals(item.getLabelClaim())) {
+				return item;
+			}
+		}
+		return null;
+	}
+
+	private int computeSortFactor(int sortExponent) {
+		int boundedExponent = Math.clamp(sortExponent, 0, MAX_SORT_EXPONENT);
+		return (int) Math.pow(10, boundedExponent);
 	}
 
 	/**

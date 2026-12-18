@@ -103,10 +103,14 @@ public class EntityIconServiceImpl implements EntityIconService {
 								+ CLOSE_CURLY_BRACKET);
 						}
 					} else {
+						// the data URL is written as is: every element redeclares the --icon-* variables (beCPG.css, icon sets),
+						// so a descendant reading var(--icon-*) would get the standard icon instead of the one of the template
+						String dataUrl = URL_OPEN_TARGET_PATTERN + DATA_IMAGE_PREFIX + reader.getMimetype() + DATA_BASE64_ENCODING + encodedImage
+								+ URL_CLOSE_TARGET_PATTERN;
 						builder.append(ENTITY_CSS_SELECTOR + cssClassName + " img[src*=\"-" + type + "-" + resolution + ".png\"],"
 								+ "span." + cssClassName + " img[src*=\"-" + type + "-" + resolution + ".png\"]" + OPEN_CURLY_BRACKET
-								+ "content: var(" + DOUBLE_DASH + cssVarName + ") !important;"
-								+ "background-image: var(" + DOUBLE_DASH + cssVarName + ") !important;"
+								+ "content: " + dataUrl + " !important;"
+								+ "background-image: " + dataUrl + " !important;"
 								+ "background-size: contain;"
 								+ "background-repeat: no-repeat;"
 								+ "width: " + resolution + "px;"
@@ -116,7 +120,7 @@ public class EntityIconServiceImpl implements EntityIconService {
 						if("16".equals(resolution)) {
 							builder.append(ENTITY_CSS_SELECTOR + cssClassName + " span." + type + "-file,"
 								+ "span." + cssClassName + " span." + type + "-file" + OPEN_CURLY_BRACKET
-								+ "background-image: var(" + DOUBLE_DASH + cssVarName + ") !important;"
+								+ "background-image: " + dataUrl + " !important;"
 								+ CLOSE_CURLY_BRACKET);
 						}
 					}

@@ -308,7 +308,9 @@ public class NutrientRoundingRulesTestIT {
 		assertEquals(25d, RegulationFormulationHelper.round(26d, NutrientCode.Cholesterol, Locale.CANADA, "mg/100g"), 0);
 		assertEquals(30d, RegulationFormulationHelper.round(29d, NutrientCode.Cholesterol, Locale.CANADA, "mg/100g"), 0);
 		assertEquals(5d, RegulationFormulationHelper.round(3d, NutrientCode.Cholesterol, Locale.CANADA, "mg/100g"), 0);
-		assertEquals(0d, RegulationFormulationHelper.round(1d, NutrientCode.Cholesterol, Locale.CANADA, "mg/100g"), 0);
+		// Without the "free of cholesterol" conditions of the product, Canada declares at least 5 mg (#36630)
+		assertEquals(5d, RegulationFormulationHelper.round(1d, NutrientCode.Cholesterol, Locale.CANADA, "mg/100g"), 0);
+		assertEquals(0d, RegulationFormulationHelper.round(0d, NutrientCode.Cholesterol, Locale.CANADA, "mg/100g"), 0);
 
 		assertEquals(null, RegulationFormulationHelper.round(null, NutrientCode.Sugar, Locale.CANADA, "g/100g"));
 		assertEquals(19d, RegulationFormulationHelper.round(18.8d, NutrientCode.Sugar, Locale.CANADA, "g/100g"), 0);

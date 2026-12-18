@@ -33,6 +33,7 @@ import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.entity.remote.extractor.RemoteFieldReadAccess;
+import fr.becpg.repo.helper.BeCPGQueryHelper;
 import fr.becpg.repo.web.scripts.remote.AbstractEntityWebScript;
 
 /**
@@ -74,6 +75,11 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 
 		Set<QName> projectedFields = parseFields(req.getParameter("fields"));
 
+		String query = decodeParam(req.getParameter(PARAM_QUERY));
+		if (!BeCPGQueryHelper.isValidFTSQuery(query)) {
+			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "Malformed full-text query");
+		}
+
 		PagingResults<NodeRef> results = findEntities(req, maxResults, true);
 
 		RemoteFieldReadAccess fieldReadAccess = new RemoteFieldReadAccess(securityService, nodeService, namespaceService);
@@ -89,6 +95,7 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 
 			JSONObject out = new JSONObject();
 			out.put("count", items.length());
+			out.put("hasMoreItems", results.hasMoreItems());
 			out.put("items", items);
 
 			resp.setContentType("application/json");

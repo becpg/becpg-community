@@ -40,6 +40,7 @@
 		<div class="hidden form-datagrid-view" id="${el}-formDatagridView" >
 			<div class="edit-datagrid-form">
 				 <h3 class="form-datagrid-view-title">${msg("label.form-metadata.title")}</h3>
+				 <a href="#" class="form-datagrid-view-toggle" id="${el}-formDatagridToggle" aria-controls="${el}-formContainer" aria-expanded="true" title="${msg("label.form-metadata.collapse")}" aria-label="${msg("label.form-metadata.collapse")}"></a>
 				 <span class="yui-button yui-push-button" id="${el}-edit-datagrid-form">
 				     <span class="first-child">
 				        <button type="button" tabindex="0" id="${el}-edit-datagrid-form-button" title="${msg("label.form-edit.button")}">&nbsp;</button>

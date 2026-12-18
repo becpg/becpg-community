@@ -63,6 +63,16 @@ public class RemoteParams {
 	/** Constant <code>PARAM_DATALISTS_TO_REPLACE="dataListsToReplace"</code> */
 	public static final String PARAM_DATALISTS_TO_REPLACE = "dataListsToReplace";
 
+	/**
+	 * Constant <code>PARAM_KEEP_DATALIST_NAMES="keepDataListNames"</code>
+	 * <p>
+	 * Opt-in flag, <b>OFF by default</b>: when set, a datalist created by the import keeps the name given
+	 * by its key ({@code type|listName}), so that two lists of the same type, such as {@code surveyList}
+	 * and {@code surveyList@1}, stay apart. Left unset, a new named list is renamed after its type, as
+	 * before. Set when an entity is restored from the JSON of one of its versions.
+	 */
+	public static final String PARAM_KEEP_DATALIST_NAMES = "keepDataListNames";
+
 	/** Constant <code>PARAM_FAIL_ON_ASSOC_NOT_FOUND="failOnAssociationNotFound"</code> */
 	public static final String PARAM_FAIL_ON_ASSOC_NOT_FOUND = "failOnAssociationNotFound";
 

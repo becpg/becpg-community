@@ -25,6 +25,7 @@ import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.namespace.NamespaceService;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Assert;
 import org.junit.Test;
@@ -73,6 +74,12 @@ public class RemoteEntityServiceIT extends PLMBaseTestCase {
 	private static final String PARENT_LINE_NAME = "parent-line";
 
 	private static final String IMPORTED_COMPO_LIST_NAME = "cm:compoList";
+
+	private static final String CUSTOM_COMPO_LIST_NAME = "customCompoList";
+
+	private static final String NAME_SEPARATOR = "|";
+
+	private static final String DATALISTS = "datalists";
 
 	@Autowired
 	private RemoteEntityService remoteEntityService;
@@ -357,7 +364,7 @@ public class RemoteEntityServiceIT extends PLMBaseTestCase {
 		NodeRef productNodeRef = inWriteTx(() -> importJson(null, importedProduct(folderPath)));
 		String compoListPath = inReadTx(() -> compoListPath(productNodeRef));
 
-		inWriteTx(() -> importJson(productNodeRef, importedProduct(folderPath).put("datalists", compoLines(folderPath, compoListPath))));
+		inWriteTx(() -> importJson(productNodeRef, importedProduct(folderPath).put(DATALISTS, compoLines(folderPath, compoListPath))));
 
 		inReadTx(() -> {
 			FinishedProductData product = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
@@ -374,6 +381,21 @@ public class RemoteEntityServiceIT extends PLMBaseTestCase {
 			assertEquals(2, childLines);
 			return null;
 		});
+	}
+
+	/**
+	 * Without the keepDataListNames parameter, an API import keeps renaming a new named list after
+	 * its type: only the restoration of a version asks to keep the imported name.
+	 */
+	@Test
+	public void testRemoteJSONImportRenamesNamedListByDefault() {
+		String folderPath = inReadTx(() -> nodeService.getPath(getTestFolderNodeRef()).toPrefixString(namespaceService));
+		JSONObject datalists = new JSONObject().put(String.join(NAME_SEPARATOR, COMPO_LIST, CUSTOM_COMPO_LIST_NAME), new JSONArray());
+
+		NodeRef productNodeRef = inWriteTx(() -> importJson(null, importedProduct(folderPath).put(DATALISTS, datalists)));
+
+		NodeRef customListNodeRef = inReadTx(() -> entityListDAO.getList(entityListDAO.getListContainer(productNodeRef), CUSTOM_COMPO_LIST_NAME));
+		assertNull(customListNodeRef);
 	}
 
 	private NodeRef importJson(NodeRef entityNodeRef, JSONObject entity) {

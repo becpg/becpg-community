@@ -550,53 +550,104 @@ public class ProjectServiceImpl extends DefaultSecurityServicePlugin implements 
 	/** {@inheritDoc} */
 	@Override
 	public List<NodeRef> extractResources(NodeRef projectNodeRef, List<NodeRef> resources) {
+		return extractResources(projectNodeRef, resources, false);
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public List<NodeRef> extractResources(NodeRef projectNodeRef, List<NodeRef> resources, boolean keepUnresolvedRoles) {
 		List<NodeRef> ret = new ArrayList<>();
+		if (resources == null) {
+			return ret;
+		}
 
 		for (NodeRef resourceNodeRef : resources) {
 			String authorityName = authorityDAO.getAuthorityName(resourceNodeRef);
 			if (ProjectHelper.isRoleAuhtority(authorityName)) {
-				logger.debug("Found project role : " + authorityName);
-				QName propName = extractRolePropName(authorityName);
-				if (propName != null) {
-					Object user = nodeService.getProperty(projectNodeRef, propName);
-					logger.debug("Try getting : " + propName + " : " + user);
-
-					if (user != null) {
-						if (user instanceof String) {
-							NodeRef userNodeRef = authorityDAO.getAuthorityNodeRefOrNull((String) user);
-							if (userNodeRef != null) {
-								if (logger.isDebugEnabled()) {
-									logger.debug("Adding user :" + authorityDAO.getAuthorityName(userNodeRef));
-								}
-								ret.add(userNodeRef);
-							}
-						} else if (user instanceof NodeRef) {
-							if (logger.isDebugEnabled()) {
-								logger.debug("Adding user :" + authorityDAO.getAuthorityName((NodeRef) user));
-							}
-							ret.add((NodeRef) user);
-						}
-					} else {
-						logger.debug("Try getting assoc: " + propName);
-						List<AssociationRef> assocs = nodeService.getTargetAssocs(projectNodeRef, propName);
-						if (assocs != null) {
-							for (AssociationRef assoc : assocs) {
-								if (logger.isDebugEnabled()) {
-									logger.debug("Adding user :" + authorityDAO.getAuthorityName(assoc.getTargetRef()));
-								}
-								ret.add(assoc.getTargetRef());
-							}
-						}
-					}
+				List<NodeRef> resolved = resolveRoleResources(projectNodeRef, authorityName);
+				if (!resolved.isEmpty()) {
+					addUniqueResources(ret, resolved);
+				} else if (keepUnresolvedRoles) {
+					addUniqueResource(ret, resourceNodeRef);
 				}
 			} else {
-				ret.add(resourceNodeRef);
-
+				addUniqueResource(ret, resourceNodeRef);
 			}
 		}
 
 		return ret;
+	}
 
+	/** {@inheritDoc} */
+	@Override
+	public boolean isRoleField(QName fieldQName) {
+		if ((fieldQName == null) || namespaceService.getPrefixes(fieldQName.getNamespaceURI()).isEmpty()) {
+			return false;
+		}
+		String roleAuthority = PermissionService.GROUP_PREFIX + ProjectRepoConsts.PROJECT_GROUP_PREFIX
+				+ fieldQName.toPrefixString(namespaceService).replace(":", "_");
+		return authorityDAO.getAuthorityNodeRefOrNull(roleAuthority) != null;
+	}
+
+	private List<NodeRef> resolveRoleResources(NodeRef projectNodeRef, String authorityName) {
+		List<NodeRef> resolved = new ArrayList<>();
+		logger.debug("Found project role : " + authorityName);
+		QName propName = extractRolePropName(authorityName);
+		if (propName == null) {
+			return resolved;
+		}
+
+		Object user = nodeService.getProperty(projectNodeRef, propName);
+		logger.debug("Try getting : " + propName + " : " + user);
+
+		if (user != null) {
+			addResolvedPropertyUser(resolved, user);
+		} else {
+			addResolvedAssocUsers(resolved, projectNodeRef, propName);
+		}
+		return resolved;
+	}
+
+	private void addResolvedPropertyUser(List<NodeRef> resolved, Object user) {
+		if (user instanceof String userName) {
+			NodeRef userNodeRef = authorityDAO.getAuthorityNodeRefOrNull(userName);
+			if (userNodeRef != null) {
+				if (logger.isDebugEnabled()) {
+					logger.debug("Adding user :" + authorityDAO.getAuthorityName(userNodeRef));
+				}
+				resolved.add(userNodeRef);
+			}
+		} else if (user instanceof NodeRef userNodeRef) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("Adding user :" + authorityDAO.getAuthorityName(userNodeRef));
+			}
+			resolved.add(userNodeRef);
+		}
+	}
+
+	private void addResolvedAssocUsers(List<NodeRef> resolved, NodeRef projectNodeRef, QName propName) {
+		logger.debug("Try getting assoc: " + propName);
+		List<AssociationRef> assocs = nodeService.getTargetAssocs(projectNodeRef, propName);
+		if (assocs != null) {
+			for (AssociationRef assoc : assocs) {
+				if (logger.isDebugEnabled()) {
+					logger.debug("Adding user :" + authorityDAO.getAuthorityName(assoc.getTargetRef()));
+				}
+				resolved.add(assoc.getTargetRef());
+			}
+		}
+	}
+
+	private void addUniqueResources(List<NodeRef> target, List<NodeRef> additions) {
+		for (NodeRef nodeRef : additions) {
+			addUniqueResource(target, nodeRef);
+		}
+	}
+
+	private void addUniqueResource(List<NodeRef> target, NodeRef nodeRef) {
+		if ((nodeRef != null) && !target.contains(nodeRef)) {
+			target.add(nodeRef);
+		}
 	}
 
 	/** {@inheritDoc} */
@@ -730,7 +781,8 @@ public class ProjectServiceImpl extends DefaultSecurityServicePlugin implements 
 		if (siteId != null) {
 			queryBuilder.inSite(siteId, null);
 		}
-		return queryBuilder.count();
+		// counted by the index: the database would read every matching project to check its permissions
+		return queryBuilder.indexedCount();
 	}
 
 	/** {@inheritDoc} */

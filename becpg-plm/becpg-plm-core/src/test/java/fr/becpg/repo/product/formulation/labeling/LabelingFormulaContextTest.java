@@ -22,14 +22,21 @@ import fr.becpg.repo.helper.AssociationService;
 import fr.becpg.repo.product.data.FinishedProductData;
 
 /**
- * Unit tests for {@link LabelingFormulaContext#renderPALAllergens()}: the precautionary labelling
- * is the involuntary allergen statement, rendered only when a PAL framework is selected.
+ * Unit tests for {@link LabelingFormulaContext}: the precautionary labelling of
+ * {@link LabelingFormulaContext#renderPALAllergens()}, rendered only when a PAL framework is selected, and the
+ * precision of the quantity columns of a labeling table row.
  */
 public class LabelingFormulaContextTest {
 
     private static final String SESAME = "Sesame";
 
     private static final String VITAL_3 = "VITAL_3";
+
+    private static final String QTY_ROW_FORMAT = "<td>{1,number,0.000%}</td>";
+
+    private static final String WITH_YIELD_ROW_FORMAT = "<td>{4,number,0.000%}</td>";
+
+    private static final String DEFAULT_ROW_FORMAT = "<td>{1,number,0.#%}</td><td>{4,number,0.#%}</td>";
 
     private final NodeRef sesameNodeRef = new NodeRef(StoreRef.STORE_REF_WORKSPACE_SPACESSTORE, GUID.generate());
 
@@ -39,10 +46,14 @@ public class LabelingFormulaContextTest {
 
     private Locale previousLocale;
 
+    private Locale previousContentLocale;
+
     @Before
     public void setUp() {
         previousLocale = I18NUtil.getLocale();
         I18NUtil.setLocale(Locale.ENGLISH);
+        previousContentLocale = I18NUtil.getContentLocale();
+        I18NUtil.setContentLocale(Locale.ENGLISH);
 
         NodeService mlNodeService = mock(NodeService.class);
         when(mlNodeService.getProperty(sesameNodeRef, BeCPGModel.PROP_LEGAL_NAME)).thenReturn(new MLText(Locale.ENGLISH, SESAME));
@@ -55,6 +66,7 @@ public class LabelingFormulaContextTest {
     @After
     public void tearDown() {
         I18NUtil.setLocale(previousLocale);
+        I18NUtil.setContentLocale(previousContentLocale);
     }
 
     @Test
@@ -74,6 +86,36 @@ public class LabelingFormulaContextTest {
         product.setAllergenRegulatoryFramework(" ");
 
         assertEquals("", labelingFormulaContext.renderPALAllergens());
+    }
+
+    @Test
+    public void roundingGapRowKeepsTheDecimalsOfTheRowFormat() {
+        assertEquals("<td>45.234%</td>", formatRow(QTY_ROW_FORMAT, 0.45234d, null, true));
+    }
+
+    @Test
+    public void roundingGapRowDropsTheBinaryNoiseOfTheSum() {
+        assertEquals("<td>30.000%</td>", formatRow(QTY_ROW_FORMAT, 0.1d + 0.2d, null, true));
+    }
+
+    @Test
+    public void roundingGapRowShowsTheDecimalsTheGapHolds() {
+        assertEquals("<td>45.15%</td><td>40%</td>", formatRow(DEFAULT_ROW_FORMAT, 0.4515d, 0.4d, true));
+    }
+
+    @Test
+    public void otherRowsKeepTheDecimalsOfTheRowFormat() {
+        assertEquals("<td>1.200%</td>", formatRow(QTY_ROW_FORMAT, 0.012d, null, false));
+    }
+
+    @Test
+    public void quantityAfterYieldAloneIsFormattedAsTheQuantityAfterYield() {
+        assertEquals("<td>33.333%</td>", formatRow(WITH_YIELD_ROW_FORMAT, 0.45234d, 0.3333333d, true));
+    }
+
+    private String formatRow(String rowFormat, Double qtyPerc, Double qtyPercWithYield, boolean isForce100Perc) {
+        return labelingFormulaContext.getHtmlTableRowFormat(rowFormat, null, qtyPerc, qtyPercWithYield, isForce100Perc)
+                .format(new Object[] { "", qtyPerc, "", "", qtyPercWithYield });
     }
 
 }

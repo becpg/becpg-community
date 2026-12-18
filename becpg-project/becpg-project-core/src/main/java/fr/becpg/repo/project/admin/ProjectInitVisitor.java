@@ -68,6 +68,10 @@ public class ProjectInitVisitor extends AbstractInitVisitorImpl {
 	/** Constant <code>EXPORT_PROJECTS_REPORT_RPTFILE_PATH="beCPG/birt/project/ProjectsReport.rptde"{trunked}</code> */
 	private static final String EXPORT_PROJECTS_REPORT_RPTFILE_PATH = "beCPG/birt/project/ProjectsReport.rptdesign";
 
+	private static final String PATH_REPORTS_EXPORT_SEARCH_RESOURCES_ALLOCATION = "ExportResourcesAllocation";
+
+	private static final String EXPORT_RESOURCES_ALLOCATION_XLSX_PATH = "beCPG/birt/exportsearch/project/%s/ExportResourcesAllocation.xlsx";
+
 	/** Constant <code>EXPORT_PROJECTS_REPORT_XMLFILE_PATH="beCPG/birt/project/ExportSearchQuery.xm"{trunked}</code> */
 	private static final String EXPORT_PROJECTS_REPORT_XMLFILE_PATH = "beCPG/birt/project/ExportSearchQuery.xml";
 
@@ -208,6 +212,26 @@ public class ProjectInitVisitor extends AbstractInitVisitorImpl {
 	}
 
 	/**
+	 * Installs the Excel export of the weekly workload per resource, in the language of the instance.
+	 * A template of the same name already in place, possibly customised, is left untouched.
+	 *
+	 * @param exportSearchProjectNodeRef the folder of the project search exports
+	 * @throws IOException if the template cannot be read
+	 */
+	private void visitResourcesAllocationExport(NodeRef exportSearchProjectNodeRef) throws IOException {
+		ReportTplInformation reportTplInformation = new ReportTplInformation();
+		reportTplInformation.setReportType(ReportType.ExportSearch);
+		reportTplInformation.setReportFormat(ReportFormat.XLSX);
+		reportTplInformation.setNodeType(ProjectModel.TYPE_PROJECT);
+		reportTplInformation.setDefaultTpl(false);
+		reportTplInformation.setSystemTpl(false);
+
+		reportTplService.createTplRptDesign(exportSearchProjectNodeRef,
+				TranslateHelper.getTranslatedPath(PATH_REPORTS_EXPORT_SEARCH_RESOURCES_ALLOCATION),
+				TranslateHelper.getLocaleAwarePath(EXPORT_RESOURCES_ALLOCATION_XLSX_PATH), reportTplInformation, false);
+	}
+
+	/**
 	 * <p>visitReports.</p>
 	 *
 	 * @param systemNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
@@ -246,6 +270,8 @@ public class ProjectInitVisitor extends AbstractInitVisitorImpl {
 					EXPORT_PROJECTS_REPORT_RPTFILE_PATH, reportTplInformation, false);
 
 			reportTplService.createTplRessource(exportSearchProjectNodeRef, EXPORT_PROJECTS_REPORT_XMLFILE_PATH, false);
+
+			visitResourcesAllocationExport(exportSearchProjectNodeRef);
 
 		} catch (IOException e) {
 			logger.error("Failed to create export search report tpl.", e);

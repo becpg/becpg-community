@@ -277,6 +277,8 @@ public class PlmRepoConsts {
 
 	/** Constant <code>PATH_REPORTS_EXPORT_SEARCH_COMPOSITIONPACKAGING="ExportCompositionPackaging"</code> */
 	public static final String PATH_REPORTS_EXPORT_SEARCH_COMPOSITIONPACKAGING = "ExportCompositionPackaging";
+	/** Constant <code>PATH_REPORTS_EXPORT_SEARCH_PACKAGING_COMPONENTS="ExportPackagingComponents"</code> */
+	public static final String PATH_REPORTS_EXPORT_SEARCH_PACKAGING_COMPONENTS = "ExportPackagingComponents";
 	
 	/** Constant <code>PATH_REPORTS_EXPORT_SEARCH_SCORELIST="ExportScoreList"</code> */
 	public static final String PATH_REPORTS_EXPORT_SEARCH_SCORELIST = "ExportScoreList";
@@ -294,6 +296,8 @@ public class PlmRepoConsts {
 	
 	public static final String PATH_PRODUCT_SPEC_REPORT = "ProductSpecReport";
 	public static final String PATH_PIF_REPORT = "PIFReport";
+	/** Constant <code>PATH_PPWR_DECLARATION_REPORT="PPWRDeclarationReport"</code> */
+	public static final String PATH_PPWR_DECLARATION_REPORT = "PPWRDeclarationReport";
 	public static final String PATH_PRODUCT_REPORT_COMPO_QUALI_QUANTI_FOR_PIF = "productreportcompoqualiquantiforpiftemplate";
 
 	/** Constant <code>PATH_REPORTS_EXPORT_SEARCH_CITEO="ExportCiteo"</code> */

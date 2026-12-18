@@ -20,6 +20,7 @@ package fr.becpg.repo.autocomplete.impl.plugins;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,8 @@ import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.NamespaceException;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
@@ -229,6 +232,8 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	protected AssociationService associationService;
 	@Autowired
 	private SystemConfigurationService systemConfigurationService;
+	@Autowired
+	private PermissionService permissionService;
 
 	/** {@inheritDoc} */
 	@Override
@@ -473,25 +478,62 @@ public class TargetAssocAutoCompletePlugin implements AutoCompletePlugin {
 	}
 
 	/**
-	 * <p>getByAssoc.</p>
+	 * Lists the targets of an association of the node the caller names ({@code extra.parent}, or the
+	 * current entity), as far as the current user may read them (#39452).
 	 *
-	 * @param assocName a {@link java.lang.String} object
-	 * @param props a {@link java.util.Map} object
-	 * @return a {@link java.util.List} object
+	 * <p>The targets come from the association cache and their labels are read without any access
+	 * check, so the check is made here: nothing when the source node is not readable, otherwise only
+	 * the readable targets. {@link PermissionService#hasReadPermission(NodeRef)} caches its answer per
+	 * ACL, so targets sharing a folder cost one evaluation and then a cache lookup each; the labels are
+	 * still extracted for the requested page only.</p>
+	 *
+	 * @param assocName the association, as a prefixed name
+	 * @param props the autocomplete properties
+	 * @return the readable targets, in the order the association service gives them; empty when the source
+	 *         is missing or unreadable
 	 */
-	private List<NodeRef> getByAssoc(String assocName, Map<String, Serializable> props) {
-		NodeRef entityNodeRef = extractEntityNodeRef(props);
-
-		String propParent = (String) props.get(AutoCompleteService.PROP_PARENT);
-
-		NodeRef targetNodeRef = entityNodeRef;
-		if ((propParent != null) && !propParent.isBlank() && NodeRef.isNodeRef(propParent)) {
-			targetNodeRef = new NodeRef(propParent);
+	List<NodeRef> getByAssoc(String assocName, Map<String, Serializable> props) {
+		NodeRef sourceNodeRef = extractAssocSource(props);
+		if ((sourceNodeRef == null) || !isReadable(sourceNodeRef)) {
+			return Collections.emptyList();
 		}
 		QName assocQName = QName.createQName(assocName, namespaceService);
+		return readableNodes(associationService.getTargetAssocs(sourceNodeRef, assocQName));
+	}
 
-		return associationService.getTargetAssocs(targetNodeRef, assocQName);
+	/**
+	 * Node whose association is listed: {@code extra.parent} when it is a node reference, the current
+	 * entity otherwise.
+	 *
+	 * @param props the autocomplete properties
+	 * @return the source node, or null when the request names none
+	 */
+	private NodeRef extractAssocSource(Map<String, Serializable> props) {
+		String propParent = (String) props.get(AutoCompleteService.PROP_PARENT);
+		if ((propParent != null) && !propParent.isBlank() && NodeRef.isNodeRef(propParent)) {
+			return new NodeRef(propParent);
+		}
+		return extractEntityNodeRef(props);
+	}
 
+	/**
+	 * Keeps the nodes the current user may read, in their order.
+	 *
+	 * @param nodeRefs the nodes to filter
+	 * @return the readable nodes
+	 */
+	private List<NodeRef> readableNodes(List<NodeRef> nodeRefs) {
+		List<NodeRef> readable = new ArrayList<>(nodeRefs.size());
+		for (NodeRef nodeRef : nodeRefs) {
+			if (isReadable(nodeRef)) {
+				readable.add(nodeRef);
+			}
+		}
+		return readable;
+	}
+
+	private boolean isReadable(NodeRef nodeRef) {
+		return AccessStatus.ALLOWED.equals(permissionService.hasReadPermission(nodeRef));
 	}
 
 	/**

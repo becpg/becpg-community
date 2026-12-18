@@ -26,7 +26,7 @@
    <@uniqueIdDiv>
 		<#assign el = args.htmlid?html>
 		<div id="${args.htmlid}-body" class="datalist-toolbar toolbar">
-		   <div id="${args.htmlid}-headerBar" class="header-bar flat-button theme-bg-2">
+		   <div id="${args.htmlid}-headerBar" class="header-bar flat-button theme-bg-2 entity-toolbar-header">
 		      <div class="left">
 		         <div id="toolbar-contribs" ></div>
 		         <div id="${el}-toolbar-buttons-left" ></div>

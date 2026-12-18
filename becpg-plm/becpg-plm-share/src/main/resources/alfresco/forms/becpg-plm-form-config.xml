@@ -2068,6 +2068,19 @@
                     <field id="bcpg:stlConditionUpperBound" set="2-col" />
                 </appearance>
             </form>
+            <form id="filter">
+                <field-visibility>
+                    <show id="bcpg:stlScoreDef" />
+                    <show id="bcpg:stlNutCode" />
+                    <show id="bcpg:stlCategory" />
+                </field-visibility>
+                <appearance>
+                    <field id="bcpg:stlScoreDef" mandatory="false" read-only="false">
+                        <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+                    </field>
+                    <field id="bcpg:stlNutCode" mandatory="false" />
+                </appearance>
+            </form>
             <form id="datagrid">
                 <field-visibility>
                     <show id="bcpg:stlScoreDef" />
@@ -2452,6 +2465,7 @@
                     <show id="bcpg:regulatoryCode" force="true" />
                     <show id="bcpg:regulatoryComment" force="true" />
                     <show id="bcpg:ingTypeV2" force="true" />
+                    <show id="bcpg:ingTypes" force="true" />
                     <show id="bcpg:evaporatedRate" force="true" />
                     <show id="bcpg:ingAllergens" force="true" />
                     <show id="bcpg:ingAllergensQtyPerc" force="true" />
@@ -2541,6 +2555,12 @@
                             </control-param>
                         </control>
                     </field>
+                    <field id="bcpg:ingTypes" set="formulation">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
                     <field id="gs1:productActivityTypeCode" set="formulation" />
                     <field id="bcpg:ingAllergens" set="formulation">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
@@ -2617,6 +2637,7 @@
                     <show id="bcpg:regulatoryCode" force="true" />
                     <show id="bcpg:regulatoryComment" force="true" />
                     <show id="bcpg:ingTypeV2" force="true" />
+                    <show id="bcpg:ingTypes" force="true" />
                     <show id="bcpg:evaporatedRate" force="true" />
                     <show id="bcpg:ingAllergens" />
                     <show id="bcpg:ingAllergensQtyPerc" />
@@ -2700,6 +2721,12 @@
                             </control-param>
                         </control>
                     </field>
+                    <field id="bcpg:ingTypes" set="formulation">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
                     <field id="gs1:productActivityTypeCode" set="formulation" />
                     <field id="bcpg:ingAllergens" set="formulation">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
@@ -2758,6 +2785,7 @@
                     <show id="bcpg:regulatoryCode" force="true" />
                     <show id="bcpg:regulatoryComment" force="true" />
                     <show id="bcpg:ingTypeV2" force="true" />
+                    <show id="bcpg:ingTypes" force="true" />
                     <show id="bcpg:evaporatedRate" force="true" />
                     <show id="bcpg:ingAllergens" />
                     <show id="bcpg:ingAllergensQtyPerc" />
@@ -2837,6 +2865,12 @@
                             </control-param>
                         </control>
                     </field>
+                    <field id="bcpg:ingTypes" set="formulation">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
                     <field id="gs1:productActivityTypeCode" set="formulation" />
                     <field id="bcpg:ingAllergens" set="formulation">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
@@ -2889,6 +2923,7 @@
                     <show id="bcpg:flNumber" force="true" />
                     <show id="bcpg:regulatoryCode" force="true" />
                     <show id="bcpg:ingTypeV2" force="true" />
+                    <show id="bcpg:ingTypes" force="true" />
                     <show id="bcpg:erpCode" force="true" />
                     <show id="bcpg:parentEntityRef" force="true" />
                     <show id="bcpg:isDeleted" />
@@ -2901,6 +2936,12 @@
                         <control template="/org/alfresco/components/form/controls/textfield.ftl" />
                     </field>
                     <field id="bcpg:ingTypeV2">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:ingTypes">
                         <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
                             <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
                             </control-param>
@@ -2993,6 +3034,7 @@
                     <show id="bcpg:regulatoryCode" force="true" />
                     <show id="bcpg:regulatoryComment" force="true" />
                     <show id="bcpg:ingTypeV2" force="true" />
+                    <show id="bcpg:ingTypes" force="true" />
                     <show id="bcpg:evaporatedRate" force="true" />
                     <show id="gs1:productActivityTypeCode" force="true" />
                     <show id="bcpg:linkedSearchAssociation" force="true" />
@@ -3253,8 +3295,13 @@
                     <show id="bcpg:nutUnit" />
                     <show id="bcpg:color" />
                 </field-visibility>
+                <appearance>
+                    <field id="bcpg:nutGDA" read-only="true" />
+                    <field id="bcpg:nutUL" read-only="true" />
+                    <field id="bcpg:nutUnit" read-only="true" />
+                </appearance>
             </form>
-            
+
             <form id="export">
                 <field-visibility>
                     <show id="gs1:nutrientTypeCode" force="true" />
@@ -5563,6 +5610,7 @@
                     <show id="cm:description" force="true" />
                     <show id="bcpg:labelClaimFormula" />
                     <show id="bcpg:labelClaimRegulatoryThreshold" />
+                    <show id="bcpg:labelClaimCustomsCodes" />
                     <show id="bcpg:isManualListItem" force="true" />
                     <show id="bcpg:isCharactPropagateUp" force="true" />
                     <show id="bcpg:isCertificationPropagateUp" force="true" />
@@ -5630,6 +5678,7 @@
                     <show id="cm:description" force="true" />
                     <show id="bcpg:labelClaimFormula" />
                     <show id="bcpg:labelClaimRegulatoryThreshold" />
+                    <show id="bcpg:labelClaimCustomsCodes" />
                     <show id="bcpg:isManualListItem" force="true" />
                     <show id="bcpg:isCharactPropagateUp" force="true" />
                     <show id="bcpg:isCertificationPropagateUp" force="true" />
@@ -7695,6 +7744,7 @@
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
                     <show id="bcpg:compoListDeclType" />
+                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:instruction" force="true" />
                 </field-visibility>
@@ -7732,6 +7782,13 @@
                     <field id="bcpg:compoListDeclType" set="2-col-2">
                         <control template="/org/alfresco/components/form/controls/selectone.ftl">
                             <control-param name="isStoreable">true</control-param>
+                        </control>
+                    </field>
+
+                    <field id="bcpg:compoListIngTypes" set="2-col-2">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
                         </control>
                     </field>
 
@@ -7758,6 +7815,7 @@
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
                     <show id="bcpg:compoListDeclType" />
+                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:instruction" force="true" />
                 </field-visibility>
@@ -7798,6 +7856,13 @@
                         </control>
                     </field>
 
+                    <field id="bcpg:compoListIngTypes" set="2-col-2">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
+
                     <field id="bcpg:variantIds" help-id="becpg.forms.help.variantIds" set="2-col-2">
                         <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
                             <control-param name="ds">becpg/autocomplete/variantList
@@ -7821,6 +7886,7 @@
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
                     <show id="bcpg:compoListDeclType" />
+                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:instruction" force="true" />
                 </field-visibility>
@@ -7858,6 +7924,13 @@
                     <field id="bcpg:compoListDeclType" set="2-col-2">
                         <control template="/org/alfresco/components/form/controls/selectone.ftl">
                             <control-param name="isStoreable">true</control-param>
+                        </control>
+                    </field>
+
+                    <field id="bcpg:compoListIngTypes" set="2-col-2">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
                         </control>
                     </field>
 
@@ -7974,6 +8047,7 @@
                     <show id="bcpg:compoListQty" />
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
+                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:dynamicCharactColumn1" force="true" />
                     <show id="bcpg:dynamicCharactColumn2" force="true" />
                     <show id="bcpg:dynamicCharactColumn3" force="true" />
@@ -8129,6 +8203,7 @@
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
                     <show id="bcpg:compoListDeclType" />
+                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:startEffectivity" force="true" />
                     <show id="bcpg:endEffectivity" force="true" />
@@ -8172,6 +8247,13 @@
 
                     </field>
 
+                    <field id="bcpg:compoListIngTypes" set="2-col-2">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
+
                     <field id="bcpg:variantIds" help-id="becpg.forms.help.variantIds" set="2-col-2">
                         <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
                             <control-param name="ds">becpg/autocomplete/variantList
@@ -8210,6 +8292,7 @@
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
                     <show id="bcpg:compoListDeclType" />
+                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:startEffectivity" force="true" />
                     <show id="bcpg:endEffectivity" force="true" />
@@ -8251,6 +8334,13 @@
                     <field id="bcpg:compoListDeclType" set="2-col-2">
                         <control template="/org/alfresco/components/form/controls/selectone.ftl" />
 
+                    </field>
+
+                    <field id="bcpg:compoListIngTypes" set="2-col-2">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
                     </field>
 
                     <field id="bcpg:variantIds" help-id="becpg.forms.help.variantIds" set="2-col-2">
@@ -8300,6 +8390,7 @@
                     <show id="bcpg:compoListQty" />
                     <show id="bcpg:compoListYieldPerc" />
                     <show id="bcpg:compoListLossPerc" />
+                    <show id="bcpg:compoListIngTypes" />
                     <show id="bcpg:dynamicCharactColumn1" force="true" />
                     <show id="bcpg:dynamicCharactColumn2" force="true" />
                     <show id="bcpg:dynamicCharactColumn3" force="true" />
@@ -8889,19 +8980,18 @@
                     <show id="bcpg:entityDataListState" force="true" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:depthLevel" force="true"/>
+                    <!-- The presence and its sources first, the measures and the site after (#38976) -->
                     <show id="bcpg:allergenListAllergen" />
+                    <show id="bcpg:allergenListVoluntary" />
+                    <show id="bcpg:allergenListInVoluntary" />
+                    <show id="bcpg:allergenListVolSources" />
+                    <show id="bcpg:allergenListInVolSources" />
                     <show id="bcpg:allergenListQtyPerc" />
                     <show id="bcpg:allergenListParticleWeight" />
                     <show id="bcpg:allergenListParticleProteinPerc" />
-                    <show id="bcpg:allergenListVoluntary" />
-                    <show id="bcpg:allergenListInVoluntary" />
-                    <!--  <show id="bcpg:allergenListDecisionTree" /> -->
-
                     <show id="bcpg:allergenListOnLine" />
                     <show id="bcpg:allergenListOnSite" />
                     <show id="bcpg:allergenListIsCleaned" />
-                    <show id="bcpg:allergenListVolSources" />
-                    <show id="bcpg:allergenListInVolSources" />
                     <show id="fm:commentCount" force="true" />
                     <show id="dataList_bcpg:reqCtrlList" />
                     <show id="bcpg:glopTarget" />
@@ -9438,6 +9528,23 @@
             </form>
             <!-- Data Grid view: everything the formulation writes is locked, a value typed in the
                  grid would be overwritten by the next formulation. -->
+            <!-- Score dashlet of the composition view: the score, its value, its class and how it was reached,
+                 without the manual flag, which only matters when editing a score -->
+            <form id="customListDatagrid">
+                <field-visibility>
+                    <show id="bcpg:rslScoreDef" />
+                    <show id="bcpg:rslValue" />
+                    <show id="bcpg:rslClass" />
+                    <show id="bcpg:rslDetails" />
+                </field-visibility>
+                <appearance>
+                    <field id="bcpg:rslScoreDef" read-only="true">
+                        <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+                    </field>
+                    <field id="bcpg:rslDetails" read-only="true" />
+                </appearance>
+            </form>
+
             <form id="datagrid">
                 <field-visibility>
                     <show id="bcpg:rslScoreDef" />
@@ -10262,8 +10369,9 @@
 
                     <field id="bcpg:ingListIngTypes" set="2-col-1">
                         <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
-                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            <control-param name="ds">becpg/autocomplete/ingType/associations/bcpg:ingTypeItem
                             </control-param>
+                            <control-param name="parentAssoc">bcpg_ingListIng</control-param>
                         </control>
                     </field>
 
@@ -10372,8 +10480,9 @@
 
                     <field id="bcpg:ingListIngTypes" set="2-col-1">
                         <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
-                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            <control-param name="ds">becpg/autocomplete/ingType/associations/bcpg:ingTypeItem
                             </control-param>
+                            <control-param name="parentAssoc">bcpg_ingListIng</control-param>
                         </control>
                     </field>
 
@@ -10422,28 +10531,29 @@
                     <show id="bcpg:entityDataListState" force="true" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:depthLevel" />
+                    <!-- The quantities and the origins first, the flags, claims and comments after (#38976) -->
                     <show id="bcpg:ingListIng" />
                     <show id="bcpg:ingListVolumeQtyPerc" />
                     <show id="bcpg:ingListQtyPerc" />
-                    <show id="bcpg:ingListQtyMini" />
-                    <show id="bcpg:ingListQtyMaxi" />
                     <show id="bcpg:ingListQtyPercWithYield" />
                     <show id="bcpg:ingListQtyPercWithSecondaryYield" />
+                    <show id="bcpg:ingListQtyMini" />
+                    <show id="bcpg:ingListQtyMaxi" />
+                    <show id="bcpg:ingListGeoOrigin" />
+                    <show id="bcpg:ingListGeoTransfo" />
+                    <show id="bcpg:ingListBioOrigin" />
+                    <show id="bcpg:ingListIngTypes" />
+                    <show id="bcpg:ingListFlags" />
+                    <show id="bcpg:ingListClaims" />
+                    <show id="bcpg:ingListComments" />
                     <show id="bcpg:ingListQtyPerc1" />
                     <show id="bcpg:ingListQtyPerc2" />
                     <show id="bcpg:ingListQtyPerc3" />
                     <show id="bcpg:ingListQtyPerc4" />
                     <show id="bcpg:ingListQtyPerc5" />
-                    <show id="bcpg:ingListFlags" />
-                    <show id="bcpg:ingListGeoOrigin" />
-                    <show id="bcpg:ingListGeoTransfo" />
-                    <show id="bcpg:ingListBioOrigin" />
-                    <show id="bcpg:ingListClaims" />
-                    <show id="bcpg:ingListComments" />
                     <show id="bcpg:linkedSearchAssociation" />
                     <show id="bcpg:ingListDeclType" />
                     <show id="dataList_bcpg:reqCtrlList" />
-                    <show id="bcpg:ingListIngTypes" />
                     <show id="entity_bcpg:ingListIng_bcpg:ing_asColumn" force="true" />
                     <show id="fm:commentCount" force="true" />
                     <show id="bcpg:glopTarget" />
@@ -10464,8 +10574,10 @@
                     <field id="bcpg:variantIds" label="hidden" />
                     <field id="bcpg:ingListIng" help="{&quot;width&quot;:200}" />
                     <field id="bcpg:ingListVolumeQtyPerc" read-only="true" label="hidden" />
-                    <field id="bcpg:ingListQtyPercWithYield" read-only="true" />
-                    <field id="bcpg:ingListQtyPercWithSecondaryYield" read-only="true" />
+                    <!-- The cell carries % or ppm: the title does not repeat it (#38976) -->
+                    <field id="bcpg:ingListQtyPerc" label-id="becpg.forms.field.ingListQtyPerc.datagrid" />
+                    <field id="bcpg:ingListQtyPercWithYield" label-id="becpg.forms.field.ingListQtyPercWithYield.datagrid" read-only="true" />
+                    <field id="bcpg:ingListQtyPercWithSecondaryYield" label-id="becpg.forms.field.ingListQtyPercWithSecondaryYield.datagrid" read-only="true" />
                     <field id="bcpg:depthLevel" label="hidden" />
                     <field id="dataList_bcpg:reqCtrlList" label-id="hidden" />
                     <field id="bcpg:ingListIngTypes" />
@@ -10473,7 +10585,7 @@
                     <field id="fm:commentCount" label="hidden" read-only="true" />
                 </appearance>
             </form>
-            
+
             <form id="security" >
                  <field-visibility>
                     <show id="bcpg:depthLevel" />
@@ -10765,8 +10877,9 @@
 
                     <field id="bcpg:ingListIngTypes" set="2-col-1">
                         <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
-                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            <control-param name="ds">becpg/autocomplete/ingType/associations/bcpg:ingTypeItem
                             </control-param>
+                            <control-param name="parentAssoc">bcpg_ingListIng</control-param>
                         </control>
                     </field>
 
@@ -11336,13 +11449,25 @@
                     <show id="bcpg:entityDataListState" force="true" />
                     <show id="bcpg:variantIds" force="true" />
                     <show id="bcpg:depthLevel" />
+                    <!-- The value, the serving, the label, the intake and the compliance first, the limits and the method after (#38976) -->
                     <show id="bcpg:nutListNut" />
                     <show id="bcpg:nutListValue" />
                     <show id="bcpg:nutListFormulatedValue" />
                     <show id="bcpg:nutListUnit" />
+                    <show id="bcpg:nutListValuePerServing" force="true" />
+                    <show id="bcpg:nutListFormulatedValuePerServing" force="true" />
+                    <show id="bcpg:nutListRoundedValue" />
+                    <show id="bcpg:nutListGDAPerc" force="true" />
                     <show id="bcpg:nutListValuePrepared" />
                     <show id="bcpg:nutListFormulatedValuePrepared" force="true" />
                     <show id="bcpg:nutListUnitPrepared" force="true" />
+                    <show id="bcpg:nutListRoundedValuePrepared" />
+                    <show id="bcpg:variantColumn1" force="true" />
+                    <show id="bcpg:variantColumn2" force="true" />
+                    <show id="bcpg:variantColumn3" force="true" />
+                    <show id="bcpg:variantColumn4" force="true" />
+                    <show id="bcpg:variantColumn5" force="true" />
+                    <show id="dataList_bcpg:reqCtrlList" />
                     <show id="bcpg:nutListMini" />
                     <show id="bcpg:nutListMaxi" />
                     <show id="bcpg:nutListFormulatedMini" />
@@ -11350,16 +11475,6 @@
                     <show id="bcpg:nutListReductionValue" />
                     <show id="bcpg:nutListReductionFormulatedValue" force="true" />
                     <show id="bcpg:nutListReferenceValue" />
-                    <show id="bcpg:nutListValuePerServing" force="true" />
-                    <show id="bcpg:nutListFormulatedValuePerServing" force="true" />
-                    <show id="bcpg:variantColumn1" force="true" />
-                    <show id="bcpg:variantColumn2" force="true" />
-                    <show id="bcpg:variantColumn3" force="true" />
-                    <show id="bcpg:variantColumn4" force="true" />
-                    <show id="bcpg:variantColumn5" force="true" />
-                    <show id="bcpg:nutListRoundedValue" />
-                    <show id="bcpg:nutListRoundedValuePrepared" />
-                    <show id="bcpg:nutListGDAPerc" force="true" />
                     <show id="bcpg:nutListLossPerc" />
                     <show id="bcpg:nutListMethod" />
                     <show id="fm:commentCount" force="true" />
@@ -11368,7 +11483,6 @@
                     <show id="entity_bcpg:nutListNut_bcpg:nut" force="true" />
                     <show id="rep:reportKinds" />
                     <show id="bcpg:nutListSources" />
-                    <show id="dataList_bcpg:reqCtrlList" />
                     <show id="bcpg:glopTarget" />
                     <show id="bcpg:glopValue" />
                 </field-visibility>
@@ -12208,6 +12322,7 @@
                     <show id="bcpg:filReqType" />
                     <show id="bcpg:filReqMessage" />
                     <show id="bcpg:filIngs" />
+                    <show id="bcpg:filIngTypes" />
                     <show id="bcpg:filQtyPercMaxi" />
                     <show id="bcpg:filQtyPercMini" />
                     <show id="bcpg:filQtyPercMaxiUnit" />
@@ -12257,6 +12372,12 @@
                     <field id="bcpg:filIngs">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
                     </field>
+                    <field id="bcpg:filIngTypes">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
                     <field id="bcpg:filGeoOrigins">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
                     </field>
@@ -12284,6 +12405,7 @@
                     <show id="bcpg:filReqMessage" />
                     <show id="entity_bcpg:filIngs_bcpg:ing" />
                     <show id="bcpg:filIngs" />
+                    <show id="bcpg:filIngTypes" />
                     <show id="bcpg:filGeoOrigins" />
                     <show id="bcpg:filRequiredGeoOrigins" />
                     <show id="bcpg:filBioOrigins" />
@@ -12319,6 +12441,12 @@
                     <field id="bcpg:filIngs">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
                     </field>
+                    <field id="bcpg:filIngTypes">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
+                    </field>
                     <field id="bcpg:filIngLevel">
                         <control template="/org/alfresco/components/form/controls/selectone.ftl">
                             <control-param name="options">|data.level.all,1|1,2|2,3|3,4|4
@@ -12347,6 +12475,7 @@
                     <show id="bcpg:filReqType" />
                     <show id="bcpg:filReqMessage" />
                     <show id="bcpg:filIngs" />
+                    <show id="bcpg:filIngTypes" />
                     <show id="bcpg:filQtyPercMaxi" />
                     <show id="bcpg:filQtyPercMini" />
                     <show id="bcpg:filQtyPercMaxiUnit" />
@@ -12384,6 +12513,7 @@
                     <show id="bcpg:filReqType" />
                     <show id="bcpg:filReqMessage" />
                     <show id="bcpg:filIngs" />
+                    <show id="bcpg:filIngTypes" />
                     <show id="bcpg:filQtyPercMaxi" />
                     <show id="bcpg:filQtyPercMini" />
                     <show id="bcpg:filQtyPercMaxiUnit" />
@@ -12425,6 +12555,7 @@
                     <show id="bcpg:filReqType" />
                     <show id="bcpg:filReqMessage" />
                     <show id="bcpg:filIngs" />
+                    <show id="bcpg:filIngTypes" />
                     <show id="bcpg:filQtyPercMaxi" />
                     <show id="bcpg:filQtyPercMini" />
                     <show id="bcpg:filQtyPercMaxiUnit" />
@@ -12472,6 +12603,12 @@
                     </field>
                     <field id="bcpg:filIngs">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+                    </field>
+                    <field id="bcpg:filIngTypes">
+                        <control template="/org/alfresco/components/form/controls/autocomplete.ftl">
+                            <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:ingTypeItem
+                            </control-param>
+                        </control>
                     </field>
                     <field id="bcpg:filGeoOrigins">
                         <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />

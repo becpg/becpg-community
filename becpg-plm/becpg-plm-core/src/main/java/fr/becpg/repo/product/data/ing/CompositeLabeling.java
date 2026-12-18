@@ -446,6 +446,17 @@ public class CompositeLabeling extends LabelingComponent {
 	}
 
 	/**
+	 * Adds a labeling component under a specific map key, allowing multiple entries for the same
+	 * ingredient nodeRef when their regulatory types differ.
+	 *
+	 * @param key the map key
+	 * @param ing the labeling component
+	 */
+	public void add(NodeRef key, CompositeLabeling ing) {
+		ingList.put(key, ing);
+	}
+
+	/**
 	 * <p>addAtEnd.</p>
 	 *
 	 * @param ing a {@link fr.becpg.repo.product.data.ing.CompositeLabeling} object.
@@ -461,6 +472,18 @@ public class CompositeLabeling extends LabelingComponent {
 	 */
 	public void remove(NodeRef ing) {
 		ingList.remove(ing);
+	}
+
+	/**
+	 * Removes the exact labeling component instance from {@link #ingList}, regardless of whether
+	 * it was stored under its plain nodeRef or a typed key.
+	 *
+	 * @param component the component to remove
+	 */
+	public void remove(CompositeLabeling component) {
+		if (component != null) {
+			ingList.values().removeIf(v -> v == component);
+		}
 	}
 
 	/**

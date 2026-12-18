@@ -153,6 +153,12 @@ public class PackModel {
 	public static final QName PROP_PCL_PROCESS = QName.createQName(PACK_URI, "pclProcess");
 	/** Constant <code>PROP_PCL_RECYCLED_PERC</code> */
 	public static final QName PROP_PCL_RECYCLED_PERC = QName.createQName(PACK_URI, "pclRecycledPerc");
+	/** Origin of the recycled material of a component: household packaging waste, other streams or not eligible */
+	public static final QName PROP_PCL_RECYCLED_ORIGIN = QName.createQName(PACK_URI, "pclRecycledOrigin");
+	/** Constant <code>PROP_PCL_PERC</code> */
+	public static final QName PROP_PCL_PERC = QName.createQName(PACK_URI, "pclPerc");
+	/** Constant <code>PROP_PCL_FOOD_CONTACT</code> */
+	public static final QName PROP_PCL_FOOD_CONTACT = QName.createQName(PACK_URI, "pclFoodContact");
 	/** Constant <code>PROP_PCL_DECL_TYPE</code> */
 	public static final QName PROP_PCL_DECL_TYPE = QName.createQName(PACK_URI, "pclDeclType");
 	/** Constant <code>ASSOC_PCL_MATERIAL</code> */

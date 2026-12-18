@@ -22,7 +22,88 @@ if (beCPG.module.EntityDataGridRenderers) {
     var NUMBER_FORMAT = { "maximumFractionDigits": 4 };
     /** Non-breaking space: a value never wraps away from its unit */
     var UNIT_SEPARATOR = "\u00A0";
+
+    /** Decimals of the share of the daily reference intake drawn in its progress bar */
+    var GDA_PERCENT_DIGITS = 1;
+
+    /**
+     * Writes a number in the language of the interface with a fixed number of decimals,
+     * as toFixed does but with the decimal and grouping separators of that language.
+     *
+     * @param value {number} the number
+     * @param digits {number} the decimals shown
+     * @return {String} the localized number
+     */
+    var toLocaleFixed = function(value, digits) {
+        return Number(value).toLocaleString(beCPG.util.getJSLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    };
+
+    /** Nutrient columns whose title carries the basis of the values, "Valeur (/100 g)" (#38976) */
+    var BASIS_IN_TITLE_FIELDS = ["prop_bcpg_nutListValue", "prop_bcpg_nutListValuePrepared"];
+
+    /**
+     * Nutrient columns whose cells show the measure alone without a basis in their title: one
+     * serving, and the limits, read on the basis of the value beside them, so that they stay narrow
+     */
+    var MEASURE_ONLY_FIELDS = ["prop_bcpg_nutListValuePerServing", "prop_bcpg_nutListMini", "prop_bcpg_nutListMaxi"];
+
+    /**
+     * Tells whether the cells of a nutrient column show the measure alone, either because a form
+     * configuration wrote the basis in its title ("Valeur /100g") or because the column needs none.
+     */
+    var isBasisGivenByColumn = function(oColumn) {
+        var title = oColumn.nutrientTitle != null ? oColumn.nutrientTitle : oColumn.label;
+        return beCPG.util.contains(MEASURE_ONLY_FIELDS, oColumn.field)
+            || (title != null && title.indexOf && (title.indexOf("100g") > 0 || title.indexOf("/") > 0));
+    };
+
+    /**
+     * Writes the basis of the first line rendered in the title of the column, once per column.
+     */
+    var showBasisInTitle = function(scope, oColumn, basis) {
+        if (oColumn.nutrientBasis == null) {
+            oColumn.nutrientBasis = basis;
+            oColumn.nutrientTitle = oColumn.label;
+            oColumn.label = oColumn.label + " (" + beCPG.util.NutrientUnit.formatBasis(basis) + ")";
+            if (oColumn._elThLabel && scope.widgets && scope.widgets.dataTable) {
+                scope.widgets.dataTable.formatTheadCell(oColumn._elThLabel, oColumn, scope.widgets.dataTable.get("sortedBy"));
+            }
+        }
+    };
+
+    /**
+     * Gives the unit written in a nutrient cell: the measure alone when the title of the column
+     * gives the basis, the whole unit otherwise, so that a line on another basis than its column
+     * still reads right.
+     *
+     * @param scope {object} the datagrid
+     * @param oColumn {object} the column of the cell
+     * @param unit {String} the unit of the line, "kcal/100g"
+     * @return {String} the unit shown in the cell, "kcal"
+     */
+    var getNutrientCellUnit = function(scope, oColumn, unit) {
+        if (unit == null) {
+            return unit;
+        }
+        if (!beCPG.util.NutrientUnit) {
+            // A page that does not load nutrient-unit.js keeps the former display
+            return isBasisGivenByColumn(oColumn) ? unit.replace("/100g", "").replace("/100mL", "") : unit;
+        }
+        var parts = beCPG.util.NutrientUnit.split(unit);
+        if (isBasisGivenByColumn(oColumn)) {
+            return parts.measure;
+        }
+        if (parts.basis.length > 0 && oColumn.label && beCPG.util.contains(BASIS_IN_TITLE_FIELDS, oColumn.field)) {
+            showBasisInTitle(scope, oColumn, parts.basis);
+            if (oColumn.nutrientBasis == parts.basis) {
+                return parts.measure;
+            }
+        }
+        return unit;
+    };
+
     var NUTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "nutDetails");
+    var NUTDETAILS_ID_PREFIX = "nut-details-";
 
     /**
      * Regulations without a flag image: their details link keeps the information icon.
@@ -66,6 +147,114 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
         return digits;
     };
+
+    /**
+     * Formats a nutrient figure in the language of the user.
+     */
+    var formatNutrientNumber = function(value, minimumFractionDigits) {
+        return value.toLocaleString(beCPG.util.getJSLocale(), {
+            minimumFractionDigits: minimumFractionDigits,
+            maximumFractionDigits: MAXIMUM_NUTRIENT_FRACTION_DIGITS,
+            useGrouping: true
+        });
+    };
+
+    /**
+     * Number of decimals a declared value of a regulation is shown with: one for an EU value
+     * between 1 and 10, more when the product declared a finer rounding step.
+     */
+    var getDeclaredFractionDigits = function(jsonData, regulationKey, value) {
+        var digits = (regulationKey == "EU" && value < 10 && value >= 1) ? 1 : 0;
+        return Math.max(digits, getRoundingStepFractionDigits(jsonData, regulationKey));
+    };
+
+    /**
+     * Reads the tolerances of a regulation (nutrient-unit.js), null when it has none.
+     */
+    var getTolerances = function(jsonData, regulationKey) {
+        return beCPG.util.NutrientTolerance ? beCPG.util.NutrientTolerance.read(jsonData, regulationKey) : null;
+    };
+
+    /**
+     * Writes tolerances as a range when both sides are bounded, else as the bounded side:
+     * "36,6 - 52,6", "mini 31,5", "maxi 10".
+     */
+    var formatTolerances = function(scope, tolerances, prefix, minimumFractionDigits) {
+        var kind = beCPG.util.NutrientTolerance.kind(tolerances);
+        if (kind === beCPG.util.NutrientTolerance.RANGE) {
+            return scope.msg(prefix + ".range", formatNutrientNumber(tolerances.min, minimumFractionDigits),
+                formatNutrientNumber(tolerances.max, minimumFractionDigits));
+        }
+        var bound = kind === beCPG.util.NutrientTolerance.MIN ? tolerances.min : tolerances.max;
+        return scope.msg(prefix + "." + kind, formatNutrientNumber(bound, minimumFractionDigits));
+    };
+
+    /**
+     * Declared value of the regulation of the content language between its tolerances, on one
+     * line: "36,6 < 44,6 < 52,6" (#38976).
+     */
+    var renderDeclaredValue = function(scope, jsonData, regulationKey, declaredValue, minimumFractionDigits) {
+        var valueHtml = formatNutrientNumber(declaredValue, minimumFractionDigits);
+        var tolerances = getTolerances(jsonData, regulationKey);
+        if (tolerances === null) {
+            return '<span class="green">' + valueHtml + '</span>';
+        }
+        var formatBound = function(bound) {
+            return formatNutrientNumber(bound, minimumFractionDigits);
+        };
+        return '<span class="nut-declared" title="' + Alfresco.util.encodeHTML(scope.msg("nutrient.tolerance.title", regulationKey)) + '">'
+            + beCPG.util.NutrientTolerance.renderBounded(tolerances, valueHtml, formatBound) + '</span>';
+    };
+
+    /**
+     * Block of one regulation in the nutrient details popup: declared value, per serving,
+     * tolerances and % of the daily value, with the words of the list columns.
+     */
+    var renderRegulationDetails = function(scope, jsonData, regulationKey, value) {
+        var digits = getDeclaredFractionDigits(jsonData, regulationKey, value);
+        var tolerances = getTolerances(jsonData, regulationKey);
+        var perServing = getRegulationValue(jsonData, "vps", regulationKey);
+        var gda = getRegulationValue(jsonData, "gda", regulationKey);
+        return '<div><h3>' + scope.msg("nutrient.details.header", regulationKey + ' <img  title="' + regulationKey + '" src="'
+                + getRegulationFlagUrl(regulationKey) + '" />') + '</h3>'
+            + '<p>' + scope.msg("nutrient.details.value", formatNutrientNumber(value, digits)) + '</p>'
+            + (perServing !== null ? '<p>' + scope.msg("nutrient.details.vps", formatNutrientNumber(perServing, 0)) + '</p>' : '')
+            + (tolerances !== null ? '<p>' + formatTolerances(scope, tolerances, "nutrient.details.tolerance", digits) + '</p>' : '')
+            + (gda !== null ? '<p>' + scope.msg("nutrient.details.gda", formatNutrientNumber(gda, 0)) + '</p>' : '')
+            + '</div>';
+    };
+
+    /**
+     * Specification bounds of the nutrient, apart from the regulations so that they are not
+     * taken for tolerances.
+     */
+    var renderSpecificationDetails = function(scope, jsonData, regulationKey) {
+        var min = getRegulationValue(jsonData, "min", regulationKey);
+        var max = getRegulationValue(jsonData, "max", regulationKey);
+        if (min === null && max === null) {
+            return "";
+        }
+        return '<div><h3>' + scope.msg("nutrient.details.specification") + '</h3>'
+            + (min !== null ? '<p>' + scope.msg("nutrient.details.min", formatNutrientNumber(min, 0)) + '</p>' : '')
+            + (max !== null ? '<p>' + scope.msg("nutrient.details.max", formatNutrientNumber(max, 0)) + '</p>' : '')
+            + '</div>';
+    };
+
+    /**
+     * Body of the nutrient details popup: one block per regulation, then the specification.
+     */
+    var renderNutrientDetails = function(scope, jsonData, regulationKey) {
+        var html = "";
+        var keys = Object.keys(jsonData.v);
+        for (var i = 0; i < keys.length; i++) {
+            var value = getRegulationValue(jsonData, "v", keys[i]);
+            if (keys[i] && value !== null) {
+                html += renderRegulationDetails(scope, jsonData, keys[i], value);
+            }
+        }
+        return html + renderSpecificationDetails(scope, jsonData, regulationKey);
+    };
+
     var CHARACTDETAILS_EVENTCLASS = Alfresco.util.generateDomId(null, "charactDetails");
     var INGLISTING_INFO_EVENTCLASS = Alfresco.util.generateDomId(null, "ingListIngInfo");
 
@@ -130,6 +319,21 @@ if (beCPG.module.EntityDataGridRenderers) {
 
     });
 
+
+    /**
+     * Indent of a list row under its parent, in pixels: none when the row has no depth level, as in the
+     * lists without hierarchy where the level is empty, which used to give a negative indent that cut the
+     * first letters of the cell.
+     *
+     * @param oRecord the data table record
+     * @param step the indent of one level, in pixels
+     * @return the left margin of the cell content
+     */
+    function depthIndent(oRecord, step) {
+        var depthLevel = oRecord.getData("itemData")["prop_bcpg_depthLevel"];
+        var level = depthLevel ? parseInt(depthLevel.value, 10) : 0;
+        return level > 1 ? (level - 1) * step : 0;
+    }
 
     function isDetailLinkLabel(label) {
         return label == "bcpg:ing_bcpg:ingListIng" || label == "bcpg:ingListIng"
@@ -1043,7 +1247,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + data.metadata + '" style="margin-left:' + padding + 'px;">' + (url != null ? '<a href="' + url + '">' : '')
                     + Alfresco.util.encodeHTML(data.displayValue) + (url != null ? '</a>' : '') + '</span>';
             }
@@ -1077,7 +1281,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -1110,7 +1314,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -1130,14 +1334,12 @@ if (beCPG.module.EntityDataGridRenderers) {
             var ret = "";
 
             var unit = oRecord._oData.itemData.prop_bcpg_nutListUnit ? oRecord._oData.itemData.prop_bcpg_nutListUnit.value : null
-            if (oColumn.field == "prop_bcpg_nutListValuePrepared" && oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value != null) {
-                unit = oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared != null ? oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value : null;
+            if (oColumn.field == "prop_bcpg_nutListValuePrepared" && oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared != null
+                && oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value != null) {
+                unit = oRecord._oData.itemData.prop_bcpg_nutListUnitPrepared.value;
             }
 
-            if (unit != null && ((oColumn.label != null && oColumn.label.indexOf && (oColumn.label.indexOf("100g") > 0 || oColumn.label.indexOf("/") > 0))
-                || (oColumn.field == "prop_bcpg_nutListValuePerServing"))) {
-                unit = unit.replace("/100g", "").replace("/100mL", "");
-            }
+            unit = getNutrientCellUnit(scope, oColumn, unit);
 
             var key = "prop_bcpg_nutListFormulatedValue";
 
@@ -1195,93 +1397,15 @@ if (beCPG.module.EntityDataGridRenderers) {
                 var jsonData = JSON.parse(data.value);
                 if (jsonData && jsonData.v) {
                     if (jsonData.v[key] != null) {
-                        var minimumFractionDigits = 0;
-                        if (key == "EU" && jsonData.v[key] != null && jsonData.v[key] < 10 && jsonData.v[key] >= 1) {
-                            minimumFractionDigits = 1;
-                        }
-                        minimumFractionDigits = Math.max(minimumFractionDigits, getRoundingStepFractionDigits(jsonData, key));
-                        if (jsonData.tu && jsonData.tu[key]) {
-                            ret += '<span class="red">' + jsonData.tu[key].toLocaleString(beCPG.util.getJSLocale(), {
-                                minimumFractionDigits: minimumFractionDigits,
-                                maximumFractionDigits: 5,
-                                useGrouping: true
-                            }) + '</span>' + "<";
-                        }
-                        if (key == "US") {
-                            if (jsonData.vps[key]) {
-                                ret += '<span class="green">' + jsonData.vps[key].toLocaleString(beCPG.util.getJSLocale()) + '</span>';
-                            }
-                        } else {
-                            ret += '<span class="green">' + jsonData.v[key].toLocaleString(beCPG.util.getJSLocale(), {
-                                minimumFractionDigits: minimumFractionDigits,
-                                maximumFractionDigits: 5,
-                                useGrouping: true
-                            }) + '</span>';
-                        }
-
-                        if (jsonData.tl && jsonData.tl[key]) {
-                            ret += "<" + '<span class="red">' + jsonData.tl[key].toLocaleString(beCPG.util.getJSLocale(), {
-                                minimumFractionDigits: minimumFractionDigits,
-                                maximumFractionDigits: 5,
-                                useGrouping: true
-                            }) + '</span>';
+                        var minimumFractionDigits = getDeclaredFractionDigits(jsonData, key, jsonData.v[key]);
+                        var declaredValue = key == "US" ? getRegulationValue(jsonData, "vps", key) : jsonData.v[key];
+                        if (declaredValue !== null) {
+                            ret += renderDeclaredValue(scope, jsonData, key, declaredValue, key == "US" ? 0 : minimumFractionDigits);
                         }
 
                         var nutName = oRecord._oData.itemData.assoc_bcpg_nutListNut[0].displayValue || '';
-
-                        var keys = Object.keys(jsonData.v);
-                        ret += '<div id="nut-details-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">' + nutName + '</div><div class="bd" >';
-                        for (var i = 0; i < keys.length; i++) {
-                            var k = keys[i];
-                            var value = getRegulationValue(jsonData, "v", k);
-                            if (k && value !== null) {
-                                minimumFractionDigits = 0;
-                                if (k == "EU" && jsonData.v[key] != null && value < 10 && value >= 1) {
-                                    minimumFractionDigits = 1;
-                                }
-                                minimumFractionDigits = Math.max(minimumFractionDigits, getRoundingStepFractionDigits(jsonData, k));
-
-                                // Historical keys: "tl" holds the maximum tolerated value, "tu" the minimum
-                                var toleranceMin = getRegulationValue(jsonData, "tu", k);
-                                var toleranceMax = getRegulationValue(jsonData, "tl", k);
-                                var min = jsonData.min ? jsonData.min[k] || '' : '';
-                                var max = jsonData.max ? jsonData.max[k] || '' : '';
-                                var gda = jsonData.gda ? jsonData.gda[k] || '' : '';
-                                var vps = jsonData.vps ? jsonData.vps[k] || '' : '';
-
-                                ret += '<div>' +
-                                    '<h3>' + scope.msg("nutrient.details.header", k + ' <img  title="' + k + '" src="' + getRegulationFlagUrl(k) + '" />') + '</h3>' +
-                                    '<p>' + scope.msg("nutrient.details.value", value.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' +
-                                    (toleranceMin !== null ? '<p>' + scope.msg("nutrient.details.tu", toleranceMin.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (toleranceMax !== null ? '<p>' + scope.msg("nutrient.details.tl", toleranceMax.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (min ? '<p>' + scope.msg("nutrient.details.min", min.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (max ? '<p>' + scope.msg("nutrient.details.max", max.toLocaleString(beCPG.util.getJSLocale(), {
-                                        minimumFractionDigits: minimumFractionDigits,
-                                        maximumFractionDigits: 5,
-                                        useGrouping: true
-                                    })) + '</p>' : '') +
-                                    (gda ? '<p>' + scope.msg("nutrient.details.gda", gda.toLocaleString(beCPG.util.getJSLocale())) + '</p>' : '') +
-                                    (vps ? '<p>' + scope.msg("nutrient.details.vps", vps.toLocaleString(beCPG.util.getJSLocale())) + '</p>' : '') +
-                                    '</div>';
-                            }
-                        }
-                        ret += '</div></div>';
+                        ret += '<div id="' + NUTDETAILS_ID_PREFIX + oColumn.field + "-" + oRecord.getData("nodeRef") + '" class="nut-details hidden" ><div class="hd">'
+                            + Alfresco.util.encodeHTML(nutName) + '</div><div class="bd" >' + renderNutrientDetails(scope, jsonData, key) + '</div></div>';
 
                         ret += '<span class="node-' + oColumn.field + "-" + oRecord.getData("nodeRef") + '">';
                         var flagStyle = '';
@@ -1291,7 +1415,6 @@ if (beCPG.module.EntityDataGridRenderers) {
                         ret += '<a class="show-details ' + NUTDETAILS_EVENTCLASS + '" title="' + scope.msg("link.title.nut-details") + ' (' + key + ')"' + flagStyle + ' href="" >';
                         ret += "&nbsp;";
                         ret += "</a></span>";
-
                     }
                 }
             }
@@ -1303,16 +1426,51 @@ if (beCPG.module.EntityDataGridRenderers) {
 
     var nutPanels = [];
 
+    /**
+     * Details of a nutrient cell that no popup has been built from yet. Building the popup moves
+     * the details out of the cell to the page body, so details still found in the cell come
+     * from a new rendering of the grid, after a formulation for instance.
+     */
+    var findRenderedNutrientDetails = function(owner, panelId) {
+        var renderedDetails = Dom.getElementsBy(function(el) {
+            return el.id === panelId;
+        }, "div", owner.parentNode)[0];
+        if (!renderedDetails && !nutPanels[panelId]) {
+            renderedDetails = Dom.get(panelId);
+        }
+        return renderedDetails;
+    };
+
+    /**
+     * Builds the details popup again from the details rendered in the cell, so that it does not
+     * keep showing the values of the previous formulation (#38742).
+     */
+    var rebuildNutrientDetailsPanel = function(renderedDetails, panelId) {
+        if (nutPanels[panelId]) {
+            nutPanels[panelId].destroy();
+            nutPanels[panelId] = null;
+        }
+        Dom.removeClass(renderedDetails, "hidden");
+        nutPanels[panelId] = Alfresco.util.createYUIPanel(renderedDetails, { draggable: true, width: "auto" });
+    };
+
+    /**
+     * Shows the details popup of a nutrient cell, built from the latest rendering of the cell.
+     */
+    var showNutrientDetails = function(owner, panelId) {
+        var renderedDetails = findRenderedNutrientDetails(owner, panelId);
+        if (renderedDetails) {
+            rebuildNutrientDetailsPanel(renderedDetails, panelId);
+        }
+        if (nutPanels[panelId]) {
+            nutPanels[panelId].show();
+        }
+    };
+
     YAHOO.Bubbling.addDefaultAction(NUTDETAILS_EVENTCLASS, function(layer, args) {
         var owner = YAHOO.Bubbling.getOwnerByTagName(args[1].anchor, "span");
         if (owner !== null) {
-            var nodeRef = owner.className.replace("node-", "");
-            if (!nutPanels["nut-details-" + nodeRef]) {
-                var panelDiv = Dom.get("nut-details-" + nodeRef);
-                Dom.removeClass(panelDiv, "hidden");
-                nutPanels["nut-details-" + nodeRef] = Alfresco.util.createYUIPanel(panelDiv, { draggable: true, width: "auto" });
-            }
-            nutPanels["nut-details-" + nodeRef].show();
+            showNutrientDetails(owner, NUTDETAILS_ID_PREFIX + owner.className.replace("node-", ""));
         }
         return true;
     });
@@ -1473,7 +1631,7 @@ if (beCPG.module.EntityDataGridRenderers) {
                 }
 
                 if (oColumn.numberFormat) {
-                    return beCPG.util.formatNumber(oColumn.numberFormat, data.value) + unit;
+                    return beCPG.util.formatNumber(oColumn.numberFormat, qty) + unit;
                 }
 
                 return Alfresco.util.encodeHTML(beCPG.util.sigFigs(qty, sigFig).toLocaleString(beCPG.util.getJSLocale(), { maximumFractionDigits: 20 }) + unit);
@@ -1556,7 +1714,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -1590,7 +1748,7 @@ if (beCPG.module.EntityDataGridRenderers) {
             }
 
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 25;
+                var padding = depthIndent(oRecord, 25);
                 return '<span class="' + cssClass + '" style="margin-left:' + padding + 'px;" title="' + title + '">'
                     + (url != null ? '<a href="' + url + '">' : '') + Alfresco.util.encodeHTML(data.displayValue)
                     + (url != null ? '</a>' : '') + '</span>';
@@ -2077,6 +2235,29 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
     });
 
+    /**
+     * Tells whether an empty reworked label can be started from the generated one: the line has a
+     * generated label and the page is the labeling view, which handles the action (#38976).
+     */
+    var canReworkLabel = function(oRecord) {
+        var generatedLabel = oRecord.getData("itemData")["prop_bcpg_illValue"];
+        return beCPG.component.LabelingView != null && generatedLabel != null && generatedLabel.value != null;
+    };
+
+    /**
+     * Writes the button that starts the reworked label from the generated one, in place of the
+     * "No labels" card.
+     *
+     * @param actionId {String} the id read by the labeling view: html id, node and field
+     * @param scope {object} the datagrid
+     * @return {String} the HTML of the button
+     */
+    var renderReworkLabelButton = function(actionId, scope) {
+        return '<span id="' + actionId + '" class="reworkIllManualValue"><a href="#" title="'
+            + Alfresco.util.encodeHTML(scope.msg("label.labelling.rework.title")) + '" class="labeling-rework">'
+            + Alfresco.util.encodeHTML(scope.msg("label.labelling.rework")) + '</a></span>';
+    };
+
     YAHOO.Bubbling.fire("registerDataGridRenderer", {
         propertyName: ["bcpg:illValue", "bcpg:illManualValue"],
         renderer: function(oRecord, data, label, scope) {
@@ -2085,6 +2266,10 @@ if (beCPG.module.EntityDataGridRenderers) {
                 htmlId = "id-" + oRecord._sId, suffix = "bcpg_illValue",
                 editPermission = oRecord.getData().permissions.userAccess.edit,
                 dirAttribute = '';
+
+            if (label == "bcpg:illManualValue" && data.value == null && editPermission && canReworkLabel(oRecord)) {
+                return renderReworkLabelButton(htmlId + "#" + oRecord._oData.nodeRef + "#" + label, scope);
+            }
 
             if (data.value != null) {
                 if (data.displayValue == null || data.displayValue == "") {
@@ -2727,6 +2912,19 @@ if (beCPG.module.EntityDataGridRenderers) {
 
             var percentValue = data.value;
             var nutColor = null;
+            var key = beCPG.util.getRegulatoryCountryKey(beCPG.util.getContentLocale());
+            var jsonData = null;
+
+            if (oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"]
+                && oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value != null) {
+                jsonData = JSON.parse(oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value);
+            }
+
+            // Outside the EU, the % of the daily value comes from the regulation of the content language (#36630)
+            var useRegulationDailyValue = key !== "EU" && jsonData !== null && jsonData.gda && jsonData.gda[key] != null;
+            if (useRegulationDailyValue) {
+                percentValue = jsonData.gda[key];
+            }
 
             if (oRecord.getData("itemData")["dt_bcpg_nutListNut"] &&
                 oRecord.getData("itemData")["dt_bcpg_nutListNut"].length > 0) {
@@ -2742,12 +2940,11 @@ if (beCPG.module.EntityDataGridRenderers) {
                 var gda = additionalProps.prop_bcpg_nutGDA.value;
                 var ul = additionalProps.prop_bcpg_nutUL.value;
 
-                if (oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"]
-                    && oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value != null) {
-                    var key = beCPG.util.getRegulatoryCountryKey(beCPG.util.getContentLocale());
-                    var jsonData = JSON.parse(oRecord.getData("itemData")["prop_bcpg_nutListRoundedValue"].value);
-                    if (jsonData.ul && jsonData.ul[key]) {
-                        ul = jsonData.ul[key];
+                if (jsonData !== null && jsonData.ul && jsonData.ul[key]) {
+                    ul = jsonData.ul[key];
+                    if (useRegulationDailyValue) {
+                        // "ul" of the rounded value holds the daily value of the regulation
+                        gda = jsonData.ul[key];
                     }
                 }
 
@@ -2783,8 +2980,8 @@ if (beCPG.module.EntityDataGridRenderers) {
                 }
 
                 var gdaReminder = null;
-                if (gda !== null && unit !== null) {
-                    gdaReminder = scope.msg("becpg.forms.help.gda-reminder", gda, unit);
+                if (gda != null && unit != null) {
+                    gdaReminder = scope.msg("becpg.forms.help.gda-reminder", Number(gda).toLocaleString(beCPG.util.getJSLocale()), UNIT_SEPARATOR + unit);
                 }
 
                 var reminderColor = "black";
@@ -2793,12 +2990,13 @@ if (beCPG.module.EntityDataGridRenderers) {
                     reminderColor = fontColor;
                 }
 
-                var html = "<div class=\"progress-bar\" " + (emptyBarColor != null ? "style=\"background-color: " + emptyBarColor + ";\" " : "") + " title=\"" + percentValue.toFixed(1) + "% " + gdaReminder + (ulExceeded ? "\n" + scope.msg("becpg.forms.help.ul-exceeded") : "") + "\";\">";
+                var percentLabel = toLocaleFixed(percentValue, GDA_PERCENT_DIGITS) + UNIT_SEPARATOR + "%";
+                var html = "<div class=\"progress-bar\" " + (emptyBarColor != null ? "style=\"background-color: " + emptyBarColor + ";\" " : "") + " title=\"" + percentLabel + (gdaReminder !== null ? " " + gdaReminder : "") + (ulExceeded ? "\n" + scope.msg("becpg.forms.help.ul-exceeded") : "") + "\";\">";
                 if (gdaReminder !== null) {
                     html += "<div class =\"outer-progress-bar\" style=\"float: right; color: " + reminderColor + "\">" + gdaReminder + "</div>";
                 }
                 html += "<div class =\"inner-progress-bar\" style=\"width: " + Math.min(percentValue, 100) + "%; background-color: " + nutColor + (percentValue < 100 ? ";" : "") + ";\">";
-                html += "	<div  style=\"color: " + fontColor + "; white-space: nowrap;\">" + percentValue.toFixed(1) + "%</div>";
+                html += "	<div  style=\"color: " + fontColor + "; white-space: nowrap;\">" + percentLabel + "</div>";
                 html += "</div>";
                 html += "</div>";
 
@@ -2822,7 +3020,7 @@ if (beCPG.module.EntityDataGridRenderers) {
         propertyName: "mltext_survey:questionLabel",
         renderer: function(oRecord, data, label, scope) {
             if (oRecord.getData("itemData")["prop_bcpg_depthLevel"] != null) {
-                var padding = (oRecord.getData("itemData")["prop_bcpg_depthLevel"].value - 1) * 15;
+                var padding = depthIndent(oRecord, 15);
                 return '<span class="' + data.metadata + '" style="margin-left:' + padding + 'px;">' + Alfresco.util
                     .encodeHTML(data.displayValue) + '</span>';
             }

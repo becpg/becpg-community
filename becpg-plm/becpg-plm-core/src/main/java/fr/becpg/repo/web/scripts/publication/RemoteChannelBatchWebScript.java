@@ -11,6 +11,7 @@ import org.alfresco.repo.node.integrity.IntegrityChecker;
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.cmr.security.AccessStatus;
 import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.util.ISO8601DateFormat;
@@ -68,6 +69,7 @@ public class RemoteChannelBatchWebScript extends AbstractWebScript {
 	private NodeService nodeService;
 	private AssociationService associationService;
 	private PublicationChannelService publicationChannelService;
+	private PermissionService permissionService;
 
 	/**
 	 * <p>Setter for the field <code>namespaceService</code>.</p>
@@ -103,6 +105,15 @@ public class RemoteChannelBatchWebScript extends AbstractWebScript {
 	 */
 	public void setPublicationChannelService(PublicationChannelService publicationChannelService) {
 		this.publicationChannelService = publicationChannelService;
+	}
+
+	/**
+	 * <p>Setter for the field <code>permissionService</code>.</p>
+	 *
+	 * @param permissionService a {@link org.alfresco.service.cmr.security.PermissionService} object
+	 */
+	public void setPermissionService(PermissionService permissionService) {
+		this.permissionService = permissionService;
 	}
 
 	/** {@inheritDoc} */
@@ -191,7 +202,7 @@ public class RemoteChannelBatchWebScript extends AbstractWebScript {
 				}
 				
 				NodeRef nodeRef = new NodeRef(nodeRefParam);
-				if (!nodeService.exists(nodeRef)) {
+				if (!isReadableEntity(nodeRef)) {
 					throw new WebScriptException(Status.STATUS_NOT_FOUND, "This entity does not exist, or you have no right to access it");
 				}
 				String statusAttr = PublicationModel.PROP_PUBCHANNELLIST_STATUS.toPrefixString(namespaceService);
@@ -238,6 +249,18 @@ public class RemoteChannelBatchWebScript extends AbstractWebScript {
 		res.getWriter().write(jsonResponse.toString());
 	}
 	
+	/**
+	 * Tells whether the entity exists and the calling account may read it. The ack writes as system,
+	 * so this is the only check that keeps a channel account away from entities it cannot read; an
+	 * unreadable entity is answered like a missing one, so that the call does not reveal it.
+	 *
+	 * @param entityNodeRef the entity to acknowledge
+	 * @return true if the entity exists and the current user has the read permission on it
+	 */
+	private boolean isReadableEntity(NodeRef entityNodeRef) {
+		return nodeService.exists(entityNodeRef) && permissionService.hasPermission(entityNodeRef, PermissionService.READ) == AccessStatus.ALLOWED;
+	}
+
 	/**
 	 * <p>hasChannelPermission.</p>
 	 *

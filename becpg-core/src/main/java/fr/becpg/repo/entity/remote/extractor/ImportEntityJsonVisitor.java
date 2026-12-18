@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.repo.policy.BehaviourFilter;
 import org.alfresco.rest.framework.core.exceptions.InvalidArgumentException;
 import org.alfresco.service.cmr.dictionary.AssociationDefinition;
 import org.alfresco.service.cmr.dictionary.ClassDefinition;
@@ -46,6 +47,7 @@ import org.json.JSONTokener;
 
 import fr.becpg.common.BeCPGException;
 import fr.becpg.model.BeCPGModel;
+import fr.becpg.model.DataListModel;
 import fr.becpg.repo.RepoConsts;
 import fr.becpg.repo.batch.WorkProviderFactory;
 import fr.becpg.repo.entity.EntityDictionaryService;
@@ -94,6 +96,8 @@ public class ImportEntityJsonVisitor {
 	
 	private PermissionService permissionService;
 
+	private final BehaviourFilter policyBehaviourFilter;
+
 	private ImportNodeLookupCache lookupCache;
 
 	/**
@@ -112,6 +116,7 @@ public class ImportEntityJsonVisitor {
 		this.mimetypeService = remoteRegisty.mimetypeService();
 		this.contentService = remoteRegisty.contentService();
 		this.permissionService = remoteRegisty.permissionService();
+		this.policyBehaviourFilter = remoteRegisty.policyBehaviourFilter();
 		
 		ignoredKeys.add(RemoteEntityService.ATTR_TYPE);
 		ignoredKeys.add(RemoteEntityService.ATTR_NAME);
@@ -560,10 +565,13 @@ public class ImportEntityJsonVisitor {
 	}
 
 	/**
-	 * <p>visitDataLists.</p>
+	 * Imports the datalists of an entity, creating each list that does not exist yet. Each key names
+	 * one list, with the syntax read by {@link DataListKey}. Two lists of the same type, such as
+	 * {@code surveyList} and {@code surveyList@1}, stay apart when
+	 * {@link RemoteParams#PARAM_KEEP_DATALIST_NAMES} is set.
 	 *
-	 * @param entityNodeRef a {@link org.alfresco.service.cmr.repository.NodeRef} object
-	 * @param datalists a {@link org.json.JSONObject} object
+	 * @param entityNodeRef the entity receiving the datalists
+	 * @param datalists the datalists of the payload, keyed by datalist key
 	 * @param context a {@link fr.becpg.repo.entity.remote.extractor.RemoteJSONContext} object
 	 * @throws org.json.JSONException if any.
 	 */
@@ -581,23 +589,17 @@ public class ImportEntityJsonVisitor {
 
 		while (iterator.hasNext()) {
 			String key = iterator.next();
-			String listName = key;
-			String typeName = key;
-			
-			if (key.contains("@")) {
-				listName = key.split("@")[0];
-				typeName = key.split("@")[1];
-			}
-			
-			QName dataListQName = createQName(listName);
-			QName dataListTypeQName = createQName(typeName);
-			
-			String dataListName = getListName(listName);
+			DataListKey dataListKey = DataListKey.parse(key);
+
+			QName dataListQName = createQName(dataListKey.listType());
+			QName dataListTypeQName = createQName(dataListKey.itemType());
+
+			String dataListName = getListName(dataListKey.qualifiedListName());
 
 			NodeRef listNodeRef = entityListDAO.getList(listContainerNodeRef, dataListName);
 			if (listNodeRef == null) {
 				logger.debug("Creating list: " + dataListQName + " in " + listContainerNodeRef);
-				listNodeRef = entityListDAO.createList(listContainerNodeRef, dataListName, dataListQName);
+				listNodeRef = createList(listContainerNodeRef, dataListName, dataListQName);
 
 				ClassDefinition classDef = entityDictionaryService.getClass(dataListQName);
 
@@ -640,6 +642,32 @@ public class ImportEntityJsonVisitor {
 			}
 		}
 
+	}
+
+	/**
+	 * Creates a datalist, under the name the payload gives it when
+	 * {@link RemoteParams#PARAM_KEEP_DATALIST_NAMES} is set.
+	 * <p>
+	 * {@code InitEntityListPolicy} renames a new list whose name is not the local name of its type: when
+	 * a version is restored, a secondary list such as {@code surveyList@1} would then become the default
+	 * list of its type, and the rows of both lists would be merged into it.
+	 *
+	 * @param listContainerNodeRef the container of the datalists of the entity
+	 * @param dataListName the name of the list
+	 * @param dataListQName the type of the list
+	 * @return the created list
+	 */
+	private NodeRef createList(NodeRef listContainerNodeRef, String dataListName, QName dataListQName) {
+		boolean keepDataListNames = remoteParams.extractParams(RemoteParams.PARAM_KEEP_DATALIST_NAMES, false);
+		if (!keepDataListNames) {
+			return entityListDAO.createList(listContainerNodeRef, dataListName, dataListQName);
+		}
+		policyBehaviourFilter.disableBehaviour(DataListModel.TYPE_DATALIST);
+		try {
+			return entityListDAO.createList(listContainerNodeRef, dataListName, dataListQName);
+		} finally {
+			policyBehaviourFilter.enableBehaviour(DataListModel.TYPE_DATALIST);
+		}
 	}
 
 	/**

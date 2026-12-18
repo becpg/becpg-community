@@ -4,6 +4,11 @@
         Event = YAHOO.util.Event,
         DD = YAHOO.util.DD;
 
+    /**
+     * Class of the body of a page showing the launcher, so that the stylesheets make room for it
+     */
+    var LAUNCHER_PAGE_CLASS = "bcpg-ai-launcher";
+
     // Constructor function for beCPG.component.Watson
     beCPG.component.Watson = function(htmlId) {
         // Call superclass constructor
@@ -16,6 +21,7 @@
 
         options: {
             ticket: null,
+            locked: false,
             minWidth: 500,
             minHeight: 600,
             defaultWidth: 1000,
@@ -150,10 +156,22 @@
             Event.removeListener(document, 'mouseup', this.endResize);
         },
 
+        /**
+         * Fill the chat of a user who cannot use AI: the reason, and an input that takes no question
+         *
+         * @param chatFrame {HTMLElement} The element holding the chat
+         */
+        showLockedChat: function(chatFrame) {
+            chatFrame.innerHTML = '<div class="watson-locked"><p>' + Alfresco.util.encodeHTML(this.msg("ai.locked.tip"))
+                + '</p><textarea disabled="disabled" rows="2"></textarea></div>';
+        },
+
         // Fired by YUI when parent element is available for scripting
         onReady: function() {
 
             var me = this;
+
+            Dom.addClass(document.body, LAUNCHER_PAGE_CLASS);
 
             // Initialize resize handle
             this.initResizeHandle();
@@ -170,6 +188,10 @@
                     chatFrame.style.height = '';
                 }
             };
+
+            if (this.options.locked) {
+                Dom.setAttribute("watson-chatbot-chat-activate-bar", "title", this.msg("ai.locked.tip"));
+            }
 
             // Bind click event to handle chat button click
             Event.addListener(Dom.get("watson-chatbot-chat-activate-bar"), 'click',
@@ -189,7 +211,9 @@
                         me.resetChatSize();
                     }
 
-                    if (!me.isIFrameLoaded) {
+                    if (me.options.locked) {
+                        me.showLockedChat(chatFrame);
+                    } else if (!me.isIFrameLoaded) {
                         var currentUrl = window.location.href;
 
                         // Load iframe with chat URL including current URL

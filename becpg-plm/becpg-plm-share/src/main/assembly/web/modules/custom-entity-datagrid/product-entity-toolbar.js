@@ -468,7 +468,7 @@
 			actionName: "ai-suggestion-entity",
 			right: false,
 			evaluate: function(asset, entity) {
-				return beCPG.constants.AI_ENABLED === true && entity != null && entity.userAccess.edit && asset.name != null;
+				return (beCPG.constants.AI_ENABLED === true || beCPG.constants.AI_LOCKED === true) && entity != null && entity.userAccess.edit && asset.name != null;
 			},
 			createWidget: function(containerDiv, instance) {
 
@@ -493,13 +493,15 @@
 
 				var linkEl = document.createElement("a");
 				Dom.addClass(linkEl, "ai-suggestion-action");
-				Dom.addClass(linkEl, "enabled");
-				Dom.setAttribute(linkEl, "title", instance.msg("aisuggestion.show.tip"));
+				Dom.addClass(linkEl, beCPG.constants.AI_LOCKED ? "ai-locked" : "enabled");
+				Dom.setAttribute(linkEl, "title", instance.msg(beCPG.constants.AI_LOCKED ? "ai.locked.tip" : "aisuggestion.show.tip"));
 				Dom.setAttribute(linkEl, "tabindex", "0");
 				divEl.appendChild(linkEl);
 
 				YAHOO.util.Event.addListener(linkEl, "click", function(e) {
-					aiSuggestionService.showSuggestions(buildRecord(), e);
+					if (!beCPG.constants.AI_LOCKED) {
+						aiSuggestionService.showSuggestions(buildRecord(), e);
+					}
 					YAHOO.util.Event.preventDefault(e);
 				}, null, instance);
 

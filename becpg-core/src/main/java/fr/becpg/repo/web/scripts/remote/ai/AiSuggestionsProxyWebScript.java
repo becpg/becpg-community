@@ -39,6 +39,7 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.authentication.BeCPGTicketService;
 import fr.becpg.repo.helper.RestTemplateHelper;
+import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -61,7 +62,7 @@ import fr.becpg.repo.system.SystemConfigurationService;
  *
  * <p>The upstream status is forwarded as-is rather than collapsed, so that a caller can tell
  * "becpg-ai refused you" (401/403) from "becpg-ai is not configured" (503) from "becpg-ai broke"
- * (502). An unset {@code beCPG.ai.serverUrl} answers 503.</p>
+ * (502). An unset {@code beCPG.ai.serverUrl}, or {@code beCPG.ai.enabled=false}, answers 503.</p>
  *
  * @author matthieu
  */
@@ -115,9 +116,9 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 
 		String baseUrl = systemConfigurationService.confValue(CONF_AI_SERVER_URL);
 
-		if ((baseUrl == null) || baseUrl.trim().isEmpty()) {
-			// Not an error: an instance without becpg-ai says so, and the caller turns its AI
-			// features off rather than showing a failure.
+		if ((baseUrl == null) || baseUrl.trim().isEmpty() || !AiModuleSwitch.isEnabled(systemConfigurationService)) {
+			// Not an error: an instance without becpg-ai, or whose AI is switched off, says so, and the
+			// caller turns its AI features off rather than showing a failure.
 			res.setStatus(Status.STATUS_SERVICE_UNAVAILABLE);
 			res.setContentType(MediaType.APPLICATION_JSON_VALUE);
 			res.setContentEncoding("UTF-8");

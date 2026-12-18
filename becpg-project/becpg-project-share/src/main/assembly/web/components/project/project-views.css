@@ -1,0 +1,869 @@
+/*
+ * Workload plan, burn chart and Kanban board of the project tracking page.
+ * Every colour goes through a custom property so that a theme only has to redefine the palette.
+ */
+.project-list
+{
+   --pjv-ink: #333333;
+   --pjv-muted: #6d6d6d;
+   --pjv-line: #e0e0e0;
+   --pjv-surface: #ffffff;
+   --pjv-header: #f5f5f5;
+   --pjv-column: #f2f2f2;
+   --pjv-accent: #0082c8;
+   --pjv-drop: #dcecf7;
+   --pjv-load-ok: #e3f4e8;
+   --pjv-load-high: #ffd9a0;
+   --pjv-load-over: #f4a6a0;
+   --pjv-success: #2e9e6b;
+   --pjv-warn: #e0a030;
+   --pjv-danger: #c0392b;
+   --pjv-neutral: #8c8c8c;
+   --pjv-radius: 3px;
+}
+
+/* Workload plan */
+.project-workload
+{
+   margin: 0 0 1em 0;
+}
+
+.project-workload .workload-bar,
+.project-burnchart .burnchart-bar,
+.project-kanban .kanban-bar
+{
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 0.5em 0.8em;
+   padding: 0.5em 0.8em;
+}
+
+.project-workload .workload-bar label,
+.project-burnchart .burnchart-bar label,
+.project-kanban .kanban-bar label
+{
+   margin: 0;
+}
+
+.project-workload .workload-nav-group
+{
+   display: inline-flex;
+   align-items: center;
+}
+
+.project-workload .workload-nav
+{
+   margin: 0;
+   padding: 0.25em 0.75em;
+   border: 1px solid var(--pjv-line);
+   background-color: var(--pjv-surface);
+   color: var(--pjv-ink);
+   cursor: pointer;
+}
+
+.project-workload .workload-nav-group .workload-nav + .workload-nav
+{
+   margin-left: -1px;
+}
+
+.project-workload .workload-nav-group .workload-nav:first-child
+{
+   border-radius: var(--pjv-radius) 0 0 var(--pjv-radius);
+}
+
+.project-workload .workload-nav-group .workload-nav:last-child
+{
+   border-radius: 0 var(--pjv-radius) var(--pjv-radius) 0;
+}
+
+.project-workload .workload-legend
+{
+   display: inline-flex;
+   align-items: center;
+   gap: 0.4em;
+   font-size: 90%;
+}
+
+.project-workload .workload-legend-item
+{
+   padding: 0.15em 0.5em;
+   border-radius: 10px;
+   color: var(--pjv-ink);
+   font-variant-numeric: tabular-nums;
+}
+
+.project-workload .workload-legend-ok
+{
+   background-color: var(--pjv-load-ok);
+}
+
+.project-workload .workload-legend-high
+{
+   background-color: var(--pjv-load-high);
+}
+
+.project-workload .workload-legend-over
+{
+   background-color: var(--pjv-load-over);
+   color: var(--pjv-danger);
+   font-weight: 600;
+}
+
+.project-workload .workload-toggle
+{
+   margin-left: auto;
+   padding: 0.25em 0.75em;
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   background-color: var(--pjv-surface);
+   color: var(--pjv-accent);
+   cursor: pointer;
+   font-size: 92%;
+}
+
+.project-workload .workload-info,
+.project-burnchart .burnchart-scope
+{
+   color: var(--pjv-muted);
+}
+
+.project-workload .workload-table
+{
+   overflow: auto;
+   max-height: 45vh;
+}
+
+.project-workload .workload-loading
+{
+   opacity: 0.5;
+}
+
+.project-workload table
+{
+   border-collapse: separate;
+   border-spacing: 0;
+   width: 100%;
+   font-variant-numeric: tabular-nums;
+}
+
+.project-workload th,
+.project-workload td
+{
+   border-right: 1px solid var(--pjv-line);
+   border-bottom: 1px solid var(--pjv-line);
+   padding: 0.4em 0.55em;
+   text-align: right;
+   white-space: nowrap;
+}
+
+.project-workload thead th
+{
+   position: sticky;
+   top: 0;
+   z-index: 2;
+   background-color: var(--pjv-header);
+   font-weight: bold;
+}
+
+.project-workload th.workload-resource
+{
+   position: sticky;
+   left: 0;
+   z-index: 3;
+   text-align: left;
+   min-width: 14em;
+   background-color: var(--pjv-surface);
+}
+
+.project-workload thead th.workload-resource
+{
+   z-index: 4;
+   background-color: var(--pjv-header);
+}
+
+.project-workload th.workload-group
+{
+   font-style: italic;
+}
+
+.project-workload th.workload-current
+{
+   box-shadow: inset 0 -2px 0 var(--pjv-accent);
+}
+
+.project-workload td.workload-capacity
+{
+   color: var(--pjv-muted);
+}
+
+.project-workload td.workload-capacity-editable
+{
+   cursor: pointer;
+   text-decoration: underline dotted var(--pjv-muted);
+   text-underline-offset: 3px;
+}
+
+.project-workload td.workload-capacity-editable:hover
+{
+   color: var(--pjv-accent);
+   text-decoration-color: var(--pjv-accent);
+}
+
+.project-workload td.workload-cell
+{
+   min-width: 3.5em;
+}
+
+.project-workload td.workload-ok,
+.project-workload td.workload-high,
+.project-workload td.workload-over,
+.project-workload thead th
+{
+   color: var(--pjv-ink);
+}
+
+.project-workload td.workload-ok
+{
+   background-color: var(--pjv-load-ok);
+   cursor: pointer;
+}
+
+.project-workload td.workload-high
+{
+   background-color: var(--pjv-load-high);
+   cursor: pointer;
+}
+
+.project-workload td.workload-over
+{
+   background-color: var(--pjv-load-over);
+   font-weight: bold;
+   cursor: pointer;
+}
+
+.project-workload td.workload-selected
+{
+   outline: 2px solid var(--pjv-accent);
+   outline-offset: -2px;
+}
+
+.project-workload .workload-empty,
+.project-burnchart .burnchart-empty,
+.project-kanban .kanban-empty
+{
+   padding: 1.5em;
+   color: var(--pjv-muted);
+}
+
+.project-workload .workload-tasks
+{
+   margin-top: 0.6em;
+}
+
+.project-workload .workload-tasks-card
+{
+   padding: 0.7em 1em;
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   background-color: var(--pjv-surface);
+}
+
+.project-workload .workload-tasks-header
+{
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 0.8em;
+   padding-bottom: 0.4em;
+   margin-bottom: 0.4em;
+   border-bottom: 1px solid var(--pjv-line);
+}
+
+.project-workload .workload-tasks h3
+{
+   margin: 0;
+   color: var(--pjv-accent);
+   font-weight: 600;
+}
+
+.project-workload .workload-tasks-close
+{
+   min-width: 24px;
+   min-height: 24px;
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   background-color: transparent;
+   color: var(--pjv-muted);
+   font-size: 16px;
+   line-height: 1;
+   cursor: pointer;
+}
+
+.project-workload .workload-tasks-close:hover
+{
+   background-color: var(--pjv-header);
+   color: var(--pjv-ink);
+}
+
+.project-workload .workload-tasks ul
+{
+   margin: 0;
+   padding: 0;
+   list-style: none;
+}
+
+.project-workload .workload-tasks li
+{
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 1em;
+   padding: 0.3em 0;
+   border-bottom: 1px solid var(--pjv-line);
+}
+
+.project-workload .workload-tasks li:last-child
+{
+   border-bottom: 0;
+}
+
+.project-workload .workload-task-meta
+{
+   display: inline-flex;
+   align-items: center;
+   gap: 1em;
+   flex-shrink: 0;
+   font-variant-numeric: tabular-nums;
+}
+
+.project-workload .workload-task-dates,
+.project-workload .workload-task-hours
+{
+   color: var(--pjv-muted);
+}
+
+.project-workload .workload-task-hours
+{
+   min-width: 3.5em;
+   text-align: right;
+   font-weight: 600;
+   color: var(--pjv-ink);
+}
+
+/* Burn chart */
+.project-burnchart
+{
+   margin: 0 0 1em 0;
+}
+
+.project-burnchart .burnchart-bar
+{
+   justify-content: space-between;
+}
+
+.project-burnchart .burnchart-bar-left,
+.project-burnchart .burnchart-bar-controls
+{
+   display: inline-flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 0.6em;
+}
+
+.project-burnchart .burnchart-all
+{
+   padding: 0.25em 0.7em;
+   border: 1px solid var(--pjv-line);
+   border-radius: 10px;
+   background-color: var(--pjv-surface);
+   color: var(--pjv-accent);
+   font-size: 92%;
+   font-weight: 600;
+   cursor: pointer;
+}
+
+.project-burnchart .burnchart-all:hover
+{
+   background-color: var(--pjv-drop);
+}
+
+.project-burnchart .burnchart-segmented
+{
+   display: inline-flex;
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   overflow: hidden;
+   background-color: var(--pjv-surface);
+}
+
+.project-burnchart .burnchart-segmented button
+{
+   padding: 0.3em 0.8em;
+   border: 0;
+   border-right: 1px solid var(--pjv-line);
+   background-color: transparent;
+   color: var(--pjv-muted);
+   font-family: inherit;
+   font-size: 92%;
+   cursor: pointer;
+}
+
+.project-burnchart .burnchart-segmented button:last-child
+{
+   border-right: 0;
+}
+
+.project-burnchart .burnchart-segmented button.burnchart-seg-active
+{
+   background-color: var(--pjv-drop);
+   color: var(--pjv-accent);
+   font-weight: 600;
+}
+
+.project-burnchart .burnchart-kpis
+{
+   display: grid;
+   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+   gap: 0.6em;
+   margin-bottom: 0.8em;
+}
+
+.project-burnchart .burnchart-kpi
+{
+   display: flex;
+   flex-direction: column;
+   gap: 0.2em;
+   padding: 0.65em 0.9em;
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   background-color: var(--pjv-surface);
+}
+
+.project-burnchart .burnchart-kpi-label
+{
+   color: var(--pjv-muted);
+   font-size: 85%;
+   font-weight: 600;
+   text-transform: uppercase;
+   letter-spacing: 0.03em;
+}
+
+.project-burnchart .burnchart-kpi-value
+{
+   color: var(--pjv-ink);
+   font-size: 135%;
+   font-weight: 700;
+   font-variant-numeric: tabular-nums;
+}
+
+.project-burnchart .burnchart-kpi-good .burnchart-kpi-value
+{
+   color: var(--pjv-success);
+}
+
+.project-burnchart .burnchart-kpi-late .burnchart-kpi-value
+{
+   color: var(--pjv-danger);
+}
+
+.project-burnchart .burnchart-canvas
+{
+   min-height: 360px;
+   padding: 0.5em;
+}
+
+/* Kanban board */
+.project-kanban .kanban-filter
+{
+   margin-left: auto;
+   min-width: 14em;
+   height: 28px;
+   padding: 0 0.7em;
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   background-color: var(--pjv-surface);
+   color: var(--pjv-ink);
+   font-family: inherit;
+   font-size: 92%;
+}
+
+.project-kanban .kanban-board
+{
+   display: flex;
+   align-items: flex-start;
+   gap: 0.75em;
+   overflow-x: auto;
+   padding: 0 0.25em 1em 0.25em;
+}
+
+.project-kanban .kanban-column
+{
+   display: flex;
+   flex-direction: column;
+   flex: 1 1 0;
+   min-width: 14em;
+   max-height: calc(100vh - 230px);
+   background-color: var(--pjv-column);
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   min-height: 8em;
+}
+
+.project-kanban .kanban-column-dot
+{
+   display: inline-block;
+   width: 8px;
+   height: 8px;
+   border-radius: 50%;
+   background-color: var(--pjv-neutral);
+   flex-shrink: 0;
+}
+
+.project-kanban .kanban-column-InProgress .kanban-column-dot
+{
+   background-color: var(--pjv-accent);
+}
+
+.project-kanban .kanban-column-OnHold .kanban-column-dot
+{
+   background-color: var(--pjv-warn);
+}
+
+.project-kanban .kanban-column-Completed .kanban-column-dot
+{
+   background-color: var(--pjv-success);
+}
+
+.project-kanban .kanban-column-Cancelled .kanban-column-dot
+{
+   background-color: var(--pjv-neutral);
+}
+
+.project-kanban .kanban-bar .kanban-mine
+{
+   display: inline-flex;
+   align-items: center;
+   gap: 0.3em;
+}
+
+.project-kanban .kanban-bar .kanban-mine label
+{
+   margin-left: 0;
+}
+
+.project-kanban .kanban-drop-over
+{
+   background-color: var(--pjv-drop);
+   border: 1px dashed var(--pjv-accent);
+}
+
+.project-kanban .kanban-column-title
+{
+   position: sticky;
+   top: 0;
+   z-index: 1;
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 0.5em;
+   padding: 0.65em 0.8em;
+   color: var(--pjv-ink);
+   font-weight: bold;
+   border-bottom: 1px solid var(--pjv-line);
+}
+
+.project-kanban .kanban-column-heading
+{
+   display: inline-flex;
+   align-items: center;
+   gap: 0.45em;
+   min-width: 0;
+}
+
+.project-kanban .kanban-column-label
+{
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.project-kanban .kanban-count
+{
+   flex-shrink: 0;
+   font-weight: 600;
+   font-variant-numeric: tabular-nums;
+   color: var(--pjv-muted);
+}
+
+.project-kanban .kanban-cards
+{
+   overflow-y: auto;
+   padding: 0.6em;
+}
+
+.project-kanban .kanban-column-empty
+{
+   padding: 1.2em 0.5em;
+   text-align: center;
+   color: var(--pjv-muted);
+   font-size: 90%;
+}
+
+.project-kanban .kanban-card
+{
+   position: relative;
+   margin-bottom: 0.55em;
+   padding: 0.65em 0.75em 0.8em 0.75em;
+   background-color: var(--pjv-surface);
+   color: var(--pjv-ink);
+   border: 1px solid var(--pjv-line);
+   border-radius: var(--pjv-radius);
+   overflow: hidden;
+   transition: border-color 150ms ease;
+}
+
+.project-kanban .kanban-draggable
+{
+   cursor: move;
+}
+
+.project-kanban .kanban-card-legend-tag
+{
+   display: inline-flex;
+   align-items: center;
+   gap: 0.35em;
+   margin-bottom: 0.35em;
+   max-width: 100%;
+   color: var(--pjv-muted);
+   font-size: 85%;
+   font-weight: 600;
+}
+
+.project-kanban .kanban-card-legend-dot
+{
+   width: 7px;
+   height: 7px;
+   border-radius: 50%;
+   flex-shrink: 0;
+}
+
+.project-kanban .kanban-card-legend-label
+{
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.project-kanban .kanban-card-header
+{
+   display: flex;
+   align-items: flex-start;
+   justify-content: space-between;
+   gap: 0.4em;
+}
+
+.project-kanban .kanban-card .kanban-card-title
+{
+   display: block;
+   flex: 1 1 auto;
+   min-width: 0;
+   color: var(--pjv-ink);
+   font-weight: 600;
+   word-wrap: break-word;
+}
+
+.project-kanban .kanban-card-submit
+{
+   display: none;
+   flex-shrink: 0;
+   width: 24px;
+   height: 24px;
+   border-radius: var(--pjv-radius);
+   background-color: var(--pjv-muted);
+   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") center / 16px no-repeat;
+   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+
+.project-kanban .kanban-column-legend .kanban-card-submit,
+.project-kanban .kanban-column-task .kanban-card-submit
+{
+   display: inline-block;
+}
+
+.project-kanban .kanban-card-submit:hover
+{
+   background-color: var(--pjv-accent);
+}
+
+.project-kanban .kanban-card-subtitle
+{
+   margin-top: 0.25em;
+   color: var(--pjv-muted);
+   font-size: 92%;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.project-kanban .kanban-card-footer
+{
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 0.5em;
+   margin-top: 0.45em;
+   color: var(--pjv-muted);
+   font-size: 90%;
+   font-variant-numeric: tabular-nums;
+}
+
+.project-kanban .kanban-card-due
+{
+   flex-shrink: 0;
+}
+
+.project-kanban .kanban-card-people
+{
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   text-align: right;
+}
+
+.project-kanban .kanban-late .kanban-card-due
+{
+   color: var(--pjv-danger);
+   font-weight: bold;
+}
+
+.project-kanban .kanban-progress
+{
+   position: absolute;
+   left: 0;
+   right: 0;
+   bottom: 0;
+   height: 3px;
+   background-color: var(--pjv-line);
+}
+
+.project-kanban .kanban-progress div
+{
+   height: 3px;
+   background-color: var(--pjv-success);
+}
+
+.project-kanban .kanban-more
+{
+   display: block;
+   padding: 0.4em;
+   text-align: center;
+}
+
+/* Workload inline capacity editor & team total row */
+.project-workload .workload-capacity-input
+{
+   width: 4.5em;
+   padding: 0.15em 0.35em;
+   border: 1px solid var(--pjv-accent);
+   border-radius: var(--pjv-radius);
+   background-color: var(--pjv-surface);
+   color: var(--pjv-ink);
+   font-family: inherit;
+   font-size: inherit;
+   text-align: right;
+   font-variant-numeric: tabular-nums;
+}
+
+.project-workload tfoot tr.workload-total-row th,
+.project-workload tfoot tr.workload-total-row td
+{
+   position: sticky;
+   bottom: 0;
+   z-index: 2;
+   border-top: 2px solid var(--pjv-line);
+   background-color: var(--pjv-header);
+   font-weight: 700;
+}
+
+.project-workload tfoot tr.workload-total-row th.workload-resource
+{
+   z-index: 4;
+}
+
+/* Kanban column meta, work total & collapse */
+.project-kanban .kanban-column-meta
+{
+   display: inline-flex;
+   align-items: center;
+   gap: 0.4em;
+   flex-shrink: 0;
+}
+
+.project-kanban .kanban-col-work
+{
+   color: var(--pjv-muted);
+   font-size: 88%;
+   font-weight: 600;
+   font-variant-numeric: tabular-nums;
+}
+
+.project-kanban .kanban-column-collapse
+{
+   min-width: 24px;
+   min-height: 24px;
+   padding: 0;
+   border: 0;
+   border-radius: var(--pjv-radius);
+   background-color: transparent;
+   color: var(--pjv-muted);
+   font-size: 14px;
+   line-height: 1;
+   cursor: pointer;
+}
+
+.project-kanban .kanban-column-collapse:hover
+{
+   background-color: var(--pjv-drop);
+   color: var(--pjv-accent);
+}
+
+.project-kanban .kanban-column.kanban-column-collapsed
+{
+   flex: 0 0 auto;
+   min-width: 3.2em;
+   width: 3.2em;
+}
+
+.project-kanban .kanban-column.kanban-column-collapsed .kanban-cards,
+.project-kanban .kanban-column.kanban-column-collapsed .kanban-col-work
+{
+   display: none;
+}
+
+.project-kanban .kanban-column.kanban-column-collapsed .kanban-column-title
+{
+   flex-direction: column;
+   align-items: center;
+   gap: 0.6em;
+   padding: 0.7em 0.3em;
+   border-bottom: 0;
+}
+
+.project-kanban .kanban-column.kanban-column-collapsed .kanban-column-heading
+{
+   flex-direction: column;
+   gap: 0.5em;
+}
+
+.project-kanban .kanban-column.kanban-column-collapsed .kanban-column-label
+{
+   writing-mode: vertical-rl;
+   transform: rotate(180deg);
+   max-height: 14em;
+}
+
+.project-kanban .kanban-column.kanban-column-collapsed .kanban-column-meta
+{
+   flex-direction: column;
+}

@@ -64,7 +64,7 @@ public class ScoreThresholdListDataItem extends BeCPGDataObject {
 	 * @return a {@link java.lang.String} object
 	 */
 	@AlfProp
-	@DataListIdentifierAttr
+	@DataListIdentifierAttr(isDefaultPivotAssoc = false)
 	@AlfQname(qname = "bcpg:stlNutCode")
 	public String getNutCode() {
 		return nutCode;

@@ -83,10 +83,12 @@
         ITEM_TYPE_FIELD = "itemType", CHECKBOX_ID_PREFIX = "checkbox-", ROW_ADD_EVENT = "rowAddEvent", RESIZE_EVENT = "resize", SCROLL_EVENT = "scroll";
 
     /**
-     * Excel mode: number of blank rows kept ready under the rows of the list, and the most
-     * the grid ever holds once the user scrolled down for more
+     * Excel mode: number of blank rows added each time the user scrolls down to the last one, the
+     * most the grid ever holds, the fewest kept under a list that already fills the grid, and the
+     * height a blank row is counted for before one is drawn (a little more than it takes, so that
+     * the rows that fit never make the grid scroll)
      */
-    var BLANK_ROW_COUNT = 20, MAX_BLANK_ROWS = 500;
+    var BLANK_ROW_COUNT = 20, MAX_BLANK_ROWS = 500, MIN_BLANK_ROWS = 3, BLANK_ROW_HEIGHT = 40;
 
     /**
      * Record fields of a blank row: the flag telling it has no node yet, and the item being
@@ -114,6 +116,12 @@
      * list that shows such rows, so that a theme can line the header up with the drag handles
      */
     var SORT_HANDLE_CLASS = "datagrid-sort-handle", SORTABLE_GRID_CLASS = "datagrid-sortable";
+
+    /**
+     * Class of the header of an icon column whose renderer fixes its width (showAfterRenderSize), so
+     * that a theme does not widen it to the size of a labelled column
+     */
+    var ICON_COLUMN_CLASS = "bcpg-col-icon";
 
     /**
      * Class of the header and cells of numeric property columns, so that a theme can align them
@@ -190,14 +198,29 @@
         MIN_COLUMN_WIDTH = 20, CHARACT_COLUMN_WIDTH = 220, ASSOCIATION_KEY_PREFIX = "assoc_";
 
     /**
+     * Cache buster of the column configuration, kept in the browser: posting it to the repository
+     * preferences cost one write per grid of the page on every formulation or export (#37683)
+     */
+    var COLUMN_CACHE_TIMESTAMP_PREF = "fr.becpg.column.cache.timeStamp";
+
+    /**
+     * Characteristic column fitted to its longest name while the user has not dragged it: narrowest
+     * and widest width, share of the grid it may take at most, cell padding added to the name width,
+     * the change under which the column is left as it is, and the rows measured at most so that a
+     * long list loaded by scrolling is not walked in full on every render
+     */
+    var PIVOT_MIN_WIDTH = 150, PIVOT_MAX_WIDTH = 350, PIVOT_MAX_GRID_SHARE = 0.25, PIVOT_CELL_PADDING = 8,
+        PIVOT_WIDTH_TOLERANCE = 2, PIVOT_MEASURED_ROWS = 300, LABEL_CLASS = "mtl-label", LABEL_TAG = "div";
+
+    /**
      * Frozen characteristic column: DataTable event telling the mouse entered a cell, attribute
      * giving its cut name in full, and tag of the links a click follows without editing the cell
      */
     var CELL_MOUSEOVER_EVENT = "cellMouseoverEvent", TITLE_ATTRIBUTE = "title", LINK_TAG = "a";
 
     /**
-     * Each scroll to the end of the list loads that many times the rows already shown: the list is
-     * asked again from its first row, so a few large requests are cheaper than many small ones
+     * Each scroll to the end of the list loads that many times the rows already shown, so that a few
+     * large requests are made rather than many small ones
      */
     var LOADED_ROWS_GROWTH = 2;
 
@@ -211,6 +234,22 @@
      */
     var nextLoadedRows = function(loadedRows) {
         return Math.min(loadedRows * LOADED_ROWS_GROWTH, loadedRows + MAX_LOADED_ROWS_STEP);
+    };
+
+    /**
+     * Gives the size of the page holding the rows that follow the loaded ones. The server pages a
+     * list by page number and page size, so the size divides the loaded rows: the loaded rows are
+     * halved down to MAX_LOADED_ROWS_STEP, which keeps them a whole number of pages.
+     *
+     * @param loadedRows {number} the rows loaded so far, all of them asked for in one first page
+     * @return {number} the size of the next page, a divisor of the loaded rows
+     */
+    var nextPageSize = function(loadedRows) {
+        var pageSize = loadedRows;
+        while (pageSize > MAX_LOADED_ROWS_STEP && pageSize % LOADED_ROWS_GROWTH === 0) {
+            pageSize = pageSize / LOADED_ROWS_GROWTH;
+        }
+        return pageSize;
     };
 
     /**
@@ -268,6 +307,7 @@
         }
 
         this.services.preferences = new Alfresco.service.Preferences();
+        this.services.localPreferences = new beCPG.service.LocalPreferences();
 
         /**
          * Decoupled event listeners
@@ -1804,8 +1844,9 @@
                 },
 
                 /**
-                 * Makes a column resizable and gives it the width the user last dragged it to,
-                 * the characteristic column starting at a fixed width.
+                 * Makes a column resizable and gives it the width the user last dragged it to.
+                 * Until the user drags it, the characteristic column starts at a fixed width and is
+                 * fitted to its names once the rows are drawn.
                  *
                  * @param colDef {Object} the column definition handed to the DataTable
                  * @param columnKey {string} the key of the column
@@ -1820,7 +1861,81 @@
                         colDef.width = storedWidth;
                     } else if (colDef.width === undefined && colDef.className === STICKY_CELL_CLASS && columnKey.indexOf(ASSOCIATION_KEY_PREFIX) === 0) {
                         colDef.width = CHARACT_COLUMN_WIDTH;
+                        colDef.fitToContent = true;
                     }
+                },
+
+                /**
+                 * Fits the characteristic column to its longest name, between a narrowest width and
+                 * a widest one that leaves room to the other columns; a longer name stays cut, with
+                 * its full text in the tooltip. The width set here is not kept: only a dragged one is.
+                 */
+                _fitPivotColumn: function EntityDataGrid__fitPivotColumn() {
+                    var dataTable = this.widgets.dataTable, column = this._getFittedPivotColumn();
+                    if (column == null || dataTable.getRecordSet().getLength() === 0) {
+                        return;
+                    }
+                    var width = Math.max(PIVOT_MIN_WIDTH, Math.min(this._getPivotMaxWidth(), this._measurePivotNames(column)));
+                    if (Math.abs(width - column.width) > PIVOT_WIDTH_TOLERANCE) {
+                        dataTable.setColumnWidth(column, width);
+                    }
+                },
+
+                /**
+                 * @return {YAHOO.widget.Column} the visible characteristic column still fitted to its names, or null
+                 */
+                _getFittedPivotColumn: function EntityDataGrid__getFittedPivotColumn() {
+                    var keys = this.widgets.dataTable.getColumnSet().keys;
+                    for (var i = 0; i < keys.length; i++) {
+                        if (keys[i].fitToContent === true && !keys[i].hidden) {
+                            return keys[i];
+                        }
+                    }
+                    return null;
+                },
+
+                /**
+                 * @return {number} the widest the characteristic column may be, in pixels
+                 */
+                _getPivotMaxWidth: function EntityDataGrid__getPivotMaxWidth() {
+                    var grid = Dom.get(this.id + GRID_SUFFIX);
+                    var gridShare = grid != null ? Math.round(grid.clientWidth * PIVOT_MAX_GRID_SHARE) : PIVOT_MAX_WIDTH;
+                    return Math.max(PIVOT_MIN_WIDTH, Math.min(PIVOT_MAX_WIDTH, gridShare));
+                },
+
+                /**
+                 * Reads, in one pass, the width the header and every drawn name of the column need,
+                 * indentation and expand icon included.
+                 *
+                 * @param column {YAHOO.widget.Column} the characteristic column
+                 * @return {number} the widest need, in pixels
+                 */
+                _measurePivotNames: function EntityDataGrid__measurePivotNames(column) {
+                    var widest = this._measurePivotLiner(column.getThLinerEl());
+                    var rows = this.widgets.dataTable.getTbodyEl().rows, cellIndex = column.getKeyIndex();
+                    for (var i = 0, j = Math.min(rows.length, PIVOT_MEASURED_ROWS); i < j; i++) {
+                        var cell = rows[i].cells[cellIndex];
+                        if (cell != null) {
+                            widest = Math.max(widest, this._measurePivotLiner(Dom.getFirstChild(cell)));
+                        }
+                    }
+                    return widest;
+                },
+
+                /**
+                 * @param liner {HTMLElement} the liner of a header or body cell
+                 * @return {number} the width its content needs to be read in full, in pixels
+                 */
+                _measurePivotLiner: function EntityDataGrid__measurePivotLiner(liner) {
+                    if (liner == null) {
+                        return 0;
+                    }
+                    var label = Dom.getElementsByClassName(LABEL_CLASS, LABEL_TAG, liner)[0];
+                    var name = label != null ? Dom.getLastChild(label) : null;
+                    if (name == null) {
+                        return liner.scrollWidth + PIVOT_CELL_PADDING;
+                    }
+                    return name.offsetLeft - liner.offsetLeft + name.scrollWidth + PIVOT_CELL_PADDING;
                 },
 
                 /**
@@ -1852,6 +1967,7 @@
                 _onColumnResize: function EntityDataGrid__onColumnResize(event) {
                     var storageKey = this._getColumnWidthsStorageKey(), widths = this._readColumnWidths();
                     widths[event.column.getKey()] = event.width;
+                    event.column.fitToContent = false;
                     try {
                         if (storageKey != null) {
                             window.localStorage.setItem(storageKey, YAHOO.lang.JSON.stringify(widths));
@@ -1865,6 +1981,35 @@
                  * Tells the style sheet how wide the selection column is, so that the sticky
                  * column that follows stays right after it while the grid scrolls sideways.
                  */
+                /**
+                 * Applies what the cell renderers asked of their column while drawing the rows:
+                 * an icon column sized to its icon, a column shown or hidden once the rows tell
+                 * whether it holds values.
+                 *
+                 * @method _applyDeferredColumnChanges
+                 * @private
+                 */
+                _applyDeferredColumnChanges: function EntityDataGrid__applyDeferredColumnChanges() {
+                    var dataTable = this.widgets.dataTable, columns = dataTable.getColumnSet().keys;
+                    for (var i = 0; i < columns.length; i++) {
+                        var column = columns[i];
+                        if (column.showAfterRenderSize) {
+                            dataTable.setColumnWidth(column, column.showAfterRenderSize);
+                            Dom.setStyle(column._elTh, "width", column.showAfterRenderSize + "px");
+                            Dom.addClass(column._elTh, ICON_COLUMN_CLASS);
+                            column.showAfterRenderSize = null;
+                        }
+                        if (column.showAfterRender == true) {
+                            dataTable.showColumn(column);
+                            column.showAfterRender = null;
+                        }
+                        if (column.hideAfterRender == true) {
+                            dataTable.hideColumn(column);
+                            column.hideAfterRender = null;
+                        }
+                    }
+                },
+
                 _offsetStickyColumn: function EntityDataGrid__offsetStickyColumn() {
                     var grid = Dom.get(this.id + "-grid"), firstCell = this.widgets.dataTable.getFirstTdEl();
                     var offset = firstCell != null && Dom.hasClass(firstCell, STICKY_CELL_CLASS) ? firstCell.offsetWidth : 0;
@@ -1911,14 +2056,19 @@
                 },
 
                 /**
-                 * Listens once to the scroll of the grid and of the page, whichever page hosts the grid.
+                 * Listens to the scroll of the grid and of the page, whichever page hosts the grid.
+                 * Called each time the DataTable is built: building it purges every listener of
+                 * the grid element, so the grid listener is added again, the page one only once.
+                 *
+                 * @method _listenToScroll
+                 * @private
                  */
                 _listenToScroll: function EntityDataGrid__listenToScroll() {
+                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
                     if (this.listeningToScroll) {
                         return;
                     }
                     this.listeningToScroll = true;
-                    Event.on(this.id + "-grid", SCROLL_EVENT, this.onGridScroll, this, true);
                     // Native listener: YUI does not relay the scroll of the window on every page
                     var me = this;
                     window.addEventListener(SCROLL_EVENT, function() {
@@ -2016,9 +2166,9 @@
                 },
 
                 /**
-                 * Loads more rows once the end of the loaded ones comes on screen. The list is
-                 * asked again from its first row with a larger size, on the same query, so that
-                 * groups, levels and total rows are drawn exactly as by a first load.
+                 * Loads more rows once the end of the loaded ones comes on screen: the next page
+                 * of the same query is appended, or the list is asked again from its first row
+                 * when it is drawn from all of its rows (see _canAppendRows).
                  *
                  * @method _loadMoreRowsAtListEnd
                  * @private
@@ -2027,8 +2177,79 @@
                     if (this.loadingMoreRows || this.widgets.dataTable == null || this._isLastPage() || !this._isListEndInView()) {
                         return;
                     }
-                    var grid = Dom.get(this.id + "-grid"), gridScrollTop = grid.scrollTop, pageScrollTop = Dom.getDocumentScrollTop();
                     this.loadingMoreRows = true;
+                    if (this._canAppendRows()) {
+                        this._appendNextRows();
+                    } else {
+                        this._reloadWithMoreRows();
+                    }
+                },
+
+                /**
+                 * Tells whether the next rows can be appended to the loaded ones. A list whose
+                 * groups, total row or extra drawing (a Gantt chart) are computed from all of its
+                 * loaded rows is asked again from its first row instead, as are blank rows of the
+                 * Excel mode, which stay the last rows.
+                 *
+                 * @return {boolean} true when the next page can be added under the loaded rows
+                 */
+                _canAppendRows: function EntityDataGrid__canAppendRows() {
+                    return this.options.groupBy == null && this.extraAfterDataGridUpdate.length === 0
+                        && !this._hasComputedTotalRow() && this._countBlankRows() === 0;
+                },
+
+                /**
+                 * Appends the page that follows the loaded rows: the rows already drawn are left
+                 * as they are, where asking the list again from its first row drew all of them
+                 * again (about a second for a few hundred rows).
+                 *
+                 * @method _appendNextRows
+                 * @private
+                 */
+                _appendNextRows: function EntityDataGrid__appendNextRows() {
+                    var loadedRows = this._getPageSize(), pageSize = nextPageSize(loadedRows);
+                    this._updateDataGrid.call(this, {
+                        page: loadedRows / pageSize + 1,
+                        pageSize: pageSize,
+                        append: true,
+                        onResponse: function() {
+                            this.loadingMoreRows = false;
+                        },
+                        callback: function() {
+                            // Later refreshes ask for every loaded row in one page
+                            this.pageSize = loadedRows + pageSize;
+                            this._afterRowsAppended();
+                        }
+                    });
+                },
+
+                /**
+                 * Brings up to date what a render does for the rows it draws, after rows were
+                 * appended without a render.
+                 *
+                 * @method _afterRowsAppended
+                 * @private
+                 */
+                _afterRowsAppended: function EntityDataGrid__afterRowsAppended() {
+                    this._applyDeferredColumnChanges();
+                    this._addSortDnD();
+                    this._fitPivotColumn();
+                    this._offsetStickyColumn();
+                    this._markSortableGrid();
+                    this._updateRowCount();
+                    Bubbling.fire(this.scopeId + "selectedFilesChanged");
+                    // The appended rows may still not fill the screen
+                    this._loadMoreRowsAtListEnd();
+                },
+
+                /**
+                 * Asks the list again from its first row with more rows, keeping the scroll.
+                 *
+                 * @method _reloadWithMoreRows
+                 * @private
+                 */
+                _reloadWithMoreRows: function EntityDataGrid__reloadWithMoreRows() {
+                    var grid = Dom.get(this.id + "-grid"), gridScrollTop = grid.scrollTop, pageScrollTop = Dom.getDocumentScrollTop();
                     this.pageSize = nextLoadedRows(this._getPageSize());
                     this.afterDataGridUpdate.push(function() {
                         grid.scrollTop = gridScrollTop;
@@ -2107,12 +2328,37 @@
                     if (!this._acceptsBlankRows()) {
                         return;
                     }
-                    var missing = Math.min(minimum || BLANK_ROW_COUNT, MAX_BLANK_ROWS) - this._countBlankRows();
+                    var missing = Math.min(minimum || this._countFittingBlankRows(), MAX_BLANK_ROWS) - this._countBlankRows();
                     if (missing > 0) {
                         this.widgets.dataTable.addRows(this._newBlankRows(missing), this._getBlankRowIndex());
                         // Drawing the blank rows can change the layout around the grid, as a window resize does
                         this._fitGridToViewport();
                     }
+                },
+
+                /**
+                 * Counts the blank rows that fill the grid under the rows of the list: a short list
+                 * gets no scroll bar over blank rows only, a list that fills the grid gets the fewest.
+                 *
+                 * @method _countFittingBlankRows
+                 * @private
+                 * @return {number} the number of blank rows wanted under the list
+                 */
+                _countFittingBlankRows: function EntityDataGrid__countFittingBlankRows() {
+                    var grid = Dom.get(this.id + "-grid"), dataTable = this.widgets.dataTable;
+                    if (!grid || !grid.clientHeight || !dataTable) {
+                        return BLANK_ROW_COUNT;
+                    }
+                    var rows = dataTable.getTbodyEl().rows, used = dataTable.getTheadEl().offsetHeight, rowHeight = BLANK_ROW_HEIGHT;
+                    for (var i = 0; i < rows.length; i++) {
+                        var record = dataTable.getRecord(rows[i]);
+                        if (record && this.isBlankRow(record)) {
+                            rowHeight = Math.max(rows[i].offsetHeight, rowHeight);
+                        } else {
+                            used += rows[i].offsetHeight;
+                        }
+                    }
+                    return Math.max(MIN_BLANK_ROWS, Math.floor((grid.clientHeight - used) / rowHeight));
                 },
 
                 /**
@@ -2734,7 +2980,7 @@
                     var cacheTimeStamp = this.cacheTimeStamp
 
                     if (!cacheTimeStamp) {
-                        cacheTimeStamp = Alfresco.util.findValueByDotNotation(this.services.preferences.get(), "fr.becpg.column.cache.timeStamp");
+                        cacheTimeStamp = this.services.localPreferences.get(COLUMN_CACHE_TIMESTAMP_PREF);
                     }
 
                     if (cacheTimeStamp && cacheTimeStamp != null) {
@@ -3491,27 +3737,7 @@
 
                         }
 
-                        var isResize = false;
-                        for (var i = 0, allKeys = this.widgets.dataTable.getColumnSet().keys, len = allKeys.length; i < len; i++) {
-                            if (allKeys[i].showAfterRenderSize) {
-                                if (allKeys[i].width != allKeys[i].showAfterRenderSize) {
-                                    isResize = true;
-                                }
-                                this.widgets.dataTable.setColumnWidth(allKeys[i], allKeys[i].showAfterRenderSize);
-                                Dom.setStyle(allKeys[i]._elTh, "width", allKeys[i].showAfterRenderSize + "px");
-                                allKeys[i].showAfterRenderSize = null;
-                            }
-
-                            if (allKeys[i].showAfterRender == true) {
-                                this.widgets.dataTable.showColumn(allKeys[i]);
-                                allKeys[i].showAfterRender = null;
-                            }
-                            if (allKeys[i].hideAfterRender == true) {
-                                this.widgets.dataTable.hideColumn(allKeys[i]);
-                                allKeys[i].hideAfterRender = null;
-                            }
-
-                        }
+                        this._applyDeferredColumnChanges();
 
                         // Item Select menu button
                         if (this.widgets.itemSelect == null) {
@@ -3548,6 +3774,7 @@
                         this.afterDataGridUpdate = [];
 
                         this._fitGridToViewport();
+                        this._fitPivotColumn();
                         this._offsetStickyColumn();
                         this._markSortableGrid();
                         this._updateRowCount();
@@ -4432,7 +4659,7 @@
 
                         if (obj.clearCache != null && obj.clearCache == true && obj.cacheTimeStamp) {
                             this.cacheTimeStamp = obj.cacheTimeStamp;
-                            this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": obj.cacheTimeStamp });
+                            this.services.localPreferences.set(COLUMN_CACHE_TIMESTAMP_PREF, obj.cacheTimeStamp);
                             // Same list, new columns (column picker): the grid keeps its sideways position
                             if (!obj.dataList) {
                                 this._keepGridScrollLeft();
@@ -4448,6 +4675,9 @@
                         }
                         this.currentPage = 1;
                         this.pageSize = null;
+                        // The token above drops the response of a load of more rows still in flight,
+                        // so nothing else would clear its flag and the grid would stop at its first rows
+                        this.loadingMoreRows = false;
 
                         this.currentSort = null;
                         this.currentSortDir = null;
@@ -4520,17 +4750,9 @@
                         this.services.preferences = new Alfresco.service.Preferences();
                     }
                     this.cacheTimeStamp = (new Date().getTime());
-                    var prefs = this._getColumnPrefsPath(itemType);
-                    this.services.preferences.set(prefs, obj.selectedColumns, {
-                        successCallback: function() {
-                            this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": this.cacheTimeStamp }, {
-                                successCallback: function() {
-                                    this.populateDataGrid();
-                                }
-                            });
-                        }
-
-                    });
+                    this.services.localPreferences.set(COLUMN_CACHE_TIMESTAMP_PREF, this.cacheTimeStamp);
+                    // the columns stay in the repository preferences: the server renders the grid from them
+                    this.services.preferences.set(this._getColumnPrefsPath(itemType), obj.selectedColumns);
 
                 },
                 /**
@@ -4564,7 +4786,7 @@
                     var obj = args[1];
                     if ((obj !== null) && obj.clearCache != null && obj.clearCache == true && obj.cacheTimeStamp) {
                         this.cacheTimeStamp = obj.cacheTimeStamp;
-                        this.services.preferences.set("fr.becpg.column.cache", { "timeStamp": obj.cacheTimeStamp });
+                        this.services.localPreferences.set(COLUMN_CACHE_TIMESTAMP_PREF, obj.cacheTimeStamp);
                     }
 
                     this._updateDataGrid.call(this,
@@ -5020,11 +5242,17 @@
                     p_obj = p_obj || {};
                     // pins this request to the currently active list (see activeListToken)
                     var listToken = this.activeListToken;
+                    if (!p_obj.append && !p_obj.updateOnly) {
+                        // rows asked for next by an earlier request no longer follow the rows to come
+                        this.rowsLoadCount = (this.rowsLoadCount || 0) + 1;
+                    }
+                    var rowsLoad = this.rowsLoadCount;
                     var successFilter = YAHOO.lang.merge({}, p_obj.filter !== undefined ? p_obj.filter
                         : this.currentFilter), loadingMessage = null, timerShowLoadingMessage = null, me = this, params =
                         {
                             filter: successFilter,
-                            page: p_obj.page
+                            page: p_obj.page,
+                            pageSize: p_obj.pageSize
                         };
 
                     // Clear the current document list if the data
@@ -5063,7 +5291,8 @@
 
                     // Slow data webscript message
                     this.loadingMessageShowing = false;
-                    timerShowLoadingMessage = YAHOO.lang.later(this.options.loadingMessageDelay, this,
+                    // Rows appended under the loaded ones leave the grid usable: no message over the page
+                    timerShowLoadingMessage = p_obj.append ? null : YAHOO.lang.later(this.options.loadingMessageDelay, this,
                         fnShowLoadingMessage);
                     var destroyLoaderMessage = null;
                     destroyLoaderMessage = function EntityDataGrid__uDG_destroyLoaderMessage() {
@@ -5108,8 +5337,15 @@
                             p_obj.onResponse.call(this);
                         }
 
+                        if (p_obj.append) {
+                            if (rowsLoad === this.rowsLoadCount) {
+                                this.widgets.dataTable.onDataReturnAppendRows.call(this.widgets.dataTable,
+                                    sRequest, oResponse, oPayload);
+                                p_obj.callback.call(this);
+                            }
+                        }
                         // In Excel mode too: that refresh keeps the open cell editor and the active cell on their row
-                        if (p_obj.updateOnly && this.scopeId == "" && (this.isExcelMode() || this._countBlankRows() > 0)) {
+                        else if (p_obj.updateOnly && this.scopeId == "" && (this.isExcelMode() || this._countBlankRows() > 0)) {
                             this._updateRowsAroundBlankRows(sRequest, oResponse, oPayload);
                             if (p_obj.callback) {
                                 p_obj.callback.call(this);

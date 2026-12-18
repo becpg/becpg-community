@@ -18,15 +18,23 @@
 package fr.becpg.repo.action.executer;
 
 import java.util.Calendar;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.alfresco.repo.action.executer.ActionExecuterAbstractBase;
+import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.repo.transaction.AlfrescoTransactionSupport;
+import org.alfresco.repo.transaction.RetryingTransactionHelper;
 import org.alfresco.service.cmr.action.Action;
 import org.alfresco.service.cmr.action.ParameterDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.transaction.TransactionService;
 import org.alfresco.util.transaction.TransactionListenerAdapter;
+import org.alfresco.util.transaction.TransactionSupportUtil;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
@@ -61,9 +69,19 @@ public class UserImporterActionExecuter extends ActionExecuterAbstractBase {
 	/** Constant <code>LOG_SEPARATOR="\n"</code> */
 	private static final String LOG_SEPARATOR = "\n";
 
+	private static final String KEY_FILES_TO_IMPORT = UserImporterActionExecuter.class.getName() + ".filesToImport";
+
 	private UserImporterService userImporterService;
 	
 	private ImportService importService;
+
+	private TransactionService transactionService;
+
+	private NodeService nodeService;
+
+	private ThreadPoolExecutor importThreadExecuter;
+
+	private final TransactionListenerAdapter transactionListener = new UserImportTransactionListener();
 
 	/**
 	 * Sets the import service.
@@ -83,10 +101,81 @@ public class UserImporterActionExecuter extends ActionExecuterAbstractBase {
 		this.userImporterService = userImporterService;
 	}
 
-	/** {@inheritDoc} */
+	/**
+	 * <p>Setter for the field <code>transactionService</code>.</p>
+	 *
+	 * @param transactionService a {@link org.alfresco.service.transaction.TransactionService} object
+	 */
+	public void setTransactionService(TransactionService transactionService) {
+		this.transactionService = transactionService;
+	}
+
+	/**
+	 * <p>Setter for the field <code>nodeService</code>.</p>
+	 *
+	 * @param nodeService a {@link org.alfresco.service.cmr.repository.NodeService} object
+	 */
+	public void setNodeService(NodeService nodeService) {
+		this.nodeService = nodeService;
+	}
+
+	/**
+	 * <p>Setter for the field <code>importThreadExecuter</code>.</p>
+	 *
+	 * @param importThreadExecuter the pool that runs the imports once the upload is committed
+	 */
+	public void setImportThreadExecuter(ThreadPoolExecutor importThreadExecuter) {
+		this.importThreadExecuter = importThreadExecuter;
+	}
+
+	/**
+	 * Registers the uploaded file for an import run after the upload is committed. Run inside the
+	 * upload transaction, as a synchronous rule does, the import locked rows that this transaction
+	 * still held and blocked every write on them; each retry of the upload also replayed the whole
+	 * file and sent the account mails again.
+	 */
 	@Override
 	protected void executeImpl(Action action, NodeRef actionedUponNodeRef) {
-		// import file
+		AlfrescoTransactionSupport.bindListener(transactionListener);
+		Set<NodeRef> nodeRefs = TransactionSupportUtil.getResource(KEY_FILES_TO_IMPORT);
+		if (nodeRefs == null) {
+			nodeRefs = new HashSet<>();
+			TransactionSupportUtil.bindResource(KEY_FILES_TO_IMPORT, nodeRefs);
+		}
+		nodeRefs.add(actionedUponNodeRef);
+	}
+
+	/**
+	 * Imports the users of a file in a transaction of its own, then moves the file to the done or
+	 * failed folder. Each row commits in its own transaction, which sends the mail of its account:
+	 * the import is therefore never replayed, a replay would reset the passwords of the rows already
+	 * committed and mail them again. An import that fails anyway sends its file to the failed folder.
+	 *
+	 * @param fileNodeRef the uploaded file
+	 */
+	void importFile(NodeRef fileNodeRef) {
+		RetryingTransactionHelper txHelper = transactionService.getRetryingTransactionHelper();
+		txHelper.setMaxRetries(0);
+		try {
+			txHelper.doInTransaction(() -> {
+				importFileIfPresent(fileNodeRef);
+				return null;
+			}, false, true);
+		} catch (RuntimeException e) {
+			_logger.error("Cannot import users of " + fileNodeRef, e);
+			importService.moveImportedFile(fileNodeRef, true, LOG_ERROR + e.getMessage(), null);
+		}
+	}
+
+	private void importFileIfPresent(NodeRef fileNodeRef) {
+		if (nodeService.exists(fileNodeRef)) {
+			importUsersThenMoveFile(fileNodeRef);
+		} else {
+			_logger.warn("User import file removed before its import: " + fileNodeRef);
+		}
+	}
+
+	private void importUsersThenMoveFile(NodeRef actionedUponNodeRef) {
 		StringBuilder logBuilder = new StringBuilder(LOG_STARTING_DATE);
 		logBuilder.append(Calendar.getInstance().getTime());
 		
@@ -117,12 +206,32 @@ public class UserImporterActionExecuter extends ActionExecuterAbstractBase {
 				importService.moveImportedFile(actionedUponNodeRef, hasFailed.get(), logBuilder.toString(), null);
 			}
 		});
-		
 	}
 
 	/** {@inheritDoc} */
 	@Override
 	protected void addParameterDefinitions(List<ParameterDefinition> paramList) {
 
+	}
+
+	/**
+	 * Queues the import of the files uploaded by the transaction, once it is committed, as the user
+	 * who uploaded them.
+	 */
+	private class UserImportTransactionListener extends TransactionListenerAdapter {
+
+		@Override
+		public void afterCommit() {
+			Set<NodeRef> nodeRefs = TransactionSupportUtil.getResource(KEY_FILES_TO_IMPORT);
+			if (nodeRefs != null) {
+				String uploader = AuthenticationUtil.getFullyAuthenticatedUser();
+				for (NodeRef nodeRef : nodeRefs) {
+					importThreadExecuter.execute(() -> AuthenticationUtil.runAs(() -> {
+						importFile(nodeRef);
+						return null;
+					}, uploader));
+				}
+			}
+		}
 	}
 }

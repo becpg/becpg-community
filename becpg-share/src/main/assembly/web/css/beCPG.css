@@ -506,6 +506,10 @@ img.icon16_11 {
 	--becpg-search-loupe-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E");
 	--becpg-search-clear-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
 	--becpg-search-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	--becpg-search-enter-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 4v7a4 4 0 0 1-4 4H4'/%3E%3Cpath d='m9 10-5 5 5 5'/%3E%3C/svg%3E");
+	--becpg-search-clock-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+	--becpg-search-sliders-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 4h-7'/%3E%3Cpath d='M10 4H3'/%3E%3Cpath d='M21 12h-9'/%3E%3Cpath d='M8 12H3'/%3E%3Cpath d='M21 20h-5'/%3E%3Cpath d='M12 20H3'/%3E%3Cpath d='M14 2v4'/%3E%3Cpath d='M8 10v4'/%3E%3Cpath d='M16 18v4'/%3E%3C/svg%3E");
+	--becpg-search-arrow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E");
 }
 
 #SHARE_HEADER .alfresco-header-SearchBox {
@@ -562,14 +566,20 @@ img.icon16_11 {
 	opacity: 1;
 }
 
-/* The Aikau bitmap gives way to the outline loupe: an empty image painted through the mask */
-#SHARE_HEADER .alfresco-header-SearchBox img.alf-search-icon {
-	position: relative;
-	top: -1px; /* the menu bar that holds the loupe sits 1px low: back on the axis of the text */
+/* The outline loupe in front of the field: a plain icon that focuses the field, the advanced search being
+   offered at the bottom of the live search panel */
+#SHARE_HEADER .alfresco-header-SearchBox-menu {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+}
+
+#SHARE_HEADER .alfresco-header-SearchBox .alf-search-icon {
+	display: block;
 	width: 16px;
 	height: 16px;
 	padding: 0 2px 0 8px;
-	content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'/%3E");
+	cursor: text;
 	background-color: var(--becpg-search-icon);
 	-webkit-mask: var(--becpg-search-loupe-mask) 0 0 / 16px 16px no-repeat content-box;
 	mask: var(--becpg-search-loupe-mask) 0 0 / 16px 16px no-repeat content-box;
@@ -717,6 +727,94 @@ img.icon16_11 {
 	border-color: var(--becpg-search-more-hover-border);
 	background-color: var(--becpg-search-more-hover-background);
 	text-decoration: none;
+}
+
+/* --- Live search panel: search the typed text, recent searches, advanced search --- */
+#SHARE_HEADER .alf-livesearch-query,
+#SHARE_HEADER .alf-livesearch-recent-item,
+#SHARE_HEADER .alf-livesearch-advanced a {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 14px;
+	color: var(--becpg-search-popup-text);
+	font-size: var(--becpg-search-font-size);
+	line-height: 18px;
+	text-decoration: none;
+}
+
+#SHARE_HEADER .alf-livesearch-query::before,
+#SHARE_HEADER .alf-livesearch-recent-item::before,
+#SHARE_HEADER .alf-livesearch-advanced a::before,
+#SHARE_HEADER .alf-livesearch-advanced a::after {
+	content: "";
+	flex: 0 0 16px;
+	height: 16px;
+	background-color: var(--becpg-search-meta);
+	-webkit-mask: var(--becpg-search-clock-mask) no-repeat center / 16px 16px;
+	mask: var(--becpg-search-clock-mask) no-repeat center / 16px 16px;
+}
+
+#SHARE_HEADER .alf-livesearch-query {
+	margin: -6px 0 0; /* flush with the top edge of the panel */
+	border-radius: var(--becpg-search-radius) var(--becpg-search-radius) 0 0;
+	background: var(--becpg-search-row-hover);
+	font-weight: 600;
+}
+
+#SHARE_HEADER .alf-livesearch-query::before {
+	background-color: var(--becpg-search-link);
+	-webkit-mask-image: var(--becpg-search-enter-mask);
+	mask-image: var(--becpg-search-enter-mask);
+}
+
+#SHARE_HEADER .alf-livesearch-query__label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--becpg-search-link);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#SHARE_HEADER .alf-livesearch-query__key {
+	flex: 0 0 auto;
+	color: var(--becpg-search-meta);
+	font-size: var(--becpg-search-small-font-size);
+	font-weight: normal;
+}
+
+#SHARE_HEADER .alf-livesearch-recent-item {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#SHARE_HEADER .alf-livesearch-recent-item:hover,
+#SHARE_HEADER .alf-livesearch-advanced a:hover,
+#SHARE_HEADER .alf-livesearch-query:hover {
+	background-color: var(--becpg-search-row-hover);
+	text-decoration: none;
+}
+
+#SHARE_HEADER .alf-livesearch-advanced {
+	margin: 6px 0 -6px; /* flush with the bottom edge of the panel */
+	border-top: 1px solid var(--becpg-search-popup-border);
+}
+
+#SHARE_HEADER .alf-livesearch-advanced a {
+	border-radius: 0 0 var(--becpg-search-radius) var(--becpg-search-radius);
+}
+
+#SHARE_HEADER .alf-livesearch-advanced a::before {
+	-webkit-mask-image: var(--becpg-search-sliders-mask);
+	mask-image: var(--becpg-search-sliders-mask);
+}
+
+#SHARE_HEADER .alf-livesearch-advanced a::after {
+	margin-left: auto;
+	-webkit-mask-image: var(--becpg-search-arrow-mask);
+	mask-image: var(--becpg-search-arrow-mask);
 }
 
 /* The Aikau bitmap arrow becomes a chevron, right after the label */
@@ -2037,4 +2135,16 @@ body:not(.yui-skin-ember-light) .archive-and-download .aggregate-progress-div > 
 	background-color: var(--becpg-blue, #0c79bf);
 	font-size: 0;
 	line-height: 0;
+}
+
+/* --- "No icons in the data lists" icon set (Admin Tools > Application, Customize Site) ---------------- */
+/* The characteristic and type icons repeat on every row of a list and say nothing the name does not: the
+   choice takes them out of the data lists. Only the main grid of a composition view keeps its icons, the
+   type of a component matters there (its bottom dashlets, ingredients or allergens, lose them), and so do
+   the icons that carry an information: computed value, error, requirement, group toggle, dynamic composition, alert count,
+   labeling rule on or off.
+   Only the data rows are concerned: the header keeps its column chooser and selection menu icons */
+body.bcpg-no-list-icons .datagrid:not(.formulation-view > div > .datagrid) .yui-dt-data .yui-dt-liner span[class]:not([class*="formulated"]):not([class*="error"]):not([class*="reqType"]):not(.gicon):not([class*="dynaComp"]):not(.document-version):not(.warning):not(.rule-enabled):not(.rule-disabled) {
+	padding-left: 0 !important;
+	background-image: none !important;
 }

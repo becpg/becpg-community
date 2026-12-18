@@ -1,16 +1,22 @@
 package fr.becpg.repo.product.formulation.details;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+import org.alfresco.service.cmr.repository.NodeRef;
 import org.springframework.extensions.surf.util.I18NUtil;
 
+import fr.becpg.model.BeCPGModel;
 import fr.becpg.repo.product.data.CharactDetailAdditionalValue;
+import fr.becpg.repo.product.data.CharactDetails;
 import fr.becpg.repo.product.data.CharactDetailsValue;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.productList.CompoListDataItem;
 import fr.becpg.repo.product.data.productList.IngListDataItem;
 import fr.becpg.repo.product.formulation.FormulationFilters;
 import fr.becpg.repo.product.formulation.FormulationHelper;
+import fr.becpg.repo.regulatory.RegulatoryHelper;
 import fr.becpg.repo.repository.model.SimpleCharactDataItem;
 
 /**
@@ -19,6 +25,38 @@ import fr.becpg.repo.repository.model.SimpleCharactDataItem;
  * @author matthieu
  */
 public class IngCharactDetailsVisitor extends SimpleCharactDetailsVisitor {
+
+	/** {@inheritDoc} */
+	@Override
+	protected CharactDetailsVisitorContext createVisitorContext(ProductData productData, List<NodeRef> dataListItems, Integer maxLevel,
+			CharactDetails charactDetails) {
+		CharactDetailsVisitorContext context = super.createVisitorContext(productData, dataListItems, maxLevel, charactDetails);
+		if (dataListItems != null) {
+			for (NodeRef dataListItem : dataListItems) {
+				if (!entityDictionaryService.isSubClass(nodeService.getType(dataListItem), BeCPGModel.TYPE_CHARACT)
+						&& alfrescoRepository.findOne(dataListItem) instanceof IngListDataItem ingItem
+						&& ingItem.getIng() != null) {
+					context.getTargetIngTypesByIng()
+							.computeIfAbsent(ingItem.getIng(), k -> new HashSet<>())
+							.add(RegulatoryHelper.normalizeIngTypes(ingItem.getIngTypes()));
+				}
+			}
+		}
+		return context;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	protected boolean shouldVisitPartItem(CharactDetailsVisitorContext context, ProductData partProduct, SimpleCharactDataItem simpleCharact) {
+		if (simpleCharact instanceof IngListDataItem ingItem && ingItem.getIng() != null) {
+			Set<List<NodeRef>> expectedTypes = context.getTargetIngTypesByIng().get(ingItem.getIng());
+			if (expectedTypes != null && !expectedTypes.isEmpty()) {
+				List<NodeRef> effectiveTypes = RegulatoryHelper.resolveEffectiveIngTypes(context.getCurrentCompoIngTypes(), ingItem);
+				return expectedTypes.contains(effectiveTypes);
+			}
+		}
+		return super.shouldVisitPartItem(context, partProduct, simpleCharact);
+	}
 
 	/** {@inheritDoc} */
 	@Override

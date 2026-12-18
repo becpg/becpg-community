@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -55,19 +56,37 @@ public class EcobalyseIngredientService {
 	/** Constant <code>SUGGESTION_LIMIT=100</code> */
 	private static final int SUGGESTION_LIMIT = 100;
 
-	private Map<String, EcobalyseIngredient> ingredients;
+	private volatile IngredientIndex index;
 
 	/**
-	 * <p>Finds an ingredient by its Ecobalyse alias or identifier.</p>
+	 * The reference indexed by alias and identifier, and by name. Both maps are read-only and
+	 * published together, so a concurrent reader never sees one without the other.
 	 *
-	 * @param code the alias or the identifier held by {@code bcpg:ecobalyseCode}
+	 * @param byCode the ingredients by alias and by identifier
+	 * @param byName the ingredients by trimmed, lower-cased name
+	 */
+	private record IngredientIndex(Map<String, EcobalyseIngredient> byCode, Map<String, EcobalyseIngredient> byName) {
+	}
+
+	/**
+	 * <p>Finds an ingredient by its Ecobalyse alias, its identifier or its name.</p>
+	 *
+	 * <p>The name is accepted because the code field may hold the label of the ingredient,
+	 * as typed or imported, rather than its alias. It is compared trimmed and ignoring case.</p>
+	 *
+	 * @param code the alias, the identifier or the name held by {@code bcpg:ecobalyseCode}
 	 * @return a {@link java.util.Optional} object
 	 */
 	public Optional<EcobalyseIngredient> findByCode(String code) {
 		if ((code == null) || code.isBlank()) {
 			return Optional.empty();
 		}
-		return Optional.ofNullable(getIngredients().get(code));
+
+		EcobalyseIngredient ingredient = getIngredients().get(code.trim());
+		if (ingredient == null) {
+			ingredient = getIndex().byName().get(nameKey(code));
+		}
+		return Optional.ofNullable(ingredient);
 	}
 
 	/**
@@ -76,10 +95,20 @@ public class EcobalyseIngredientService {
 	 * @return a {@link java.util.Map} object, never null
 	 */
 	public Map<String, EcobalyseIngredient> getIngredients() {
-		if (ingredients == null) {
-			loadIngredients();
+		return getIndex().byCode();
+	}
+
+	/**
+	 * Returns the index of the reference, reading it on first use.
+	 *
+	 * @return the loaded index, never null
+	 */
+	private IngredientIndex getIndex() {
+		IngredientIndex loaded = index;
+		if (loaded == null) {
+			loaded = loadIndex();
 		}
-		return Collections.unmodifiableMap(ingredients);
+		return loaded;
 	}
 
 	/**
@@ -133,10 +162,17 @@ public class EcobalyseIngredientService {
 	}
 
 	/**
-	 * <p>loadIngredients.</p>
+	 * <p>Reads the reference once and publishes both indexes in a single write.</p>
+	 *
+	 * @return the loaded index
 	 */
-	private void loadIngredients() {
-		ingredients = new LinkedHashMap<>();
+	private synchronized IngredientIndex loadIndex() {
+		if (index != null) {
+			return index;
+		}
+
+		Map<String, EcobalyseIngredient> byCode = new LinkedHashMap<>();
+		Map<String, EcobalyseIngredient> byName = new LinkedHashMap<>();
 
 		try (InputStream in = new ClassPathResource(INGREDIENTS_PATH).getInputStream();
 				InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
@@ -144,30 +180,51 @@ public class EcobalyseIngredientService {
 
 			String[] line = null;
 			while ((line = csvReader.readNext()) != null) {
-				indexIngredient(parseLine(line));
+				indexIngredient(parseLine(line), byCode, byName);
 			}
 
 			if (logger.isDebugEnabled()) {
-				logger.debug("Loaded " + ingredients.size() + " Ecobalyse ingredient keys");
+				logger.debug("Loaded " + byCode.size() + " Ecobalyse ingredient keys");
 			}
 		} catch (IOException e) {
 			logger.error("Failed to load the Ecobalyse ingredients from " + INGREDIENTS_PATH, e);
-			ingredients = new LinkedHashMap<>();
+			byCode.clear();
+			byName.clear();
+		}
+
+		index = new IngredientIndex(Collections.unmodifiableMap(byCode), Collections.unmodifiableMap(byName));
+		return index;
+	}
+
+	/**
+	 * <p>Indexes an ingredient by alias and identifier, and separately by name.</p>
+	 *
+	 * @param ingredient a {@link fr.becpg.repo.product.formulation.ecobalyse.EcobalyseIngredient} object
+	 * @param byCode the index by alias and identifier
+	 * @param byName the index by name, the first ingredient of a name winning
+	 */
+	private void indexIngredient(EcobalyseIngredient ingredient, Map<String, EcobalyseIngredient> byCode,
+			Map<String, EcobalyseIngredient> byName) {
+		if ((ingredient.getAlias() != null) && !ingredient.getAlias().isBlank()) {
+			byCode.put(ingredient.getAlias(), ingredient);
+		}
+		if ((ingredient.getId() != null) && !ingredient.getId().isBlank()) {
+			byCode.put(ingredient.getId(), ingredient);
+		}
+		if ((ingredient.getName() != null) && !ingredient.getName().isBlank()) {
+			byName.putIfAbsent(nameKey(ingredient.getName()), ingredient);
 		}
 	}
 
 	/**
-	 * <p>indexIngredient.</p>
+	 * <p>Key under which a name is indexed, so a label differing only by case or by the
+	 * surrounding spaces still resolves.</p>
 	 *
-	 * @param ingredient a {@link fr.becpg.repo.product.formulation.ecobalyse.EcobalyseIngredient} object
+	 * @param name the name of an ingredient
+	 * @return the trimmed lower case name
 	 */
-	private void indexIngredient(EcobalyseIngredient ingredient) {
-		if ((ingredient.getAlias() != null) && !ingredient.getAlias().isBlank()) {
-			ingredients.put(ingredient.getAlias(), ingredient);
-		}
-		if ((ingredient.getId() != null) && !ingredient.getId().isBlank()) {
-			ingredients.put(ingredient.getId(), ingredient);
-		}
+	private String nameKey(String name) {
+		return name.trim().toLowerCase(Locale.ROOT);
 	}
 
 	/**
