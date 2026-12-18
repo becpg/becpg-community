@@ -23,14 +23,17 @@ function main() {
 
 	model.isAIEnable = (user != null && user.capabilities["isAIUser"] != null && user.capabilities["isAIUser"] == true) || false;
 
-	if (model.isAIEnable) {
+	model.isAILocked = (user != null && user.capabilities["isAIVisible"] == true && !model.isAIEnable) || false;
+
+	if (model.isAIEnable || model.isAILocked) {
 
 		var watson = {
 			id: "Watson",
 			name: "beCPG.component.Watson",
 			options: {
-				ticket: model.beCPGAuthTocken,
-				locale: locale
+				ticket: model.isAIEnable ? model.beCPGAuthTocken : null,
+				locale: locale,
+				locked: model.isAILocked
 			}
 		};
 		model.widgets.push(watson);

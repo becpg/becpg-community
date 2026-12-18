@@ -86,6 +86,7 @@ import fr.becpg.api.BeCPGPublicApi;
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.EntityListState;
 import fr.becpg.model.ReportModel;
+import fr.becpg.model.SystemGroup;
 import fr.becpg.repo.activity.EntityActivityService;
 import fr.becpg.repo.activity.data.ActivityEvent;
 import fr.becpg.repo.activity.data.ActivityType;
@@ -116,6 +117,7 @@ import fr.becpg.repo.helper.impl.AssociationCriteriaFilter;
 import fr.becpg.repo.helper.impl.AssociationCriteriaFilter.AssociationCriteriaFilterMode;
 import fr.becpg.repo.helper.impl.EntitySourceAssoc;
 import fr.becpg.repo.hierarchy.HierarchyService;
+import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.license.BeCPGLicenseManager;
 import fr.becpg.repo.mail.BeCPGMailService;
 import fr.becpg.repo.olap.OlapService;
@@ -2037,6 +2039,37 @@ public final class BeCPGScriptHelper extends BaseScopableProcessorExtension {
 	 */
 	public boolean isLicenseValid() {
 		return beCPGLicenseManager.isLicenseValid();
+	}
+
+	/**
+	 * Tells whether a user, as a member of the group of a module, may use that module.
+	 *
+	 * @param moduleGroupName the name of the group of the module: OlapUser, AiUser or RegulatoryUser
+	 * @param userName the member of the group
+	 * @return true when the license enables the module or the user is a special license user
+	 */
+	public boolean isModuleOpenTo(String moduleGroupName, String userName) {
+		return beCPGLicenseManager.isModuleOpenTo(SystemGroup.valueOf(moduleGroupName), userName);
+	}
+
+	/**
+	 * Tells whether the interface may show AI at all. An instance that did not subscribe to AI sets
+	 * {@code beCPG.ai.enabled=false}; any other value, or none, keeps AI visible.
+	 *
+	 * @return false when AI is hidden for every user of the instance
+	 */
+	public boolean isAiEnabled() {
+		return AiModuleSwitch.isEnabled(systemConfigurationService);
+	}
+
+	/**
+	 * Tells whether the group of a module holds more members than the license allows.
+	 *
+	 * @param moduleGroupName the name of the group of the module: OlapUser, AiUser or RegulatoryUser
+	 * @return true when the module has a positive quota and more members, special license users excluded
+	 */
+	public boolean isModuleQuotaExceeded(String moduleGroupName) {
+		return beCPGLicenseManager.isModuleQuotaExceeded(SystemGroup.valueOf(moduleGroupName));
 	}
 
 	/**

@@ -401,7 +401,7 @@
 
                 }
 
-                if (beCPG.constants.AI_ENABLED && this.options.showAiSuggestion && !this.options.showOnlyLocation) {
+                if ((beCPG.constants.AI_ENABLED || beCPG.constants.AI_LOCKED) && this.options.showAiSuggestion && !this.options.showOnlyLocation) {
                     function initAiSuggestion() {
 
                         var record = {
@@ -417,7 +417,9 @@
 
                         var html = "", aiSuggestionService = new beCPG.service.AiSuggestion();
 
-                        if (aiSuggestionService.isEnabled(record)) {
+                        if (beCPG.constants.AI_LOCKED) {
+                            html = '<a class="ai-suggestion-action ai-locked" title="' + me.msg("ai.locked.tip") + '" tabindex="0">' + me.msg("aisuggestion.show.label") + '</a>';
+                        } else if (aiSuggestionService.isEnabled(record)) {
                             html = '<a class="ai-suggestion-action enabled" title="' + me.msg("aisuggestion.show.tip") + '" tabindex="0"></a>';
                         } else {
                             html = '<a class="ai-suggestion-action" title="' + me.msg("aisuggestion.show.tip") + '" tabindex="0">' + me.msg("aisuggestion.show.label") + '</a>';
@@ -427,7 +429,9 @@
                             spanEl.innerHTML = html;
 
                             YAHOO.util.Event.addListener(spanEl, "click", function(e) {
-                                aiSuggestionService.showSuggestions(record, e, { docked: true });
+                                if (!beCPG.constants.AI_LOCKED) {
+                                    aiSuggestionService.showSuggestions(record, e, { docked: true });
+                                }
                                 YAHOO.util.Event.preventDefault(e);
                             }, null, me);
                         }

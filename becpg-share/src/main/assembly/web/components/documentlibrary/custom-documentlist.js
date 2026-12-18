@@ -141,7 +141,7 @@
 								//beCPG 
                            	   if (!record.node.isContainer ){
    								   html += '<span class="item  item-social  item-separator">' + Alfresco.DocumentList.generateBasket(this, record) + '</span>';
-								   if (beCPG.constants.AI_ENABLED && record.node.aspects && record.node.aspects.indexOf("bcpg:aiValidationAspect") !== -1) {
+								   if ((beCPG.constants.AI_ENABLED || beCPG.constants.AI_LOCKED) && record.node.aspects && record.node.aspects.indexOf("bcpg:aiValidationAspect") !== -1) {
    								   		html += '<span class="item  item-social  item-separator">' + Alfresco.DocumentList.generateAiSuggestion(this, record) + '</span>';
 								   }
 								}
@@ -240,7 +240,7 @@
 				         var fnAiSuggestionHandler = function DL_fnAiSuggestionHandler(layer, args)
 				         {
 				            var owner = YAHOO.Bubbling.getOwnerByTagName(args[1].anchor, "div");
-				            if (owner !== null)
+				            if (owner !== null && !beCPG.constants.AI_LOCKED)
 				            {
 				               me.onAiSuggestion.call(me, args[1].target.offsetParent, args[1].event);
 				            }
@@ -1115,7 +1115,9 @@
 	 * @return {string} HTML mark-up for AI Suggestion UI
 	 */
 	Alfresco.DocumentList.generateAiSuggestion = function DL_generateAiSuggestion(scope, record) {		
-		if ( scope.services.aiSuggestion.isEnabled(record)) {
+		if (beCPG.constants.AI_LOCKED) {
+			html = '<a class="ai-suggestion-action ai-locked" title="' + scope.msg("ai.locked.tip") + '" tabindex="0">' + scope.msg("aisuggestion.show.label") + '</a>';
+		} else if ( scope.services.aiSuggestion.isEnabled(record)) {
 			html = '<a class="ai-suggestion-action enabled" title="' + scope.msg("aisuggestion.show.tip") + '" tabindex="0"></a>';
 		} else {
 			html = '<a class="ai-suggestion-action" title="' + scope.msg("aisuggestion.show.tip") + '" tabindex="0">' + scope.msg("aisuggestion.show.label") + '</a>';

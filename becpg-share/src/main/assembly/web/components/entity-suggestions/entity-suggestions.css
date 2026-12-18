@@ -329,3 +329,13 @@ body.suggestion-panel-docked #bd > .yui-gc > .yui-u.first {
 		transform: rotate(360deg);
 	}
 }
+
+/* AI action of a user who cannot use AI */
+.datalist-toolbar .left .ai-suggestion a.ai-suggestion-action.ai-locked {
+	cursor: not-allowed;
+	opacity: 0.45;
+}
+
+.datalist-toolbar .left .ai-suggestion a.ai-suggestion-action.ai-locked:hover {
+    background-color: #FFFFFF;
+}

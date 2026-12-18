@@ -70,6 +70,10 @@ public class LicenseManagerIT extends RepoBaseTestCase {
 			assertEquals(-1L, licenseManager.getAllowedConcurrentRead());
 			assertEquals(-1L, licenseManager.getAllowedConcurrentWrite());
 			assertEquals(-1L, licenseManager.getAllowedConcurrentSupplier());
+			assertFalse(licenseManager.isLicenseValid());
+			assertFalse(licenseManager.isModuleLicensed(SystemGroup.OlapUser));
+			assertFalse(licenseManager.isModuleLicensed(SystemGroup.AiUser));
+			assertFalse(licenseManager.isModuleLicensed(SystemGroup.RegulatoryUser));
 
 
 			NodeRef licenseFolderNodeRef = null, licenseFileNodeRef = null;
@@ -130,10 +134,31 @@ public class LicenseManagerIT extends RepoBaseTestCase {
 			assertEquals(0L, licenseManager.getAllowedConcurrentWrite());
 			assertEquals(0L, licenseManager.getAllowedConcurrentSupplier());
 			assertEquals("Invalid license file", licenseManager.getLicenseName());
+			assertFalse(licenseManager.isModuleLicensed(SystemGroup.AiUser));
 
 			return true;
 		}, true, false);
 
+	}
+
+	@Test
+	public void version2LicenseShouldEnableItsLicensedModules() {
+		inWriteTx(() -> {
+			installLicense("beCPG Module IT LICENSE", 5, 5, 5, 5, 5);
+			writeLicenseFile(version2LicenseFile(new BeCPGLicense("beCPG Module IT LICENSE", 5, 5, 5, 5, 5).withModules(0, 3, -1)));
+			return null;
+		});
+
+		inReadTx(() -> {
+			assertEquals("beCPG Module IT LICENSE", licenseManager.getLicenseName());
+			assertEquals(5L, licenseManager.getAllowedNamedRead());
+			assertFalse(licenseManager.isModuleLicensed(SystemGroup.OlapUser));
+			assertTrue(licenseManager.isModuleLicensed(SystemGroup.AiUser));
+			assertEquals(3L, licenseManager.getAllowedModuleNamed(SystemGroup.AiUser));
+			assertTrue(licenseManager.isModuleLicensed(SystemGroup.RegulatoryUser));
+			assertFalse(licenseManager.isModuleQuotaExceeded(SystemGroup.RegulatoryUser));
+			return null;
+		});
 	}
 
 	@Test
@@ -281,6 +306,34 @@ public class LicenseManagerIT extends RepoBaseTestCase {
 				+ allowedConcurrentRead + ",\n" + "\t\"LicenseSupplierConcurrent\":" + allowedConcurrentSupplier
 				+ ",\n" + "\t\"LicenseKey\": \"" + licenseKey + "\"\n" + "}";
 
+		writer.setMimetype(MimetypeMap.MIMETYPE_JSON);
+		writer.setEncoding("UTF-8");
+		writer.putContent(content);
+		cacheService.clearCache(BeCPGLicenseManager.class.getName());
+	}
+
+	private String version2LicenseFile(BeCPGLicense license) {
+		return """
+				{
+					"LicenseName":"beCPG Module IT LICENSE",
+					"LicenseVersion":2,
+					"LicenseWriteNamed":5,
+					"LicenseReadNamed":5,
+					"LicenseWriteConcurrent":5,
+					"LicenseReadConcurrent":5,
+					"LicenseSupplierConcurrent":5,
+					"LicenseOlapNamed":0,
+					"LicenseAiNamed":3,
+					"LicenseRegulatoryNamed":-1,
+					"LicenseKey":"%s"
+				}
+				""".formatted(BeCPGLicenseManager.computeLicenseKey(license));
+	}
+
+	private void writeLicenseFile(String content) {
+		NodeRef licenseFolderNodeRef = repoService.getFolderByPath(RepoConsts.PATH_SYSTEM + RepoConsts.PATH_SEPARATOR + RepoConsts.PATH_LICENSE);
+		NodeRef licenseFileNodeRef = nodeService.getChildByName(licenseFolderNodeRef, ContentModel.ASSOC_CONTAINS, "license.json");
+		ContentWriter writer = contentService.getWriter(licenseFileNodeRef, ContentModel.PROP_CONTENT, true);
 		writer.setMimetype(MimetypeMap.MIMETYPE_JSON);
 		writer.setEncoding("UTF-8");
 		writer.putContent(content);

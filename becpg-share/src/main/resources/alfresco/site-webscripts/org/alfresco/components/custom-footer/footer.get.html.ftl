@@ -1,7 +1,7 @@
 <@markup id="customFooter-css" target="css"  action="after">
    <#-- CSS Dependencies -->
   <@link rel="stylesheet" type="text/css" href="${url.context}/res/components/basket/basket.css" group="footer"/> 
-  <#if isAIEnable>
+  <#if isAIEnable || isAILocked>
   <@link rel="stylesheet" type="text/css" href="${url.context}/res/components/watson/watson.css" group="footer"/>
   </#if>
 </@>
@@ -9,7 +9,7 @@
 <@markup id="customFooter-js"  target="js" action="after">
 	
    <@script type="text/javascript" src="${url.context}/res/components/basket/basket.js"  group="footer" />
-   <#if isAIEnable>
+   <#if isAIEnable || isAILocked>
    <@script type="text/javascript" src="${url.context}/res/components/watson/watson.js" group="footer"/>
    </#if>
    
@@ -63,8 +63,8 @@
 
 
 <@markup id="watson"  target="html" action="after">
-<#if isAIEnable>
-	<div id="watson-container" class="expanded round">
+<#if isAIEnable || isAILocked>
+	<div id="watson-container" class="expanded round<#if isAILocked> ai-locked</#if>">
 		<div id="watson-chatbot-container">
 			<div id="watson-chatbot-header">
 				<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 100 100">

@@ -67,6 +67,7 @@
 								   		<li class="selected" ><a href="#${el}-comments" ><em>${msg("header.comments")}</em></a></li>
 								   		<li ><a href="#${el}-catalogs"><em>${msg("label.tab.completion")}</em></a></li>
 								   		  <#if isAIEnable >  <li ><a href="#${el}-suggestions"><em><img src="${url.context}/res/components/entity-suggestions/images/chef-ai-16.png" class="suggestions-tab-icon" alt="" />${msg("label.tab.suggestions")}</em></a></li> </#if>
+								   		  <#if isAILocked >  <li class="disabled ai-locked" title="${msg("ai.locked.tip")?html}"><a href="#${el}-suggestions-locked"><em><img src="${url.context}/res/components/entity-suggestions/images/chef-ai-16.png" class="suggestions-tab-icon" alt="" />${msg("label.tab.suggestions")}</em></a></li> </#if>
 								   	</ul>
 								   	
 								   	<div class="yui-content properties-tab">
@@ -105,6 +106,9 @@
 								   		  </div>	
 								   		</div>
 								   		
+								   		 <#if isAILocked >
+									     	 <div id="tab_${el}-suggestions-locked"></div>
+								   		 </#if>
 								   		 <#if isAIEnable >
 									     	 <div id="tab_${el}-suggestions" class="suggestions-tab">
 										   		<div class="suggestions-toolbar">
