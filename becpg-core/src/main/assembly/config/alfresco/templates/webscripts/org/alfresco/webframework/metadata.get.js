@@ -44,6 +44,15 @@ else if (args["user"] != null)
       }         
    }
    
+   isOlapUser = bcpg.hasModuleAccess("OlapUser", userId);
+   isRegulatoryUser = bcpg.hasModuleAccess("RegulatoryUser", userId);
+   if(isRegulatoryUser){
+       model.capabilities["isRegulatoryUser"] = true;
+   }
+   if(bcpg.isAiEnabled() && bcpg.hasModuleAccess("AiUser", userId)){
+       model.capabilities["isAIUser"] = true;
+   }
+
    var groups = people.getContainerGroups(object);
    for (var i=0;i<groups.length;i++) {
 	   
@@ -56,16 +65,6 @@ else if (args["user"] != null)
        }
        if(groupName == "GROUP_SystemMgr"){
     	   model.capabilities["isbeCPGSystemManager"] = true;
-       }
-       if(groupName == "GROUP_OlapUser" && bcpg.isModuleOpenTo("OlapUser", userId)){
-    	   isOlapUser = true;
-       }
-       if(groupName == "GROUP_AiUser" && bcpg.isAiEnabled() && bcpg.isModuleOpenTo("AiUser", userId)){
-    	  model.capabilities["isAIUser"] = true;
-       }
-       if(groupName == "GROUP_RegulatoryUser" && bcpg.isModuleOpenTo("RegulatoryUser", userId)){
-    	  model.capabilities["isRegulatoryUser"] = true;
-    	  isRegulatoryUser = true;
        }
        if(groupName == "GROUP_ALFRESCO_ADMINISTRATORS"){
     	   isAdmin = true;

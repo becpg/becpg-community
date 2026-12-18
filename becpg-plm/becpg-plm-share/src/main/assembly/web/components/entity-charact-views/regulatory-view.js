@@ -39,7 +39,8 @@
 	var ERROR_MESSAGES = {
 		notConfigured : "message.not-configured",
 		invalidProduct : "message.invalid-product",
-		unavailable : "message.unavailable"
+		unavailable : "message.unavailable",
+		regulatoryNotLicensed : "message.not-licensed"
 	};
 
 	var NAVIGABLE_LISTS = [ "ingList", "regulatoryList" ];

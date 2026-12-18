@@ -274,10 +274,12 @@
 
 	<bean id="webscript.fr.becpg.regulatory.regulatoryView.get" class="fr.becpg.repo.web.scripts.regulatory.RegulatoryViewWebScript" parent="webscript">
 		<property name="regulatoryComplianceViewService" ref="regulatoryComplianceViewService" />
+		<property name="moduleAccessGuard" ref="moduleAccessGuard" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.regulatory.regulatoryViewConfig.get" class="fr.becpg.repo.web.scripts.regulatory.RegulatoryViewConfigWebScript" parent="webscript">
 		<property name="regulatoryComplianceViewService" ref="regulatoryComplianceViewService" />
+		<property name="moduleAccessGuard" ref="moduleAccessGuard" />
 	</bean>
 	
 	<bean id="webscript.fr.becpg.supplier.createSupplier.post" class="fr.becpg.repo.web.scripts.supplier.SupplierAccountWebScript" parent="webscript">
