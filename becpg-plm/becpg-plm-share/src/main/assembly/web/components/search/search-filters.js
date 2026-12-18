@@ -903,6 +903,9 @@
 			this._toggleClass(toggle, HIDDEN_CLASS, !this.hybridAvailable && !isOn);
 			this._toggleClass(toggle, ACTIVE_CLASS, isOn);
 			toggle.setAttribute(PRESSED_ATTRIBUTE, String(isOn));
+			if (this.updateSimilarVisibility) {
+				this.updateSimilarVisibility();
+			}
 		},
 
 		_getStoredHybridAvailable : function SearchFilters__getStoredHybridAvailable() {
