@@ -150,6 +150,9 @@ public final class SearchRequestExtender {
     }
 
     private static void addAggregations(SearchRequest.Builder builder, Map<String, Aggregation> aggregations) {
+        if (!aggregations.isEmpty()) {
+            builder.trackTotalHits(TrackHits.of(t -> t.enabled(true)));
+        }
         for (Map.Entry<String, Aggregation> aggregation : aggregations.entrySet()) {
             builder.aggregations(IndexContract.AGGREGATION_PREFIX + aggregation.getKey(), aggregation.getValue());
         }

@@ -1,0 +1,9 @@
+<webscript>
+  <shortname>Aggregate entities on the search index</shortname>
+  <description>Computes exact counts and OpenSearch aggregations (terms, inclusive date ranges, ancestors) in one read-only call</description>
+  <url>/becpg/remote/entity/aggregate</url>
+  <format default="json">argument</format>
+  <authentication>user</authentication>
+  <transaction allow="readonly">required</transaction>
+  <family>beCPG Remote API</family>
+</webscript>

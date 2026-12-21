@@ -1,0 +1,9 @@
+<webscript>
+  <shortname>Project Tasks Info Batch</shortname>
+  <description>Returns project task details (including deliverables, resolved URLs and visible comment counts) for up to 50 task nodeRefs in one call</description>
+  <url>/becpg/project/tasks</url>
+  <format default="json">argument</format>
+  <authentication>user</authentication>
+  <transaction allow="readonly">required</transaction>
+  <family>beCPG Project</family>
+</webscript>
