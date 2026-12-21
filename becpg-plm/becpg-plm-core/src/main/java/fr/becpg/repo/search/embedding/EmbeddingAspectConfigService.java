@@ -23,9 +23,12 @@ import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.repo.tenant.TenantService;
+import org.alfresco.repo.tenant.TenantUtil;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.apache.commons.logging.Log;
@@ -57,7 +60,7 @@ public class EmbeddingAspectConfigService {
 	private final PublicationChannelService publicationChannelService;
 	private final NodeService nodeService;
 	private final String channelId;
-	private final AtomicReference<Cached> cache = new AtomicReference<>();
+	private final Map<String, Cached> cacheByTenant = new ConcurrentHashMap<>();
 
 	/**
 	 * @param publicationChannelService finds the AI channel
@@ -77,15 +80,21 @@ public class EmbeddingAspectConfigService {
 	 * @return the aspects of the instance
 	 */
 	public EmbeddingAspectConfig getConfig() {
+		String tenant = currentTenant();
 		NodeRef channel = publicationChannelService.getChannelById(channelId);
 		Date modified = channel == null ? null : (Date) nodeService.getProperty(channel, ContentModel.PROP_MODIFIED);
-		Cached cached = cache.get();
+		Cached cached = cacheByTenant.get(tenant);
 		if (cached != null && sameDate(cached.modified(), modified) && cached.found() == (channel != null)) {
 			return cached.config();
 		}
 		EmbeddingAspectConfig config = read(channel);
-		cache.set(new Cached(channel != null, modified, config));
+		cacheByTenant.put(tenant, new Cached(channel != null, modified, config));
 		return config;
+	}
+
+	private static String currentTenant() {
+		String domain = TenantUtil.getCurrentDomain();
+		return (domain == null) || domain.isEmpty() ? TenantService.DEFAULT_DOMAIN : domain;
 	}
 
 	private EmbeddingAspectConfig read(NodeRef channel) {

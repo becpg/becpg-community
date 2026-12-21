@@ -22,8 +22,12 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.cmr.security.PermissionService;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
@@ -44,26 +48,34 @@ public class SimilarEntitySearchService {
 
     private final KnnEntitySearcher knnSearcher;
     private final CopyFamilyResolver copyFamilyResolver;
+    private final PermissionService permissionService;
 
     /**
      * Creates the service.
      *
      * @param knnSearcher runs the k-NN search from the seed vector
      * @param copyFamilyResolver tells the copies and branches of the seed entity
+     * @param permissionService verifies that the caller can read the seed entity
      */
-    public SimilarEntitySearchService(KnnEntitySearcher knnSearcher, CopyFamilyResolver copyFamilyResolver) {
+    @Autowired
+    public SimilarEntitySearchService(KnnEntitySearcher knnSearcher, CopyFamilyResolver copyFamilyResolver,
+            @Qualifier("permissionService") PermissionService permissionService) {
         this.knnSearcher = knnSearcher;
         this.copyFamilyResolver = copyFamilyResolver;
+        this.permissionService = permissionService;
     }
 
     /**
      * Finds the entities that resemble an entity.
      *
      * @param query the seed entity, the type and aspects compared, the maximum number of results
-     * @return the entities readable by the user, most similar first; empty when the seed entity has no stored vector or
-     *         the index cannot answer a k-NN search
+     * @return the entities readable by the user, most similar first; empty when the caller cannot read the seed entity,
+     *         the seed entity has no stored vector or the index cannot answer a k-NN search
      */
     public List<NodeRef> findSimilar(SimilarEntityQuery query) {
+        if ((query.maxResults() <= 0) || (permissionService.hasReadPermission(query.seed()) != AccessStatus.ALLOWED)) {
+            return List.of();
+        }
         List<NodeRef> nearest = nearestTo(query);
         Predicate<NodeRef> kept = keptFilter(query);
         List<NodeRef> similar = new ArrayList<>();
@@ -92,7 +104,10 @@ public class SimilarEntitySearchService {
     }
 
     static int candidates(int maxResults) {
-        return Math.min(MAX_CANDIDATES, (maxResults * CANDIDATES_PER_RESULT) + 1);
+        if (maxResults <= 0) {
+            return 1;
+        }
+        return (int) Math.min(MAX_CANDIDATES, ((long) maxResults * CANDIDATES_PER_RESULT) + 1L);
     }
 
     private Predicate<NodeRef> keptFilter(SimilarEntityQuery query) {

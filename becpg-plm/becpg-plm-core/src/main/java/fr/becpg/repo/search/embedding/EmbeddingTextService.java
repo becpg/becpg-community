@@ -291,7 +291,9 @@ public class EmbeddingTextService {
 				addIfPresent(values, property.getTitle(dictionaryService));
 			}
 		} else if (value instanceof Number number) {
-			values.add(new BigDecimal(number.toString()).stripTrailingZeros().toPlainString());
+			if (Double.isFinite(number.doubleValue())) {
+				values.add(new BigDecimal(number.toString()).stripTrailingZeros().toPlainString());
+			}
 		} else if (value instanceof NodeRef target) {
 			if (nodeService.exists(target)) {
 				addIfPresent(values, attributeExtractorService.extractPropName(target));

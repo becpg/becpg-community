@@ -59,8 +59,10 @@ public class HybridEntitySearchServiceTest {
         assertFalse(service(false, ELASTICSEARCH).appliesTo("tomato pizza"));
         assertFalse(service(true, "solr6").appliesTo("tomato pizza"));
         assertFalse(service(true, ELASTICSEARCH).appliesTo("cm:name:pizza"));
+        assertFalse(service(true, ELASTICSEARCH).appliesTo("TYPE:\"bcpg:finishedProduct\""));
         assertFalse(service(true, ELASTICSEARCH).appliesTo(" "));
         assertTrue(service(true, ELASTICSEARCH).appliesTo("tomato pizza"));
+        assertTrue(service(true, ELASTICSEARCH).appliesTo("type de farine prototype"));
     }
 
     @Test

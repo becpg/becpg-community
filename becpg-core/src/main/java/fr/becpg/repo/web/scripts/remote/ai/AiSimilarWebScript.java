@@ -104,7 +104,9 @@ public class AiSimilarWebScript extends AbstractEntityWebScript {
         AiSearchHitWriter hitWriter = new AiSearchHitWriter(namespaceService, projectedFields, fieldReadAccess::canRead);
         JSONArray items = new JSONArray();
         for (NodeRef entity : similar) {
-            items.put(hitWriter.write(entity, nodeService.getType(entity), nodeService.getProperties(entity)));
+            if (nodeService.exists(entity)) {
+                items.put(hitWriter.write(entity, nodeService.getType(entity), nodeService.getProperties(entity)));
+            }
         }
         return items;
     }

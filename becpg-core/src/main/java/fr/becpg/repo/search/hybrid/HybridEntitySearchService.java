@@ -52,7 +52,6 @@ public class HybridEntitySearchService {
     private static final Log logger = LogFactory.getLog(HybridEntitySearchService.class);
 
     private static final String AFTS_FIELD_SEPARATOR = ":";
-    private static final String AFTS_TYPE = "TYPE";
 
     private final HybridSearchSettings settings;
     private final SearchIndexerSettings searchIndexerSettings;
@@ -87,8 +86,7 @@ public class HybridEntitySearchService {
      * @return {@code true} when the hybrid search applies
      */
     public boolean appliesTo(String text) {
-        return isAvailable() && (text != null) && !text.isBlank() && !text.contains(AFTS_FIELD_SEPARATOR)
-                && !text.toUpperCase().contains(AFTS_TYPE);
+        return isAvailable() && (text != null) && !text.isBlank() && !text.contains(AFTS_FIELD_SEPARATOR);
     }
 
     /**

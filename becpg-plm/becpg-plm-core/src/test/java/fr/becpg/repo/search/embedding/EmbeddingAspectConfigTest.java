@@ -60,7 +60,8 @@ public class EmbeddingAspectConfigTest {
 	@Test
 	public void changesVersionWithTheConfiguration() {
 		assertNotEquals(config("{\"pack\": \"food\"}").version(), config("{\"pack\": \"food\", \"locales\": [\"en\"]}").version());
-		assertEquals(config("{}").version(), config("{}").version());
+		assertEquals(config("{\"pack\": \"food\", \"minFacts\": 2}").version(), config("{\"minFacts\": 2, \"pack\": \"food\"}").version());
+		assertEquals(1, config("{\"maxTextLength\": -5}").maxTextLength());
 	}
 
 	@Test

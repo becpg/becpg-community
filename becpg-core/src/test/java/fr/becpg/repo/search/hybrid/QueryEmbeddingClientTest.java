@@ -49,9 +49,11 @@ public class QueryEmbeddingClientTest {
     }
 
     @Test
-    public void noVectorWithoutAnswerOrForANullVector() {
+    public void noVectorWithoutAnswerOrForANullOrNonFiniteVector() {
         assertTrue(QueryEmbeddingClient.parseFirstVector("{\"vectors\":[]}").isEmpty());
         assertTrue(QueryEmbeddingClient.normalize(new float[] { 0f, 0f }).isEmpty());
+        assertTrue(QueryEmbeddingClient.normalize(new float[] { Float.NaN, 1f }).isEmpty());
+        assertTrue(QueryEmbeddingClient.normalize(new float[] { Float.POSITIVE_INFINITY, 1f }).isEmpty());
     }
 
     @Test

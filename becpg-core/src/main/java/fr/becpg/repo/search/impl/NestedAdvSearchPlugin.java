@@ -76,10 +76,10 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 
 					if (key.contains(PROP_KEY)) {
 						nestedPropName = AttributeExtractorService.PROP_SUFFIX + key.split(PROP_KEY)[1];
-						nestedAssoc = key.split(PROP_KEY)[0].replace(NESTED_PROP, "").replace("_", ":");
+						nestedAssoc = key.split(PROP_KEY)[0].replace(NESTED_PROP, "").replaceFirst("_", ":");
 					} else if (key.contains(ASSOC_KEY)) {
 						nestedPropName = AttributeExtractorService.ASSOC_SUFFIX + key.split(ASSOC_KEY)[1];
-						nestedAssoc = key.split(ASSOC_KEY)[0].replace(NESTED_PROP, "").replace("_", ":");
+						nestedAssoc = key.split(ASSOC_KEY)[0].replace(NESTED_PROP, "").replaceFirst("_", ":");
 					}
 
 					if (nestedPropName != null) {
@@ -111,10 +111,10 @@ public class NestedAdvSearchPlugin implements AdvSearchPlugin {
 			if (criteriaMap.get(key) != null && !criteriaMap.get(key).isEmpty()) {
 				if (!key.equals(DataListFilter.PROP_DEPTH_LEVEL) && !key.startsWith(NESTED_PROP)) {
 					if (!key.startsWith(AttributeExtractorService.ASSOC_SUFFIX)) {
-						ret.put(key.replace(AttributeExtractorService.PROP_SUFFIX, "").replace("_", ":"),
+						ret.put(key.replace(AttributeExtractorService.PROP_SUFFIX, "").replaceFirst("_", ":"),
 								criteriaMap.get(key) != null ? criteriaMap.get(key).replace("=", "") : null);
 					} else if (key.endsWith("_added")) {
-						ret.put(key.replace(AttributeExtractorService.ASSOC_SUFFIX, "").replace("_added", "").replace("_",
+						ret.put(key.replace(AttributeExtractorService.ASSOC_SUFFIX, "").replace("_added", "").replaceFirst("_",
 								":"), criteriaMap.get(key));
 					}
 				}

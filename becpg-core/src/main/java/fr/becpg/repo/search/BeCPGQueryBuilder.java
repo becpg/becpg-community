@@ -2241,6 +2241,6 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	 * @return the value with each double quote preceded by a backslash
 	 */
 	static String escapeQuotes(String value) {
-		return value.replace(DOUBLE_QUOTE, ESCAPED_DOUBLE_QUOTE);
+		return value.replace("\\", "\\\\").replace(DOUBLE_QUOTE, ESCAPED_DOUBLE_QUOTE);
 	}
 }

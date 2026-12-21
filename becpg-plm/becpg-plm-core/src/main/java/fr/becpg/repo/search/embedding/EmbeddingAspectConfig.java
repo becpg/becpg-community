@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,13 +79,13 @@ public record EmbeddingAspectConfig(List<Locale> locales, int maxTextLength, Lis
 		JSONObject json = embedding == null ? new JSONObject() : embedding;
 		String packName = json.optString("pack", DEFAULT_PACK);
 		Map<String, EmbeddingAspect> aspects = new LinkedHashMap<>();
-		StringBuilder fingerprint = new StringBuilder(json.toString());
+		StringBuilder fingerprint = new StringBuilder(canonicalJson(json));
 		if (!NO_PACK.equals(packName)) {
 			JSONObject pack = packs.apply(packName);
 			if (pack == null) {
 				throw new IllegalArgumentException("Unknown embedding aspect pack " + packName);
 			}
-			fingerprint.append(pack);
+			fingerprint.append(canonicalJson(pack));
 			addAll(aspects, pack.optJSONArray("aspects"));
 		}
 		addAll(aspects, json.optJSONArray("aspects"));
@@ -104,8 +105,39 @@ public record EmbeddingAspectConfig(List<Locale> locales, int maxTextLength, Lis
 		if (locales.isEmpty()) {
 			locales.add(defaultLocale);
 		}
-		return new EmbeddingAspectConfig(List.copyOf(locales), json.optInt("maxTextLength", DEFAULT_MAX_TEXT_LENGTH),
+		int maxTextLength = Math.max(1, json.optInt("maxTextLength", DEFAULT_MAX_TEXT_LENGTH));
+		return new EmbeddingAspectConfig(List.copyOf(locales), maxTextLength,
 				List.copyOf(aspects.values()), sha256(fingerprint.toString()), json.optInt("minFacts", DEFAULT_MIN_FACTS), nameFields(json));
+	}
+
+	private static String canonicalJson(Object value) {
+		if (value instanceof JSONObject object) {
+			List<String> keys = new ArrayList<>(object.keySet());
+			Collections.sort(keys);
+			StringBuilder out = new StringBuilder("{");
+			for (int i = 0; i < keys.size(); i++) {
+				if (i > 0) {
+					out.append(',');
+				}
+				String key = keys.get(i);
+				out.append(JSONObject.quote(key)).append(':').append(canonicalJson(object.opt(key)));
+			}
+			return out.append('}').toString();
+		}
+		if (value instanceof JSONArray array) {
+			StringBuilder out = new StringBuilder("[");
+			for (int i = 0; i < array.length(); i++) {
+				if (i > 0) {
+					out.append(',');
+				}
+				out.append(canonicalJson(array.opt(i)));
+			}
+			return out.append(']').toString();
+		}
+		if (value instanceof String text) {
+			return JSONObject.quote(text);
+		}
+		return String.valueOf(value);
 	}
 
 	private static List<String> nameFields(JSONObject json) {

@@ -120,9 +120,11 @@ public class AiSearchWebScript extends AbstractEntityWebScript {
 		try {
 			JSONArray items = new JSONArray();
 			for (NodeRef nodeRef : results.getPage()) {
-				// Single property read per node (properties are loaded/cached with the node) — no extra
-				// per-field lookups, no association/datalist resolution.
-				items.put(hitWriter.write(nodeRef, nodeService.getType(nodeRef), nodeService.getProperties(nodeRef)));
+				if (nodeService.exists(nodeRef)) {
+					// Single property read per node (properties are loaded/cached with the node) — no extra
+					// per-field lookups, no association/datalist resolution.
+					items.put(hitWriter.write(nodeRef, nodeService.getType(nodeRef), nodeService.getProperties(nodeRef)));
+				}
 			}
 
 			JSONObject out = new JSONObject();

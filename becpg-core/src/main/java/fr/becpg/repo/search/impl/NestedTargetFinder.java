@@ -65,6 +65,9 @@ public class NestedTargetFinder {
     /** Maximum number of targets the entities are searched on. */
     static final int MAX_TARGETS = 2000;
 
+    /** Maximum depth of chained nested association paths. */
+    static final int MAX_PATH_DEPTH = 5;
+
     private static final String PATH_SEPARATOR = "|";
 
     private static final String WILDCARD = "*";
@@ -110,13 +113,17 @@ public class NestedTargetFinder {
      * @return the targets, {@value #MAX_TARGETS} at most, and the warnings when some were left out
      */
     public NestedTargets findTargets(QName association, Map<String, String> targetCriteria) {
+        return findTargets(association, targetCriteria, 0);
+    }
+
+    private NestedTargets findTargets(QName association, Map<String, String> targetCriteria, int depth) {
         BeCPGQueryBuilder query = newQuery().maxResults(MAX_TARGETS + 1);
         AssociationDefinition definition = entityDictionaryService.getAssociation(association);
         if (definition != null) {
             query.inType(definition.getTargetClass().getName());
         }
         for (Map.Entry<String, String> criterion : targetCriteria.entrySet()) {
-            addCriterion(query, criterion.getKey(), criterion.getValue());
+            addCriterion(query, criterion.getKey(), criterion.getValue(), depth);
         }
         List<NodeRef> found = query.list();
         List<SearchWarning> warnings = new ArrayList<>(query.getWarnings());
@@ -146,9 +153,13 @@ public class NestedTargetFinder {
      * @param value the criterion value
      */
     void addCriterion(BeCPGQueryBuilder query, String key, String value) {
+        addCriterion(query, key, value, 0);
+    }
+
+    private void addCriterion(BeCPGQueryBuilder query, String key, String value, int depth) {
         int separator = key.indexOf(PATH_SEPARATOR);
         if (separator > 0) {
-            addPathCriterion(query, toQName(key.substring(0, separator)), key.substring(separator + 1), value);
+            addPathCriterion(query, toQName(key.substring(0, separator)), key.substring(separator + 1), value, depth);
         } else if (entityDictionaryService.getAssociation(toQName(key)) != null) {
             query.andIndexCondition(IndexCondition.terms(IndexContract.field(toQName(key), namespaceService), splitValues(value)));
         } else {
@@ -176,9 +187,13 @@ public class NestedTargetFinder {
         return bound.isBlank() ? openBound : bound.trim();
     }
 
-    private void addPathCriterion(BeCPGQueryBuilder query, QName first, String rest, String value) {
+    private void addPathCriterion(BeCPGQueryBuilder query, QName first, String rest, String value, int depth) {
+        if (depth >= MAX_PATH_DEPTH) {
+            logger.warn("Ignoring the nested criterion " + first + PATH_SEPARATOR + rest + ": maximum path depth " + MAX_PATH_DEPTH + " reached");
+            return;
+        }
         if (entityDictionaryService.getAssociation(first) != null) {
-            NestedTargets reached = findTargets(first, Map.of(rest, value));
+            NestedTargets reached = findTargets(first, Map.of(rest, value), depth + 1);
             reached.warnings().forEach(query::addWarning);
             query.andIndexCondition(IndexCondition.terms(IndexContract.field(first, namespaceService), toStrings(reached.targets())));
         } else if (entityDictionaryService.isSubClass(first, BeCPGModel.TYPE_ENTITYLIST_ITEM)) {
@@ -193,7 +208,7 @@ public class NestedTargetFinder {
         if (value.contains(WILDCARD)) {
             return value;
         }
-        return QUOTE + value.replace(QUOTE, "") + QUOTE;
+        return QUOTE + value.replace("\\", "\\\\").replace(QUOTE, "") + QUOTE;
     }
 
     private static List<String> splitValues(String value) {
