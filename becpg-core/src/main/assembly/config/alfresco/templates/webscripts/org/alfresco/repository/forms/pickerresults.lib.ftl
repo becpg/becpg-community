@@ -99,6 +99,13 @@
 				<#elseif row.item.typeShort == "pjt:budgetList" >
 				"name": "${row.item.properties["pjt:blItem"]!""}",
 				"title": "${row.item.properties["pjt:blItem"]!""}",	
+				<#-- A component line has no name of its own: the parent field of the line shows its component (#38807) -->
+				<#elseif row.item.typeShort == "pack:packagingComponentList" >
+				"name": "${row.item.properties["pack:pclComponent"]!""}",
+				"title": "${row.item.properties["pack:pclComponent"]!""}",
+				<#elseif row.item.typeShort == "pack:supplierPackagingList" >
+				"name": "${row.item.properties["pack:splComponent"]!""}",
+				"title": "${row.item.properties["pack:splComponent"]!""}",
 				<#elseif row.item.properties["bcpg:charactName"]?? >
 				"name": "${row.item.properties["bcpg:charactName"]!""}",
 				"title": "${row.item.properties.title!""}",

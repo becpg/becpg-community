@@ -12,14 +12,17 @@ import java.util.List;
 import java.util.Locale;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.service.cmr.repository.AssociationRef;
 import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.namespace.QName;
 import org.junit.Before;
 import org.junit.Test;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.PLMModel;
+import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.ProductSpecificationData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
@@ -45,6 +48,14 @@ public class PackagingComponentRequirementScannerTest {
 	private static final NodeRef USAGE_COS = new NodeRef("workspace://SpacesStore/usage-cos");
 
 	private static final NodeRef USAGE_AMM = new NodeRef("workspace://SpacesStore/usage-amm");
+
+	private static final NodeRef EUROPE = new NodeRef("workspace://SpacesStore/country-europe");
+
+	private static final NodeRef BOTTLE_PACK = new NodeRef("workspace://SpacesStore/bottle-pack");
+
+	private static final String CAP = "Cap/bouchon";
+
+	private static final NodeRef SPEC_NODE = new NodeRef("workspace://SpacesStore/spec-caps");
 
 	private NodeService nodeService;
 
@@ -186,6 +197,98 @@ public class PackagingComponentRequirementScannerTest {
 
 		assertEquals(1, results.size());
 		assertTrue(results.get(0).getReqMessage().startsWith(PackagingComponentRequirementScanner.MESSAGE_FORBIDDEN));
+	}
+
+	@Test
+	public void raisesOnFinishedProductComponentsMatchingItsOwnUsagesAndCountries() {
+		when(nodeService.getProperty(BOTTLE_PACK, ContentModel.PROP_NAME)).thenReturn("Cosmetic bottle");
+		FinishedProductData product = finishedProduct(formulatedLine(CAP, 2d, 0d), formulatedLine("Bottle", 18d, 50d));
+		ProductSpecificationData spec = minimumRecycledCapSpecification();
+
+		List<RequirementListDataItem> results = scanner.checkRequirements(product, List.of(spec));
+
+		assertEquals(1, results.size());
+		assertEquals(RequirementType.Forbidden, results.get(0).getReqType());
+		assertTrue(results.get(0).getReqMessage().contains("Cosmetic bottle / " + CAP));
+		assertEquals(List.of(BOTTLE_PACK), results.get(0).getSources());
+	}
+
+	@Test
+	public void skipsFinishedProductOutsideTheUsagesOfTheSpecification() {
+		FinishedProductData product = finishedProduct(formulatedLine(CAP, 2d, 0d), formulatedLine("Bottle", 18d, 50d));
+		product.setRegulatoryUsagesRef(List.of(USAGE_AMM));
+
+		assertTrue(scanner.checkRequirements(product, List.of(minimumRecycledCapSpecification())).isEmpty());
+	}
+
+	@Test
+	public void readsTheRecycledRateOfTheSpecificationAsAMinimum() {
+		FinishedProductData product = finishedProduct(formulatedLine(CAP, 2d, 12d), formulatedLine("Bottle", 18d, 50d));
+
+		assertTrue(scanner.checkRequirements(product, List.of(minimumRecycledCapSpecification())).isEmpty());
+	}
+
+	@Test
+	public void exemptsComponentsBelowTheWeightShareOfTheSpecification() {
+		FinishedProductData product = finishedProduct(formulatedLine(CAP, 2d, 0d), formulatedLine("Bottle", 98d, 50d));
+
+		assertTrue(scanner.checkRequirements(product, List.of(minimumRecycledCapSpecification())).isEmpty());
+	}
+
+	@Test
+	public void readsAnUntickedContactBoxAsAnyContact() {
+		PackagingMaterialData packaging = packaging(
+				PackagingComponentListDataItem.build().withComponent("Cap").withMaterial(PP)
+						.withTare(10d, TareUnit.g).withRecycledPerc(0d).withFoodContact(true));
+		ProductSpecificationData spec = ProductSpecificationData.build().withName("PPWR");
+		spec.setPackagingComponentList(List.of(
+				PackagingComponentListDataItem.build().withMaterial(PP).withFoodContact(false).withRecycledPerc(10d)));
+
+		assertEquals(1, scanner.checkRequirements(packaging, List.of(spec)).size());
+	}
+
+	@Test
+	public void leavesToThePackagingARequirementItRaisesForTheSameSpecification() {
+		FinishedProductData product = finishedProduct(formulatedLine(CAP, 2d, 0d), formulatedLine("Bottle", 18d, 50d));
+		ProductSpecificationData spec = minimumRecycledCapSpecification();
+		linkTargets(BOTTLE_PACK, PLMModel.ASSOC_PRODUCT_SPECIFICATIONS, SPEC_NODE);
+		linkTargets(BOTTLE_PACK, PLMModel.ASSOC_REGULATORY_COUNTRIES, EUROPE);
+
+		linkTargets(BOTTLE_PACK, PLMModel.ASSOC_REGULATORY_USAGE_REF, USAGE_AMM);
+		assertEquals(1, scanner.checkRequirements(product, List.of(spec)).size());
+
+		linkTargets(BOTTLE_PACK, PLMModel.ASSOC_REGULATORY_USAGE_REF, USAGE_COS);
+		assertTrue(scanner.checkRequirements(product, List.of(spec)).isEmpty());
+	}
+
+	private void linkTargets(NodeRef source, QName assocQName, NodeRef target) {
+		when(nodeService.getTargetAssocs(source, assocQName)).thenReturn(List.of(new AssociationRef(source, assocQName, target)));
+	}
+
+	private ProductSpecificationData minimumRecycledCapSpecification() {
+		ProductSpecificationData spec = ProductSpecificationData.build().withName("Caps Europe cosmetics");
+		spec.setNodeRef(SPEC_NODE);
+		spec.setPackagingComponentList(List.of(PackagingComponentListDataItem.build().withComponent(CAP).withMaterial(PP)
+				.withFoodContact(true).withRecycledPerc(10d).withPerc(5d).withRegulatoryType(RequirementType.Forbidden)
+				.withRegulatoryCountriesRef(List.of(EUROPE)).withRegulatoryUsagesRef(List.of(USAGE_COS))));
+		return spec;
+	}
+
+	private FinishedProductData finishedProduct(PackagingComponentListDataItem... lines) {
+		FinishedProductData product = new FinishedProductData();
+		product.setNodeRef(new NodeRef("workspace://SpacesStore/finished-product"));
+		product.setName("Night cream");
+		product.setRegulatoryUsagesRef(List.of(USAGE_COS));
+		product.setRegulatoryCountriesRef(List.of(EUROPE));
+		product.setPackagingComponentList(List.of(lines));
+		return product;
+	}
+
+	private PackagingComponentListDataItem formulatedLine(String component, double grams, double recycledPerc) {
+		PackagingComponentListDataItem line = PackagingComponentListDataItem.build().withComponent(component).withMaterial(PP)
+				.withTare(grams, TareUnit.g).withRecycledPerc(recycledPerc).withFoodContact(true);
+		line.setProduct(BOTTLE_PACK);
+		return line;
 	}
 
 	private PackagingMaterialData packaging(PackagingComponentListDataItem... items) {

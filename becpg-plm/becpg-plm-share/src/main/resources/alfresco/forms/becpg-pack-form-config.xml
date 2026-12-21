@@ -604,6 +604,8 @@
 					<field id="bcpg:regulatoryUsageRef">
 						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
 					</field>
+					<field id="pack:pclRecycledPerc" label-id="becpg.forms.field.pclRecycledPerc.minimum" />
+					<field id="pack:pclPerc" label-id="becpg.forms.field.pclPerc.minimum" />
 				</appearance>
 			</form>
 
@@ -629,6 +631,206 @@
 						</control>
 					</field>
 					<field id="fm:commentCount" label="hidden" read-only="true" />
+					<field id="pack:pclRecycledPerc" label-id="becpg.forms.field.pclRecycledPerc.minimum" />
+					<field id="pack:pclPerc" label-id="becpg.forms.field.pclPerc.minimum" />
+				</appearance>
+			</form>
+
+			<!-- Lines formulated on a finished product from its packaging list (#38807): a manual line is kept as is. -->
+			<form id="datagrid-finishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclQty" />
+					<show id="pack:tare" force="true" />
+					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclPerc" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
+					<show id="pack:pclFoodContact" />
+					<show id="bcpg:isManualListItem" force="true" />
+					<show id="fm:commentCount" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclPerc" read-only="true" />
+					<field id="fm:commentCount" label="hidden" read-only="true" />
+				</appearance>
+			</form>
+
+			<form id="create-finishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclQty" />
+					<show id="pack:tare" force="true" />
+					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
+					<show id="pack:pclFoodContact" />
+					<show id="pack:pclDeclType" />
+					<show id="bcpg:isManualListItem" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+					<field id="bcpg:isManualListItem">
+						<control template="/org/alfresco/components/form/controls/boolean.ftl" />
+					</field>
+				</appearance>
+			</form>
+
+			<form id="filter-finishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclFoodContact" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+				</appearance>
+			</form>
+
+			<!-- Lines formulated on a semi-finished product from its packaging list (#38807): a manual line is kept as is. -->
+			<form id="datagrid-semiFinishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclQty" />
+					<show id="pack:tare" force="true" />
+					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclPerc" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
+					<show id="pack:pclFoodContact" />
+					<show id="bcpg:isManualListItem" force="true" />
+					<show id="fm:commentCount" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclPerc" read-only="true" />
+					<field id="fm:commentCount" label="hidden" read-only="true" />
+				</appearance>
+			</form>
+
+			<form id="create-semiFinishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclQty" />
+					<show id="pack:tare" force="true" />
+					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
+					<show id="pack:pclFoodContact" />
+					<show id="pack:pclDeclType" />
+					<show id="bcpg:isManualListItem" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+					<field id="bcpg:isManualListItem">
+						<control template="/org/alfresco/components/form/controls/boolean.ftl" />
+					</field>
+				</appearance>
+			</form>
+
+			<form id="filter-semiFinishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclFoodContact" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+				</appearance>
+			</form>
+
+			<form id="filter-productSpecification">
+				<field-visibility>
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclFoodContact" />
+					<show id="bcpg:regulatoryType" force="true" />
+					<show id="bcpg:regulatoryCountries" force="true" />
+					<show id="bcpg:regulatoryUsageRef" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="bcpg:regulatoryCountries">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
+					<field id="bcpg:regulatoryUsageRef">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
 				</appearance>
 			</form>
 		</forms>
@@ -708,6 +910,78 @@
 					</field>
 					<field id="bcpg:regulatoryUsageRef">
 						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl" />
+					</field>
+					<field id="pack:pclRecycledPerc" label-id="becpg.forms.field.pclRecycledPerc.minimum" />
+					<field id="pack:pclPerc" label-id="becpg.forms.field.pclPerc.minimum" />
+				</appearance>
+			</form>
+
+			<!-- Lines formulated on a finished product from its packaging list (#38807): a manual line is kept as is. -->
+			<form id="edit-finishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclQty" />
+					<show id="pack:tare" force="true" />
+					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclPerc" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
+					<show id="pack:pclFoodContact" />
+					<show id="pack:pclDeclType" />
+					<show id="bcpg:isManualListItem" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclPerc" read-only="true" />
+					<field id="bcpg:isManualListItem">
+						<control template="/org/alfresco/components/form/controls/boolean.ftl" />
+					</field>
+				</appearance>
+			</form>
+
+			<!-- Lines formulated on a semi-finished product from its packaging list (#38807): a manual line is kept as is. -->
+			<form id="edit-semiFinishedProduct">
+				<field-visibility>
+					<show id="pack:pclPkgLevel" />
+					<show id="pack:pclProduct" />
+					<show id="pack:pclComponent" />
+					<show id="pack:pclMaterial" />
+					<show id="pack:pclQty" />
+					<show id="pack:tare" force="true" />
+					<show id="pack:tareUnit" force="true" />
+					<show id="pack:pclPerc" />
+					<show id="pack:pclRecycledPerc" />
+					<show id="pack:pclRecycledOrigin" />
+					<show id="pack:pclFoodContact" />
+					<show id="pack:pclDeclType" />
+					<show id="bcpg:isManualListItem" force="true" />
+				</field-visibility>
+				<appearance>
+					<field id="pack:pclMaterial">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/pack:packMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclProduct">
+						<control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+							<control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:packagingMaterial</control-param>
+						</control>
+					</field>
+					<field id="pack:pclPerc" read-only="true" />
+					<field id="bcpg:isManualListItem">
+						<control template="/org/alfresco/components/form/controls/boolean.ftl" />
 					</field>
 				</appearance>
 			</form>

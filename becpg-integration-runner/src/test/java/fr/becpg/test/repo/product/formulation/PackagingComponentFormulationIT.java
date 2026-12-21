@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.service.cmr.repository.MLText;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.junit.Assert;
 import org.junit.Test;
@@ -13,10 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.GS1Model;
+import fr.becpg.model.PLMModel;
 import fr.becpg.model.PackModel;
 import fr.becpg.repo.product.ProductService;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.PackagingMaterialData;
+import fr.becpg.repo.product.data.ProductSpecificationData;
 import fr.becpg.repo.product.data.RawMaterialData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
@@ -28,6 +31,7 @@ import fr.becpg.repo.product.data.productList.PackagingListDataItem;
 import fr.becpg.repo.product.data.productList.SupplierPackagingListDataItem;
 import fr.becpg.repo.product.formulation.PackagingElement;
 import fr.becpg.repo.product.formulation.PackagingElementCollector;
+import fr.becpg.repo.regulatory.RequirementType;
 import fr.becpg.test.PLMBaseTestCase;
 
 /**
@@ -46,6 +50,8 @@ public class PackagingComponentFormulationIT extends PLMBaseTestCase {
 	private static final String LID = "LID";
 
 	private static final String SEAL = "PEEL_OFF_FOIL_LID";
+
+	private static final String PLASTIC_CAP_MESSAGE = "Plastic cap under its minimum recycled content";
 
 	@Autowired
 	private ProductService productService;
@@ -244,6 +250,93 @@ public class PackagingComponentFormulationIT extends PLMBaseTestCase {
 
 			return null;
 		});
+	}
+
+	@Test
+	public void testComponentListFormulatedOnFinishedProductAndCheckedAgainstItsSpecification() {
+
+		NodeRef plasticNodeRef = inWriteTx(() -> createMaterial("Plastic"));
+		NodeRef cosmeticUsageNodeRef = inWriteTx(() -> nodeService.createNode(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS,
+				ContentModel.ASSOC_CONTAINS, PLMModel.TYPE_REGULATORY_USAGE, Map.of(ContentModel.PROP_NAME, "Cosmetic")).getChildRef());
+
+		NodeRef bottleNodeRef = inWriteTx(() -> {
+			PackagingMaterialData bottle = PackagingMaterialData.build().withName("Bottle and cap");
+			bottle.setPackagingComponentList(new ArrayList<>(List.of(
+					PackagingComponentListDataItem.build().withTare(100d, TareUnit.g).withMaterial(glassNodeRef).withRecycledPerc(30d)
+							.withFoodContact(true),
+					PackagingComponentListDataItem.build().withTare(10d, TareUnit.g).withMaterial(plasticNodeRef).withRecycledPerc(0d)
+							.withFoodContact(true))));
+			return alfrescoRepository.create(getTestFolderNodeRef(), bottle).getNodeRef();
+		});
+
+		NodeRef sleeveNodeRef = inWriteTx(() -> {
+			PackagingMaterialData sleeve = PackagingMaterialData.build().withName("Sleeve described by its sheet");
+			sleeve.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(paperNodeRef).withWeight(5d))));
+			return alfrescoRepository.create(getTestFolderNodeRef(), sleeve).getNodeRef();
+		});
+
+		NodeRef productNodeRef = inWriteTx(() -> {
+			FinishedProductData product = FinishedProductData.build().withName("Cream in a bottle");
+			product.setRegulatoryUsagesRef(new ArrayList<>(List.of(cosmeticUsageNodeRef)));
+			product.getPackagingListView().setPackagingList(new ArrayList<>(List.of(
+					PackagingListDataItem.build().withProduct(bottleNodeRef).withQty(1d).withUnit(ProductUnit.P)
+							.withPkgLevel(PackagingLevel.Primary),
+					PackagingListDataItem.build().withProduct(sleeveNodeRef).withQty(1d).withUnit(ProductUnit.P)
+							.withPkgLevel(PackagingLevel.Primary))));
+			NodeRef nodeRef = alfrescoRepository.create(getTestFolderNodeRef(), product).getNodeRef();
+			entityListDAO.createList(entityListDAO.getListContainer(nodeRef), PackModel.TYPE_PACKAGING_COMPONENT_LIST);
+			return nodeRef;
+		});
+
+		inWriteTx(() -> {
+			NodeRef specificationNodeRef = nodeService.createNode(getTestFolderNodeRef(), ContentModel.ASSOC_CONTAINS,
+					ContentModel.ASSOC_CONTAINS, PLMModel.TYPE_PRODUCT_SPECIFICATION, Map.of(ContentModel.PROP_NAME, "Plastic caps"))
+					.getChildRef();
+			ProductSpecificationData specification = (ProductSpecificationData) alfrescoRepository.findOne(specificationNodeRef);
+			specification.setPackagingComponentList(new ArrayList<>(List.of(PackagingComponentListDataItem.build().withMaterial(plasticNodeRef)
+					.withRecycledPerc(10d).withPerc(5d).withRegulatoryType(RequirementType.Forbidden)
+					.withRegulatoryMessage(new MLText(PLASTIC_CAP_MESSAGE))
+					.withRegulatoryUsagesRef(new ArrayList<>(List.of(cosmeticUsageNodeRef))))));
+			alfrescoRepository.save(specification);
+			nodeService.createAssociation(productNodeRef, specificationNodeRef, PLMModel.ASSOC_PRODUCT_SPECIFICATIONS);
+			return null;
+		});
+
+		inWriteTx(() -> {
+			productService.formulate(productNodeRef);
+			return null;
+		});
+
+		inReadTx(() -> {
+			FinishedProductData product = (FinishedProductData) alfrescoRepository.findOne(productNodeRef);
+
+			List<PackagingComponentListDataItem> lines = product.getPackagingComponentList();
+			Assert.assertEquals(3, lines.size());
+			PackagingComponentListDataItem cap = lineOf(lines, plasticNodeRef);
+			Assert.assertEquals(bottleNodeRef, cap.getProduct());
+			Assert.assertEquals(PackagingLevel.Primary, cap.getPkgLevel());
+			Assert.assertEquals(8.70d, cap.getPerc(), DELTA);
+			Assert.assertEquals(Boolean.TRUE, cap.getFoodContact());
+			PackagingComponentListDataItem sleeve = lineOf(lines, paperNodeRef);
+			Assert.assertEquals(sleeveNodeRef, sleeve.getProduct());
+			Assert.assertEquals(PackagingLevel.Primary, sleeve.getPkgLevel());
+			Assert.assertEquals(4.35d, sleeve.getPerc(), DELTA);
+			Assert.assertNull("A packaging described by its sheet carries no component", sleeve.getComponent());
+
+			long raised = product.getReqCtrlList().stream()
+					.filter(requirement -> PLASTIC_CAP_MESSAGE.equals(requirement.getReqMessage())).count();
+			Assert.assertEquals(1L, raised);
+			return null;
+		});
+	}
+
+	private PackagingComponentListDataItem lineOf(List<PackagingComponentListDataItem> lines, NodeRef material) {
+		for (PackagingComponentListDataItem line : lines) {
+			if (material.equals(line.getMaterial())) {
+				return line;
+			}
+		}
+		throw new AssertionError("No component line of material " + material);
 	}
 
 	private NodeRef createMaterial(String name) {

@@ -1800,6 +1800,7 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 				dataLists.add(PLMModel.TYPE_LABELCLAIMLIST);
 				dataLists.add(PLMModel.TYPE_SVHCLIST);
 				dataLists.add(PackModel.PACK_MATERIAL_LIST_TYPE);
+				dataLists.add(PackModel.TYPE_PACKAGING_COMPONENT_LIST);
 
 
 				wusedQName = PLMModel.TYPE_COMPOLIST;
@@ -1826,6 +1827,7 @@ public class PLMInitRepoVisitor extends AbstractInitVisitorImpl {
 				dataLists.add(PLMModel.TYPE_SVHCLIST);
 				dataLists.add(PublicationModel.TYPE_PUBLICATION_CHANNEL_LIST);
 				dataLists.add(PackModel.PACK_MATERIAL_LIST_TYPE);
+				dataLists.add(PackModel.TYPE_PACKAGING_COMPONENT_LIST);
 
 				wusedQName = PLMModel.TYPE_COMPOLIST;
 
