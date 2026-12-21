@@ -46,16 +46,16 @@
                               <td style="padding: 10px 30px 0px;">
                                  <table width="100%" cellpadding="0" cellspacing="0" border="0">
                                    
-                                     <p> Hallå,<br />
-                                      Bristande efterlevnad <b>${nc.properties["bcpg:code"]!""}</b> har uppdaterats av <span style="color:#ff642d; font-weigth:bold">${person.properties["cm:firstName"]!""} ${person.properties["cm:lastName"]!""}</span>.</p>
+                                     <p> Hej!<br />
+                                      Avvikelsen <b>${nc.properties["bcpg:code"]!""}</b> har uppdaterats av <span style="color:#ff642d; font-weigth:bold">${person.properties["cm:firstName"]!""} ${person.properties["cm:lastName"]!""}</span>.</p>
                                         
 
-                                       <p><b>Beskrivning :</b> ${nc.properties["cm:description"]!""}<br />
-                                       <b>Stat :</b> ${nc.properties["qa:ncState"]!""}<br />
-                                       <b>Kommentar :</b> ${ncComment!""}
+                                       <p><b>Beskrivning:</b> ${nc.properties["cm:description"]!""}<br />
+                                       <b>Status:</b> ${nc.properties["qa:ncState"]!""}<br />
+                                       <b>Kommentar:</b> ${ncComment!""}
                                        </p>
 
-                                       <p>hjärtligt,<br />
+                                       <p>Vänliga hälsningar,<br />
                                        beCPG</p>
                                          
                                           

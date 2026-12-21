@@ -93,13 +93,13 @@ margin-top:3px;
                                              </tr>
                                           </table>
                                           <div style="font-size: 14px; margin: 12px 0px 0px 0px; padding-top: 10px; border-top: 1px solid #aaaaaa;">
-                                             <p>Hallå,</p>
+                                             <p>Hej!</p>
 
                                              <p>
                                                 <#if args.workflowPooled == true>
-                                                   Följande delade uppgift kan hämtas :
+                                                   Du kan ta dig an följande delade uppgift:
                                                 <#else>
-                                                    Du har tilldelats följande uppgift :
+                                                    Du har tilldelats följande uppgift:
                                                 </#if>
                                              </p>
                                              
@@ -112,7 +112,7 @@ margin-top:3px;
                                              </#if>
                                             
                                              <p>
-                                                <#if (args.workflowDueDate)??>Due:&nbsp;&nbsp;<b>${args.workflowDueDate?date?string.full}</b><br></#if>               
+                                                <#if (args.workflowDueDate)??>Förfallodatum:&nbsp;&nbsp;<b>${args.workflowDueDate?date?string.full}</b><br></#if>
                                              </p>
 	                                                                                          
                                              <a href="${shareUrl}/page/task-edit?taskId=${args.workflowId}"><button ><b>Visa</b></button></a>                       
