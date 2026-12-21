@@ -409,6 +409,11 @@
 
 	<bean id="webscript.fr.becpg.remote.entities.post" class="fr.becpg.repo.web.scripts.remote.ListEntitiesWebScript" parent="abstractEntityWebScript">
 	</bean>
+
+	<bean id="webscript.fr.becpg.remote.aggregate.post" class="fr.becpg.repo.web.scripts.remote.AggregateEntitiesWebScript" parent="abstractEntityWebScript">
+		<property name="dictionaryService" ref="DictionaryService" />
+		<property name="searchService" ref="SearchService" />
+	</bean>
 	
 	<bean id="webscript.fr.becpg.remote.entityContent.get" class="fr.becpg.repo.web.scripts.remote.GetContentWebScript" parent="abstractEntityWebScript">
 		<property name="contentService" ref="ContentService" />	
