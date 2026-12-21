@@ -43,7 +43,8 @@ public class RepRecycledOriginsTest {
 	public void onlyTheShareWithoutOriginIsUndeclared() {
 		Map<String, Double> origins = new HashMap<>();
 		origins.put(HOUSEHOLD, 4d);
-		origins.put(null, 2d);
+		origins.put(null, 1.5d);
+		origins.put("  ", 0.5d);
 
 		double undeclared = RepRecycledOrigins.undeclaredRecycledWeight(Map.of(RIGID_PP, new CategoryWeight(12d, 6d)), Map.of(RIGID_PP, origins), tariff);
 

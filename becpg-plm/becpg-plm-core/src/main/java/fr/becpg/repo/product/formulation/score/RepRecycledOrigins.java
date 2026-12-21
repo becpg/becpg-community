@@ -43,7 +43,7 @@ final class RepRecycledOrigins {
 	private static double declaredWeight(Map<String, Double> weightByOrigin) {
 		double declared = 0d;
 		for (Map.Entry<String, Double> entry : weightByOrigin.entrySet()) {
-			if (entry.getKey() != null) {
+			if ((entry.getKey() != null) && !entry.getKey().isBlank()) {
 				declared += entry.getValue();
 			}
 		}

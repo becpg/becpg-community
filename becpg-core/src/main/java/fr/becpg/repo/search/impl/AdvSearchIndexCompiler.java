@@ -442,7 +442,7 @@ public class AdvSearchIndexCompiler {
     }
 
     private QName toQName(String keyName) {
-        return QName.createQName(keyName.replace(KEY_SEPARATOR, QNAME_SEPARATOR), namespaceService);
+        return QName.createQName(keyName.replaceFirst(KEY_SEPARATOR, QNAME_SEPARATOR), namespaceService);
     }
 
     private Set<NodeRef> associationTargets(String values) {
@@ -461,11 +461,14 @@ public class AdvSearchIndexCompiler {
     private List<NodeRef> existingNodes(String values, boolean withLinkedSearch) {
         List<NodeRef> nodeRefs = new ArrayList<>();
         for (String value : values.split(RepoConsts.MULTI_VALUES_SEPARATOR)) {
-            if (!value.isBlank() && NodeRef.isNodeRef(value.trim()) && nodeService.exists(new NodeRef(value.trim()))) {
-                NodeRef nodeRef = new NodeRef(value.trim());
-                nodeRefs.add(nodeRef);
-                if (withLinkedSearch) {
-                    nodeRefs.addAll(associationService.getSourcesAssocs(nodeRef, BeCPGModel.ASSOC_LINKED_SEARCH_ASSOCIATION));
+            String trimmed = value.trim();
+            if (!trimmed.isEmpty() && NodeRef.isNodeRef(trimmed)) {
+                NodeRef nodeRef = new NodeRef(trimmed);
+                if (nodeService.exists(nodeRef)) {
+                    nodeRefs.add(nodeRef);
+                    if (withLinkedSearch) {
+                        nodeRefs.addAll(associationService.getSourcesAssocs(nodeRef, BeCPGModel.ASSOC_LINKED_SEARCH_ASSOCIATION));
+                    }
                 }
             }
         }

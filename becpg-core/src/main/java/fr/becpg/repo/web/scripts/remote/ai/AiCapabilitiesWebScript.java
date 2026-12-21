@@ -81,7 +81,7 @@ public class AiCapabilitiesWebScript extends AbstractWebScript {
 		try {
 			JSONObject out = new JSONObject();
 			out.put("apiVersion", API_VERSION);
-			out.put("endpoints", new JSONArray().put("capabilities").put("search").put("dictionary").put("cookbook").put("instructions"));
+			out.put("endpoints", new JSONArray().put("capabilities").put("search").put("similar").put("dictionary").put("cookbook").put("instructions"));
 			out.put("becpgVersion", resolveBecpgVersion());
 			out.put("user", buildUser());
 			out.put("entityTypes", buildEntityTypes());

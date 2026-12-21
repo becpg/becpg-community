@@ -209,11 +209,17 @@ function customSearchMain()
     var datatype = null;
     if (model.searchQuery !== null && model.searchQuery.length !== 0)
     {
-        var formJson = jsonUtils.toObject(model.searchQuery);
-
-        if (formJson!=null && formJson.length !== 0)
+        try
         {
-            datatype = formJson.datatype;
+            var formJson = jsonUtils.toObject(model.searchQuery);
+            if (formJson != null && formJson.length !== 0)
+            {
+                datatype = formJson.datatype;
+            }
+        }
+        catch (e)
+        {
+            model.searchQuery = "";
         }
     }
 
@@ -408,7 +414,18 @@ function getPreferredSearchType()
  */
 function withSearchType(searchQuery, type)
 {
-    var query = searchQuery.length !== 0 ? jsonUtils.toObject(searchQuery) : {};
+    var query = {};
+    if (searchQuery.length !== 0)
+    {
+        try
+        {
+            query = jsonUtils.toObject(searchQuery) || {};
+        }
+        catch (e)
+        {
+            query = {};
+        }
+    }
     if (query.datatype == null || ("" + query.datatype).length === 0)
     {
         query.datatype = type;

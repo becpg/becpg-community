@@ -138,7 +138,7 @@ public class QueryEmbeddingClient {
         for (float component : vector) {
             squares += (double) component * component;
         }
-        if (squares == 0) {
+        if ((squares == 0) || !Double.isFinite(squares)) {
             return Optional.empty();
         }
         double norm = Math.sqrt(squares);

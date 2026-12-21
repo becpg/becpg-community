@@ -733,18 +733,24 @@ public class SOLRTrackingComponentImpl implements SearchTrackingComponent {
 
 			if (!ignoreLargeMetadata && (typeIndexFilter.isIgnorePathsForSpecificTypes() || aspectIndexFilter.isIgnorePathsForSpecificAspects()
 					|| includeParentAssociations)) {
-				// check if parent should be ignored - only the primary parent's type/aspects are relevant here (ACS-11932, covers beCPG #30894)
-				Pair<Long, ChildAssociationRef> primaryParentAssoc = nodeDAO.getPrimaryParentAssoc(nodeId);
-				if (primaryParentAssoc != null) {
-					// beCPG: getFirst() is the id of the association, not of the parent node (ACS-11932 reads it as the
-					// node, which fails with "No node row exists" once a type or aspect filter is enabled)
-					Long parentId = nodeDAO.getNodePair(primaryParentAssoc.getSecond().getParentRef()).getFirst();
-					if (typeIndexFilter.isIgnorePathsForSpecificTypes()) {
-						QName parentType = getNodeType(parentId);
-						ignoreLargeMetadata = typeIndexFilter.shouldBeIgnored(parentType);
-					}
-					if (!ignoreLargeMetadata && aspectIndexFilter.isIgnorePathsForSpecificAspects()) {
-						ignoreLargeMetadata = aspectIndexFilter.shouldBeIgnored(getNodeAspects(parentId));
+				if (typeIndexFilter.isIgnorePathsForSpecificTypes() || aspectIndexFilter.isIgnorePathsForSpecificAspects()) {
+					// check if parent should be ignored - only the primary parent's type/aspects are relevant here (ACS-11932, covers beCPG #30894)
+					Pair<Long, ChildAssociationRef> primaryParentAssoc = nodeDAO.getPrimaryParentAssoc(nodeId);
+					NodeRef parentRef = (primaryParentAssoc != null) && (primaryParentAssoc.getSecond() != null)
+							? primaryParentAssoc.getSecond().getParentRef()
+							: null;
+					Pair<Long, NodeRef> parentPair = parentRef != null ? nodeDAO.getNodePair(parentRef) : null;
+					if (parentPair != null) {
+						// beCPG: getFirst() on primaryParentAssoc is the id of the association, not of the parent node
+						// (ACS-11932 reads it as the node, which fails with "No node row exists" once a type or aspect filter is enabled)
+						Long parentId = parentPair.getFirst();
+						if (typeIndexFilter.isIgnorePathsForSpecificTypes()) {
+							QName parentType = getNodeType(parentId);
+							ignoreLargeMetadata = typeIndexFilter.shouldBeIgnored(parentType);
+						}
+						if (!ignoreLargeMetadata && aspectIndexFilter.isIgnorePathsForSpecificAspects()) {
+							ignoreLargeMetadata = aspectIndexFilter.shouldBeIgnored(getNodeAspects(parentId));
+						}
 					}
 				}
 

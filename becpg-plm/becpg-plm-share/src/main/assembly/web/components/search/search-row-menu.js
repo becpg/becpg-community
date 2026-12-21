@@ -156,7 +156,7 @@
 
 		_renderRowMenuLink : function SearchRowMenu__renderRowMenuLink(action, label, url, isNewTab) {
 			return '<a role="menuitem" tabindex="-1" class="' + ITEM_CLASS + ' search-row-menu-' + action + '" ' + ACTION_ATTRIBUTE + '="' + action + '" href="'
-					+ url + '"' + (isNewTab ? ' target="_blank" rel="noopener"' : "") + '>' + $html(label) + '</a>';
+					+ $html(url) + '"' + (isNewTab ? ' target="_blank" rel="noopener"' : "") + '>' + $html(label) + '</a>';
 		},
 
 		_renderRowMenuButton : function SearchRowMenu__renderRowMenuButton(action, label) {

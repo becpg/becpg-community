@@ -29,6 +29,8 @@ import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeService;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.namespace.NamespaceException;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
 import org.apache.commons.logging.Log;
@@ -364,8 +366,10 @@ public class SearchWebScript extends AbstractSearchWebScript {
 			facets = countFacets(new FacetScope(req, maxResultsOf(paging.maxResults())), results, facetFields, IndexCounts.NONE);
 		}
 		int size = results.size();
-		List<NodeRef> pageNodes = size > 0 ? results.subList(Math.max((paging.page() - 1) * paging.pageSize(), 0), Math.min(paging.page() * paging.pageSize(), size))
-				: results;
+		int fromIndex = Math.max((paging.page() - 1) * paging.pageSize(), 0);
+		List<NodeRef> pageNodes = (size > 0) && (paging.pageSize() > 0) && (fromIndex < size)
+				? results.subList(fromIndex, Math.min(fromIndex + paging.pageSize(), size))
+				: List.of();
 		JSONObject ret = processResults(pageNodes, paging.metadataFields());
 		putPaging(ret, paging, size, queryExecutionId);
 		if (paging.page() == FIRST_PAGE) {
@@ -677,7 +681,14 @@ public class SearchWebScript extends AbstractSearchWebScript {
 		}
 		NamespaceService namespaceService = serviceRegistry.getNamespaceService();
 		for (String field : facetFields.split(FACET_FIELD_SEPARATOR)) {
-			fields.add(QName.createQName(field.trim(), namespaceService));
+			String trimmed = field.trim();
+			if (!trimmed.isEmpty()) {
+				try {
+					fields.add(QName.createQName(trimmed, namespaceService));
+				} catch (NamespaceException e) {
+					logger.warn("Ignoring unknown facet field " + trimmed + ": " + e.getMessage());
+				}
+			}
 		}
 		return fields;
 	}
@@ -688,6 +699,9 @@ public class SearchWebScript extends AbstractSearchWebScript {
 	 */
 	private String getFacetValueLabel(QName field, Serializable value) {
 		if (value instanceof NodeRef nodeRef) {
+			if (serviceRegistry.getPermissionService().hasReadPermission(nodeRef) != AccessStatus.ALLOWED) {
+				return null;
+			}
 			return serviceRegistry.getNodeService().exists(nodeRef) ? attributeExtractorService.extractPropName(nodeRef) : null;
 		}
 		Optional<String> personName = new PersonFacetLabels(attributeExtractorService::getPersonDisplayName).labelOf(field, value);

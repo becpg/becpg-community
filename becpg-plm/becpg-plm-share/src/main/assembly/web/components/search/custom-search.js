@@ -416,6 +416,16 @@
 							var next = this._getNextSearch(args), url = this._buildPageUrl(next);
 							this.similarState = null;
 							if (this._requiresPageLoad(next)) {
+								if (this._getDatatype(this.options.searchQuery) !== "" && this._getDatatype(next.searchQuery) === "") {
+									var navigate = function() {
+										window.location = url;
+									};
+									new Alfresco.service.Preferences().set("fr.becpg.search.type", "all", {
+										successCallback : { fn : navigate },
+										failureCallback : { fn : navigate }
+									});
+									return;
+								}
 								window.location = url;
 								return;
 							}
@@ -534,6 +544,9 @@
 							this.currentPage = 1;
 							this.resultsExhausted = false;
 							this.loadingMoreResults = false;
+							if (this.widgets.showMoreButton) {
+								this.widgets.showMoreButton.set("disabled", false);
+							}
 							this.selectedItems = {};
 						},
 
@@ -814,7 +827,7 @@
 							var displayName = oRecord.getData("displayName") || oRecord.getData("name"), title = oRecord.getData("title"),
 									state = this._getEntityState(itemData), metadata = oRecord.getData("metadata"), folder = this.getRecordFolder(oRecord);
 							var html = '<div class="search-row-head"><span class="itemname' + (metadata ? " " + $html(metadata) : "") + '"><a href="'
-									+ this._getBrowseUrlForRecord(oRecord) + '" class="theme-color-1"'
+									+ $html(this._getBrowseUrlForRecord(oRecord)) + '" class="theme-color-1"'
 									+ (folder ? ' title="' + $html(this.msg("message.infolderpath") + " : " + folder.text) + '"' : "") + '>' + $html(displayName) + '</a></span>';
 							if (state) {
 								html += '<span class="product-state entity-' + $html(state.value) + '">' + $html(state.displayValue) + '</span>';
@@ -1576,13 +1589,14 @@
 						 * simply handled as search term
 						 */
 						searchByProp : function Search_searchProp(param) {
-							var key = param.split("|")[0], value = param.split("|")[1];
-							type = param.split("|")[2];
+							var parts = param.split("|"), key = parts[0], value = parts[1], type = parts[2], query = {};
+							query[key] = value;
+							query.datatype = type;
 
 							this.refreshSearch({
 								searchTag : "",
 								searchTerm : this.searchTerm,
-								searchQuery :"{\"" + key + "\":\"" + value + "\",\"datatype\":\"" + type + "\"}"
+								searchQuery : YAHOO.lang.JSON.stringify(query)
 							});
 						},
 						/**
@@ -1968,15 +1982,21 @@
 						 * The access the user has on every selected result: a permission counts when all of them grant it.
 						 */
 						_getSelectionAccess : function Search__getSelectionAccess(items) {
-							var userAccess = {};
+							var userAccess = {}, permission;
 							for (var i = 0; i < items.length; i++) {
-								if (!items[i].jsNode.isContainer) {
-									items[i].permissions.userAccess.content = true;
-								}
+								items[i].permissions.userAccess.content = !items[i].jsNode.isContainer;
 								var itemAccess = items[i].permissions.userAccess;
-								for ( var permission in itemAccess) {
-									if (itemAccess.hasOwnProperty(permission)) {
-										userAccess[permission] = userAccess[permission] === undefined ? itemAccess[permission] : userAccess[permission] && itemAccess[permission];
+								if (i === 0) {
+									for (permission in itemAccess) {
+										if (itemAccess.hasOwnProperty(permission)) {
+											userAccess[permission] = Boolean(itemAccess[permission]);
+										}
+									}
+								} else {
+									for (permission in userAccess) {
+										if (userAccess.hasOwnProperty(permission)) {
+											userAccess[permission] = userAccess[permission] && Boolean(itemAccess[permission]);
+										}
 									}
 								}
 							}

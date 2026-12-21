@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.alfresco.model.ContentModel;
+import org.alfresco.repo.security.permissions.AccessDeniedException;
 import org.alfresco.service.cmr.repository.AssociationRef;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
@@ -76,12 +77,16 @@ public class CopyFamilyResolver {
     }
 
     private Optional<NodeRef> sourceOf(NodeRef entity) {
-        for (QName association : SOURCE_ASSOCIATIONS) {
-            for (AssociationRef source : nodeService.getTargetAssocs(entity, association)) {
-                if (nodeService.exists(source.getTargetRef())) {
-                    return Optional.of(source.getTargetRef());
+        try {
+            for (QName association : SOURCE_ASSOCIATIONS) {
+                for (AssociationRef source : nodeService.getTargetAssocs(entity, association)) {
+                    if (nodeService.exists(source.getTargetRef())) {
+                        return Optional.of(source.getTargetRef());
+                    }
                 }
             }
+        } catch (AccessDeniedException e) {
+            return Optional.empty();
         }
         return Optional.empty();
     }

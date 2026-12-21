@@ -350,7 +350,7 @@
 					key = this._getFacetCriterionKey(button.getAttribute(FIELD_ATTRIBUTE), value, button.getAttribute(CRITERION_ATTRIBUTE));
 			this._toggleCriterionValue(criteria, key, value, button.getAttribute(MULTIPLE_ATTRIBUTE) === TRUE);
 			this.refreshSearch({
-				searchQuery : YAHOO.lang.JSON.stringify(criteria)
+				searchQuery : this._stringifyCriteria(criteria)
 			});
 		},
 

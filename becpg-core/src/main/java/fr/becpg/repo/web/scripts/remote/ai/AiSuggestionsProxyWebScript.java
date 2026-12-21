@@ -24,6 +24,7 @@ import java.net.URISyntaxException;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.json.JSONObject;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -149,7 +150,7 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 		}
 
 		try {
-			URI uri = buildUri(baseUrl.trim(), req);
+			URI uri = buildUri(baseUrl.trim().replaceAll("/+$", ""), req);
 
 			HttpHeaders headers = new HttpHeaders();
 			headers.setContentType(MediaType.APPLICATION_JSON);
@@ -159,7 +160,7 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 			headers.set("BECPG_TICKET", beCPGTicketService.getCurrentAuthToken());
 
 			boolean isPost = !"suggestions".equals(operation);
-			String body = isPost ? req.getContent().getContent() : null;
+			String body = (isPost && (req.getContent() != null)) ? req.getContent().getContent() : null;
 
 			if (logger.isDebugEnabled()) {
 				logger.debug("Proxying " + operation + " to " + uri);
@@ -178,13 +179,15 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 			if ((upstreamType != null) && !MediaType.APPLICATION_JSON.isCompatibleWith(upstreamType)) {
 				logger.warn("becpg-ai answered " + upstreamType + " for " + operation
 						+ " — most likely an unauthenticated call served its login page");
-				write(res, Status.STATUS_BAD_GATEWAY,
-						"{\"error\":\"aiNotJson\",\"contentType\":\"" + upstreamType + "\"}");
+				String payload = new JSONObject().put("error", "aiNotJson").put("contentType", upstreamType.toString()).toString();
+				write(res, Status.STATUS_BAD_GATEWAY, payload);
 				return;
 			}
 
 			write(res, response.getStatusCode().value(), response.getBody());
 
+		} catch (WebScriptException e) {
+			throw e;
 		} catch (RestClientResponseException e) {
 			// becpg-ai answered, and its answer is the useful one: forward it rather than turn
 			// every upstream refusal into an opaque 500.
@@ -219,11 +222,9 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 		}
 
 		String nodeRef = req.getParameter("nodeRef");
-		if ((nodeRef == null) || nodeRef.isEmpty()) {
-			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "nodeRef is required");
+		if ((nodeRef == null) || nodeRef.isEmpty() || !NodeRef.isNodeRef(nodeRef)) {
+			throw new WebScriptException(Status.STATUS_BAD_REQUEST, "A valid nodeRef is required");
 		}
-		// Parsed, not concatenated: a value that is not a nodeRef must not reach the upstream
-		// path, and `new NodeRef(...)` is the repository's own validation of that.
 		NodeRef entityNodeRef = new NodeRef(nodeRef);
 
 		UriComponentsBuilder builder = UriComponentsBuilder

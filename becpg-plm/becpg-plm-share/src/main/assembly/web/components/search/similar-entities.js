@@ -203,17 +203,22 @@
 			for (var i = 0; i < seeds.length; i++) {
 				nodeRefs.push(seeds[i].nodeRef);
 			}
-			this.similarState = {
+			var state = {
 				seeds : seeds,
 				byComposition : byComposition
 			};
+			this.similarState = state;
 			this.similarLoading = true;
 			this.showSearchLoading(this.msg("message.similar.searching"));
 			this.updateSimilarButton();
 			beCPG.util.findSimilarEntities(nodeRefs, {
 				aspects : byComposition ? COMPOSITION_ASPECTS : null
 			}, {
-				fn : this.onSimilarEntitiesFound,
+				fn : function(result) {
+					if (this.similarState === state) {
+						this.onSimilarEntitiesFound(result);
+					}
+				},
 				scope : this
 			});
 		},
@@ -230,6 +235,7 @@
 			}
 			if (result.seedCount > 0 && result.failedCount === result.seedCount) {
 				this.hideSearchLoading();
+				this.updateSimilarButton();
 				this.renderAppliedFilters();
 				this.renderErrorState(this.msg("message.similar.failure"));
 				return;

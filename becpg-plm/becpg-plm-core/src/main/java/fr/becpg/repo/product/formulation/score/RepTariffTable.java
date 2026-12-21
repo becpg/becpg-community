@@ -362,7 +362,7 @@ public final class RepTariffTable {
 		double earned = 0d;
 		for (Map.Entry<String, Double> entry : recycledWeightByOrigin.entrySet()) {
 			weight += entry.getValue();
-			if (entry.getKey() != null) {
+			if ((entry.getKey() != null) && !entry.getKey().isBlank()) {
 				earned += entry.getValue() * recycledOriginPremiumOf(entry.getKey()).orElse(categoryPremium);
 			}
 		}

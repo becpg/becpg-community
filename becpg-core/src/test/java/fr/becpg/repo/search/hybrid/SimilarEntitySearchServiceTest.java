@@ -28,6 +28,8 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import org.alfresco.service.cmr.repository.NodeRef;
+import org.alfresco.service.cmr.security.AccessStatus;
+import org.alfresco.service.cmr.security.PermissionService;
 import org.alfresco.service.namespace.QName;
 import org.junit.Before;
 import org.junit.Test;
@@ -42,10 +44,12 @@ public class SimilarEntitySearchServiceTest {
 
     private final KnnEntitySearcher knnSearcher = mock(KnnEntitySearcher.class);
     private final CopyFamilyResolver copyFamilyResolver = mock(CopyFamilyResolver.class);
-    private final SimilarEntitySearchService service = new SimilarEntitySearchService(knnSearcher, copyFamilyResolver);
+    private final PermissionService permissionService = mock(PermissionService.class);
+    private final SimilarEntitySearchService service = new SimilarEntitySearchService(knnSearcher, copyFamilyResolver, permissionService);
 
     @Before
     public void givenTheNearestEntities() {
+        when(permissionService.hasReadPermission(SEED)).thenReturn(AccessStatus.ALLOWED);
         when(knnSearcher.findNearestTo(any(NodeRef.class), any(), anyList(), anyInt())).thenReturn(List.of(SEED, COPY, LOOKALIKE_A, LOOKALIKE_B));
         when(copyFamilyResolver.rootOf(SEED)).thenReturn(SEED);
         when(copyFamilyResolver.rootOf(COPY)).thenReturn(SEED);
@@ -83,6 +87,13 @@ public class SimilarEntitySearchServiceTest {
     @Test
     public void findsNothingWhenTheKnnSearchFails() {
         when(knnSearcher.findNearestTo(any(NodeRef.class), any(), anyList(), anyInt())).thenThrow(new IllegalStateException("Field 'emb' is not knn_vector type"));
+
+        assertEquals(List.of(), service.findSimilar(new SimilarEntityQuery(SEED, RAW_MATERIAL, List.of(), 10, false)));
+    }
+
+    @Test
+    public void findsNothingWhenCallerCannotReadTheSeed() {
+        when(permissionService.hasReadPermission(SEED)).thenReturn(AccessStatus.DENIED);
 
         assertEquals(List.of(), service.findSimilar(new SimilarEntityQuery(SEED, RAW_MATERIAL, List.of(), 10, false)));
     }
