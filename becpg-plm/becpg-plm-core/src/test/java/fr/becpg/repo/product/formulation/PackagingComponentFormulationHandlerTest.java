@@ -11,6 +11,7 @@ import java.util.List;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.junit.Test;
 
+import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.PackagingMaterialData;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
 import fr.becpg.repo.product.data.constraints.TareUnit;
@@ -63,6 +64,21 @@ public class PackagingComponentFormulationHandlerTest {
 
 		assertEquals(100d, bottle.getPerc(), 0.001d);
 		assertNull(crate.getPerc());
+	}
+
+	@Test
+	public void leavesTheComponentsListedOnAFinishedProductToItsOwnFormulation() {
+		PackagingComponentListDataItem cap = PackagingComponentListDataItem.build()
+				.withComponent("Cap").withMaterial(PP).withTare(20d, TareUnit.g).withPerc(10d);
+
+		FinishedProductData product = new FinishedProductData();
+		product.setName("Night cream");
+		product.setPackagingComponentList(List.of(cap));
+
+		handler.process(product);
+
+		assertEquals(10d, cap.getPerc(), 0.001d);
+		assertNull(product.getTare());
 	}
 
 	@Test

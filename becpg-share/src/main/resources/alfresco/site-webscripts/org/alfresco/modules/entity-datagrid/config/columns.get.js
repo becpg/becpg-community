@@ -262,8 +262,13 @@ function getFormConfig(itemId, formId, mode, prefixedSiteId, prefixedEntityType,
 			}
 
 			if (mode == "bulk-edit" && formConfig === null) {
-				// look up the specific form
-				formConfig = formsConfig.getForm("create");
+				// the create form of the list as it is shown on the entity (create-productSpecification) first
+				if (prefixedEntityType != null && prefixedEntityType.length > 0) {
+					formConfig = formsConfig.getForm("create" + prefixedEntityType);
+				}
+				if (formConfig === null) {
+					formConfig = formsConfig.getForm("create");
+				}
 			}
 			
 

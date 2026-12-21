@@ -12,6 +12,7 @@ import org.alfresco.service.cmr.repository.NodeRef;
 
 import fr.becpg.repo.data.hierarchicalList.CompositeDataItem;
 import fr.becpg.repo.product.data.constraints.DeclarationType;
+import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.constraints.ProductUnit;
 import fr.becpg.repo.product.data.constraints.TareUnit;
 import fr.becpg.repo.regulatory.RegulatoryEntityItem;
@@ -27,6 +28,7 @@ import fr.becpg.repo.repository.annotation.InternalField;
 import fr.becpg.repo.repository.annotation.MultiLevelDataList;
 import fr.becpg.repo.repository.model.AspectAwareDataItem;
 import fr.becpg.repo.repository.model.BeCPGDataObject;
+import fr.becpg.repo.repository.model.ManualDataItem;
 import fr.becpg.repo.repository.model.SimpleCharactDataItem;
 
 /**
@@ -47,7 +49,7 @@ import fr.becpg.repo.repository.model.SimpleCharactDataItem;
 @AlfQname(qname = "pack:packagingComponentList")
 @MultiLevelDataList
 public class PackagingComponentListDataItem extends BeCPGDataObject
-		implements CompositeDataItem<PackagingComponentListDataItem>, SimpleCharactDataItem, AspectAwareDataItem, RegulatoryEntityItem {
+		implements CompositeDataItem<PackagingComponentListDataItem>, SimpleCharactDataItem, AspectAwareDataItem, RegulatoryEntityItem, ManualDataItem {
 
 	private static final long serialVersionUID = 8624459036712351489L;
 
@@ -90,6 +92,51 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 	private List<NodeRef> regulatoryCountriesRef = new ArrayList<>();
 
 	private List<NodeRef> regulatoryUsagesRef = new ArrayList<>();
+
+	private PackagingLevel pkgLevel;
+
+	private Boolean isManual;
+
+	/**
+	 * Packaging level of the packaging the component belongs to. Set on the lines formulated on a
+	 * finished or semi-finished product only.
+	 *
+	 * @return the packaging level, or {@code null} on a packaging entity
+	 */
+	@AlfProp
+	@AlfQname(qname = "pack:pclPkgLevel")
+	public PackagingLevel getPkgLevel() {
+		return pkgLevel;
+	}
+
+	/**
+	 * <p>Setter for the field <code>pkgLevel</code>.</p>
+	 *
+	 * @param pkgLevel the packaging level
+	 */
+	public void setPkgLevel(PackagingLevel pkgLevel) {
+		this.pkgLevel = pkgLevel;
+	}
+
+	/**
+	 * Whether the line was entered by hand: a manual line is kept as is by the formulation of a
+	 * finished or semi-finished product.
+	 *
+	 * @return {@code true} for a manual line
+	 */
+	@AlfProp
+	@InternalField
+	@AlfQname(qname = "bcpg:isManualListItem")
+	@Override
+	public Boolean getIsManual() {
+		return isManual != null ? isManual : Boolean.FALSE;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public void setIsManual(Boolean isManual) {
+		this.isManual = isManual;
+	}
 
 	/**
 	 * <p>Getter for the field <code>parent</code>.</p>
@@ -689,6 +736,8 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		this.regulatoryMessage = o.regulatoryMessage;
 		this.regulatoryCountriesRef = o.regulatoryCountriesRef != null ? new ArrayList<>(o.regulatoryCountriesRef) : new ArrayList<>();
 		this.regulatoryUsagesRef = o.regulatoryUsagesRef != null ? new ArrayList<>(o.regulatoryUsagesRef) : new ArrayList<>();
+		this.pkgLevel = o.pkgLevel;
+		this.isManual = o.isManual;
 	}
 
 	/** {@inheritDoc} */
@@ -708,7 +757,8 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 		int result = super.hashCode();
 		result = prime * result
 				+ Objects.hash(component, declType, depthLevel, featureCode, foodContact, material, perc, process, product, qty, recycledPerc,
-						recycledOrigin, regulatoryCountriesRef, regulatoryMessage, regulatoryType, regulatoryUsagesRef, tare, tareUnit, unit);
+						recycledOrigin, regulatoryCountriesRef, regulatoryMessage, regulatoryType, regulatoryUsagesRef, tare, tareUnit, unit, pkgLevel,
+						isManual);
 		return result;
 	}
 
@@ -730,7 +780,8 @@ public class PackagingComponentListDataItem extends BeCPGDataObject
 				&& Objects.equals(featureCode, other.featureCode) && Objects.equals(foodContact, other.foodContact)
 				&& (regulatoryType == other.regulatoryType) && Objects.equals(regulatoryMessage, other.regulatoryMessage)
 				&& Objects.equals(regulatoryCountriesRef, other.regulatoryCountriesRef)
-				&& Objects.equals(regulatoryUsagesRef, other.regulatoryUsagesRef);
+				&& Objects.equals(regulatoryUsagesRef, other.regulatoryUsagesRef) && (pkgLevel == other.pkgLevel)
+				&& Objects.equals(isManual, other.isManual);
 	}
 
 	/** {@inheritDoc} */

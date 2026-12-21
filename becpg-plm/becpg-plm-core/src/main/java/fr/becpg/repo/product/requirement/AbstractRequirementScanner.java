@@ -156,39 +156,38 @@ public abstract class AbstractRequirementScanner<T> implements RequirementScanne
 	 * @return true if the requirement should apply to this product
 	 */
 	protected boolean checkRegulatoryUsageMatch(T requirementItem, ProductData productData) {
+		return checkRegulatoryUsageMatch(requirementItem, productData.getRegulatoryUsagesRef(), productData.getRegulatoryCountriesRef());
+	}
+
+	/**
+	 * Check if the requirement matches the given regulatory usages and countries: a requirement
+	 * restricted to usages (countries) applies when one of them is in the list.
+	 *
+	 * @param requirementItem the requirement item (must implement RegulatoryEntityItem)
+	 * @param usages the regulatory usages of the checked entity
+	 * @param countries the regulatory countries of the checked entity
+	 * @return true if the requirement should apply to this scope
+	 */
+	protected boolean checkRegulatoryUsageMatch(T requirementItem, List<NodeRef> usages, List<NodeRef> countries) {
 		if (!(requirementItem instanceof RegulatoryEntityItem regulatoryItem)) {
 			return true; // If not a regulatory entity, no filtering applies
 		}
+		return matchesScope(regulatoryItem.getRegulatoryUsagesRef(), usages)
+				&& matchesScope(regulatoryItem.getRegulatoryCountriesRef(), countries);
+	}
 
-		// Check regulatory usage filtering
-		if (!regulatoryItem.getRegulatoryUsagesRef().isEmpty()) {
-			boolean hasMatchingUsage = false;
-			for (NodeRef productUsage : productData.getRegulatoryUsagesRef()) {
-				if (regulatoryItem.getRegulatoryUsagesRef().contains(productUsage)) {
-					hasMatchingUsage = true;
-					break;
+	private boolean matchesScope(List<NodeRef> requiredRefs, List<NodeRef> entityRefs) {
+		if ((requiredRefs == null) || requiredRefs.isEmpty()) {
+			return true;
+		}
+		if (entityRefs != null) {
+			for (NodeRef entityRef : entityRefs) {
+				if (requiredRefs.contains(entityRef)) {
+					return true;
 				}
 			}
-			if (!hasMatchingUsage) {
-				return false;
-			}
 		}
-
-		// Check regulatory country filtering
-		if (!regulatoryItem.getRegulatoryCountriesRef().isEmpty()) {
-			boolean hasMatchingCountry = false;
-			for (NodeRef productCountry : productData.getRegulatoryCountriesRef()) {
-				if (regulatoryItem.getRegulatoryCountriesRef().contains(productCountry)) {
-					hasMatchingCountry = true;
-					break;
-				}
-			}
-			if (!hasMatchingCountry) {
-				return false;
-			}
-		}
-
-		return true;
+		return false;
 	}
 
 	/**

@@ -135,6 +135,53 @@ public class SurveyListFormulationHandlerTest {
 		assertEquals(List.of(eudrQuestion), generated);
 	}
 
+	@Test
+	public void requiresTheFamilyAndThePackagingComponentOfAQuestionTogether() {
+		NodeRef crystalBox = new NodeRef("workspace://SpacesStore/family-crystal-box");
+		NodeRef otherFamily = new NodeRef("workspace://SpacesStore/family-other");
+		SurveyQuestion capInCrystalBox = question(Q_CAP, List.of("Cap"));
+		capInCrystalBox.setFsLinkedHierarchy(List.of(crystalBox));
+		when(questionCache.getGeneratedSurveyQuestions()).thenReturn(List.of(capInCrystalBox));
+
+		FinishedProductData product = productWithCap(otherFamily);
+		handler.process(product);
+		assertTrue(product.getSurveyList().isEmpty());
+
+		FinishedProductData crystalProduct = productWithCap(crystalBox);
+		handler.process(crystalProduct);
+		assertEquals(List.of(Q_CAP), crystalProduct.getSurveyList().stream().map(SurveyListDataItem::getQuestion).toList());
+	}
+
+	@Test
+	public void removesUnansweredGeneratedQuestionsThatNoLongerMatch() {
+		NodeRef crystalBox = new NodeRef("workspace://SpacesStore/family-crystal-box");
+		SurveyQuestion capInCrystalBox = question(Q_CAP, List.of("Cap"));
+		capInCrystalBox.setFsLinkedHierarchy(List.of(crystalBox));
+		SurveyQuestion bottle = question(Q_BOTTLE, List.of("Bottle"));
+		when(questionCache.getGeneratedSurveyQuestions()).thenReturn(List.of(capInCrystalBox, bottle));
+
+		FinishedProductData product = productWithCap(new NodeRef("workspace://SpacesStore/family-other"));
+		SurveyListDataItem answeredBottle = new SurveyListDataItem(Q_BOTTLE, true);
+		answeredBottle.setComment("Glass");
+		SurveyListDataItem manualCap = new SurveyListDataItem(Q_CAP, false);
+		product.getSurveyList().add(new SurveyListDataItem(Q_CAP, true));
+		product.getSurveyList().add(answeredBottle);
+		product.getSurveyList().add(manualCap);
+
+		handler.process(product);
+
+		assertEquals(List.of(answeredBottle, manualCap), product.getSurveyList());
+	}
+
+	private FinishedProductData productWithCap(NodeRef family) {
+		FinishedProductData product = new FinishedProductData();
+		product.setHierarchy1(family);
+		product.setSurveyList(new ArrayList<>());
+		when(collector.elementsOf(product)).thenReturn(List.of(
+				new PackagingElement(PACK_NODE, PackagingLevel.Primary, null, null, 10d, 10d, 1d, null, true, "Cap")));
+		return product;
+	}
+
 	private SurveyQuestion claimQuestion(NodeRef nodeRef, NodeRef claim) {
 		SurveyQuestion question = question(nodeRef, null);
 		question.setFsLinkedCharactRefs(List.of(claim));

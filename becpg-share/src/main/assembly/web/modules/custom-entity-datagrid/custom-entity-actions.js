@@ -253,6 +253,7 @@
 			Alfresco.util.Ajax.jsonGet({
 				url: Alfresco.constants.URL_SERVICECONTEXT + "module/entity-datagrid/config/columns?mode=bulk-edit&itemType=" + encodeURIComponent(itemType)
 					+ "&formId=bulk-edit"
+					+ (this._getEntityType() != null ? "&entityType=" + encodeURIComponent(this._getEntityType()) : "")
 					+ this._buildSetsArguments(nodeRefs.length > 0 ? nodeRefs[0] : null),
 				successCallback: {
 					fn: function(response) {
@@ -359,8 +360,11 @@
 			var templateUrl = YAHOO.lang
 				.substitute(
 					Alfresco.constants.URL_SERVICECONTEXT
-					+ "components/form?formId={formId}&bulkEdit=true&entityNodeRef={entityNodeRef}&fields={fields}&submissionUrl={submissionUrl}&itemKind={itemKind}&itemId={itemId}&mode={mode}&submitType={submitType}&showCancelButton=true&list={list}",
+					+ "components/form?formId={formId}&bulkEdit=true&entityNodeRef={entityNodeRef}&entityType={entityType}&fields={fields}&submissionUrl={submissionUrl}&itemKind={itemKind}&itemId={itemId}&mode={mode}&submitType={submitType}&showCancelButton=true&list={list}",
 					{
+						// The entity type picks the form of the list as it is shown on that entity
+						// (create-productSpecification): the default form lacks the fields of a specification line.
+						entityType: me._getEntityType() != null ? encodeURIComponent(me._getEntityType()) : "",
 						itemKind: "type",
 						formId: me.options.bulkEditFormId || "create",
 						itemId: itemType,

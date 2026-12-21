@@ -399,6 +399,18 @@
 					<type>d:text</type>
 					<index enabled="false" />
 				</property>
+				<!-- Set on the lines formulated on a finished or semi-finished product only:
+					 the level of the packaging line the component is reached through. -->
+				<property name="pack:pclPkgLevel">
+					<type>d:text</type>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>false</facetable>
+					</index>
+					<constraints>
+						<constraint ref="bcpg:packagingLevel" />
+					</constraints>
+				</property>
 			</properties>
 			<associations>
 				<association name="pack:pclMaterial">

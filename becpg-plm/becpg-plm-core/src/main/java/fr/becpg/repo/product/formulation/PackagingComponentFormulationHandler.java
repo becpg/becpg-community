@@ -93,13 +93,16 @@ public class PackagingComponentFormulationHandler extends FormulationBaseHandler
 	}
 
 	/**
-	 * <p>shouldProcess.</p>
+	 * Whether the components of the product describe the product itself: a finished or
+	 * semi-finished product lists the components of its packagings, formulated by
+	 * {@link ProductPackagingComponentFormulationHandler}, which never give it a tare nor materials.
 	 *
 	 * @param formulatedProduct a {@link fr.becpg.repo.product.data.ProductData} object
 	 * @return a boolean
 	 */
 	private boolean shouldProcess(ProductData formulatedProduct) {
-		if (formulatedProduct.getAspects().contains(BeCPGModel.ASPECT_ENTITY_TPL) || (formulatedProduct instanceof ProductSpecificationData)) {
+		if (formulatedProduct.getAspects().contains(BeCPGModel.ASPECT_ENTITY_TPL) || (formulatedProduct instanceof ProductSpecificationData)
+				|| ProductPackagingComponentFormulationHandler.isFormulatedFromPackagingList(formulatedProduct)) {
 			return false;
 		}
 		List<PackagingComponentListDataItem> componentList = formulatedProduct.getPackagingComponentList();

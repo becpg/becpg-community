@@ -123,6 +123,8 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 			// Process associations based on the criteria.
 			processSurveyQuestionAssociations(criteriaNodeRefs, surveyQuestions);
 
+			removeStaleGeneratedLines(namesSurveyLists, surveyQuestions);
+
 			// Update the survey lists for the formulated product.
 			updateSurveyLists(formulatedProduct, surveyQuestions, namesSurveyLists);
 
@@ -275,6 +277,38 @@ public class SurveyListFormulationHandler extends FormulationBaseHandler<Surveya
 						}
 					});
 		}
+	}
+
+	/**
+	 * Removes the generated lines whose question no longer matches every criterion of the entity,
+	 * for instance after a family condition was added to a question generated from its packaging
+	 * components. A line answered, or entered by hand, is kept: removing it would lose data.
+	 *
+	 * @param namesSurveyLists the survey lists of the entity, by name
+	 * @param matchingQuestions the generated questions matching the entity
+	 */
+	private void removeStaleGeneratedLines(Map<String, List<SurveyListDataItem>> namesSurveyLists, Set<SurveyQuestion> matchingQuestions) {
+		Set<NodeRef> generatedQuestions = new HashSet<>();
+		for (SurveyQuestion question : surveyService.getSurveyQuestionCache().getGeneratedSurveyQuestions()) {
+			generatedQuestions.add(question.getNodeRef());
+		}
+		for (SurveyQuestion question : matchingQuestions) {
+			generatedQuestions.remove(question.getNodeRef());
+		}
+		for (List<SurveyListDataItem> surveyLines : namesSurveyLists.values()) {
+			if (surveyLines != null) {
+				surveyLines.removeIf(line -> isStaleGeneratedLine(line, generatedQuestions));
+			}
+		}
+	}
+
+	private boolean isStaleGeneratedLine(SurveyListDataItem line, Set<NodeRef> unmatchedQuestions) {
+		return Boolean.TRUE.equals(line.getGenerated()) && unmatchedQuestions.contains(line.getQuestion()) && !isAnswered(line);
+	}
+
+	private boolean isAnswered(SurveyListDataItem line) {
+		return CollectionUtils.isNotEmpty(line.getChoices()) || ((line.getComment() != null) && !line.getComment().isBlank())
+				|| (line.getNumberComment() != null) || (line.getDateComment() != null);
 	}
 
 	/**

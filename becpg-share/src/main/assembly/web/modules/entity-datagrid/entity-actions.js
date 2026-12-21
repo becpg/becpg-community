@@ -48,6 +48,13 @@
     var SET_SEPARATOR = "|";
 
     /**
+     * Item types whose create and edit dialogs do not offer to chain the next row ("Multiple
+     * edition" checkbox): a packaging component line is entered as part of a hierarchy, the next
+     * row of the grid being neither the next component nor a new one to create (#38807).
+     */
+    var ITEM_TYPES_WITHOUT_CHAINED_EDIT = ["pack:packagingComponentList"];
+
+    /**
      * beCPG.module.EntityDataGridActions implementation
      */
     beCPG.module.EntityDataGridActions = {};
@@ -82,6 +89,22 @@
           */
         _unlockFormDialog: function EntityDataGrid__unlockFormDialog() {
             this.formDialogPending = false;
+        },
+
+        /**
+          * Hides the checkbox chaining the dialog to the next row for the item types that do not
+          * offer it (see ITEM_TYPES_WITHOUT_CHAINED_EDIT).
+          *
+          * @method _hideChainedEditForType
+          * @param dialogId {string} the id of the dialog
+          * @param itemType {string} the type of the edited or created row
+          */
+        _hideChainedEditForType: function EntityDataGrid__hideChainedEditForType(dialogId, itemType) {
+            if (ITEM_TYPES_WITHOUT_CHAINED_EDIT.indexOf(itemType) > -1) {
+                Dom.get(dialogId + "-form-bulkAction").checked = false;
+                Dom.setStyle(dialogId + "-form-bulkAction", "display", "none");
+                Dom.setStyle(dialogId + "-form-bulkAction-msg", "display", "none");
+            }
         },
 
         /**
@@ -168,6 +191,7 @@
                 if (Dom.get(p_dialog.id + "-form-bulkAction")) {
                     Dom.get(p_dialog.id + "-form-bulkAction").checked = this.onActionCreateBulkEdit;
                     Dom.get(p_dialog.id + "-form-bulkAction-msg").innerHTML = this.msg("button.bulk-action-create");
+                    this._hideChainedEditForType(p_dialog.id, itemType);
                 }
 
                 if (this.options.formWidth != "34em") {
@@ -341,6 +365,7 @@
                 if (Dom.get(p_dialog.id + "-form-bulkAction")) {
                     Dom.get(p_dialog.id + "-form-bulkAction").checked = this.onActionEditBulkEdit;
                     Dom.get(p_dialog.id + "-form-bulkAction-msg").innerHTML = this.msg("button.bulk-action-edit");
+                    this._hideChainedEditForType(p_dialog.id, item.itemType != null ? item.itemType : this._getItemType());
                 }
 
                 if (this.options.formWidth != "34em") {

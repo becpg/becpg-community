@@ -237,6 +237,13 @@
 				<!-- After the packaging materials: when a packaging declares its components,
 					 they are what its tare and its materials are computed from. -->
 				<bean class="fr.becpg.repo.product.formulation.PackagingComponentFormulationHandler" />
+				<!-- A finished or semi-finished product lists the components of its packagings, so that the
+					 component requirements of its specifications are checked against its own usages and countries. -->
+				<bean class="fr.becpg.repo.product.formulation.ProductPackagingComponentFormulationHandler">
+					<property name="alfrescoRepository" ref="alfrescoRepository" />
+					<property name="packagingElementCollector" ref="packagingElementCollector" />
+					<property name="nodeService" ref="nodeService" />
+				</bean>
 				<bean class="fr.becpg.repo.product.formulation.GlopFormulationHandler">
 					<property name="alfrescoRepository" ref="alfrescoRepository" />
 					<property name="glopService" ref="glopService" />

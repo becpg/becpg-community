@@ -3004,7 +3004,9 @@
                         this.isFilterFormLoaded = true;
                         var filterFormUrl = YAHOO.lang
                             .substitute(
-                                Alfresco.constants.URL_SERVICECONTEXT + "module/entity-datagrid/filter/form?itemKind={itemKind}&siteId={siteId}&list={list}&itemId={itemId}&formId={formId}&submitType=json&showCancelButton=false&showCaption=false&showSubmitButton=false" + ((this.options.entityNodeRef != null && this.options.entityNodeRef.length > 0) ? "&entityNodeRef=" + this.options.entityNodeRef
+                                Alfresco.constants.URL_SERVICECONTEXT + "module/entity-datagrid/filter/form?itemKind={itemKind}&siteId={siteId}&list={list}&itemId={itemId}&formId={formId}&submitType=json&showCancelButton=false&showCaption=false&showSubmitButton=false"
+                                // the entity type picks the filter of the list as it is shown on that entity (filter-productSpecification)
+                                + (this._getEntityType() != null ? "&entityType=" + encodeURIComponent(this._getEntityType()) : "") + ((this.options.entityNodeRef != null && this.options.entityNodeRef.length > 0) ? "&entityNodeRef=" + this.options.entityNodeRef
                                     : ""),
                                 {
                                     itemKind: "type",
