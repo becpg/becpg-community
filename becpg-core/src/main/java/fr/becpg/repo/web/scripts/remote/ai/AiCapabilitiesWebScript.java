@@ -41,8 +41,8 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 import fr.becpg.model.BeCPGModel;
 import fr.becpg.model.SystemGroup;
 import fr.becpg.repo.entity.EntityDictionaryService;
-import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.license.ModuleAccessGuard;
+import fr.becpg.repo.system.SystemConfigurationKeys;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -97,7 +97,8 @@ public class AiCapabilitiesWebScript extends AbstractWebScript {
 	}
 
 	private boolean hasAiAccess() {
-		return AiModuleSwitch.isEnabled(systemConfigurationService) && moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.AiUser);
+		return systemConfigurationService.confBooleanValue(SystemConfigurationKeys.AI_ENABLED, true)
+				&& moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.AiUser);
 	}
 
 	private JSONObject buildUser() throws JSONException {

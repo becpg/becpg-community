@@ -1,5 +1,6 @@
 package fr.becpg.repo.web.scripts.remote.ai;
 
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -19,8 +20,8 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.model.SystemGroup;
 import fr.becpg.repo.entity.EntityDictionaryService;
-import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.license.ModuleAccessGuard;
+import fr.becpg.repo.system.SystemConfigurationKeys;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -33,7 +34,7 @@ public class AiCapabilitiesWebScriptTest {
 
 	private final ModuleAccessGuard moduleAccessGuard = mock(ModuleAccessGuard.class);
 
-	private final SystemConfigurationService configuration = mock(SystemConfigurationService.class);
+	private final SystemConfigurationService configuration = mock(SystemConfigurationService.class, CALLS_REAL_METHODS);
 
 	private final WebScriptResponse response = mock(WebScriptResponse.class);
 
@@ -70,7 +71,7 @@ public class AiCapabilitiesWebScriptTest {
 	@Test
 	public void switchedOffInstanceAnnouncesNoAiAccessEvenToAUserWithTheAiModule() throws IOException {
 		when(moduleAccessGuard.isGrantedToCurrentUser(SystemGroup.AiUser)).thenReturn(true);
-		when(configuration.confValue(AiModuleSwitch.CONF_AI_ENABLED)).thenReturn("false");
+		when(configuration.confValue(SystemConfigurationKeys.AI_ENABLED)).thenReturn("false");
 
 		Assert.assertFalse(announcedAiAccess());
 	}

@@ -3,6 +3,8 @@ package fr.becpg.repo.license;
 import org.alfresco.repo.security.authentication.AuthenticationUtil;
 import org.alfresco.service.cmr.security.AuthorityService;
 import org.alfresco.service.cmr.security.PermissionService;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +19,8 @@ import fr.becpg.model.SystemGroup;
  */
 @Service("moduleAccessGuard")
 public class ModuleAccessGuard {
+
+	private static final Log logger = LogFactory.getLog(ModuleAccessGuard.class);
 
 	private final BeCPGLicenseManager licenseManager;
 
@@ -40,10 +44,26 @@ public class ModuleAccessGuard {
 	 */
 	public boolean isGranted(SystemGroup moduleGroup, String userName) {
 		if (userName == null) {
+			if (logger.isDebugEnabled()) {
+				logger.debug("Module " + moduleGroup + " denied: the call is not authenticated");
+			}
 			return false;
 		}
-		return authorityService.getAuthoritiesForUser(userName).contains(PermissionService.GROUP_PREFIX + moduleGroup)
-				&& licenseManager.isModuleOpenTo(moduleGroup, userName);
+		boolean isMember = authorityService.getAuthoritiesForUser(userName).contains(PermissionService.GROUP_PREFIX + moduleGroup);
+		boolean isGranted = isMember && licenseManager.isModuleOpenTo(moduleGroup, userName);
+		if (logger.isDebugEnabled()) {
+			logger.debug("Module " + moduleGroup + (isGranted ? " granted to " : " denied to ") + userName + ": "
+					+ describeDecision(isMember, isGranted));
+		}
+		return isGranted;
+	}
+
+	private static String describeDecision(boolean isMember, boolean isGranted) {
+		if (!isMember) {
+			return "not a member of the group of the module";
+		}
+		return isGranted ? "member of the group, and the license opens the module to that user"
+				: "member of the group, but the license does not open the module to that user";
 	}
 
 	/**

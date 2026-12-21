@@ -1,5 +1,6 @@
 package fr.becpg.repo.web.scripts.remote.ai;
 
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,9 +17,9 @@ import org.springframework.extensions.webscripts.WebScriptRequest;
 import org.springframework.extensions.webscripts.WebScriptResponse;
 
 import fr.becpg.repo.authentication.BeCPGTicketService;
-import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.model.SystemGroup;
+import fr.becpg.repo.system.SystemConfigurationKeys;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -35,7 +36,7 @@ public class AiSuggestionsProxyWebScriptTest {
 
 	private static final String NOT_LICENSED_ANSWER = "{\"error\":\"aiNotLicensed\"}";
 
-	private final SystemConfigurationService configuration = mock(SystemConfigurationService.class);
+	private final SystemConfigurationService configuration = mock(SystemConfigurationService.class, CALLS_REAL_METHODS);
 
 	private final BeCPGTicketService ticketService = mock(BeCPGTicketService.class);
 
@@ -61,7 +62,7 @@ public class AiSuggestionsProxyWebScriptTest {
 
 	@Test
 	public void switchedOffInstanceStartsNoSuggestion() throws IOException {
-		when(configuration.confValue(AiModuleSwitch.CONF_AI_ENABLED)).thenReturn("false");
+		when(configuration.confValue(SystemConfigurationKeys.AI_ENABLED)).thenReturn("false");
 
 		proxy.execute(request, response);
 
