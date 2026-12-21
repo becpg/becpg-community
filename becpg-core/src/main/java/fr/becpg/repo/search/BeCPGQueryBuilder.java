@@ -542,6 +542,22 @@ public class BeCPGQueryBuilder extends AbstractBeCPGQueryBuilder implements Init
 	}
 
 	/**
+	 * Gives the path restricting this query, either explicitly set via {@link #inPath(String)} or derived from the
+	 * site passed to {@link #inSite(String, String)}.
+	 *
+	 * @return the path prefix, or {@code null} when the query is not restricted to a path or site
+	 */
+	public String getPath() {
+		if ((path != null) && !path.isBlank()) {
+			return path;
+		}
+		if ((inSite != null) && !inSite.isBlank()) {
+			return SiteHelper.SITES_SPACE_QNAME_PATH + "cm:" + ISO9075.encode(inSite) + "/";
+		}
+		return null;
+	}
+
+	/**
 	 * <p>
 	 * inSubPath.
 	 * </p>
