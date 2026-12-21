@@ -40,8 +40,8 @@ import org.springframework.extensions.webscripts.WebScriptResponse;
 import fr.becpg.model.SystemGroup;
 import fr.becpg.repo.authentication.BeCPGTicketService;
 import fr.becpg.repo.helper.RestTemplateHelper;
-import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.license.ModuleAccessGuard;
+import fr.becpg.repo.system.SystemConfigurationKeys;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -135,7 +135,8 @@ public class AiSuggestionsProxyWebScript extends AbstractWebScript {
 
 		String baseUrl = systemConfigurationService.confValue(CONF_AI_SERVER_URL);
 
-		if ((baseUrl == null) || baseUrl.trim().isEmpty() || !AiModuleSwitch.isEnabled(systemConfigurationService)) {
+		if ((baseUrl == null) || baseUrl.trim().isEmpty()
+				|| !systemConfigurationService.confBooleanValue(SystemConfigurationKeys.AI_ENABLED, true)) {
 			// Not an error: an instance without becpg-ai, or whose AI is switched off, says so, and the
 			// caller turns its AI features off rather than showing a failure.
 			write(res, Status.STATUS_SERVICE_UNAVAILABLE, NOT_CONFIGURED_ANSWER);

@@ -117,7 +117,6 @@ import fr.becpg.repo.helper.impl.AssociationCriteriaFilter;
 import fr.becpg.repo.helper.impl.AssociationCriteriaFilter.AssociationCriteriaFilterMode;
 import fr.becpg.repo.helper.impl.EntitySourceAssoc;
 import fr.becpg.repo.hierarchy.HierarchyService;
-import fr.becpg.repo.license.AiModuleSwitch;
 import fr.becpg.repo.license.BeCPGLicenseManager;
 import fr.becpg.repo.license.ModuleAccessGuard;
 import fr.becpg.repo.mail.BeCPGMailService;
@@ -128,6 +127,7 @@ import fr.becpg.repo.repository.L2CacheSupport;
 import fr.becpg.repo.repository.RepositoryEntity;
 import fr.becpg.repo.search.BeCPGQueryBuilder;
 import fr.becpg.repo.search.PaginatedSearchCache;
+import fr.becpg.repo.system.SystemConfigurationKeys;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -2069,7 +2069,7 @@ public final class BeCPGScriptHelper extends BaseScopableProcessorExtension {
 	 * @return false when AI is hidden for every user of the instance
 	 */
 	public boolean isAiEnabled() {
-		return AiModuleSwitch.isEnabled(systemConfigurationService);
+		return systemConfigurationService.confBooleanValue(SystemConfigurationKeys.AI_ENABLED, true);
 	}
 
 	/**

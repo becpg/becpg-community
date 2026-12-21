@@ -299,6 +299,8 @@
 		<property name="personService" ref="personService" />
 		<property name="entityDictionaryService" ref="entityDictionaryService" />
 		<property name="moduleService" ref="moduleService" />
+		<property name="moduleAccessGuard" ref="moduleAccessGuard" />
+		<property name="systemConfigurationService" ref="systemConfigurationService" />
 	</bean>
 
 	<bean id="webscript.fr.becpg.remote.ai.token.get" class="fr.becpg.repo.web.scripts.remote.ai.AiTokenWebScript" parent="webscript">

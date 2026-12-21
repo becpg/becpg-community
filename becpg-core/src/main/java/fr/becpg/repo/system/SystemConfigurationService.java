@@ -26,6 +26,25 @@ public interface SystemConfigurationService {
 	 * @return a {@link java.lang.String} object
 	 */
 	String confValue(String propKey);	
+
+	/**
+	 * Reads a configuration value as a boolean.
+	 *
+	 * @param propKey the key of the configuration value
+	 * @param defaultValue the answer when the value is not set, blank, or neither {@code true} nor {@code false}
+	 * @return the value when it is {@code true} or {@code false}, whatever its case, the default otherwise
+	 */
+	default boolean confBooleanValue(String propKey, boolean defaultValue) {
+		String value = confValue(propKey);
+		if (value == null) {
+			return defaultValue;
+		}
+		String trimmedValue = value.trim();
+		if (Boolean.TRUE.toString().equalsIgnoreCase(trimmedValue)) {
+			return true;
+		}
+		return !Boolean.FALSE.toString().equalsIgnoreCase(trimmedValue) && defaultValue;
+	}
 	/**
 	 * <p>resetConfValue.</p>
 	 *
