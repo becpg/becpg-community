@@ -77,7 +77,7 @@ public final class SearchResultRanker {
 	 * @return the ranked list, the lexical one unchanged in the lexical mode
 	 */
 	public List<NodeRef> rank(RankingQuery query, List<NodeRef> lexical, UnaryOperator<List<NodeRef>> criteriaFilter) {
-		HybridSearchQuery hybridQuery = new HybridSearchQuery(query.term(), lexical, null, query.type());
+		HybridSearchQuery hybridQuery = new HybridSearchQuery(query.term(), lexical, query.path(), query.type());
 		return switch (query.mode()) {
 		case HYBRID -> hybridEntitySearchService.rank(hybridQuery, criteriaFilter);
 		case SEMANTIC -> hybridEntitySearchService.rankByMeaning(hybridQuery, criteriaFilter);
@@ -91,7 +91,19 @@ public final class SearchResultRanker {
 	 * @param mode the mode applied
 	 * @param term the search text
 	 * @param type the searched type, {@code null} for every entity
+	 * @param path optional path scope (site or folder), {@code null} for repository-wide
 	 */
-	public record RankingQuery(SearchMode mode, String term, QName type) {
+	public record RankingQuery(SearchMode mode, String term, QName type, String path) {
+
+		/**
+		 * Creates a repository-wide ranking query without path scope.
+		 *
+		 * @param mode the mode applied
+		 * @param term the search text
+		 * @param type the searched type, {@code null} for every entity
+		 */
+		public RankingQuery(SearchMode mode, String term, QName type) {
+			this(mode, term, type, null);
+		}
 	}
 }

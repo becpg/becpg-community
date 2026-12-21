@@ -17,7 +17,10 @@
  ******************************************************************************/
 package fr.becpg.repo.search.hybrid;
 
+import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.apache.commons.logging.Log;
@@ -29,11 +32,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
 
 import fr.becpg.repo.authentication.BeCPGTicketService;
-import fr.becpg.repo.helper.RestTemplateHelper;
 import fr.becpg.repo.system.SystemConfigurationService;
 
 /**
@@ -58,24 +62,50 @@ public class QueryEmbeddingClient {
     private static final String QUERY_KIND = "query";
     private static final String VECTORS = "vectors";
     private static final String TRAILING_SLASHES = "/+$";
+    private static final int CONNECT_TIMEOUT_MS = 2000;
+    private static final int READ_TIMEOUT_MS = 3000;
+    private static final int CACHE_MAX_ENTRIES = 256;
+    private static final long CACHE_TTL_MS = Duration.ofMinutes(5).toMillis();
 
     private final SystemConfigurationService systemConfigurationService;
     private final BeCPGTicketService beCPGTicketService;
+    private final RestTemplate restTemplate;
+    private final Map<String, CachedVector> vectorCache = new LinkedHashMap<>(64, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, CachedVector> eldest) {
+            return size() > CACHE_MAX_ENTRIES;
+        }
+    };
 
     /**
-     * Creates the client.
+     * Creates the client with short HTTP timeouts suited to interactive search.
      *
      * @param systemConfigurationService reads {@code beCPG.ai.serverUrl}
      * @param beCPGTicketService builds the ticket of the current user
      */
     @Autowired
     public QueryEmbeddingClient(SystemConfigurationService systemConfigurationService, BeCPGTicketService beCPGTicketService) {
+        this(systemConfigurationService, beCPGTicketService, createShortTimeoutRestTemplate());
+    }
+
+    QueryEmbeddingClient(SystemConfigurationService systemConfigurationService, BeCPGTicketService beCPGTicketService, RestTemplate restTemplate) {
         this.systemConfigurationService = systemConfigurationService;
         this.beCPGTicketService = beCPGTicketService;
+        this.restTemplate = restTemplate;
+    }
+
+    private static RestTemplate createShortTimeoutRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        factory.setReadTimeout(READ_TIMEOUT_MS);
+        return new RestTemplate(factory);
     }
 
     /**
-     * Computes the vector of a search text.
+     * Computes the vector of a search text, using a short-lived LRU cache to avoid redundant calls when refining
+     * facets or filters on the same text.
      *
      * @param text the search text
      * @return the L2-normalised vector, empty when becpg-ai gives none
@@ -85,14 +115,41 @@ public class QueryEmbeddingClient {
         if ((baseUrl == null) || baseUrl.isBlank()) {
             return Optional.empty();
         }
+        String normalizedBaseUrl = baseUrl.trim().replaceAll(TRAILING_SLASHES, "");
+        String cacheKey = normalizedBaseUrl + "|" + text;
+        Optional<float[]> cached = readCachedVector(cacheKey);
+        if (cached.isPresent()) {
+            return cached;
+        }
         try {
-            String answer = RestTemplateHelper.getRestTemplate().postForObject(baseUrl.trim().replaceAll(TRAILING_SLASHES, "") + EMBED_PATH,
+            String answer = restTemplate.postForObject(normalizedBaseUrl + EMBED_PATH,
                     new HttpEntity<>(requestBody(text), headers()), String.class);
-            return parseFirstVector(answer).flatMap(QueryEmbeddingClient::normalize);
+            Optional<float[]> vector = parseFirstVector(answer).flatMap(QueryEmbeddingClient::normalize);
+            vector.ifPresent(v -> storeCachedVector(cacheKey, v));
+            return vector;
         } catch (RestClientException | JSONException e) {
             logger.warn("No query vector from becpg-ai, the AI search stays lexical: " + e.getMessage());
             return Optional.empty();
         }
+    }
+
+    private synchronized Optional<float[]> readCachedVector(String cacheKey) {
+        CachedVector entry = vectorCache.get(cacheKey);
+        if (entry == null) {
+            return Optional.empty();
+        }
+        if ((System.currentTimeMillis() - entry.cachedAtMs()) > CACHE_TTL_MS) {
+            vectorCache.remove(cacheKey);
+            return Optional.empty();
+        }
+        return Optional.of(entry.vector().clone());
+    }
+
+    private synchronized void storeCachedVector(String cacheKey, float[] vector) {
+        vectorCache.put(cacheKey, new CachedVector(vector.clone(), System.currentTimeMillis()));
+    }
+
+    private record CachedVector(float[] vector, long cachedAtMs) {
     }
 
     /**

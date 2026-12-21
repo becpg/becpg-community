@@ -93,4 +93,17 @@ public class SearchResultRankerTest {
 		assertSame(lexical, new SearchResultRanker(hybrid).rank(new RankingQuery(SearchMode.LEXICAL, TERM, null), lexical, KEEP_ALL));
 		verify(hybrid, never()).rank(any(), any());
 	}
+
+	@Test
+	public void forwardsThePathToTheHybridSearchQuery() {
+		String sitePath = "/app:company_home/st:sites/cm:demo/";
+		HybridSearchQuery expected = new HybridSearchQuery(TERM, List.of(LEXICAL), sitePath, null);
+		when(hybrid.rank(eq(expected), eq(KEEP_ALL))).thenReturn(List.of(NEAREST, LEXICAL));
+
+		List<NodeRef> ranked = new SearchResultRanker(hybrid).rank(new RankingQuery(SearchMode.HYBRID, TERM, null, sitePath), List.of(LEXICAL),
+				KEEP_ALL);
+
+		assertEquals(List.of(NEAREST, LEXICAL), ranked);
+		verify(hybrid).rank(eq(expected), eq(KEEP_ALL));
+	}
 }
