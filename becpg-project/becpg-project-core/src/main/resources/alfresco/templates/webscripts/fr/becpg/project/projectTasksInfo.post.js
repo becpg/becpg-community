@@ -105,7 +105,7 @@ function main() {
     }
     var payload = null;
     try {
-        payload = jsonUtils.toObject(requestbody.content);
+        payload = JSON.parse(String(requestbody.content));
     } catch (e) {
         status.setCode(status.STATUS_BAD_REQUEST, "Malformed JSON body");
         return;
