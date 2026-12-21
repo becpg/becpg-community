@@ -251,6 +251,7 @@
          
           <show force="false" id="gs1:sortingBonusCriteria"/>
           <show force="false" id="gs1:sortingMalusCriteria"/>
+          <show force="false" id="gs1:citeoSector"/>
           <show force="false" id="gs1:sortingInstructions"/>
           <show force="false" id="gs1:consumerUsageInstructions"/>
           <show force="false" id="gs1:recyclingInstructions"/>
@@ -1073,6 +1074,7 @@
        
           <field id="gs1:sortingBonusCriteria" mandatory="false" read-only="false" set="packSorting"/>
           <field id="gs1:sortingMalusCriteria" mandatory="false" read-only="false" set="packSorting"/>
+          <field id="gs1:citeoSector" mandatory="false" read-only="false" set="packSorting"/>
           <field id="gs1:sortingInstructions" mandatory="false" read-only="false" set="packSorting">
             <control template="/org/alfresco/components/form/controls/textarea.ftl">
               <control-param name="rows">2</control-param>
@@ -2820,6 +2822,7 @@
           <show force="true" id="gs1:recyclingInstructions"/>
           <show force="true" id="gs1:sortingBonusCriteria"/>
           <show force="true" id="gs1:sortingMalusCriteria"/>
+          <show force="true" id="gs1:citeoSector"/>
           <show force="true" id="gs1:productHierarchy1"/>
           <show force="true" id="gs1:productHierarchy2"/>
           <show force="true" id="gs1:productHierarchy3"/>
@@ -3460,6 +3463,7 @@
           </field>
           <field id="gs1:sortingBonusCriteria" mandatory="false" read-only="false" set="packSorting"/>
           <field id="gs1:sortingMalusCriteria" mandatory="false" read-only="false" set="packSorting"/>
+          <field id="gs1:citeoSector" mandatory="false" read-only="false" set="packSorting"/>
          
           <set id="publicationTab" label-id="becpg.forms.set.publication.label"/>
           <set appearance="bordered-panel" id="hierarchyPanel" label-id="becpg.forms.set.hierarchyPanel.label" parent="publicationTab" template="/org/alfresco/components/form/2-column-set.ftl"/>
@@ -3777,6 +3781,7 @@
           <show force="false" id="gs1:recyclingInstructions"/>
           <show force="false" id="gs1:sortingBonusCriteria"/>
           <show force="false" id="gs1:sortingMalusCriteria"/>
+          <show force="false" id="gs1:citeoSector"/>
           <show force="false" id="gs1:productHierarcfalsehy1"/>
           <show force="false" id="gs1:productHierarchy2"/>
           <show force="false" id="gs1:productHierarchy3"/>

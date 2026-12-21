@@ -82,6 +82,10 @@ public class RepContributionCalculatorTest {
 	}
 
 	private RepContributionCalculator calculatorForSector(String sector) {
+		return new RepContributionCalculator(tariffForSector(sector));
+	}
+
+	private RepTariffTable tariffForSector(String sector) {
 		List<ScoreThresholdListDataItem> thresholds = new ArrayList<>();
 		thresholds.add(line(PACKAGING, CLEAR_PET, 0.7319d));
 		thresholds.add(line(PACKAGING, RIGID_PP, 0.8051d));
@@ -123,7 +127,45 @@ public class RepContributionCalculatorTest {
 
 		ScoreDefinitionItem definition = new ScoreDefinitionItem();
 		definition.setThresholdList(thresholds);
-		return new RepContributionCalculator(RepTariffTable.of(definition));
+		return RepTariffTable.of(definition);
+	}
+
+	@Test
+	public void theUnitsAreTariffedInTheSectorOfTheProduct() {
+		RepContributionCalculator beverageProduct = new RepContributionCalculator(tariffForSector(FRESH_PRODUCTS), BEVERAGES);
+
+		Contribution contribution = beverageProduct.contributionOf(Map.of(GLASS, weight(200d, null)), new PackagingUnitCount(1, 0));
+
+		assertAmount("0.001817", contribution.units());
+	}
+
+	@Test
+	public void thePremiumMinimumFollowsTheSectorOfTheProduct() {
+		RepContributionCalculator beverageProduct = new RepContributionCalculator(tariffForSector(GROCERY), BEVERAGES);
+
+		Contribution contribution = beverageProduct.contributionOf(Map.of(CLEAR_PET, weight(20d, 40d)), new PackagingUnitCount(1, 0));
+
+		assertEquals(3d, contribution.recycledWeight(), 0.000001d);
+	}
+
+	@Test
+	public void eachBonusFamilyStatesItsAmount() {
+		Contribution contribution = calculator.contributionOf(jarWithPolypropyleneLid(), new PackagingUnitCount(3, 0),
+				List.of(BONUS_OFFPACK, BONUS_REFILL), List.of());
+
+		// K = 0.016821: awareness ROUNDUP(4 %) = 0.000673, reduction ROUNDUP(8 %) = 0.001346
+		assertAmount("0.000673", contribution.bonusByFamily().get("awareness"));
+		assertAmount("0.001346", contribution.bonusByFamily().get("reduction"));
+	}
+
+	@Test
+	public void eachMalusGroupStatesItsAmountAndCancelsTheBonusAmounts() {
+		Contribution contribution = calculator.contributionOf(jarWithHalfRecycledLid(), new PackagingUnitCount(3, 0),
+				List.of(BONUS_OFFPACK), List.of(MALUS_CUMULABLE_GROUP, MALUS_M50_NO_PREMIUM));
+
+		assertAmount("0.004291", contribution.malusByGroup().get("m10"));
+		assertAmount("0.008581", contribution.malusByGroup().get("m50"));
+		assertTrue(contribution.bonusByFamily().isEmpty());
 	}
 
 	@Test

@@ -123,6 +123,9 @@ public interface GS1Model {
 	/** Constant <code>PROP_SORTING_MALUS_CRITERIA</code> */
 	QName PROP_SORTING_MALUS_CRITERIA = QName.createQName(GS1_URI, "sortingMalusCriteria");
 
+	/** Citeo sector of a product, the sector of the company applying when it is empty */
+	QName PROP_CITEO_SECTOR = QName.createQName(GS1_URI, "citeoSector");
+
 	/** Constant <code>PROP_SECONDARY_WIDTH</code> */
 	QName PROP_SECONDARY_WIDTH = QName.createQName(GS1_URI, "secondaryWidth");
 

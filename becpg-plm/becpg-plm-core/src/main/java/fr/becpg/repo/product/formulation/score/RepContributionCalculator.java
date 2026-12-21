@@ -45,7 +45,8 @@ import fr.becpg.repo.product.formulation.score.RepTariffTable.RecycledDiscount;
  * <li>{@code net = ROUND(K + bonus + malus, 4)};</li>
  * <li>recycled premium: cancelled ({@code 0}) when at least one selected malus is not cumulable
  * with premiums, kept when only cumulable maluses apply; when a category is the product's main
- * packaging material and declares a {@code premiumMinRate} matching the company sector (25 %
+ * packaging material and declares a {@code premiumMinRate} matching the sector of the product, or of the
+ * company when the product chooses none (25 %
  * for clear PET bottles {@code 6.1} in sector {@code S2}), its eligible recycled weight is
  * {@code 0} below the minimum and {@code MIN(recycled weight, (recycled rate - min rate) * weight)}
  * otherwise;</li>
@@ -112,9 +113,12 @@ public final class RepContributionCalculator {
 	 * @param recycledWeight the weight of recycled material eligible for the premium, in grams
 	 * @param premiumCancellingMaluses the non-cumulable malus codes that cancelled the premium, empty otherwise
 	 * @param net the final contribution to pay (not floored at zero)
+	 * @param bonusByFamily the bonus amount of each bonus family, to deduct, empty when a malus applies
+	 * @param malusByGroup the malus amount of each malus group, to add
 	 */
 	public record Contribution(Map<String, BigDecimal> byCategory, BigDecimal discount, BigDecimal units, BigDecimal reuse, BigDecimal bonus, double bonusRate,
-			BigDecimal malus, double malusRate, BigDecimal premium, double recycledWeight, List<String> premiumCancellingMaluses, BigDecimal net) {
+			BigDecimal malus, double malusRate, BigDecimal premium, double recycledWeight, List<String> premiumCancellingMaluses, BigDecimal net,
+			Map<String, BigDecimal> bonusByFamily, Map<String, BigDecimal> malusByGroup) {
 
 		/**
 		 * @return {@code true} when a non-cumulable malus cancelled an eligible recycled material premium
@@ -124,21 +128,40 @@ public final class RepContributionCalculator {
 		}
 	}
 
-	private record ModulationSummary(BigDecimal amount, double rate) {
+	private record ModulationSummary(BigDecimal amount, double rate, Map<String, BigDecimal> amounts) {
+
+		private static final ModulationSummary NONE = new ModulationSummary(BigDecimal.ZERO, 0d, Map.of());
 	}
 
-	private record MalusSummary(BigDecimal amount, double rate, boolean hasMalus, List<String> cancellingCodes) {
+	private record MalusSummary(ModulationSummary modulation, List<String> cancellingCodes) {
+
+		private boolean hasMalus() {
+			return !modulation.amounts().isEmpty();
+		}
 	}
 
 	private final RepTariffTable tariff;
 
+	private final String sector;
+
 	/**
-	 * <p>Constructor for RepContributionCalculator.</p>
+	 * Calculator for a product of the sector of the company.
 	 *
 	 * @param tariff the tariff of the year
 	 */
 	public RepContributionCalculator(RepTariffTable tariff) {
+		this(tariff, tariff.defaultSector());
+	}
+
+	/**
+	 * Calculator for a product of a given Citeo sector.
+	 *
+	 * @param tariff the tariff of the year
+	 * @param sector the Citeo sector of the product, {@code null} when none is declared
+	 */
+	public RepContributionCalculator(RepTariffTable tariff, String sector) {
 		this.tariff = tariff;
+		this.sector = sector;
 	}
 
 	/**
@@ -194,14 +217,14 @@ public final class RepContributionCalculator {
 		BigDecimal gross = round(units.add(reuse).add(weightTotal).subtract(discount));
 
 		MalusSummary malusSummary = summarizeMaluses(gross, malusCodes);
-		ModulationSummary bonusSummary = malusSummary.hasMalus() ? new ModulationSummary(BigDecimal.ZERO, 0d)
-				: summarizeBonuses(gross, bonusCodes);
+		ModulationSummary malus = malusSummary.modulation();
+		ModulationSummary bonus = malusSummary.hasMalus() ? ModulationSummary.NONE : summarizeBonuses(gross, bonusCodes);
 		List<String> cancellingMaluses = (eligiblePremium.signum() > 0) ? malusSummary.cancellingCodes() : List.of();
 		BigDecimal premium = cancellingMaluses.isEmpty() ? eligiblePremium : BigDecimal.ZERO;
-		BigDecimal total = applyCalculationOrder(gross, bonusSummary.amount(), malusSummary.amount(), premium);
+		BigDecimal total = applyCalculationOrder(gross, bonus.amount(), malus.amount(), premium);
 
-		return new Contribution(byCategory, discount, units, reuse, bonusSummary.amount(), bonusSummary.rate(), malusSummary.amount(), malusSummary.rate(),
-				premium, recycledWeight, cancellingMaluses, total);
+		return new Contribution(byCategory, discount, units, reuse, bonus.amount(), bonus.rate(), malus.amount(), malus.rate(), premium, recycledWeight,
+				cancellingMaluses, total, bonus.amounts(), malus.amounts());
 	}
 
 	private BigDecimal discountOf(String category, CategoryWeight weight, BigDecimal amount) {
@@ -219,21 +242,31 @@ public final class RepContributionCalculator {
 
 	private ModulationSummary summarizeBonuses(BigDecimal gross, Collection<String> bonusCodes) {
 		if ((bonusCodes == null) || bonusCodes.isEmpty()) {
-			return new ModulationSummary(BigDecimal.ZERO, 0d);
+			return ModulationSummary.NONE;
 		}
-		Map<String, Double> bestByFamily = tariff.bonusRatesByFamily(bonusCodes);
+		ModulationSummary byFamily = summarize(gross, tariff.bonusRatesByFamily(bonusCodes));
+		return new ModulationSummary(byFamily.amount().min(gross), Math.min(PERCENT.doubleValue(), byFamily.rate()), byFamily.amounts());
+	}
+
+	/**
+	 * Applies each rate to the gross contribution, rounded up, and adds the amounts up.
+	 */
+	private ModulationSummary summarize(BigDecimal gross, Map<String, Double> rates) {
+		Map<String, BigDecimal> amounts = new LinkedHashMap<>();
 		BigDecimal total = BigDecimal.ZERO;
 		double totalRate = 0d;
-		for (double rate : bestByFamily.values()) {
-			total = total.add(percentageRoundUp(gross, rate));
-			totalRate += rate;
+		for (Map.Entry<String, Double> rate : rates.entrySet()) {
+			BigDecimal amount = percentageRoundUp(gross, rate.getValue());
+			amounts.put(rate.getKey(), amount);
+			total = total.add(amount);
+			totalRate += rate.getValue();
 		}
-		return new ModulationSummary(total.min(gross), Math.min(PERCENT.doubleValue(), totalRate));
+		return new ModulationSummary(total, totalRate, amounts);
 	}
 
 	private MalusSummary summarizeMaluses(BigDecimal gross, Collection<String> malusCodes) {
 		if ((malusCodes == null) || malusCodes.isEmpty()) {
-			return new MalusSummary(BigDecimal.ZERO, 0d, false, List.of());
+			return new MalusSummary(ModulationSummary.NONE, List.of());
 		}
 		Set<String> seen = new HashSet<>();
 		Map<String, Double> bestByGroup = new LinkedHashMap<>();
@@ -250,17 +283,7 @@ public final class RepContributionCalculator {
 				}
 			}
 		}
-		return buildMalusSummary(gross, bestByGroup, cancelling);
-	}
-
-	private MalusSummary buildMalusSummary(BigDecimal gross, Map<String, Double> bestByGroup, List<String> cancelling) {
-		BigDecimal total = BigDecimal.ZERO;
-		double totalRate = 0d;
-		for (double rate : bestByGroup.values()) {
-			total = total.add(percentageRoundUp(gross, rate));
-			totalRate += rate;
-		}
-		return new MalusSummary(total, totalRate, !bestByGroup.isEmpty(), List.copyOf(cancelling));
+		return new MalusSummary(summarize(gross, bestByGroup), List.copyOf(cancelling));
 	}
 
 	private String mainCategoryOf(Map<String, CategoryWeight> categories) {
@@ -277,7 +300,7 @@ public final class RepContributionCalculator {
 
 	private BigDecimal eligibleRecycledWeight(String category, CategoryWeight weight, boolean isMainCategory) {
 		BigDecimal recycled = BigDecimal.valueOf(weight.recycledWeight());
-		double minRate = isMainCategory ? tariff.premiumMinRateOf(category) : 0d;
+		double minRate = isMainCategory ? tariff.premiumMinRateOf(category, sector) : 0d;
 		if (minRate <= 0d) {
 			return recycled;
 		}
@@ -293,7 +316,7 @@ public final class RepContributionCalculator {
 	}
 
 	private BigDecimal unitsContribution(PackagingUnitCount count) {
-		BigDecimal sectorUnit = BigDecimal.valueOf(tariff.sectorUnit());
+		BigDecimal sectorUnit = BigDecimal.valueOf(tariff.sectorUnit(sector));
 		BigDecimal full = count.units() > 0 ? roundUp(sectorUnit.multiply(BigDecimal.valueOf(tariff.coefficientFor(count.units()))))
 				: BigDecimal.ZERO;
 		BigDecimal light = count.lightUnits() > 0
