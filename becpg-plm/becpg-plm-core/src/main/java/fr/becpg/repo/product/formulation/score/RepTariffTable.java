@@ -20,7 +20,8 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  * definition of the score so that a new year is a new set of lines and never a new release.
  * A line belongs to the family its category names:
  * <ul>
- * <li>{@value #CATEGORY_DEFAULT_SECTOR}: the criterion code is the sector of the company;</li>
+ * <li>{@value #CATEGORY_DEFAULT_SECTOR}: the criterion code is the sector of the company, applied to the
+ * products that choose no sector of their own;</li>
  * <li>{@value #CATEGORY_SECTOR_UNIT}: the criterion code is a sector, the points its
  * contribution per consumer sales unit, in euro;</li>
  * <li>{@value #CATEGORY_UNIT_STEP}: between the lower bound (excluded) and the upper bound
@@ -34,7 +35,8 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  * <li>{@value #CATEGORY_RECYCLED_ORIGIN}: the criterion code is an origin of the recycled
  * material ({@code Household}, {@code OtherStreams}, {@code NotEligible}), the points the premium
  * per kilo of recycled material of that origin, in euro; it replaces the premium of the category
- * for the recycled material whose origin is stated;</li>
+ * for the recycled material whose origin is stated (see {@link #declaredOriginPremiumFactorOf(String, Map)}
+ * for the scheme where an unstated origin earns nothing);</li>
  * <li>{@value #CATEGORY_REUSABLE}: the points are the reduction, in percent, of the weight
  * contribution of a reusable packaging put on the market for the first time;</li>
  * <li>{@value #CATEGORY_PREMIUM_MIN_RATE}: the criterion code is a material category, the
@@ -244,11 +246,30 @@ public final class RepTariffTable {
 	}
 
 	/**
+	 * Citeo sector a product is declared in: the one chosen on the product, or else the sector of the company.
+	 *
+	 * @param productSector the sector chosen on the product, may be {@code null} or blank
+	 * @return the sector to tariff the product with, {@code null} when neither is declared
+	 */
+	public String sectorOf(String productSector) {
+		String chosen = trim(productSector);
+		return chosen != null ? chosen : defaultSector;
+	}
+
+	/**
 	 * @return the contribution per sales unit of the sector of the company, zero when the
 	 *         tariff names no sector or does not know it
 	 */
 	public double sectorUnit() {
-		return defaultSector == null ? 0d : sectorUnits.getOrDefault(defaultSector, 0d);
+		return sectorUnit(defaultSector);
+	}
+
+	/**
+	 * @param sector a Citeo sector, may be {@code null}
+	 * @return the contribution per sales unit of that sector, zero when the tariff does not know it
+	 */
+	public double sectorUnit(String sector) {
+		return sector == null ? 0d : sectorUnits.getOrDefault(sector, 0d);
 	}
 
 	/**
@@ -327,6 +348,31 @@ public final class RepTariffTable {
 	}
 
 	/**
+	 * Share of the premium of a category that its recycled material earns when only a declared origin earns
+	 * a premium: recycled material whose origin is not stated earns nothing, and a stated origin the tariff
+	 * does not list earns the premium of the category.
+	 *
+	 * @param category a material category
+	 * @param recycledWeightByOrigin the weight of recycled material of each origin, {@code null} for an unstated origin
+	 * @return the factor to apply to the premium of the category, {@code 0} when no origin is stated
+	 */
+	public double declaredOriginPremiumFactorOf(String category, Map<String, Double> recycledWeightByOrigin) {
+		double categoryPremium = recycledPremiumOf(category);
+		double weight = 0d;
+		double earned = 0d;
+		for (Map.Entry<String, Double> entry : recycledWeightByOrigin.entrySet()) {
+			weight += entry.getValue();
+			if (entry.getKey() != null) {
+				earned += entry.getValue() * recycledOriginPremiumOf(entry.getKey()).orElse(categoryPremium);
+			}
+		}
+		if ((categoryPremium <= 0d) || (weight <= 0d)) {
+			return 0d;
+		}
+		return earned / (weight * categoryPremium);
+	}
+
+	/**
 	 * @return the reduction, in percent, of the weight contribution of a new reusable packaging
 	 */
 	public double reusableRate() {
@@ -342,11 +388,23 @@ public final class RepTariffTable {
 	 *         that category and sector
 	 */
 	public double premiumMinRateOf(String category) {
+		return premiumMinRateOf(category, defaultSector);
+	}
+
+	/**
+	 * Minimum recycled share, in percent, applicable to a material category in a Citeo sector.
+	 *
+	 * @param category a material category
+	 * @param sector the Citeo sector of the product, may be {@code null}
+	 * @return the minimum recycled share in percent, zero when the tariff states no floor for
+	 *         that category and sector
+	 */
+	public double premiumMinRateOf(String category, String sector) {
 		if (category == null) {
 			return 0d;
 		}
 		PremiumMinRate rule = premiumMinRates.get(category);
-		return (rule != null) && rule.appliesToSector(defaultSector) ? rule.rate() : 0d;
+		return (rule != null) && rule.appliesToSector(sector) ? rule.rate() : 0d;
 	}
 
 	/**
@@ -381,12 +439,27 @@ public final class RepTariffTable {
 	 */
 	public Map<String, Double> bonusRatesByFamily(Collection<String> codes) {
 		Map<String, Double> rates = new LinkedHashMap<>();
-		if (codes != null) {
-			for (String code : codes) {
-				bonusOf(code).ifPresent(bonus -> rates.merge(bonus.family() != null ? bonus.family() : bonus.code(), bonus.rate(), Math::max));
-			}
+		for (Map.Entry<String, Bonus> entry : bestBonusByFamily(codes).entrySet()) {
+			rates.put(entry.getKey(), entry.getValue().rate());
 		}
 		return rates;
+	}
+
+	/**
+	 * Selected bonus criterion of highest rate in each bonus family, the one the simulator applies.
+	 *
+	 * @param codes the bonus criterion codes selected on a product, may be null
+	 * @return the applied criterion of each family, in the order the families first appear
+	 */
+	public Map<String, Bonus> bestBonusByFamily(Collection<String> codes) {
+		Map<String, Bonus> best = new LinkedHashMap<>();
+		if (codes != null) {
+			for (String code : codes) {
+				bonusOf(code).ifPresent(bonus -> best.merge(bonus.family() != null ? bonus.family() : bonus.code(), bonus,
+						(kept, other) -> other.rate() > kept.rate() ? other : kept));
+			}
+		}
+		return best;
 	}
 
 	/**
@@ -397,12 +470,27 @@ public final class RepTariffTable {
 	 */
 	public Map<String, Double> malusRatesByGroup(Collection<String> codes) {
 		Map<String, Double> rates = new LinkedHashMap<>();
-		if (codes != null) {
-			for (String code : codes) {
-				malusOf(code).ifPresent(malus -> rates.merge(malus.group() != null ? malus.group() : malus.code(), malus.rate(), Math::max));
-			}
+		for (Map.Entry<String, Malus> entry : bestMalusByGroup(codes).entrySet()) {
+			rates.put(entry.getKey(), entry.getValue().rate());
 		}
 		return rates;
+	}
+
+	/**
+	 * Selected malus criterion of highest rate in each malus group, the one the simulator applies.
+	 *
+	 * @param codes the malus criterion codes selected on a product, may be null
+	 * @return the applied criterion of each group, in the order the groups first appear
+	 */
+	public Map<String, Malus> bestMalusByGroup(Collection<String> codes) {
+		Map<String, Malus> best = new LinkedHashMap<>();
+		if (codes != null) {
+			for (String code : codes) {
+				malusOf(code).ifPresent(malus -> best.merge(malus.group() != null ? malus.group() : malus.code(), malus,
+						(kept, other) -> other.rate() > kept.rate() ? other : kept));
+			}
+		}
+		return best;
 	}
 
 	/**

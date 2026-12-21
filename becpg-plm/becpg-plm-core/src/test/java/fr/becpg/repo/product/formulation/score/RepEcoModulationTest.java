@@ -18,14 +18,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.alfresco.service.cmr.dictionary.ConstraintDefinition;
+import org.alfresco.service.cmr.dictionary.PropertyDefinition;
 import org.alfresco.service.cmr.repository.NodeRef;
 import org.alfresco.service.cmr.repository.NodeService;
+import org.alfresco.service.namespace.QName;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 
 import fr.becpg.model.GS1Model;
 import fr.becpg.model.PackModel;
+import fr.becpg.repo.dictionary.constraint.DynListConstraint;
+import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.product.data.FinishedProductData;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
 import fr.becpg.repo.product.data.productList.PackMaterialListDataItem;
@@ -57,6 +62,16 @@ public class RepEcoModulationTest {
 
 	private static final String ORIGIN_OTHER_STREAMS = "OtherStreams";
 
+	private static final String ORIGIN_HOUSEHOLD = "Household";
+
+	private static final String BEVERAGES = "S2";
+
+	private static final String MALUS_NO_PREMIUM_LABEL = "Plastique rigide et noir de carbone";
+
+	private static final String MALUS_CUMULABLE_LABEL = "Emballages de groupement";
+
+	private static final String BONUS_REFILL_LABEL = "Recharge";
+
 	private final NodeRef productRef = new NodeRef("workspace://SpacesStore/product");
 
 	private final NodeRef jar = new NodeRef("workspace://SpacesStore/jar");
@@ -77,6 +92,8 @@ public class RepEcoModulationTest {
 
 	private FinishedProductData product;
 
+	private EntityDictionaryService entityDictionaryService;
+
 	@Before
 	public void setUp() {
 		nodeService = mock(NodeService.class);
@@ -88,6 +105,8 @@ public class RepEcoModulationTest {
 		thresholds.add(line("Emballage", RIGID_PP, 0.8051d));
 		thresholds.add(line(RepTariffTable.CATEGORY_DEFAULT_SECTOR, SECTOR, null));
 		thresholds.add(line(RepTariffTable.CATEGORY_SECTOR_UNIT, SECTOR, 0.001303d));
+		thresholds.add(line(RepTariffTable.CATEGORY_SECTOR_UNIT, BEVERAGES, 0.001817d));
+		thresholds.add(line(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_HOUSEHOLD, 0.55d));
 		ScoreThresholdListDataItem step = line(RepTariffTable.CATEGORY_UNIT_STEP, null, 0.65d);
 		step.setLowerBound(1d);
 		step.setUpperBound(5d);
@@ -102,7 +121,9 @@ public class RepEcoModulationTest {
 		ScoreDefinitionService scoreDefinitionService = mock(ScoreDefinitionService.class);
 		when(scoreDefinitionService.findByCode(RepEcoModulation.SCORE_CODE, null)).thenReturn(Optional.of(definition));
 
-		repEcoModulation = new RepEcoModulation(scoreDefinitionService, scoreResultWriter, nodeService, collector);
+		entityDictionaryService = mock(EntityDictionaryService.class);
+
+		repEcoModulation = new RepEcoModulation(scoreDefinitionService, scoreResultWriter, nodeService, collector, entityDictionaryService);
 
 		product = new FinishedProductData();
 		product.setNodeRef(productRef);
@@ -189,8 +210,7 @@ public class RepEcoModulationTest {
 
 	@Test
 	public void aNonCumulableMalusShowsZeroPremiumAndExplainsWhy() {
-		product.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d)
-				.withRecycledPerc(50d).withPkgLevel(PackagingLevel.Primary))));
+		withHalfRecycledJar(ORIGIN_HOUSEHOLD);
 		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA))
 				.thenReturn(new ArrayList<>(List.of(MALUS_NO_PREMIUM)));
 
@@ -214,8 +234,7 @@ public class RepEcoModulationTest {
 
 	@Test
 	public void aSelectedMalusCancelsBonusesInTheBreakdown() {
-		product.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d)
-				.withRecycledPerc(50d).withPkgLevel(PackagingLevel.Primary))));
+		withHalfRecycledJar(ORIGIN_HOUSEHOLD);
 		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_BONUS_CRITERIA))
 				.thenReturn(new ArrayList<>(List.of(BONUS_REFILL)));
 		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA))
@@ -275,14 +294,143 @@ public class RepEcoModulationTest {
 
 	@Test
 	public void recycledMaterialFromOtherStreamsEarnsTheirLowerPremium() {
-		product.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d)
-				.withRecycledPerc(50d).withPkgLevel(PackagingLevel.Primary))));
-		when(collector.elementsOf(product)).thenReturn(List.of(
-				new PackagingElement(jar, PackagingLevel.Primary, null, polypropylene, 12d, 12d, 1d, 50d, false, null, ORIGIN_OTHER_STREAMS)));
+		withHalfRecycledJar(ORIGIN_OTHER_STREAMS);
 
 		repEcoModulation.formulateScore(product);
 
 		assertEquals(-0.0027d, part(RepEcoModulation.PART_PREMIUM).getContribution(), 0.0000001d);
+	}
+
+	@Test
+	public void recycledMaterialWithoutDeclaredOriginEarnsNoPremium() {
+		withHalfRecycledJar(null);
+
+		repEcoModulation.formulateScore(product);
+
+		assertFalse(hasPart(RepEcoModulation.PART_PREMIUM));
+		assertEquals(0.011812d, context().getValue(), 0.0000001d);
+	}
+
+	@Test
+	public void recycledMaterialWithoutDeclaredOriginIsStatedApart() {
+		withHalfRecycledJar(null);
+
+		repEcoModulation.formulateScore(product);
+
+		ScorePart undeclared = step(RepEcoModulation.STEP_PREMIUM_NO_ORIGIN);
+		assertEquals(6d, undeclared.getValue(), 0.0000001d);
+		assertEquals(0d, undeclared.getContribution(), 0.0000001d);
+	}
+
+	@Test
+	public void recycledMaterialOfADeclaredOriginIsNotStatedApart() {
+		withHalfRecycledJar(ORIGIN_HOUSEHOLD);
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(-0.0033d, part(RepEcoModulation.PART_PREMIUM).getContribution(), 0.0000001d);
+		assertFalse(hasStep(RepEcoModulation.STEP_PREMIUM_NO_ORIGIN));
+	}
+
+	@Test
+	public void theSectorChosenOnTheProductReplacesTheSectorOfTheCompany() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_CITEO_SECTOR)).thenReturn(BEVERAGES);
+		when(nodeService.getProperty(productRef, GS1Model.PROP_PACK_UNIT_NUMBER)).thenReturn("1");
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(0.001817d, part(RepEcoModulation.PART_UNITS).getContribution(), 0.0000001d);
+		assertEquals(BEVERAGES, step(RepEcoModulation.STEP_SECTOR).getLabel());
+	}
+
+	@Test
+	public void aProductWithoutSectorIsTariffedInTheSectorOfTheCompany() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_PACK_UNIT_NUMBER)).thenReturn("1");
+
+		repEcoModulation.formulateScore(product);
+
+		assertEquals(0.001303d, part(RepEcoModulation.PART_UNITS).getContribution(), 0.0000001d);
+		assertEquals(SECTOR, step(RepEcoModulation.STEP_SECTOR).getLabel());
+	}
+
+	@Test
+	public void theMalusStepIsNamedAfterItsCriterionWithItsAmount() {
+		labelCriteria(GS1Model.PROP_SORTING_MALUS_CRITERIA, MALUS_CUMULABLE, MALUS_CUMULABLE_LABEL);
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA)).thenReturn(new ArrayList<>(List.of(MALUS_CUMULABLE)));
+
+		repEcoModulation.formulateScore(product);
+
+		ScorePart malus = step(RepEcoModulation.STEP_MALUS_PREFIX + "m10");
+		assertEquals(RepEcoModulation.MESSAGE_MALUS_STEP + " (emballages de groupement)", malus.getLabel());
+		assertEquals(MALUS_CUMULABLE, malus.getCriterion());
+		assertEquals(0.002953d, malus.getContribution(), 0.0000001d);
+	}
+
+	@Test
+	public void theBonusStepStatesTheAmountItDeducts() {
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_BONUS_CRITERIA)).thenReturn(new ArrayList<>(List.of(BONUS_REFILL)));
+
+		repEcoModulation.formulateScore(product);
+
+		ScorePart bonus = step(RepEcoModulation.STEP_BONUS_PREFIX + "reduction");
+		assertEquals(RepEcoModulation.MESSAGE_BONUS_STEP + " (" + BONUS_REFILL + ")", bonus.getLabel());
+		assertEquals(-0.000945d, bonus.getContribution(), 0.0000001d);
+	}
+
+	@Test
+	public void aBonusCancelledByAMalusSaysSoAndDeductsNothing() {
+		labelCriteria(GS1Model.PROP_SORTING_BONUS_CRITERIA, BONUS_REFILL, BONUS_REFILL_LABEL);
+		labelCriteria(GS1Model.PROP_SORTING_MALUS_CRITERIA, MALUS_CUMULABLE, MALUS_CUMULABLE_LABEL);
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_BONUS_CRITERIA)).thenReturn(new ArrayList<>(List.of(BONUS_REFILL)));
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA)).thenReturn(new ArrayList<>(List.of(MALUS_CUMULABLE)));
+
+		repEcoModulation.formulateScore(product);
+
+		ScorePart bonus = step(RepEcoModulation.STEP_BONUS_PREFIX + "reduction");
+		assertEquals(RepEcoModulation.MESSAGE_BONUS_CANCELLED + " (recharge, " + MALUS_CUMULABLE_LABEL + ")", bonus.getLabel());
+		assertEquals(Double.valueOf(8d), bonus.getValue());
+		assertEquals(0d, bonus.getContribution(), 0.0000001d);
+	}
+
+	@Test
+	public void theCancelledPremiumNamesTheMalusByItsLabel() {
+		labelCriteria(GS1Model.PROP_SORTING_MALUS_CRITERIA, MALUS_NO_PREMIUM, MALUS_NO_PREMIUM_LABEL);
+		withHalfRecycledJar(ORIGIN_HOUSEHOLD);
+		when(nodeService.getProperty(productRef, GS1Model.PROP_SORTING_MALUS_CRITERIA)).thenReturn(new ArrayList<>(List.of(MALUS_NO_PREMIUM)));
+
+		repEcoModulation.formulateScore(product);
+
+		String label = part(RepEcoModulation.PART_PREMIUM).getLabel();
+		assertTrue(label.contains(MALUS_NO_PREMIUM_LABEL));
+		assertFalse(label.contains(MALUS_NO_PREMIUM));
+	}
+
+	private void withHalfRecycledJar(String origin) {
+		product.setPackMaterialList(new ArrayList<>(List.of(PackMaterialListDataItem.build().withMaterial(polypropylene).withWeight(12d)
+				.withRecycledPerc(50d).withPkgLevel(PackagingLevel.Primary))));
+		when(collector.elementsOf(product)).thenReturn(List.of(
+				new PackagingElement(jar, PackagingLevel.Primary, null, polypropylene, 12d, 12d, 1d, 50d, false, null, origin),
+				new PackagingElement(lid, PackagingLevel.Primary, "LID", polypropylene, 4d),
+				new PackagingElement(pallet, PackagingLevel.Tertiary, null, polypropylene, 20000d)));
+	}
+
+	private void labelCriteria(QName property, String code, String label) {
+		DynListConstraint listOfValues = mock(DynListConstraint.class);
+		when(listOfValues.getDisplayLabel(code)).thenReturn(label);
+		ConstraintDefinition constraint = mock(ConstraintDefinition.class);
+		when(constraint.getConstraint()).thenReturn(listOfValues);
+		PropertyDefinition definition = mock(PropertyDefinition.class);
+		when(definition.getConstraints()).thenReturn(List.of(constraint));
+		when(entityDictionaryService.getProperty(property)).thenReturn(definition);
+	}
+
+	private boolean hasStep(String code) {
+		for (ScorePart step : context().getSteps()) {
+			if (code.equals(step.getCode())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private ScorePart step(String code) {

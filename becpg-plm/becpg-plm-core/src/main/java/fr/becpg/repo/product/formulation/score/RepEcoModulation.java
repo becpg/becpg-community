@@ -20,6 +20,7 @@ import org.springframework.extensions.surf.util.I18NUtil;
 import org.springframework.stereotype.Service;
 
 import fr.becpg.model.GS1Model;
+import fr.becpg.repo.entity.EntityDictionaryService;
 import fr.becpg.repo.product.data.ProductData;
 import fr.becpg.repo.product.data.ScorableEntity;
 import fr.becpg.repo.product.data.constraints.PackagingLevel;
@@ -29,6 +30,8 @@ import fr.becpg.repo.product.formulation.PackagingElement;
 import fr.becpg.repo.product.formulation.PackagingElementCollector;
 import fr.becpg.repo.product.formulation.score.RepContributionCalculator.CategoryWeight;
 import fr.becpg.repo.product.formulation.score.RepContributionCalculator.Contribution;
+import fr.becpg.repo.product.formulation.score.RepTariffTable.Bonus;
+import fr.becpg.repo.product.formulation.score.RepTariffTable.Malus;
 import fr.becpg.repo.score.ScoreContext;
 import fr.becpg.repo.score.ScoreDefinitionService;
 import fr.becpg.repo.score.ScorePart;
@@ -51,8 +54,10 @@ import fr.becpg.repo.score.data.ScoreThresholdListDataItem;
  * units of the sales unit and a reuse contribution, applies percentage bonus and malus
  * criteria declared in {@code gs1:sortingBonusCriteria} and {@code gs1:sortingMalusCriteria},
  * and deducts a premium for the recycled material incorporated unless a non-cumulable malus
- * cancels it. The packaging units are counted on the primary packaging elements, unless the
- * product states their number in {@code gs1:packUnitNumber}.</p>
+ * cancels it. Only recycled material whose origin is declared on its packaging component earns the
+ * premium. The packaging units are counted on the primary packaging elements, unless the
+ * product states their number in {@code gs1:packUnitNumber}. The sector tariff is the one of the
+ * Citeo sector chosen on the product in {@code gs1:citeoSector}, or else of the company.</p>
  *
  * <p>The scale is data (see {@link RepTariffTable}). The breakdown states one part per
  * category and one per other component, so the published score reads like the simulation
@@ -96,8 +101,23 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	/** Part stating the eco-modulation malus */
 	public static final String PART_MALUS = "REP_MALUS";
 
+	/** Step stating the recycled material left without premium because its origin is not declared */
+	public static final String STEP_PREMIUM_NO_ORIGIN = "REP_PREMIUM_NO_ORIGIN";
+
+	/** Step stating the Citeo sector the product is tariffed in */
+	public static final String STEP_SECTOR = "REP_SECTOR";
+
 	/** Message explaining that a non-cumulable malus cancelled the recycled material premium */
 	public static final String MESSAGE_PREMIUM_CANCELLED = "message.formulate.rep.premiumCancelled";
+
+	/** Message naming the bonus criterion applied in a bonus family */
+	public static final String MESSAGE_BONUS_STEP = "message.formulate.rep.bonusStep";
+
+	/** Message naming a bonus criterion a malus cancelled */
+	public static final String MESSAGE_BONUS_CANCELLED = "message.formulate.rep.bonusCancelled";
+
+	/** Message naming the malus criterion applied in a malus group */
+	public static final String MESSAGE_MALUS_STEP = "message.formulate.rep.malusStep";
 
 	private static final String EURO = "EUR";
 
@@ -117,6 +137,8 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 
 	private final RepPackagingReader packagingReader;
 
+	private final RepCriterionLabels criterionLabels;
+
 	/**
 	 * <p>Constructor for RepEcoModulation.</p>
 	 *
@@ -124,15 +146,18 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	 * @param scoreResultWriter a {@link fr.becpg.repo.score.ScoreResultWriter} object
 	 * @param nodeService a {@link org.alfresco.service.cmr.repository.NodeService} object
 	 * @param packagingElementCollector lists the packaging elements of a product
+	 * @param entityDictionaryService names the bonus and malus criteria selected on a product
 	 */
 	@Autowired
 	public RepEcoModulation(ScoreDefinitionService scoreDefinitionService, ScoreResultWriter scoreResultWriter,
-			@Qualifier("nodeService") NodeService nodeService, PackagingElementCollector packagingElementCollector) {
+			@Qualifier("nodeService") NodeService nodeService, PackagingElementCollector packagingElementCollector,
+			EntityDictionaryService entityDictionaryService) {
 		this.scoreDefinitionService = scoreDefinitionService;
 		this.scoreResultWriter = scoreResultWriter;
 		this.nodeService = nodeService;
 		this.packagingElementCollector = packagingElementCollector;
 		this.packagingReader = new RepPackagingReader(nodeService);
+		this.criterionLabels = new RepCriterionLabels(entityDictionaryService);
 	}
 
 	/** {@inheritDoc} */
@@ -182,38 +207,82 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 	private ScoreContext buildContext(ProductData product, ScoreDefinitionItem definition) {
 		ScoreContext context = newContext(definition);
 		RepTariffTable tariff = RepTariffTable.of(definition);
+		String sector = tariff.sectorOf(productSectorOf(product));
 		List<PackagingElement> elements = packagingElementCollector.elementsOf(product);
-		Map<String, CategoryWeight> categories = weighCategories(product, tariff, elements);
+		Map<String, Map<String, Double>> origins = recycledWeightByOrigin(elements);
+		Map<String, CategoryWeight> categories = weighCategories(product, tariff, origins);
 		PackagingUnitCount count = countUnits(product, tariff, elements);
 		List<String> bonusCriteria = criteriaOf(product, GS1Model.PROP_SORTING_BONUS_CRITERIA);
 		List<String> malusCriteria = criteriaOf(product, GS1Model.PROP_SORTING_MALUS_CRITERIA);
 
-		Contribution contribution = new RepContributionCalculator(tariff).contributionOf(categories, count, bonusCriteria, malusCriteria);
+		Map<String, Malus> maluses = tariff.bestMalusByGroup(malusCriteria);
 
-		for (Map.Entry<String, BigDecimal> entry : contribution.byCategory().entrySet()) {
-			String label = tariff.weightTariffOf(entry.getKey()).map(ScoreThresholdListDataItem::getResult).orElse(null);
-			Double perKilo = tariff.weightTariffOf(entry.getKey()).map(ScoreThresholdListDataItem::getPoints).orElse(null);
-			context.getParts().add(new ScorePart(entry.getKey()).withLabel(label).withValue(categories.get(entry.getKey()).weight(), GRAM)
-					.withCoefficients(null, perKilo).withContribution(entry.getValue().doubleValue()));
-		}
+		Contribution contribution = new RepContributionCalculator(tariff, sector).contributionOf(categories, count, bonusCriteria, malusCriteria);
+
+		addCategoryParts(context, tariff, categories, contribution);
 		if (!context.getParts().isEmpty()) {
-			addOtherParts(context, contribution, count);
+			addOtherParts(context, contribution, count, maluses);
+			addSectorStep(context, sector);
 			addUnitSteps(context, count);
-			addCriteriaSteps(context, tariff.bonusRatesByFamily(bonusCriteria), STEP_BONUS_PREFIX);
-			addCriteriaSteps(context, tariff.malusRatesByGroup(malusCriteria), STEP_MALUS_PREFIX);
+			addBonusSteps(context, tariff.bestBonusByFamily(bonusCriteria), contribution, maluses);
+			addMalusSteps(context, maluses, contribution);
+			addUndeclaredOriginStep(context, RepRecycledOrigins.undeclaredRecycledWeight(categories, origins, tariff));
 			context.setValue(contribution.net().doubleValue());
 		}
 
 		return context;
 	}
 
+	private void addCategoryParts(ScoreContext context, RepTariffTable tariff, Map<String, CategoryWeight> categories, Contribution contribution) {
+		for (Map.Entry<String, BigDecimal> entry : contribution.byCategory().entrySet()) {
+			String label = tariff.weightTariffOf(entry.getKey()).map(ScoreThresholdListDataItem::getResult).orElse(null);
+			Double perKilo = tariff.weightTariffOf(entry.getKey()).map(ScoreThresholdListDataItem::getPoints).orElse(null);
+			context.getParts().add(new ScorePart(entry.getKey()).withLabel(label).withValue(categories.get(entry.getKey()).weight(), GRAM)
+					.withCoefficients(null, perKilo).withContribution(entry.getValue().doubleValue()));
+		}
+	}
+
 	/**
-	 * States the rate of the criteria selected on the product, per bonus family or malus group, as the
-	 * declaration and its export expect them, whether or not they change the contribution.
+	 * States the bonus criterion applied in each family selected on the product, its rate and the amount it
+	 * deducts, as the declaration and its export expect them. A bonus a malus cancels keeps its rate but
+	 * deducts nothing, and says which malus cancelled it.
 	 */
-	private void addCriteriaSteps(ScoreContext context, Map<String, Double> rates, String prefix) {
-		for (Map.Entry<String, Double> rate : rates.entrySet()) {
-			context.getSteps().add(new ScorePart(prefix + rate.getKey()).withValue(rate.getValue(), PERCENT));
+	private void addBonusSteps(ScoreContext context, Map<String, Bonus> bonuses, Contribution contribution, Map<String, Malus> maluses) {
+		String cancellingMaluses = malusLabels(maluses.values());
+		for (Map.Entry<String, Bonus> entry : bonuses.entrySet()) {
+			String criterion = criterionLabels.labelOf(GS1Model.PROP_SORTING_BONUS_CRITERIA, entry.getValue().code());
+			BigDecimal amount = contribution.bonusByFamily().getOrDefault(entry.getKey(), BigDecimal.ZERO);
+			String label = maluses.isEmpty() ? message(MESSAGE_BONUS_STEP, RepCriterionLabels.asContinuation(criterion))
+					: message(MESSAGE_BONUS_CANCELLED, RepCriterionLabels.asContinuation(criterion), cancellingMaluses);
+			context.getSteps().add(new ScorePart(STEP_BONUS_PREFIX + entry.getKey()).withLabel(label).withCriterion(entry.getValue().code())
+					.withValue(entry.getValue().rate(), PERCENT).withContribution(amount.negate().doubleValue()));
+		}
+	}
+
+	/**
+	 * States the malus criterion applied in each group selected on the product, its rate and the amount it adds.
+	 */
+	private void addMalusSteps(ScoreContext context, Map<String, Malus> maluses, Contribution contribution) {
+		for (Map.Entry<String, Malus> entry : maluses.entrySet()) {
+			String criterion = criterionLabels.labelOf(GS1Model.PROP_SORTING_MALUS_CRITERIA, entry.getValue().code());
+			BigDecimal amount = contribution.malusByGroup().getOrDefault(entry.getKey(), BigDecimal.ZERO);
+			context.getSteps().add(new ScorePart(STEP_MALUS_PREFIX + entry.getKey()).withLabel(message(MESSAGE_MALUS_STEP, RepCriterionLabels.asContinuation(criterion)))
+					.withCriterion(entry.getValue().code()).withValue(entry.getValue().rate(), PERCENT).withContribution(amount.doubleValue()));
+		}
+	}
+
+	private void addSectorStep(ScoreContext context, String sector) {
+		if (sector != null) {
+			context.getSteps().add(new ScorePart(STEP_SECTOR).withLabel(sector).withCriterion(sector));
+		}
+	}
+
+	/**
+	 * Tells the user why recycled material earns no premium: its origin is not declared on its packaging component.
+	 */
+	private void addUndeclaredOriginStep(ScoreContext context, double undeclaredWeight) {
+		if (undeclaredWeight > 0d) {
+			context.getSteps().add(new ScorePart(STEP_PREMIUM_NO_ORIGIN).withValue(undeclaredWeight, GRAM).withContribution(0d));
 		}
 	}
 
@@ -227,7 +296,7 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 		}
 	}
 
-	private void addOtherParts(ScoreContext context, Contribution contribution, PackagingUnitCount count) {
+	private void addOtherParts(ScoreContext context, Contribution contribution, PackagingUnitCount count, Map<String, Malus> maluses) {
 		if (contribution.discount().signum() != 0) {
 			context.getParts().add(new ScorePart(PART_DISCOUNT).withContribution(contribution.discount().negate().doubleValue()));
 		}
@@ -246,18 +315,27 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 			context.getParts().add(new ScorePart(PART_MALUS).withValue(contribution.malusRate(), PERCENT)
 					.withContribution(contribution.malus().doubleValue()));
 		}
-		addPremiumPart(context, contribution);
+		addPremiumPart(context, contribution, maluses);
 	}
 
-	private void addPremiumPart(ScoreContext context, Contribution contribution) {
+	private void addPremiumPart(ScoreContext context, Contribution contribution, Map<String, Malus> maluses) {
 		if (contribution.premiumCancelled()) {
-			String malusCodes = String.join(CODE_SEPARATOR, contribution.premiumCancellingMaluses());
-			context.getParts().add(new ScorePart(PART_PREMIUM).withLabel(message(MESSAGE_PREMIUM_CANCELLED, malusCodes))
+			List<Malus> cancelling = maluses.values().stream().filter(malus -> contribution.premiumCancellingMaluses().contains(malus.code())).toList();
+			String malusLabels = cancelling.isEmpty() ? String.join(CODE_SEPARATOR, contribution.premiumCancellingMaluses()) : malusLabels(cancelling);
+			context.getParts().add(new ScorePart(PART_PREMIUM).withLabel(message(MESSAGE_PREMIUM_CANCELLED, malusLabels))
 					.withValue(contribution.recycledWeight(), GRAM).withContribution(0d));
 		} else if (contribution.premium().signum() != 0) {
 			context.getParts().add(new ScorePart(PART_PREMIUM).withValue(contribution.recycledWeight(), GRAM)
 					.withContribution(contribution.premium().negate().doubleValue()));
 		}
+	}
+
+	private String malusLabels(Collection<Malus> maluses) {
+		List<String> labels = new ArrayList<>(maluses.size());
+		for (Malus malus : maluses) {
+			labels.add(criterionLabels.labelOf(GS1Model.PROP_SORTING_MALUS_CRITERIA, malus.code()));
+		}
+		return String.join(CODE_SEPARATOR, labels);
 	}
 
 	/**
@@ -296,9 +374,9 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 
 	/**
 	 * <p>Weight of each Citeo category, and of the recycled material it holds, in declaration order, tertiary
-	 * packaging left out. The premium each category earns depends on the origin of its recycled material.</p>
+	 * packaging left out. The premium each category earns depends on the declared origin of its recycled material.</p>
 	 */
-	private Map<String, CategoryWeight> weighCategories(ProductData product, RepTariffTable tariff, List<PackagingElement> elements) {
+	private Map<String, CategoryWeight> weighCategories(ProductData product, RepTariffTable tariff, Map<String, Map<String, Double>> origins) {
 		Map<String, CategoryWeight> weights = new LinkedHashMap<>();
 
 		for (PackMaterialListDataItem line : CompositePackMaterials.materialsOf(product.getPackMaterialList())) {
@@ -313,14 +391,25 @@ public class RepEcoModulation implements ScoreCalculatingPlugin {
 			}
 		}
 
-		applyRecycledOrigins(weights, tariff, elements);
+		weights.replaceAll((category, weight) -> weight
+				.withPremiumFactor(tariff.declaredOriginPremiumFactorOf(category, origins.getOrDefault(category, Map.of()))));
 		return weights;
 	}
 
-	private void applyRecycledOrigins(Map<String, CategoryWeight> weights, RepTariffTable tariff, List<PackagingElement> elements) {
+	private Map<String, Map<String, Double>> recycledWeightByOrigin(List<PackagingElement> elements) {
 		List<PackagingElement> household = elements.stream().filter(element -> !PackagingLevel.Tertiary.equals(element.level())).toList();
-		Map<String, Map<String, Double>> origins = packagingReader.recycledWeightByOrigin(household);
-		weights.replaceAll((category, weight) -> weight.withPremiumFactor(tariff.premiumFactorOf(category, origins.getOrDefault(category, Map.of()))));
+		return packagingReader.recycledWeightByOrigin(household);
+	}
+
+	/**
+	 * <p>Citeo sector chosen on the product, {@code null} when it chooses none.</p>
+	 */
+	private String productSectorOf(ProductData product) {
+		if (product.getNodeRef() == null) {
+			return null;
+		}
+		Serializable sector = nodeService.getProperty(product.getNodeRef(), GS1Model.PROP_CITEO_SECTOR);
+		return sector != null ? sector.toString() : null;
 	}
 
 	/**

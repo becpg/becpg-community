@@ -132,6 +132,22 @@
 			</parameter>
 		</constraint>
 
+		<!-- Citeo sectors of the household packaging tariff, the codes of the sectorUnit lines of the REPCITEO score -->
+		<constraint name="gs1:citeoSectors" type="LIST">
+			<parameter name="allowedValues">
+				<list>
+					<value></value>
+					<value>S1</value>
+					<value>S2</value>
+					<value>S3</value>
+					<value>S4</value>
+					<value>S5</value>
+					<value>S6</value>
+					<value>S7</value>
+				</list>
+			</parameter>
+		</constraint>
+
 		<constraint name="gs1:packagingRecyclingProcessTypeCodes"
 			type="fr.becpg.repo.dictionary.constraint.DynListConstraint">
 			<parameter name="path">
@@ -2304,6 +2320,17 @@
 					</index>
 					<constraints>
 						<constraint ref="gs1:sortingMalusCriteriaConstraint" />
+					</constraints>
+				</property>
+				<property name="gs1:citeoSector">
+					<type>d:text</type>
+					<mandatory>false</mandatory>
+					<index enabled="true">
+						<tokenised>false</tokenised>
+						<facetable>true</facetable>
+					</index>
+					<constraints>
+						<constraint ref="gs1:citeoSectors" />
 					</constraints>
 				</property>
 

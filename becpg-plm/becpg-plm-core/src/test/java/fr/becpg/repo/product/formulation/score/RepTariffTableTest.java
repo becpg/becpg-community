@@ -8,6 +8,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -189,6 +190,79 @@ public class RepTariffTableTest {
 		assertEquals(0.45d / 0.55d, table.premiumFactorOf(RIGID_PP, Map.of(ORIGIN_OTHER_STREAMS, 10d)), DELTA);
 		assertEquals(0d, table.premiumFactorOf(RIGID_PP, Map.of(ORIGIN_NOT_ELIGIBLE, 10d)), DELTA);
 		assertEquals(0.5d, table.premiumFactorOf(RIGID_PP, Map.of(ORIGIN_NOT_ELIGIBLE, 10d, ORIGIN_HOUSEHOLD, 10d)), DELTA);
+	}
+
+	@Test
+	public void recycledMaterialWithoutDeclaredOriginEarnsNoPremium() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_RECYCLED_PREMIUM, RIGID_PP, null, 0.55d),
+				threshold(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_HOUSEHOLD, null, 0.55d),
+				threshold(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_OTHER_STREAMS, null, 0.45d));
+
+		assertEquals(0d, table.declaredOriginPremiumFactorOf(RIGID_PP, Map.of()), DELTA);
+		assertEquals(0d, table.declaredOriginPremiumFactorOf(RIGID_PP, nullOriginOf(10d)), DELTA);
+	}
+
+	@Test
+	public void aDeclaredOriginKeepsItsRate() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_RECYCLED_PREMIUM, RIGID_PP, null, 0.55d),
+				threshold(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_HOUSEHOLD, null, 0.55d),
+				threshold(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_OTHER_STREAMS, null, 0.45d));
+
+		assertEquals(1d, table.declaredOriginPremiumFactorOf(RIGID_PP, Map.of(ORIGIN_HOUSEHOLD, 10d)), DELTA);
+		assertEquals(0.45d / 0.55d, table.declaredOriginPremiumFactorOf(RIGID_PP, Map.of(ORIGIN_OTHER_STREAMS, 10d)), DELTA);
+	}
+
+	@Test
+	public void onlyTheShareOfDeclaredOriginEarnsThePremium() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_RECYCLED_PREMIUM, RIGID_PP, null, 0.55d),
+				threshold(RepTariffTable.CATEGORY_RECYCLED_ORIGIN, ORIGIN_HOUSEHOLD, null, 0.55d));
+		Map<String, Double> origins = nullOriginOf(10d);
+		origins.put(ORIGIN_HOUSEHOLD, 10d);
+
+		assertEquals(0.5d, table.declaredOriginPremiumFactorOf(RIGID_PP, origins), DELTA);
+	}
+
+	@Test
+	public void theSectorOfTheProductPrevailsOverTheSectorOfTheCompany() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_DEFAULT_SECTOR, SECTOR_GROCERY, null, null),
+				threshold(RepTariffTable.CATEGORY_SECTOR_UNIT, SECTOR_GROCERY, null, 0.001722d),
+				threshold(RepTariffTable.CATEGORY_SECTOR_UNIT, SECTOR_BEVERAGES, null, 0.001817d));
+
+		assertEquals(SECTOR_BEVERAGES, table.sectorOf(SECTOR_BEVERAGES));
+		assertEquals(0.001817d, table.sectorUnit(table.sectorOf(SECTOR_BEVERAGES)), DELTA);
+	}
+
+	@Test
+	public void aProductWithoutSectorTakesTheSectorOfTheCompany() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_DEFAULT_SECTOR, SECTOR_GROCERY, null, null),
+				threshold(RepTariffTable.CATEGORY_SECTOR_UNIT, SECTOR_GROCERY, null, 0.001722d));
+
+		assertEquals(SECTOR_GROCERY, table.sectorOf(null));
+		assertEquals(SECTOR_GROCERY, table.sectorOf(" "));
+		assertEquals(0.001722d, table.sectorUnit(table.sectorOf(null)), DELTA);
+	}
+
+	@Test
+	public void premiumMinRateFollowsTheSectorOfTheProduct() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_DEFAULT_SECTOR, SECTOR_GROCERY, null, null),
+				threshold(RepTariffTable.CATEGORY_PREMIUM_MIN_RATE, CLEAR_PET, SECTOR_BEVERAGES, 25d));
+
+		assertEquals(25d, table.premiumMinRateOf(CLEAR_PET, SECTOR_BEVERAGES), DELTA);
+		assertEquals(0d, table.premiumMinRateOf(CLEAR_PET, SECTOR_GROCERY), DELTA);
+	}
+
+	@Test
+	public void theMalusOfHighestRateIsAppliedInEachGroup() {
+		RepTariffTable table = tableOf(threshold(RepTariffTable.CATEGORY_MALUS, MALUS_NO_PREMIUM_M10, MALUS_GROUP_10, 10d),
+				threshold(RepTariffTable.CATEGORY_MALUS, MALUS_CUMULABLE, MALUS_GROUP_10, 25d));
+
+		assertEquals(MALUS_CUMULABLE, table.bestMalusByGroup(List.of(MALUS_NO_PREMIUM_M10, MALUS_CUMULABLE)).get(MALUS_GROUP_10).code());
+	}
+
+	private Map<String, Double> nullOriginOf(double weight) {
+		Map<String, Double> origins = new HashMap<>();
+		origins.put(null, weight);
+		return origins;
 	}
 
 	@Test

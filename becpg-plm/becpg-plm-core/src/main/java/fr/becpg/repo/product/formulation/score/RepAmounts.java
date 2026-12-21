@@ -58,6 +58,14 @@ final class RepAmounts {
 	}
 
 	/**
+	 * @param value a figure computed from floating point parameters, such as a weight in grams
+	 * @return the figure cleared of the noise of floating point arithmetic
+	 */
+	static double noiseFree(double value) {
+		return BigDecimal.valueOf(value).setScale(NOISE_FREE_SCALE, RoundingMode.HALF_UP).doubleValue();
+	}
+
+	/**
 	 * @param euros an amount in euro
 	 * @return the amount rounded half up to the fourth decimal of a cent
 	 */

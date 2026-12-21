@@ -45,6 +45,15 @@
     };
     var MAX_STARS = 5;
 
+    /**
+     * Decimals a figure of a breakdown is shown with when its caller asks for no rounding: the
+     * amounts are computed to the fourth decimal of a euro cent, so they show exactly as computed.
+     */
+    var EXACT_FRACTION_DIGITS = 6;
+
+    /** Significant digits kept to clear the noise of floating point arithmetic, 0.1 + 0.2 showing 0.3 */
+    var NOISE_FREE_PRECISION = 12;
+
     /** Scales a marking template draws on the server, see ScoreMarkingRenderer. */
     var SERVER_MARKING_SCALES = { Traffic: true };
 
@@ -80,6 +89,11 @@
         return value === null || typeof value === "undefined" || value === "";
     }
 
+    /**
+     * Writes a figure in the language of the user, a decimal comma in French, without trailing zeros.
+     * With no decimals given, the figure is shown as computed rather than rounded, so that each line
+     * of a breakdown adds up to its total.
+     */
     function formatNumber(value, decimals) {
         if (isBlank(value)) {
             return "";
@@ -88,8 +102,8 @@
         if (isNaN(num)) {
             return value.toString();
         }
-        var digits = typeof decimals === "number" ? decimals : 2;
-        // in the language of the user: a decimal comma in French
+        var digits = typeof decimals === "number" ? decimals : EXACT_FRACTION_DIGITS;
+        num = parseFloat(num.toPrecision(NOISE_FREE_PRECISION));
         if (beCPG.util.getJSLocale) {
             return num.toLocaleString(beCPG.util.getJSLocale(), { maximumFractionDigits: digits });
         }
@@ -935,7 +949,7 @@
                 + Alfresco.util.encodeHTML(part["class"]) + "</span>") + "</td>";
         html += '<td class="score-details-number">' + formatNumber(part.value)
             + (isBlank(part.unit) ? "" : " " + Alfresco.util.encodeHTML(part.unit)) + "</td>";
-        html += '<td class="score-details-number">' + formatNumber(part.weight, 4) + "</td>";
+        html += '<td class="score-details-number">' + formatNumber(part.weight) + "</td>";
         html += '<td class="score-details-number">' + formatNumber(part.contribution) + "</td>";
         html += '<td class="score-details-number">' + (isBlank(part.share) ? "" : formatNumber(part.share, 1) + " %") + "</td>";
         html += "</tr>";
@@ -988,5 +1002,7 @@
     };
 
     beCPG.util.score.parseDetails = parseDetails;
+
+    beCPG.util.score.formatNumber = formatNumber;
 
 })();

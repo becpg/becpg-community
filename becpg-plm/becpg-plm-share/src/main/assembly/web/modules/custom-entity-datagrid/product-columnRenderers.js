@@ -872,6 +872,29 @@ if (beCPG.module.EntityDataGridRenderers) {
         }
     });
 
+    /** Decimals a score figure is shown with: the REP amounts are computed to the fourth decimal of a euro cent */
+    var SCORE_FRACTION_DIGITS = 6;
+
+    /** Significant digits kept to clear the noise of floating point arithmetic */
+    var SCORE_NOISE_FREE_PRECISION = 12;
+
+    // Value of a score and points of a score threshold: shown as computed and stored, not rounded to
+    // the four decimals of the grid, so that a contribution of 0,03625 EUR does not read 0,0362.
+    YAHOO.Bubbling.fire("registerDataGridRenderer", {
+        propertyName: ["bcpg:rslValue", "bcpg:stlPoints"],
+        renderer: function(oRecord, data) {
+            if (!data || data.value === null || typeof data.value === "undefined" || data.value === "") {
+                return "";
+            }
+            var num = parseFloat(data.value);
+            if (isNaN(num)) {
+                return Alfresco.util.encodeHTML(data.displayValue || data.value.toString());
+            }
+            num = parseFloat(num.toPrecision(SCORE_NOISE_FREE_PRECISION));
+            return Alfresco.util.encodeHTML(num.toLocaleString(beCPG.util.getJSLocale(), { maximumFractionDigits: SCORE_FRACTION_DIGITS }));
+        }
+    });
+
     // Logos of a score: the row carries the image, the class alone would say little.
     YAHOO.Bubbling.fire("registerDataGridRenderer", {
         propertyName: ["bcpg:sblClass"],
