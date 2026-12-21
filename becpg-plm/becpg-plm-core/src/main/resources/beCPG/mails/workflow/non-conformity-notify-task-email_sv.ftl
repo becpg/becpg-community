@@ -46,15 +46,15 @@
                               <td style="padding: 10px 30px 0px;">
                                  <table width="100%" cellpadding="0" cellspacing="0" border="0">
                                    
-                                     <p> Hallå,<br />
-                                      Du har tilldelats att arbeta med bristen på efterlevnad <b>${nc.properties["bcpg:code"]!""}</b></p>
+                                     <p> Hej!<br />
+                                      Du har fått i uppgift att hantera avvikelsen <b>${nc.properties["bcpg:code"]!""}</b></p>
                                         
 
-                                       <p><b>Beskrivning :</b> ${nc.properties["cm:description"]!""}<br />
-                                       <b>Stat :</b> ${nc.properties["qa:ncState"]!""}
+                                       <p><b>Beskrivning:</b> ${nc.properties["cm:description"]!""}<br />
+                                       <b>Status:</b> ${nc.properties["qa:ncState"]!""}
                                        </p>
 
-                                       <p>hjärtligt,<br />
+                                       <p>Vänliga hälsningar,<br />
                                        beCPG</p>
                                          
                                           

@@ -179,7 +179,7 @@
 													<#else>
 														<p class="Stitle" style="color: #ff642d; font-weight: bold; margin-top:1px;">har uppdaterats</p>
 													</#if>
-														<a title="öppna projektet" href="${shareUrl}/page/entity-data-lists?list=taskList&nodeRef=${args.project.nodeRef}"><button ><b> öppna projektet</b></button></a>
+                                                        <a title="Öppna projektet" href="${shareUrl}/page/entity-data-lists?list=taskList&nodeRef=${args.project.nodeRef}"><button ><b> Öppna projektet</b></button></a>
 													</td>                                              
                                              </tr>
                                           </table>
@@ -192,7 +192,7 @@
                                                 </#if>
                                                 </#if>
                                              	<#if args.activityType == 'State'>
-												 <p>Uppgiften har ändrats från <b>${args.beforeState}</b> på 
+                                                 <p>Uppgiftens status har ändrats från <b>${args.beforeState}</b> till
 													<#if args.afterState == 'Refusé'><b style="color:#ff642d">${args.afterState}</b>
 														<#elseif (args.afterState == 'En cours' || args.afterState == 'Terminé')><b style="color:#0f515f">${args.afterState}</b>
 																<#else><b>${args.afterState}</b>
@@ -200,16 +200,16 @@
                                              	 </p>
                                              	<ul>
                                              	 <#if args.task?? && args.task.properties["pjt:tlTaskName"]??>
-										<li>Uppgift : <b>${args.task.properties["pjt:tlTaskName"]!""}</b></li>
+                                        <li>Uppgift: <b>${args.task.properties["pjt:tlTaskName"]!""}</b></li>
 									<#elseif (args.taskTitle)??>                                             
-										<li>Uppgift : <b>${args.taskTitle}</b></li>                                       
+                                        <li>Uppgift: <b>${args.taskTitle}</b></li>
 										</#if> 
 										<#if (args.taskDescription)?? && args.taskDescription != "">                                             
-										<li>Beskrivning : ${args.taskDescription}</li>                                       
+                                        <li>Beskrivning: ${args.taskDescription}</li>
 										</#if> 
 										</ul>         
                                              		<#if args.taskComment??>
-		                                              <p style="color: #ff642d; font-weight: bold;">Kommentar :</p>
+                                                      <p style="color: #ff642d; font-weight: bold;">Kommentar:</p>
 	                                                        <div class="comment">
 	                                                           <p style="margin:0px;font-size:12px;color:grey"><b>${projectModifier.properties["cm:firstName"]!""} ${projectModifier.properties["cm:lastName"]!""}</b></p>
 	                                                           <p style="margin:0px; font-style:italic">"${args.taskComment}"</p>
@@ -227,7 +227,7 @@
 												<#if deliverable?? && deliverable.hasPermission("Read")  && (!deliverable.properties["pjt:dlScriptExecOrder"]?? ||  deliverable.properties["pjt:dlScriptExecOrder"] == "None" )>
 														<#if livrable == "none">
 														 <#assign livrable = "livrable">
-															<p>Leveranser :</p>
+                                                            <p>Leveranser:</p>
 														</#if>
 													<li>
 														<div class="delivrable delivrable-status-${deliverable.properties["pjt:dlState"]!"InProgress"}">
@@ -262,7 +262,7 @@
 									  	</ul>  	
 									 </#if>     	
                                              	<#elseif args.activityType == 'Comment'>
-                                             		<p> En kommentar har varit  <#if args.activityEvent == 'Create'>skapar<#elseif args.activityEvent == 'Update'>uppdaterad<#else>borttagen</#if> på  <#if args.deliverableDescription??>det levererade <b>"${args.deliverableDescription}"</b> <#elseif args.task?? && args.task.properties["pjt:tlTaskName"]??>uppgift <b>"${args.task.properties["pjt:tlTaskName"]!""}"</b> <#elseif args.taskTitle??>uppgift <b>"${args.taskTitle}"</b> <#else>projektet</#if>: </p>                                             		                                             		         
+                                                    <p> En kommentar har <#if args.activityEvent == 'Create'>lagts till<#elseif args.activityEvent == 'Update'>uppdaterats<#else>tagits bort</#if> för <#if args.deliverableDescription??>leveransen <b>"${args.deliverableDescription}"</b> <#elseif args.task?? && args.task.properties["pjt:tlTaskName"]??>uppgiften <b>"${args.task.properties["pjt:tlTaskName"]!""}"</b> <#elseif args.taskTitle??>uppgiften <b>"${args.taskTitle}"</b> <#else>projektet</#if>: </p>
                                              			<#if  args.comment?? && args.comment.content??> 
 			                                                       <div class="comment">${args.comment.content}</div>
 		                                             	</#if>

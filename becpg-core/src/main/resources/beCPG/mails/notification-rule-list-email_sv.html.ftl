@@ -84,10 +84,10 @@ margin-top:3px;
                                              </tr>
                                           </table>
                                           <div style="font-size: 14px; margin: 12px 0px 24px 0px; padding-top: 10px; border-top: 1px solid #aaaaaa;">
-                                             <p>Hallå,</p>
+                                             <p>Hej!</p>
                                              
                                              <p>
-                                             	Hitta de drabbade objekten nedan: 
+                                                Följande objekt berörs:
                                               </p>
                                             <#if args.entities?size != 0>
                                              <table cellpadding="0" cellspacing="0" style="border:solid 1px black;padding: 0px;" >
@@ -95,7 +95,7 @@ margin-top:3px;
                                                  <th>Mapp</th>
                                                  <th class="becpg_cellBorderLeft">Objekt</th>
                                                  <#if args.versions??>
-                                                 <th class="becpg_cellBorderLeft">Skapelsedagen</th>
+                                                 <th class="becpg_cellBorderLeft">Skapad</th>
                                                  <th class="becpg_cellBorderLeft">Version</th>
                                                  <th class="becpg_cellBorderLeft">Skapare</th>
                                                  <th class="becpg_cellBorderLeft">Kommentar</th>
@@ -135,14 +135,14 @@ margin-top:3px;
                                              </table>
                                              <#if exportNodeRef??>
 	                                             <p>
-	                                                 <a href="${shareUrl}/proxy/alfresco/slingshot/node/content/${exportNodeRef?replace('://','/')}/">Ladda ner rapporten</a>
+                                                     <a href="${shareUrl}/proxy/alfresco/slingshot/node/content/${exportNodeRef?replace('://','/')}/">Hämta rapporten</a>
 	                                             </p>
                                              </#if>
                                              <#else>
-                                             <p><b> Inget element hittades<b></p>
+                                             <p><b> Inga objekt hittades.<b></p>
                                              </#if>
                                              
-                                             <p>hjärtligt,<br/>
+                                             <p>Vänliga hälsningar,<br/>
                                              beCPG</p>
                                              
                                           </div>

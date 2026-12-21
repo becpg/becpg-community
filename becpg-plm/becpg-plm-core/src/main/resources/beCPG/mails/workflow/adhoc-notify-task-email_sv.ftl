@@ -129,16 +129,16 @@ Example 2 show last project comments:
                                              <tr>
                                                 <td class="flex">
                                                    <img class= "img" src="${shareUrl}/res/components/images/project-email-logo.png" alt="" height="64" border="0"/>
-                                                         <p class="title" style="font-size: 20px; color: #004254; font-weight: bold;"> Adhoc uppgift</p>
+                                                         <p class="title" style="font-size: 20px; color: #004254; font-weight: bold;"> Ad hoc-uppgift</p>
                                                 </td>
                                              </tr>
                                           </table>
                                           <div style="font-size: 14px; margin: 12px 0px 0px 0px; padding-top: 10px; border-top: 1px solid  #a1a8aa;";">
-                                             	 <p> Hallå,<br />
-                                          <b style="color:#ff642d">${person.properties["cm:firstName"]!""} ${person.properties["cm:lastName"]!""}</b> har skickat dig en Adhoc uppgift. 
+                                                 <p> Hej!<br />
+                                          <b style="color:#ff642d">${person.properties["cm:firstName"]!""} ${person.properties["cm:lastName"]!""}</b> har skickat en uppgift till dig.
                                           </p>
 
-                                         <p>hjärtligt,<br />
+                                         <p>Vänliga hälsningar,<br />
                                           beCPG</p>                    
                                             
                                           </div>

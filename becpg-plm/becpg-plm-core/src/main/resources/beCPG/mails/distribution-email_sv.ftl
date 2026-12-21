@@ -46,11 +46,11 @@
                               <td style="padding: 10px 30px 0px;">
                                  <table width="100%" cellpadding="0" cellspacing="0" border="0">
                                    
-                                      Hallå,
+                                      Hej!
 
-                                        <p>Produktbladet <b>${document.name}</b> finns nedan  </p>
-                                        <a href="${document.shareUrl}"><button ><b>Se produktbladet</b></button></a>
-                                        <p style="margin-bottom:0px;padding-bottom:0px">hjärtligt,<br/>
+                                        <p>Produktbladet <b>${document.name}</b> finns på länken nedan.</p>
+                                        <a href="${document.shareUrl}"><button ><b>Visa produktbladet</b></button></a>
+                                        <p style="margin-bottom:0px;padding-bottom:0px">Vänliga hälsningar,<br/>
                                         beCPG</p>
                                          
                                           
