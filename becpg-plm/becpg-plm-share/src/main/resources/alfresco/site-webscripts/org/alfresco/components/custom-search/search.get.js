@@ -1,3 +1,5 @@
+<import resource="classpath:/alfresco/templates/org/alfresco/import/alfresco-util.js">
+
 /* beCPG : Get the export search templates */
 //TODO Move that to ASYNC see project-list-toolbar.js
 //Add search widget
@@ -41,7 +43,7 @@ var SEARCH_ADMINISTRATORS_GROUP = "GROUP_ALFRESCO_SEARCH_ADMINISTRATORS";
  */
 var TYPE_GROUPS = [ {
     id : "products",
-    types : [ "bcpg:finishedProduct", "bcpg:semiFinishedProduct", "bcpg:rawMaterial", "bcpg:packagingMaterial", "bcpg:packagingKit",
+    types : [ "bcpg:product", "bcpg:finishedProduct", "bcpg:semiFinishedProduct", "bcpg:rawMaterial", "bcpg:packagingMaterial", "bcpg:packagingKit",
             "bcpg:logisticUnit", "bcpg:resourceProduct" ]
 }, {
     id : "partners",
@@ -346,6 +348,12 @@ function advSearch()
 var DEFAULT_SEARCH_SORT = "cm:modified|false";
 
 /**
+ * The type the user last picked in the type menu, kept in the user preferences by the page: a type,
+ * or ALL_SEARCH_TYPES for every type.
+ */
+var SEARCH_PREFERENCES = "fr.becpg.search", SEARCH_TYPE_PREFERENCE = "type", ALL_SEARCH_TYPES = "all";
+
+/**
  * Returns the type of the first advanced search form of the configuration, or null when none is configured.
  */
 function getDefaultSearchType()
@@ -363,36 +371,89 @@ function getDefaultSearchType()
 }
 
 /**
- * Results come first: reached without term, tag or query, the page lists the default type,
- * most recently modified first, instead of waiting for criteria.
+ * States whether a type is one of the type menu.
+ */
+function isSearchFormType(type)
+{
+    for (var i = 0; i < model.searchForms.length; i++)
+    {
+        if (model.searchForms[i].type == type)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * The type searched when the request names none: the one the user last picked, else the first form of
+ * the configuration (finished product). Null when the user picked every type.
+ */
+function getPreferredSearchType()
+{
+    var preferred = AlfrescoUtil.getPreferences(SEARCH_PREFERENCES)[SEARCH_TYPE_PREFERENCE];
+    if (preferred != null && "" + preferred == ALL_SEARCH_TYPES)
+    {
+        return null;
+    }
+    if (preferred != null && isSearchFormType("" + preferred))
+    {
+        return "" + preferred;
+    }
+    return getDefaultSearchType();
+}
+
+/**
+ * The query of the request with the given type when it names none, as a JSON string.
+ */
+function withSearchType(searchQuery, type)
+{
+    var query = searchQuery.length !== 0 ? jsonUtils.toObject(searchQuery) : {};
+    if (query.datatype == null || ("" + query.datatype).length === 0)
+    {
+        query.datatype = type;
+    }
+    return jsonUtils.toJSONString(query);
+}
+
+/**
+ * The searched type is the preferred one when the request names none. Reached without term, tag or query,
+ * the page lists it, most recently modified first, instead of waiting for criteria. A tag search stays on
+ * every type: tags are put on documents too.
  */
 function applyDefaultSearch()
 {
-    var defaultType = getDefaultSearchType();
+    var preferredType = getPreferredSearchType();
     // Request arguments are Java strings: concatenating turns them into script strings before measuring them
-    var criteria = "" + model.searchTerm + model.searchTag + model.searchQuery;
-    if (defaultType == null || criteria.length !== 0)
+    var searchTag = "" + model.searchTag, searchQuery = "" + model.searchQuery;
+    if (preferredType == null || searchTag.length !== 0)
     {
         return;
     }
 
-    model.searchQuery = jsonUtils.toJSONString({ datatype : "" + defaultType });
-    if (page.url.args["s"] == null)
+    var isDefaultSearch = ("" + model.searchTerm + searchQuery).length === 0;
+    model.searchQuery = withSearchType(searchQuery, preferredType);
+    if (isDefaultSearch && page.url.args["s"] == null)
     {
         model.searchSort = DEFAULT_SEARCH_SORT;
     }
 
     for (var i = 0; i < model.widgets.length; i++)
     {
+        var options = model.widgets[i].options;
         if (model.widgets[i].id == "Search")
         {
-            model.widgets[i].options.searchQuery = model.searchQuery;
-            model.widgets[i].options.initialSort = model.searchSort;
-            model.widgets[i].options.defaultSearch = true;
+            options.searchQuery = model.searchQuery;
+            options.initialSort = model.searchSort;
+            options.defaultSearch = isDefaultSearch;
+        }
+        else if (model.widgets[i].id == "AdvancedSearch")
+        {
+            options.savedQuery = model.searchQuery;
         }
     }
 }
 
-applyDefaultSearch();
 advSearch();
+applyDefaultSearch();
 customSearchMain();

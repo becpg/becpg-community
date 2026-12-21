@@ -84,30 +84,30 @@ margin-top:3px;
                                              </tr>
                                           </table>
                                           <div style="font-size: 14px; margin: 12px 0px 24px 0px; padding-top: 10px; border-top: 1px solid #aaaaaa;">
-                                             <p>Hallå,</p>
+                                             <p>Hej!</p>
                                              
                                              <p>
-                                             	Hitta de drabbade objekten nedan: 
+                                                Följande objekt berörs:
                                               </p>
                                             <#if args.entities?size != 0>
                                              <table cellpadding="0" cellspacing="0" style="border:solid 1px black;padding: 0px;" >
                                                <tr style="background-color: #004254;color:white">
                                                  <#--  <th>Folder</th>  -->
                                                  <th>Namn</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Familj</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Grupp</th>
                                                  <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Prioritet</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Projektets tillstånd</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Projektstatus</th>
                                                  <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Projektledare</th>
                                                  <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Beskrivning</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Start datum</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Datum för slutförande</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Varaktighet(d)</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Förfallen(d)</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Göra(%)</th>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Slutförande(%)</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Startdatum</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Slutdatum</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Varaktighet (dagar)</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Försening (dagar)</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Poäng (%)</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Klart (%)</th>
                                                  
                                                  <#if args.versions??>
-                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Skapad datum</th>
+                                                 <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Skapad</th>
                                                  <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Version</th>
                                                  <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Skapad av</th>
                                                  <th class="becpg_cellBorderLeft" style=" border-left: solid 1px black;border-collapse:collapse;border-spacing:1px;padding: 2px;">Anmärkning</th>
@@ -216,10 +216,10 @@ margin-top:3px;
 												</#list>
                                              </table>
                                              <#else>
-                                             <p><b> Inget element hittades<b></p>
+                                             <p><b> Inga objekt hittades.<b></p>
                                              </#if>
                                              
-                                             <p>hjärtligt,<br/>
+                                             <p>Vänliga hälsningar,<br/>
                                              beCPG</p>
                                              
                                           </div>

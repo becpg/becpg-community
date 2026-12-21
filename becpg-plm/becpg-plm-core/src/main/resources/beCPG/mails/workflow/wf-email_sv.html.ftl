@@ -102,13 +102,13 @@
                                           </table>
                                           <div style="font-size: 14px; margin: 12px 0px 0px 0px; padding-top: 10px; border-top: 1px solid  #a1a8aa;">
                                              <#if (args.workflowDescription)??>                                             
-                                             	<p>Uppgift :&nbsp;&nbsp;<b>${args.workflowDescription}</b></p>
+                                                <p>Uppgift:&nbsp;&nbsp;<b>${args.workflowDescription}</b></p>
                                                 </#if>
                                                                                         
                                                 <p style="padding-top: 10px">
-                                                <#if (args.workflowDueDate)??>Förfallodatum :&nbsp;&nbsp;<b><red>${args.workflowDueDate?date?string.full}</red></b><br></#if>
+                                                <#if (args.workflowDueDate)??>Förfallodatum:&nbsp;&nbsp;<b><red>${args.workflowDueDate?date?string.full}</red></b><br></#if>
                                                 <#if (args.workflowPriority)??>
-                                                   Prioritet :&nbsp;&nbsp;
+                                                   Prioritet:&nbsp;&nbsp;
                                                    <b>
                                                    <#if args.workflowPriority == 3>
                                                       Låg
@@ -121,7 +121,7 @@
                                                 </#if>
                                                 <br>
                                                    <#if (args.fromPersonFullName)??>                                             
-		                                               Tilldelas av :&nbsp;&nbsp;
+                                                       Tilldelad av:&nbsp;&nbsp;
 	                                                   <b>
 	                                                   	${args.fromPersonFullName}
 	                                                   </b>
@@ -141,20 +141,20 @@
                                               </#if>
                                               
                                                 <#if hasRefused??>
-                                                   <h3 style="color:#EC6535">Nekade uppgifter och kommentarer</h3>
+                                                   <h3 style="color:#EC6535">Avvisade uppgifter och kommentarer</h3>
                                                       <#list args.projectTask.sourceAssocs["pjt:tlRefusedTaskRef"] as item>
                                                       <p style="margin-bottom:8px">
                                                       <b>${item.properties["pjt:tlTaskName"]}</b>
                                                          <#if item.properties["pjt:tlState"]=="Refused">
-                                                         <span class="state" style="background-color:#EC6535">vägrade</span>
+                                                         <span class="state" style="background-color:#EC6535">avvisad</span>
                                                          <#elseif item.properties["pjt:tlState"]=="Cancelled">
-                                                         <span class="state" style="background-color:#FF0000">inställt</span>
+                                                         <span class="state" style="background-color:#FF0000">avbruten</span>
                                                          <#elseif item.properties["pjt:tlState"]=="Completed">
                                                          <span class="state" style="background-color:#0F4454">avslutad</span>
                                                           <#elseif item.properties["pjt:tlState"]=="Planned">
                                                          <span class="state" style="background-color:#708090">planerad</span>
                                                          <#elseif item.properties["pjt:tlState"]=="OnHold">
-                                                         <span class="state" style="background-color:#0000CD">placerad i kö</span>
+                                                         <span class="state" style="background-color:#0000CD">pausad</span>
                                                          </p>
                                                          </#if>
                                                          

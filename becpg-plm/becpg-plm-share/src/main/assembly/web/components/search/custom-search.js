@@ -1071,8 +1071,10 @@
 						},
 
 						/**
-						 * A saved search was picked: its criteria become the search, the page keeping in
-						 * mind which one it was so that it can still be edited or deleted after the reload.
+						 * A saved search was picked: it replaces the whole search, its criteria with no term, tag nor
+						 * meaning mode left from the previous one. When the type changes the page reloads: it keeps in
+						 * mind which saved search it was so that it can still be edited or deleted afterwards. Kept
+						 * only for that reload, it would otherwise come back on the next visit of the page.
 						 * 
 						 * @method onSavedSearchPicked
 						 */
@@ -1081,10 +1083,16 @@
 							if (!filter || filter.filterId !== FORM_FILTER_ID || !filter.filterData) {
 								return;
 							}
-							this._storeSavedSearch(this.currentSavedSearchNodeRef);
-							this.refreshSearch({
-								searchQuery : filter.filterData.replace(MULTILINGUAL_SEPARATOR, "|")
-							});
+							var search = {
+								searchQuery : filter.filterData.replace(MULTILINGUAL_SEPARATOR, "|"),
+								searchTerm : "",
+								searchTag : "",
+								searchMode : LEXICAL_MODE
+							};
+							if (this._requiresPageLoad(this._getNextSearch(search))) {
+								this._storeSavedSearch(this.currentSavedSearchNodeRef);
+							}
+							this.refreshSearch(search);
 						},
 
 						_storeSavedSearch : function Search__storeSavedSearch(nodeRef) {

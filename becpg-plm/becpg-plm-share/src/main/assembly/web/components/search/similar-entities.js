@@ -20,6 +20,12 @@
 			SIMILAR_MENU_SUFFIX = "-similar-menu", ENTITY_TYPE = "entity", CODE_PROPERTY = "prop_bcpg_code";
 
 	/**
+	 * The similar products compare the vectors of the search indexer: they are offered only while the search runs by
+	 * meaning, the mode the repository offers when those vectors exist
+	 */
+	var LEXICAL_MODE = "lexical", HIDDEN_CLASS = "hidden";
+
+	/**
 	 * Reads the entities similar to the given ones, most similar first: one call per entity (the first
 	 * MAX_SEEDS), merged rank by rank, without duplicates nor the given entities themselves.
 	 *
@@ -114,25 +120,37 @@
 
 		/**
 		 * The "Similar products" entry of the results actions menu opens a sub-menu: the whole sheet or
-		 * the composition. It is removed when the action is turned off.
+		 * the composition. It is removed when the action is turned off, and shown only in the semantic mode.
 		 *
 		 * @method setupSimilarEntities
 		 * @param actionsMenu {YAHOO.widget.Menu} the results actions menu
 		 */
 		setupSimilarEntities : function SimilarEntitiesSearch_setupSimilarEntities(actionsMenu) {
 			this.similarMenuItem = this._findSubmenuItem(actionsMenu, this.id + SIMILAR_MENU_SUFFIX);
-			if (this.similarMenuItem && !this.isSimilarEnabled()) {
+			if (this.similarMenuItem && !SIMILAR_ACTION_ENABLED) {
 				actionsMenu.removeItem(this.similarMenuItem, this.similarMenuItem.groupIndex);
 				this.similarMenuItem = null;
+			}
+			this.updateSimilarVisibility();
+		},
+
+		/**
+		 * Shows the "Similar products" entry of the results actions menu while the similar products can be searched.
+		 *
+		 * @method updateSimilarVisibility
+		 */
+		updateSimilarVisibility : function SimilarEntitiesSearch_updateSimilarVisibility() {
+			if (this.similarMenuItem && this.similarMenuItem.element) {
+				YAHOO.util.Dom[this.isSimilarEnabled() ? "removeClass" : "addClass"](this.similarMenuItem.element, HIDDEN_CLASS);
 			}
 		},
 
 		/**
 		 * @method isSimilarEnabled
-		 * @return {boolean} whether the similar products can be searched
+		 * @return {boolean} whether the similar products can be searched: the action is on and the search runs by meaning
 		 */
 		isSimilarEnabled : function SimilarEntitiesSearch_isSimilarEnabled() {
-			return SIMILAR_ACTION_ENABLED;
+			return SIMILAR_ACTION_ENABLED && !!this.searchMode && this.searchMode !== LEXICAL_MODE;
 		},
 
 		_findSubmenuItem : function SimilarEntitiesSearch__findSubmenuItem(menu, submenuId) {

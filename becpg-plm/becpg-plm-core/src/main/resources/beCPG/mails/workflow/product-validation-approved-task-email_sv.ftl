@@ -145,17 +145,17 @@ margin-top:3px;
 	                                             
 	                                             
 	                                             <#if args.workflowTitle??>
-	                                            	 <p style="font-size:16px">Uppgift : <b style="color: #0f515f">${args.workflowTitle}</b></p>
+                                                     <p style="font-size:16px">Uppgift: <b style="color: #0f515f">${args.workflowTitle}</b></p>
 	                                             </#if>
 	                                             
 	                                             <#if (args.workflowDescription)??>                                             
-	                                             	<p>Beskrivning : ${args.workflowDescription}</p>                                             
+                                                    <p>Beskrivning: ${args.workflowDescription}</p>
 	                                             </#if>
 	                                             
 	                                             <p>
-	                                                <#if (args.workflowDueDate)??>Förfallodatum :&nbsp;&nbsp;<b>${args.workflowDueDate?date?string.full}</b><br></#if>
+                                                    <#if (args.workflowDueDate)??>Förfallodatum:&nbsp;&nbsp;<b>${args.workflowDueDate?date?string.full}</b><br></#if>
 	                                                <#if (args.workflowPriority)??>
-	                                                   Prioritet :&nbsp;&nbsp;
+                                                       Prioritet:&nbsp;&nbsp;
 	                                                   <b>
 	                                                   <#if args.workflowPriority == 3>
 	                                                      Låg
@@ -167,7 +167,7 @@ margin-top:3px;
 	                                                   </b>
 	                                                </#if>
 	                                             </p>
-	                                                <a href="${shareUrl}/page/task-edit?taskId=${args.workflowId}"><button ><b>Visa uppgift</b></button></a>                       
+                                                    <a href="${shareUrl}/page/task-edit?taskId=${args.workflowId}"><button ><b>Visa uppgiften</b></button></a>
 	                                          </div>
                                        	<#else>
                                        	  	<table width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -182,11 +182,11 @@ margin-top:3px;
 	                                             </tr>
 	                                          </table>
 	                                          <div style="font-size: 14px; margin: 12px 0px 24px 0px; padding-top: 10px; border-top: 1px solid #aaaaaa;">
-	                                             <p>Hallå,</p>
+                                                 <p>Hej!</p>
 	
-	                                             Produktvalideringsbegäran har godkänts.
+                                                 Begäran om produktvalidering har godkänts.
 	                                             
-	                                             <p>hjärtligt,<br />
+                                                 <p>Vänliga hälsningar,<br />
 	                                            beCPG</p>
 	                                          </div>
                                       		</#if>                                          

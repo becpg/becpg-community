@@ -52,12 +52,12 @@
 
                 <!-- Documentation Links -->
                 <p style="margin: 10px 0;">
-                  Se vår online-dokumentation för att börja använda beCPG:
+                  Kom igång med beCPG med hjälp av våra guider:
                 </p>
                 <ul style="padding-left: 20px; margin: 10px 0;">
-                  <li><a href="https://docs.becpg.fr/en/tutorial/tutorial.html">Tutorial för att skapa en produkt och dess sammansättning</a></li>
-                  <li><a href="https://docs.becpg.fr/en/utilization/navigation-becpg.html">Dokumentation för att använda beCPG</a></li>
-                  <li><a href="https://docs.becpg.fr/en/utilization/project-management.html">Dokumentation för projektledning</a></li>
+                  <li><a href="https://docs.becpg.fr/en/tutorial/tutorial.html">Skapa en produkt och ange dess sammansättning</a></li>
+                  <li><a href="https://docs.becpg.fr/en/utilization/navigation-becpg.html">Använda beCPG</a></li>
+                  <li><a href="https://docs.becpg.fr/en/utilization/project-management.html">Hantera projekt</a></li>
                 </ul>
 
                 <!-- Closing -->

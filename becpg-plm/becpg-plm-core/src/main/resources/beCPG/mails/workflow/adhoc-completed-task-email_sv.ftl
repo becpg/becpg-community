@@ -129,13 +129,13 @@ margin-top:3px;
                                              <tr>
                                                 <td class="flex" >
                                                    <img class= "img" src="${shareUrl}/res/components/images/project-email-logo.png" alt="" height="64" border="0"/>
-                                                         <p class="title" style="font-size: 20px; color: #004254; font-weight: bold;"> Adhoc uppgift</p>
+                                                         <p class="title" style="font-size: 20px; color: #004254; font-weight: bold;"> Ad hoc-uppgift</p>
                                                 </td>
                                              </tr>
                                           </table>
                                           <div style="font-size: 14px; margin: 12px 0px 0px 0px; padding-top: 10px; border-top: 1px solid  #a1a8aa;";">
-                                             	 <p> Hej,<br />
-                                          <b style="color:#ff642d">${person.properties["cm:firstName"]!""} ${person.properties["cm:lastName"]!""}</b> har slutfört den Adhoc uppgift du skickade till honom. 
+                                                 <p> Hej!<br />
+                                          <b style="color:#ff642d">${person.properties["cm:firstName"]!""} ${person.properties["cm:lastName"]!""}</b> har slutfört uppgiften som du skickade.
                                           </p>
 
                                          <p>Hälsningar,<br />

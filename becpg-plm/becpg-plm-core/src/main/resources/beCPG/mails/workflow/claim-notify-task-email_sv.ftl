@@ -130,7 +130,7 @@ Example 2 show last project comments:
                                                    <img class="img"src="${shareUrl}/res/components/images/project-email-logo.png" alt=""  height="64" border="0"/>
                                                    
                                                      <p style="margin-top:5px">
-                                                      <span style="margin:0px;font-size: 20px; color: #0f515f; font-weight: bold;">Efter information</span><br/>
+                                                      <span style="margin:0px;font-size: 20px; color: #0f515f; font-weight: bold;">För kännedom</span><br/>
                                                       <span style="margin:0px;font-size: 13px;">${date?datetime?string.full}</span>
                                                    </p>
                                                 </td>
@@ -139,15 +139,15 @@ Example 2 show last project comments:
                                           <div style="font-size: 14px; margin: 12px 0px 24px 0px; padding-top: 10px; border-top: 1px solid #aaaaaa;">
                                             
                                              <#if args.workflowTitle??>
-	                                         	 <p>Uppgift : <b>${args.workflowTitle}</b></p>
+                                                 <p>Uppgift: <b>${args.workflowTitle}</b></p>
 	                                         </#if>
                                              
                                              <#if (args.workflowDescription)??>                                             
-                                             	<p>Beskrivning : <b>${args.workflowDescription}</b></p>                                             
+                                                <p>Beskrivning: <b>${args.workflowDescription}</b></p>
                                              </#if>
                                              
                                              <p>
-                                                <#if (args.workflowDueDate)??>Förfallodatum :&nbsp;&nbsp;<b>${args.workflowDueDate?date?string.full}</b><br></#if>
+                                                <#if (args.workflowDueDate)??>Förfallodatum:&nbsp;&nbsp;<b>${args.workflowDueDate?date?string.full}</b><br></#if>
                                              </p>
                                             
                                           </div>

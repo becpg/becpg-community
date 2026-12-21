@@ -185,8 +185,11 @@
 	display: none;
 }
 
+/* An explicit width: Firefox sizes the button from the width of its items, not from their flex basis, and would
+   count the icon as empty, cutting the label */
 .search :is(.search-semantic-icon, .search-facets-toggle-icon, .search-criteria-icon) {
 	flex: 0 0 16px;
+	width: 16px;
 	height: 16px;
 	background-color: currentColor;
 	-webkit-mask: var(--search-button-icon) center / 16px 16px no-repeat;
@@ -564,8 +567,7 @@ body.yui-skin-ember-light .search .search-body > .search-main {
 }
 
 .search .search-criteria-label {
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow: visible;
 }
 
 /* The field narrowing the facets, its magnifier drawn by a mask */

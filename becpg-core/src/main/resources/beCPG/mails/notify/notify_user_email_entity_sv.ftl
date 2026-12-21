@@ -108,11 +108,11 @@ margin-top:3px;
 
                                              
                                                 <p style="padding-top:10px; margin:3px 0px 0px 0px">Påminnelse</p><div class="line"></div>
-                                                <p style="margin:0px">Uppgiften har startats om : <b>${args.task}</b>
-                                                <br /><span>Utgångsdatum : <b>${args.dueDate?date}</b></span>.
+                                                <p style="margin:0px">Påminnelse om uppgiften: <b>${args.task}</b>
+                                                <br /><span>Förfallodatum: <b>${args.dueDate?date}</b></span>.
                                                 </p>
                                               
-                                                <br /><a href="${shareUrl}/page/task-edit?taskId=${args.taskId}"><button ><b>Se uppgiften</b></button></a>
+                                                <br /><a href="${shareUrl}/page/task-edit?taskId=${args.taskId}"><button ><b>Visa uppgiften</b></button></a>
                                        </div>
                                     </td>
                                  </tr>

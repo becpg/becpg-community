@@ -55,6 +55,12 @@
 	/**
 	 * Events of the search page: its criteria changed in place, or a chip asks for its criterion
 	 */
+	/**
+	 * The type picked in the type menu is kept in the user preferences: the page searches it when the request
+	 * names no type (search.get.js). "all" stands for every type.
+	 */
+	var SEARCH_TYPE_PREFERENCE = "fr.becpg.search.type", ALL_SEARCH_TYPES = "all";
+
 	var CRITERIA_CHANGED_EVENT = "searchCriteriaChanged", EDIT_CRITERION_EVENT = "editSearchCriterion", DATATYPE_KEY = "datatype",
 			MODE_ARGUMENT_PATTERN = /[?&]m=([^&]*)/, IGNORED_FIELD_NAME = "-", HELPER_FIELD_PATTERN = /(_removed|_isListProperty|-mode)$/, FIELD_CONTROL_SUFFIXES = [ "-cntrl-autocomplete-input", "-autocomplete",
 					"-entry", "-cntrl-date", "-cntrl-min", "" ];
@@ -229,6 +235,7 @@
 		 * @param form {object} a search form
 		 */
 		selectForm : function ADVSearch_selectForm(form) {
+			this._saveSearchType(form);
 			this.widgets.formButton.set("label", form.label + " " + Alfresco.constants.MENU_ARROW_SYMBOL);
 			this.widgets.formButton.set("title", form.description);
 			if (form.type == null) {
@@ -240,6 +247,16 @@
 				this._showTypeChoice(false);
 				this.renderFormTemplate(form);
 			}
+		},
+
+		/**
+		 * Remembers the picked type for the next searches of the user.
+		 */
+		_saveSearchType : function ADVSearch__saveSearchType(form) {
+			if (!this.preferencesService) {
+				this.preferencesService = new Alfresco.service.Preferences();
+			}
+			this.preferencesService.set(SEARCH_TYPE_PREFERENCE, form.type != null ? form.type : ALL_SEARCH_TYPES);
 		},
 
 		_hideForms : function ADVSearch__hideForms() {

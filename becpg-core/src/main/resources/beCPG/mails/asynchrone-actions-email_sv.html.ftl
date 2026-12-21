@@ -90,16 +90,16 @@
                         <tr>
                            <td style="padding: 10px 30px 0px;">
                               <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                                <p>Hallå,</p>
+                                <p>Hej!</p>
 
                                              <p>
                                              	<#if args.mailBody??>
-                                             		${args.mailBody} slutade med :
+                                                    ${args.mailBody}:
                                              	</#if>
                                              	<b>
-                                             		<#if args.actionState> Framgång<#else> Efter</#if>
-                                             	</b>, efter <#if args.runTime < 60 ><b>${args.runTime?round}</b> sekunder.
-                                             				<#else><b>${(args.runTime/60)?round}</b> minuter.</#if>
+                                                    <#if args.actionState> Åtgärden slutfördes<#else> Åtgärden misslyckades</#if>
+                                                </b> efter <#if args.runTime < 60 ><b>${args.runTime?round}</b> s.
+                                                            <#else><b>${(args.runTime/60)?round}</b> min.</#if>
                                              </p>
                                              
                                              <#if args.url??>

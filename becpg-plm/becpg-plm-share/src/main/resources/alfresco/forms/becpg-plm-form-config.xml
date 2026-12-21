@@ -45,6 +45,250 @@
                     </field>
                 </appearance>
             </form>
+            <!-- Search of every type of product (Products in the type menu): the criteria the product types share -->
+            <form id="search">
+                <field-visibility>
+                    <show force="true" id="cm:name"/>
+                    <show force="true" id="cm:title"/>
+                    <show force="true" id="cm:description"/>
+                    <show force="true" id="bcpg:legalName"/>
+                    <show force="true" id="bcpg:productState"/>
+                    <show force="true" id="bcpg:entityTplRef"/>
+                    <show force="false" id="bcpg:code"/>
+                    <show force="true" id="bcpg:erpCode"/>
+                    <show force="true" id="bcpg:eanCode"/>
+                    <show force="true" id="bcpg:supplierRefCode"/>
+                    <show force="true" id="bcpg:clients"/>
+                    <show force="true" id="bcpg:suppliers"/>
+                    <show force="true" id="bcpg:trademarkRef"/>
+                    <show force="true" id="bcpg:subsidiaryRef"/>
+                    <show force="true" id="bcpg:plants"/>
+                    <show force="true" id="bcpg:productGeoOrigin"/>
+                    <show force="true" id="bcpg:productCollections"/>
+                    <show force="true" id="bcpg:compoListProduct"/>
+                    <show force="true" id="bcpg:packagingListProduct"/>
+                    <show force="false" id="cm:modified"/>
+                    <show force="false" id="cm:modifier"/>
+                    <show force="false" id="cm:created"/>
+                    <show force="false" id="cm:creator"/>
+                    <show force="true" id="bcpg:advAlVolAnd"/>
+                    <show force="true" id="bcpg:advAlVolNot"/>
+                    <show force="true" id="bcpg:advAlInVolAnd"/>
+                    <show force="true" id="bcpg:advAlInVolNot"/>
+                    <show force="true" id="bcpg:advLclClaimAnd"/>
+                    <show force="true" id="bcpg:advLclClaimNot"/>
+                    <show force="true" id="bcpg:advIlIngAnd"/>
+                    <show force="true" id="bcpg:ingListQtyPerc"/>
+                    <show force="true" id="bcpg:advIlIngNot"/>
+                    <show force="true" id="bcpg:ingListGeoOrigin"/>
+                    <show force="true" id="bcpg:advIlGeoOriginNot"/>
+                    <show force="true" id="bcpg:costListCost"/>
+                    <show force="true" id="bcpg:costListValue"/>
+                </field-visibility>
+                <appearance>
+                    <set appearance="bordered-panel" id="product-criteria" label-id="becpg.forms.set.product-criteria.label"/>
+                    <set id="2-col-product-criteria" parent="product-criteria" template="/org/alfresco/components/form/2-column-set.ftl"/>
+                    <field id="cm:name" mandatory="false" read-only="false" set="2-col-product-criteria">
+                        <control>
+                            <control-param name="forceEditable">true</control-param>
+                        </control>
+                    </field>
+                    <field id="cm:title" label-id="becpg.forms.field.tradeName" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/textfield.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                    <field id="cm:description" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/textfield.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:legalName" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/textfield.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:productState" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/selectmany.ftl">
+                        <control-param name="isSearch">true</control-param>
+                        <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:entityTplRef" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                        <control-param name="ds">becpg/autocomplete/targetassoc/associations/bcpg:product?classNames=bcpg:entityTplAspect&amp;excludeProps=bcpg:entityTplEnabled%7Cfalse
+                                      </control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:code" mandatory="false" read-only="false" set="2-col-product-criteria">
+                        <control>
+                            <control-param name="forceEditable">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:erpCode" mandatory="false" read-only="false" set="2-col-product-criteria">
+                        <control>
+                            <control-param name="forceEditable">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:eanCode" mandatory="false" read-only="false" set="2-col-product-criteria">
+                        <control>
+                          <control-param name="maxLength">14</control-param>
+                            <control-param name="forceEditable">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:supplierRefCode" mandatory="false" read-only="false" set="2-col-product-criteria">
+                        <control>
+                            <control-param name="forceEditable">true</control-param>
+                        </control>
+                    </field>
+                    <field id="bcpg:clients" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:suppliers" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:trademarkRef" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:subsidiaryRef" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:plants" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:productGeoOrigin" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                     <field id="bcpg:productCollections" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:compoListProduct" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                        <control-param name="ds">becpg/autocomplete/product?classNames=bcpg:rawMaterial%5E4,bcpg:finishedProduct,bcpg:localSemiFinishedProduct%5E2,bcpg:semiFinishedProduct%5E2</control-param>
+                        <control-param name="forceEditable">true</control-param>
+                        <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:packagingListProduct" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                        <control-param name="ds">becpg/autocomplete/product?classNames=bcpg:packagingMaterial,bcpg:packagingKit</control-param>
+                        <control-param name="forceEditable">true</control-param>
+                        <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="cm:modified" mandatory="false" read-only="false" set="2-col-product-criteria" >
+                      <control template="/org/alfresco/components/form/controls/daterange.ftl"/>
+                    </field>
+                    <field id="cm:modifier" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control>
+                        <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                    <field id="cm:created" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control template="/org/alfresco/components/form/controls/daterange.ftl"/>
+                    </field>
+                    <field id="cm:creator" mandatory="false" read-only="false" set="2-col-product-criteria">
+                      <control>
+                        <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                    <set appearance="bordered-panel" id="allergens-claims" label-id="becpg.forms.set.allergens-claims.label" template="/org/alfresco/components/form/2-column-set.ftl"/>
+                    <field id="bcpg:advAlVolAnd" mandatory="false" read-only="false" set="allergens-claims">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+            
+                    </field>
+                    <field id="bcpg:advAlVolNot" mandatory="false" read-only="false" set="allergens-claims">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:advAlInVolAnd" mandatory="false" read-only="false" set="allergens-claims">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:advAlInVolNot" mandatory="false" read-only="false" set="allergens-claims">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:advLclClaimAnd" mandatory="false" read-only="false" set="allergens-claims">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:advLclClaimNot" mandatory="false" read-only="false" set="allergens-claims">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <set appearance="bordered-panel" id="ings-criteria" label-id="becpg.forms.set.ings-criteria.label" template="/org/alfresco/components/form/2-column-set.ftl"/>
+                    <field id="bcpg:advIlIngAnd" mandatory="false" read-only="false" set="ings-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:ingListQtyPerc" mandatory="false" read-only="false" set="ings-criteria" >
+                      <control template="/org/alfresco/components/form/controls/numberrange.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:advIlIngNot" mandatory="false" read-only="false" set="ings-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:ingListGeoOrigin" mandatory="false" read-only="false" set="ings-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:advIlGeoOriginNot" mandatory="false" read-only="false" set="ings-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <set appearance="bordered-panel" id="costs-criteria" label-id="becpg.forms.set.costs-criteria.label" template="/org/alfresco/components/form/2-column-set.ftl"/>
+                    <field id="bcpg:costListCost" mandatory="false" read-only="false" set="costs-criteria">
+                      <control template="/org/alfresco/components/form/controls/autocomplete-association.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                          <control-param name="isSearch">true</control-param>
+                      </control>
+                    </field>
+                    <field id="bcpg:costListValue" mandatory="false" read-only="false" set="costs-criteria">
+                      <control template="/org/alfresco/components/form/controls/numberrange.ftl">
+                          <control-param name="forceEditable">true</control-param>
+                      </control>
+                    </field>
+                </appearance>
+            </form>
             <form id="sub-datagrid-filter">
                 <field-visibility>
                     <show id="cm:name" />
