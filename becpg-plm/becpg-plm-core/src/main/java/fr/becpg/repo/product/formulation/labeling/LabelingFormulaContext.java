@@ -696,6 +696,9 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			+ "<td style=\"border: solid 1px;padding: 5px;text-align:center;\"><b>{1,number,0.#%}</b></td>"
 			+ "<td style=\"border: solid 1px;padding: 5px;\"></td></tr></tfoot>";
 
+	/** Quantity columns of {@link #htmlFlatTableRowFormat}, read once per flat table rendering. */
+	private DisplayedQtyColumns flatDisplayedColumns;
+
 	/**
 	 * Default format for flat HTML table rows in labeling.
 	 * Available indices:
@@ -709,10 +712,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	 * <li>{6}: Additional Information</li>
 	 * </ul>
 	 */
-	/** Quantity columns of {@link #htmlFlatTableRowFormat}, read once per flat table rendering. */
-	private DisplayedQtyColumns flatDisplayedColumns;
-
-	private String htmlFlatTableRowFormat ="<tr><td style=\"border: solid 1px; padding: 5px;\" >{0}</td>"
+	private String htmlFlatTableRowFormat = "<tr><td style=\"border: solid 1px; padding: 5px;\" >{0}</td>"
 			+ "<td style=\"border: solid 1px;padding: 5px;\" >{2}</td>"
 			+ "<td style=\"border: solid 1px;padding: 5px;\" >{3}</td>"
 			+ "<td style=\"border: solid 1px;padding: 5px;text-align:center;\">{1,number,0.#%}</td>"
