@@ -709,7 +709,10 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	 * <li>{6}: Additional Information</li>
 	 * </ul>
 	 */
-	private String htmlFlatTableRowFormat = "<tr><td style=\"border: solid 1px; padding: 5px;\" >{0}</td>"
+	/** Quantity columns of {@link #htmlFlatTableRowFormat}, read once per flat table rendering. */
+	private DisplayedQtyColumns flatDisplayedColumns;
+
+	private String htmlFlatTableRowFormat ="<tr><td style=\"border: solid 1px; padding: 5px;\" >{0}</td>"
 			+ "<td style=\"border: solid 1px;padding: 5px;\" >{2}</td>"
 			+ "<td style=\"border: solid 1px;padding: 5px;\" >{3}</td>"
 			+ "<td style=\"border: solid 1px;padding: 5px;text-align:center;\">{1,number,0.#%}</td>"
@@ -2712,6 +2715,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 		String firstBio = "";
 		String firstAdditionalInformation = "";
 		QtyColumn withYieldColumn = new QtyColumn(htmlTableRowFormat, true);
+		DisplayedQtyColumns displayedColumns = DisplayedQtyColumns.of(htmlTableRowFormat);
 		BigDecimal displayedTotalWithYield = BigDecimal.valueOf(0d);
 		for (Map.Entry<IngTypeItem, List<LabelingComponent>> kv : getSortedIngListByType(lblCompositeContext).entrySet()) {
 
@@ -2724,6 +2728,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 
 				qtyPerc = (useVolume ? volumePerc : qtyPerc);
 				qtyPercWithYield = (useVolume ? volumePercWithYield : qtyPercWithYield);
+
+				boolean shouldSkipWithYield = shouldSkip(kv.getKey(), qtyPercWithYield);
 
 				String ingTypeLegalName = getLegalIngName(kv.getKey(), null,
 						((kv.getValue().size() > 1) || (!kv.getValue().isEmpty() && kv.getValue().get(0).isPlural())), false);
@@ -2744,13 +2750,15 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 										ingsLabelingWithYield && force100Perc ? totalWithYield : null, true, true),
 						geoOriginsLabel, bioOriginsLabel, additionalInformation, otherGeoOriginsLabel });
 
-				if ((subLabel != null) && !subLabel.isEmpty()) {
+				// The quantity of an ingredient type group is always printed, so only its quantity after yield can empty the row
+				if ((subLabel != null) && !subLabel.isEmpty() && displayedColumns.isRowDisplayed(false, shouldSkipWithYield)) {
 
 					if (force100Perc && (totalWithYield != null) && (qtyPercWithYield != null)) {
 						qtyPercWithYield = roundedDouble(
 								BigDecimal.valueOf(qtyPercWithYield).divide(totalWithYield, PRECISION).multiply(BigDecimal.valueOf(1d), PRECISION));
 					}
-					displayedTotalWithYield = addDisplayedQty(displayedTotalWithYield, kv.getKey(), qtyPercWithYield, withYieldColumn);
+					displayedTotalWithYield = addDisplayedQty(displayedTotalWithYield, kv.getKey(),
+							shouldSkipWithYield ? null : qtyPercWithYield, withYieldColumn);
 
 					if (first) {
 						first = false;
@@ -2770,8 +2778,8 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 								.format(new Object[] { decorate(subLabel), showPerc ? formatQty(kv.getKey(), qtyPerc, false) : null,
 										geoOriginsLabel != null ? decorate(geoOriginsLabel) : "",
 										bioOriginsLabel != null ? decorate(bioOriginsLabel) : "",
-										showPerc ? formatQty(kv.getKey(), qtyPercWithYield, false) : null, otherGeoOriginsLabel,
-										additionalInformation }));
+										showPerc && !shouldSkipWithYield ? formatQty(kv.getKey(), qtyPercWithYield, false) : null,
+										otherGeoOriginsLabel, additionalInformation }));
 					}
 
 				}
@@ -2800,7 +2808,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 					boolean shouldSkip = shouldSkip(component, qtyPerc);
 					boolean shouldSkipWithYield = shouldSkip(component, qtyPercWithYield);
 
-					if (!(shouldSkip && shouldSkipWithYield)) {
+					if (displayedColumns.isRowDisplayed(shouldSkip, shouldSkipWithYield)) {
 
 						String subLabel = "";
 						if (component instanceof CompositeLabeling) {
@@ -2905,6 +2913,64 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 	 * @param withYield true for the "quantity after yield" column, which is the second number of a row
 	 */
 	private record QtyColumn(String rowFormat, boolean withYield) {
+	}
+
+	/**
+	 * <p>The quantity columns a labeling table row format shows: the quantity {@code {1}} and the quantity after
+	 * yield {@code {4}}.</p>
+	 *
+	 * @param qty true when the row format shows the quantity
+	 * @param qtyWithYield true when the row format shows the quantity after yield
+	 */
+	record DisplayedQtyColumns(boolean qty, boolean qtyWithYield) {
+
+		private static final Pattern QTY_ARGUMENT = Pattern.compile("\\{" + QTY_ARGUMENT_INDEX + "[,}]");
+
+		private static final Pattern QTY_WITH_YIELD_ARGUMENT = Pattern.compile("\\{" + QTY_WITH_YIELD_ARGUMENT_INDEX + "[,}]");
+
+		/**
+		 * <p>Reads the quantity columns of a row format, on its normalized pattern so that quoted braces are not
+		 * taken for an argument.</p>
+		 *
+		 * @param rowFormat the row format, null when there is none
+		 * @return the quantity columns shown by the row format
+		 */
+		static DisplayedQtyColumns of(String rowFormat) {
+			if ((rowFormat == null) || rowFormat.isBlank()) {
+				return new DisplayedQtyColumns(false, false);
+			}
+			String pattern = new MessageFormat(rowFormat, Locale.ROOT).toPattern();
+			return new DisplayedQtyColumns(QTY_ARGUMENT.matcher(pattern).find(), QTY_WITH_YIELD_ARGUMENT.matcher(pattern).find());
+		}
+
+		/**
+		 * <p>Tells whether a row is generated: a row whose shown quantity columns are all to be skipped would only
+		 * display empty cells, so it is left out. A row format showing no quantity keeps a row as long as one of its
+		 * quantities is not skipped.</p>
+		 *
+		 * @param qtySkipped true when the quantity of the row is to be skipped
+		 * @param qtyWithYieldSkipped true when the quantity after yield of the row is to be skipped
+		 * @return true when the row is generated
+		 */
+		boolean isRowDisplayed(boolean qtySkipped, boolean qtyWithYieldSkipped) {
+			if (!qty && !qtyWithYield) {
+				return !(qtySkipped && qtyWithYieldSkipped);
+			}
+			return (qty && !qtySkipped) || (qtyWithYield && !qtyWithYieldSkipped);
+		}
+	}
+
+	/**
+	 * <p>Tells whether a row of the flat table is generated, once its quantity is kept: a flat row format that only
+	 * shows the quantity after yield leaves out the rows whose quantity after yield is skipped (#39764).</p>
+	 *
+	 * @param component the component of the row
+	 * @param qtyPercWithYield the quantity after yield of the row
+	 * @return true when the row is generated
+	 */
+	private boolean isFlatRowDisplayed(LabelingComponent component, Double qtyPercWithYield) {
+		DisplayedQtyColumns columns = flatDisplayedColumns != null ? flatDisplayedColumns : DisplayedQtyColumns.of(htmlFlatTableRowFormat);
+		return columns.isRowDisplayed(false, shouldSkip(component, qtyPercWithYield));
 	}
 
 	/**
@@ -3142,6 +3208,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 			tableContent.append("<table class=\"labelingTable\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\""
 					+ ((styleCss == null) || (styleCss).isBlank() ? "border: solid 1px; border-collapse:collapse" : styleCss) + "\" rules=\"none\">");
 
+			flatDisplayedColumns = DisplayedQtyColumns.of(htmlFlatTableRowFormat);
 			List<HtmlTableStruct> flatList = flatCompositeLabeling(lblCompositeContext, DEFAULT_RATIO, DEFAULT_RATIO, 0);
 			BigDecimal total = getFlatTotal(flatList, new QtyColumn(htmlFlatTableRowFormat, false));
 			BigDecimal totalWithYield = getFlatTotalWithYield(flatList);
@@ -3336,7 +3403,7 @@ public class LabelingFormulaContext extends RuleParser implements SpelFormulaCon
 				String bioOriginsLabel = createBioOriginsLabel(component.getNodeRef(), List.of(component));
 				String additionalInformation = createAdditionalInformationLabel(component.getAdditionalInformation());
 
-				if (!shouldSkip(component, qtyPerc)) {
+				if (!shouldSkip(component, qtyPerc) && isFlatRowDisplayed(component, qtyPercWithYield)) {
 					if (component instanceof CompositeLabeling) {
 						// One ratio per column : the sub ingredients of the "with yield" column must be scaled in
 						// that space, otherwise the bracket repeats the raw percentages after the yield (#34758).

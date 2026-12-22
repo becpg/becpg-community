@@ -865,6 +865,9 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 	private static final String HTML_TABLE_ROW_FORMAT = "<tr><td>{0}</td><td>{1,number,0.#%}</td><td>{4,number,0.#%}</td></tr>";
 	private static final String HTML_TABLE_FOOTER_FORMAT = "<tfoot><tr><td>{0}</td><td>{1,number,0.#%}</td><td>{4,number,0.#%}</td></tr></tfoot>";
 	private static final Pattern HTML_TABLE_CELLS = Pattern.compile("<tr><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td></tr>");
+	private static final String HTML_TABLE_WITH_YIELD_ROW_FORMAT = "<tr><td>{0}</td><td>{4,number,0.#%}</td><td></td></tr>";
+	private static final String HTML_TABLE_WITH_YIELD_FOOTER_FORMAT = "<tfoot><tr><td>{0}</td><td>{4,number,0.#%}</td><td></td></tr></tfoot>";
+	private static final String HTML_TABLE_WATER_ING = "ING Water 38839";
 
 	/**
 	 * #38839 : a two-column HTML table (quantity / quantity after yield) with force100Perc, in a product losing more
@@ -899,6 +902,50 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 	}
 
 	/**
+	 * #39764 : a table whose row format only shows the quantity after yield leaves out the water that evaporates
+	 * entirely, instead of a row with an empty cell.
+	 */
+	@Test
+	public void testRenderHtmlTableWithoutDisplayedQuantityLeavesOutTheRow() {
+
+		String rendered = renderHtmlTableYieldingProduct(HTML_TABLE_WITH_YIELD_ROW_FORMAT, HTML_TABLE_WITH_YIELD_FOOTER_FORMAT);
+		String renderedWithQty = renderHtmlTableYieldingProduct(HTML_TABLE_ROW_FORMAT, HTML_TABLE_FOOTER_FORMAT);
+
+		Assert.assertEquals("The evaporated water shows no quantity after yield, its row must be left out: " + rendered,
+				extractHtmlTableRows(renderedWithQty).size() - 1, extractHtmlTableRows(rendered).size());
+		Assert.assertFalse("The evaporated water shows no quantity after yield, its row must be left out: " + rendered,
+				rendered.contains(HTML_TABLE_WATER_ING));
+		Assert.assertEquals("The rows after yield must still add up to 100%: " + rendered, 100d,
+				sumHtmlTableColumn(withoutFooter(extractHtmlTableRows(rendered)), 1), 0.05d);
+	}
+
+	/**
+	 * #39764 : with the quantity column shown, the evaporated water keeps its row for its raw quantity.
+	 */
+	@Test
+	public void testRenderHtmlTableWithDisplayedQuantityKeepsTheRow() {
+
+		String rendered = renderHtmlTableYieldingProduct(HTML_TABLE_ROW_FORMAT, HTML_TABLE_FOOTER_FORMAT);
+
+		Assert.assertTrue("The evaporated water shows its raw quantity, its row must be kept: " + rendered, rendered.contains(HTML_TABLE_WATER_ING));
+	}
+
+	private String renderHtmlTableYieldingProduct(String rowFormat, String footerFormat) {
+		NodeRef finishedProductNodeRef = createHtmlTableYieldingProduct();
+
+		List<LabelingRuleListDataItem> labelingRuleList = createHtmlTableForce100PercRules(rowFormat, footerFormat);
+		ProductData formulatedProduct = formulateWithLabelingRules(finishedProductNodeRef, labelingRuleList);
+		String rendered = formulatedProduct.getLabelingListView().getIngLabelingList().get(0).getValue().getValue(Locale.FRENCH);
+		logger.info("Rendered HTML table with row format " + rowFormat + ": " + rendered);
+		return rendered;
+	}
+
+	private List<String[]> withoutFooter(List<String[]> rows) {
+		rows.remove(rows.size() - 1);
+		return rows;
+	}
+
+	/**
 	 * 30 kg of a composite whose sub ingredients carry no quantity, 60 kg of ing4, a trace of a detailed ingredient and
 	 * 10 kg of water evaporating entirely, for 80 kg net : the column after yield adds up to 90 / 80 = 112,5 %.
 	 */
@@ -920,7 +967,7 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 		NodeRef otherRawMaterialNodeRef = createRawMaterialWithIngList("Other raw material 38839",
 				() -> List.of(IngListDataItem.build().withQtyPerc(100d).withIngredient(ing4).withIsManual(false)));
 		NodeRef waterRawMaterialNodeRef = createRawMaterialWithIngList("Water raw material 38839", () -> {
-			NodeRef water = CharactTestHelper.getOrCreateIng(nodeService, "ING Water 38839");
+			NodeRef water = CharactTestHelper.getOrCreateIng(nodeService, HTML_TABLE_WATER_ING);
 			nodeService.setProperty(water, PLMModel.PROP_EVAPORATED_RATE, 100d);
 			return List.of(IngListDataItem.build().withQtyPerc(100d).withIngredient(water).withIsManual(false));
 		});
@@ -962,6 +1009,10 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 	}
 
 	private List<LabelingRuleListDataItem> createHtmlTableForce100PercRules() {
+		return createHtmlTableForce100PercRules(HTML_TABLE_ROW_FORMAT, HTML_TABLE_FOOTER_FORMAT);
+	}
+
+	private List<LabelingRuleListDataItem> createHtmlTableForce100PercRules(String rowFormat, String footerFormat) {
 		List<LabelingRuleListDataItem> labelingRuleList = new ArrayList<>();
 		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Rendu").withFormula("renderAsHtmlTable(\"border-collapse:collapse\", true, false)")
 				.withLabelingRuleType(LabelingRuleType.Render));
@@ -969,9 +1020,9 @@ public class LabelingFormulationIT extends AbstractFinishedProductTest {
 				.withLabelingRuleType(LabelingRuleType.Prefs));
 		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param2").withFormula("force100Perc=true")
 				.withLabelingRuleType(LabelingRuleType.Prefs));
-		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param3").withFormula("htmlTableRowFormat=\"" + HTML_TABLE_ROW_FORMAT + "\"")
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param3").withFormula("htmlTableRowFormat=\"" + rowFormat + "\"")
 				.withLabelingRuleType(LabelingRuleType.Prefs));
-		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param4").withFormula("htmlTableFooterFormat=\"" + HTML_TABLE_FOOTER_FORMAT + "\"")
+		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param4").withFormula("htmlTableFooterFormat=\"" + footerFormat + "\"")
 				.withLabelingRuleType(LabelingRuleType.Prefs));
 		labelingRuleList.add(LabelingRuleListDataItem.build().withName("Param5").withFormula("htmlTableHeaderFormat=\"\"")
 				.withLabelingRuleType(LabelingRuleType.Prefs));
